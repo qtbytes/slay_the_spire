@@ -1,30 +1,109 @@
 package main
 
+import (
+	"fmt"
+	"strings"
+)
+
 // - Get a Card (random or chooss)
 // - Get a Relic (random or chooss)
 // - Add HP_LIMIT
 // - Upgrade Card (random or chooss)
 // - Remove cards (choose)
 // - Get Money
-type Buff struct {
+type Buff interface {
+	apply(r *Role)
+	String() string
 }
 
 // - Loss HP
 // - Get a curse Card
-type Debuff struct {
+type Debuff interface {
+	apply(r *Role)
+	String() string
 }
 
 // SPECIAL BUFF: Loss the origin relic and Get a boss relic
-type SpecialBuff struct {
-}
+// type SpecialBuff struct {
+// }
 
 type Event struct {
-	buff   Buff
-	debuff Debuff
+	Buff   Buff
+	Debuff Debuff
 }
-type StartEvent struct {
-	// whether meet boss last time
-	// if yes, give 4 option, else 2 option
-	success bool
-	options []Event
+
+func (e Event) Apply(r *Role) {
+	fmt.Println("Trying to apply event", e)
+	if e.Buff != nil {
+		e.Buff.apply(r)
+	}
+	if e.Debuff != nil {
+		e.Debuff.apply(r)
+	}
+}
+
+func (e Event) String() string {
+	var desc []string
+	if e.Buff != nil {
+		desc = append(desc, e.Buff.String())
+	}
+	if e.Debuff != nil {
+		desc = append(desc, e.Debuff.String())
+	}
+	return strings.Join(desc, ", ")
+}
+
+// you can add MAX_HP by role_id or amount
+type AddMaxHP struct {
+	id     uint
+	amount uint
+}
+
+// Max HP +8/6/7/7 (Ironclad/Silent/Defect/Watcher)
+func (a AddMaxHP) GetAmount() uint {
+	if a.id != 0 {
+		if !(1 <= a.id && a.id <= 4) && a.amount != 0 {
+			panic("error on add MAX_HP ")
+		}
+		switch a.id {
+		case 1:
+			a.amount = 8
+		case 2:
+			a.amount = 6
+		default:
+			a.amount = 7
+		}
+	}
+	return a.amount
+}
+
+func (a AddMaxHP) String() string {
+	return fmt.Sprintf("Max HP +%v.", a.GetAmount())
+}
+
+func (a AddMaxHP) apply(r *Role) {
+	amount := a.GetAmount()
+	r.MAX_HP += amount
+	r.HP = min(r.HP+amount, r.MAX_HP)
+	fmt.Println(r)
+}
+
+type AppendRelic struct {
+	relic Relic
+}
+
+func (a AppendRelic) apply(r *Role) {
+	r.relics = append(r.relics, a.relic)
+}
+
+type NeowsBlessing struct {
+	relic Relic
+}
+
+func (n NeowsBlessing) String() string {
+	return "NeowsBlessing Enemies in the next three combat will have one health. "
+}
+
+func (n NeowsBlessing) apply(r *Role) {
+	r.relics = append(r.relics, n.relic)
 }

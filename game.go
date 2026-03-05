@@ -25,7 +25,7 @@ type Game struct {
 	reader *bufio.Reader
 }
 
-func (g Game) Read(limit uint8) uint8 {
+func (g Game) Read(limit uint8) uint {
 	// the max input should less then limit
 	for {
 		input, err := g.reader.ReadString('\n')
@@ -38,7 +38,7 @@ func (g Game) Read(limit uint8) uint8 {
 			fmt.Fprintf(os.Stderr, "%v is not a valid input, input need be numbers between 1 and %v\n", n, limit)
 			continue
 		}
-		return uint8(n)
+		return uint(n)
 	}
 }
 
@@ -49,10 +49,36 @@ func (g Game) select_role() {
 	fmt.Printf("You selected %v\n", g.role)
 }
 
+// https://slay-the-spire.fandom.com/wiki/Neow
 func (g Game) start_event() {
+	fmt.Printf("Select a start option\n")
+	var startEvent []Event
+	if !g.successd {
+		// If you failed to reach the Boss of the Exordium in your last run, the Blessings you can have are:
+		// Max HP +8/6/7/7 (Ironclad/Silent/Defect/Watcher)
+		// NeowsBlessing Enemies in the next three combat will have one health.
+		startEvent = append(startEvent, Event{Buff: AddMaxHP{id: g.role.id}})
+		startEvent = append(startEvent, Event{Buff: NeowsBlessing{}})
+	} else {
+		// If you reached the Boss of the Exordium, Neow will offer you four Blessings, and you can choose one of them.
 
+		// The first Blessing will be a card-related reward from the following list:
+		// Remove a card.
+		// Transform a card.
+		// Upgrade a card.
+		// Choose a card to obtain. (Choose one of 3 random cards from your Class)
+		// Choose an uncommon colorless card to obtain.
+		// Obtain a random rare card.
+	}
+	for i, event := range startEvent {
+		fmt.Printf("Option %v: %v\n", i+1, event)
+	}
+	n := len(startEvent)
+	option := g.Read(uint8(n)) - 1
+	startEvent[option].Apply(g.role)
 }
 
 func (g Game) climb() {
+	fmt.Println("Start climbing!")
 
 }

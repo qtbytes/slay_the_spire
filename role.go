@@ -1,24 +1,45 @@
 package main
 
+import (
+	"fmt"
+	"strings"
+)
+
 type Role struct {
-	id   uint8
-	name string
+	id     uint
+	name   string
+	HP     uint
+	MAX_HP uint
+	relics []Relic
 }
 
 func (r Role) String() string {
-	return r.name
+	desc := []string{}
+	desc = append(desc, r.name)
+	desc = append(desc, fmt.Sprintf("HP: %d/%d", r.HP, r.MAX_HP))
+	// TODO: ADD relics, cards, energy
+	// desc = append(desc, fmt.Sprintf("%d/%d", r.HP, r.MAX_HP))
+	return strings.Join(desc, ", ")
 }
 
-func (r *Role) New(id uint8) {
+func (r *Role) New(id uint) {
 	r.id = id
 	switch id {
 	case 1:
-		r.name = "A"
+		r.name = "Ironclad"
+		r.HP = 80
+		r.MAX_HP = 80
 	case 2:
-		r.name = "B"
+		r.name = "Silent"
+		r.HP = 70
+		r.MAX_HP = 70
 	case 3:
-		r.name = "C"
+		r.name = "Defect"
+		r.HP = 75
+		r.MAX_HP = 75
 	default:
-		r.name = "D"
+		r.name = "Watcher"
+		r.HP = 72
+		r.MAX_HP = 72
 	}
 }
