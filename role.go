@@ -6,11 +6,14 @@ import (
 )
 
 type Role struct {
-	id     uint
-	name   string
-	HP     uint
-	MAX_HP uint
-	relics []Relic
+	id        uint
+	name      string
+	HP        uint
+	MAX_HP    uint
+	Strength  int // Increases damage dealt by Attacks.
+	Dexterity int // Increases block given by cards.
+	Block     uint
+	relics    []Relic
 }
 
 func (r Role) String() string {
@@ -43,3 +46,7 @@ func (r *Role) New(id uint) {
 		r.MAX_HP = 72
 	}
 }
+
+func (r *Role) DealDemage(target *Role, dmg uint)     {}
+func (r *Role) DealVulnerable(target *Role, vul uint) {}
+func (r *Role) DealWeak(target *Role, weak uint)      {}
