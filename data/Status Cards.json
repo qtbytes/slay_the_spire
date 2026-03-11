@@ -1,0 +1,42 @@
+[
+  {
+    "Name": "Burn",
+    "Type": "Status",
+    "Rarity": "Common",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. At the end of your turn, take 2 damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Dazed",
+    "Type": "Status",
+    "Rarity": "Common",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. Ethereal.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Slimed",
+    "Type": "Status",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Void",
+    "Type": "Status",
+    "Rarity": "Common",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. Ethereal. Whenever this card is drawn, lose 1 Energy.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Wound",
+    "Type": "Status",
+    "Rarity": "Common",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable.",
+    "DescPlus": ""
+  }
+]

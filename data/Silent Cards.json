@@ -1,0 +1,602 @@
+[
+  {
+    "Name": "Defend",
+    "Type": "Skill",
+    "Rarity": "Basic",
+    "Cost": "1",
+    "Desc": "Gain 5 (8) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Neutralize",
+    "Type": "Attack",
+    "Rarity": "Basic",
+    "Cost": "0",
+    "Desc": "Deal 3 (4) damage. Apply 1 (2) Weak.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Strike",
+    "Type": "Attack",
+    "Rarity": "Basic",
+    "Cost": "1",
+    "Desc": "Deal 6 (9) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Survivor",
+    "Type": "Skill",
+    "Rarity": "Basic",
+    "Cost": "1",
+    "Desc": "Gain 8 (11) Block. Discard 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Acrobatics",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Draw 3 (4) cards. Discard 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Backflip",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain 5 (8) Block. Draw 2 cards.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Bane",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 7 (10) damage. If the enemy has Poison, deal 7 (10) damage again.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Blade Dance",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Add 3 (4) Shivs into your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Cloak and Dagger",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain 6 Block. Add 1 Shiv into your hand.",
+    "DescPlus": "Gain 6 Block. Add 2 Shivs into your hand."
+  },
+  {
+    "Name": "Dagger Spray",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 4 (6) damage to ALL enemies twice.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Dagger Throw",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 9 (12) damage. Draw 1 card. Discard 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Deadly Poison",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Apply 5 (7) Poison.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Deflect",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Gain 4 (7) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Dodge and Roll",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain 4 (6) Block. Next turn, gain 4 (6) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Flying Knee",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 8 (11) damage. Next turn, gain [G].",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Outmaneuver",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Next turn, gain [G] [G].",
+    "DescPlus": "Next turn, gain [G] [G] [G]."
+  },
+  {
+    "Name": "Piercing Wail",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "ALL enemies lose 6 (8) Strength this turn. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Poisoned Stab",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 6 (8) damage. Apply 3 (4) Poison.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Prepared",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Draw 1 card. Discard 1 card.",
+    "DescPlus": "Draw 2 cards. Discard 2 cards."
+  },
+  {
+    "Name": "Quick Slash",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 8 (12) damage. Draw 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Slice",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Deal 6 (9) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Sneaky Strike",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "2",
+    "Desc": "Deal 12 (16) damage. If you have discarded a card this turn, gain [G] [G].",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Sucker Punch",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 7 (9) damage. Apply 1 (2) Weak.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Accuracy",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Shivs deal 4 (6) additional damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "All-Out Attack",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 10 (14) damage to ALL enemies. Discard 1 card at random.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Backstab",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Innate. Deal 11 (15) damage. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Blur",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Gain 5 (8) Block. Block is not removed at the start of your next turn.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Bouncing Flask",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Apply 3 Poison to a random enemy 3 (4) times.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Calculated Gamble",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Discard your hand, then draw that many cards. Exhaust.",
+    "DescPlus": "Discard your hand, then draw that many cards."
+  },
+  {
+    "Name": "Caltrops",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Whenever you are attacked, deal 3 (5) damage back.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Catalyst",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Double the enemy's Poison. Exhaust.",
+    "DescPlus": "Triple the enemy's Poison. Exhaust."
+  },
+  {
+    "Name": "Choke",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Deal 12 damage. Whenever you play a card this turn, the enemy loses 3 (5) HP.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Concentrate",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Discard 3 (2) cards. Gain [G] [G].",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Crippling Cloud",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Apply 4 (7) Poison and 2 Weak to ALL enemies. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Dash",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Gain 10 (13) Block. Deal 10 (13) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Distraction",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1 (0)",
+    "Desc": "Add a random Skill into your hand. It costs 0 this turn. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Endless Agony",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Deal 4 (6) damage. Whenever you draw this card, add a copy of it into your hand. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Escape Plan",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Draw 1 card. If you draw a Skill, gain 3 (5) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Eviscerate",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "3",
+    "Desc": "Costs 1 less [G] for each card discarded this turn. Deal 7 (9) damage 3 times.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Expertise",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Draw cards until you have 6 (7) in your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Finisher",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 6 (8) damage for each Attack played this turn.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Flechettes",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 4 (6) damage for each Skill in your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Footwork",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Gain 2 (3) Dexterity.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Heel Hook",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 5 (8) damage. If the enemy has Weak, gain [G] and draw 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Infinite Blades",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the start of your turn, add a Shiv into your hand.",
+    "DescPlus": "Innate. At the start of your turn, add a Shiv into your hand."
+  },
+  {
+    "Name": "Leg Sweep",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Apply 2 (3) Weak. Gain 11 (14) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Masterful Stab",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Costs 1 additional [G] for each time you lose HP this combat. Deal 12 (16) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Noxious Fumes",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the start of your turn, apply 2 (3) Poison to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Predator",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Deal 15 (20) damage. Next turn, draw 2 additional cards.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Reflex",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. If this card is discarded from your hand, draw 2 cards.",
+    "DescPlus": "Unplayable. If this card is discarded from your hand, draw 3 cards."
+  },
+  {
+    "Name": "Riddle with Holes",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Deal 3 (4) damage 5 times.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Setup",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1 (0)",
+    "Desc": "Put a card from your hand on top of your draw pile. It costs 0 until played.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Skewer",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "X",
+    "Desc": "Deal 7 (10) damage X times.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Tactician",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. If this card is discarded from your hand, gain [G].",
+    "DescPlus": "Unplayable. If this card is discarded from your hand, gain [G] [G]."
+  },
+  {
+    "Name": "Terror",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1 (0)",
+    "Desc": "Apply 99 Vulnerable. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Well-Laid Plans",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the end of your turn, Retain up to 1 card.",
+    "DescPlus": "At the end of your turn, Retain up to 2 cards."
+  },
+  {
+    "Name": "A Thousand Cuts",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Whenever you play a card, deal 1 (2) damage to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Adrenaline",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Gain [G]. Draw 2 cards. Exhaust.",
+    "DescPlus": "Gain [G] [G]. Draw 2 cards. Exhaust."
+  },
+  {
+    "Name": "After Image",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Whenever you play a card, gain 1 Block.",
+    "DescPlus": "Innate. Whenever you play a card, gain 1 Block."
+  },
+  {
+    "Name": "Alchemize",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "1 (0)",
+    "Desc": "Obtain a random potion. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Bullet Time",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "3 (2)",
+    "Desc": "You cannot draw additional cards this turn. Reduce the cost of all cards in your hand to 0 this turn.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Burst",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "This turn, your next Skill is played twice.",
+    "DescPlus": "This turn, your next 2 Skills are played twice."
+  },
+  {
+    "Name": "Corpse Explosion",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Apply 6 (9) Poison. When the enemy dies, deal damage equal to its Max HP to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Die Die Die",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Deal 13 (17) damage to ALL enemies. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Doppelganger",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "X",
+    "Desc": "Next turn, draw X cards and gain X [G]. Exhaust.",
+    "DescPlus": "Next turn, draw X+1 cards and gain X+1 [G]. Exhaust."
+  },
+  {
+    "Name": "Envenom",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "2 (1)",
+    "Desc": "Whenever an Attack deals unblocked damage, apply 1 Poison.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Glass Knife",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Deal 8 (12) damage twice. Decrease the damage of this card by 2 this combat.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Grand Finale",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Can only be played if there are no cards in your draw pile. Deal 50 (60) damage to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Malaise",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "X",
+    "Desc": "Enemy loses X Strength. Apply X Weak. Exhaust.",
+    "DescPlus": "Enemy loses X+1 Strength. Apply X+1 Weak. Exhaust."
+  },
+  {
+    "Name": "Nightmare",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "3 (2)",
+    "Desc": "Choose a card. Next turn, add 3 copies of that card into your hand. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Phantasmal Killer",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "1 (0)",
+    "Desc": "Next turn, your Attacks deal double damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Storm of Steel",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Discard your hand. Add 1 Shiv into your hand for each card discarded.",
+    "DescPlus": "Discard your hand. Add 1 Shiv+ into your hand for each card discarded."
+  },
+  {
+    "Name": "Tools of the Trade",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "1 (0)",
+    "Desc": "At the start of your turn, draw 1 card and discard 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Unload",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Deal 14 (18) damage. Discard all non-Attack cards in your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Wraith Form",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "3",
+    "Desc": "Gain 2 (3) Intangible. At the end of your turn, lose 1 Dexterity.",
+    "DescPlus": ""
+  }
+]

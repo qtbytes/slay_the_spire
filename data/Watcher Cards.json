@@ -1,0 +1,602 @@
+[
+  {
+    "Name": "Defend",
+    "Type": "Skill",
+    "Rarity": "Basic",
+    "Cost": "1",
+    "Desc": "Gain 5 (8) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Eruption",
+    "Type": "Attack",
+    "Rarity": "Basic",
+    "Cost": "2 (1)",
+    "Desc": "Deal 9 damage. Enter Wrath.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Strike",
+    "Type": "Attack",
+    "Rarity": "Basic",
+    "Cost": "1",
+    "Desc": "Deal 6 (9) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Vigilance",
+    "Type": "Skill",
+    "Rarity": "Basic",
+    "Cost": "2",
+    "Desc": "Gain 8 (12) Block. Enter Calm.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Bowling Bash",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 7 (10) damage for each enemy in combat.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Consecrate",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Deal 5 (8) damage to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Crescendo",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1 (0)",
+    "Desc": "Retain. Enter Wrath. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Crush Joints",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 8 (10) damage. If the last card played this combat was a Skill, apply 1 (2) Vulnerable.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Cut Through Fate",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 7 (9) damage. Scry 2 (3). Draw 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Empty Body",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain 7 (10) Block. Exit your Stance.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Empty Fist",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 9 (14) damage. Exit your Stance.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Evaluate",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain 6 (10) Block. Shuffle an Insight into your draw pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Flurry of Blows",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Deal 4 (6) damage. Whenever you change Stances, return this from the discard pile to your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Flying Sleeves",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Retain. Deal 4 (6) damage twice.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Follow-Up",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 7 (11) damage. If the last card played this combat was an Attack, gain [W].",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Halt",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Gain 3 (4) Block. If you are in Wrath, gain 9 (14) additional Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Just Lucky",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Scry 1 (2). Gain 2 (3) Block. Deal 3 (4) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Pressure Points",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Apply 8 (11) Mark. ALL enemies lose HP equal to their Mark.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Prostrate",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Gain 2 (3) Mantra. Gain 4 Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Protect",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "2",
+    "Desc": "Retain. Gain 12 (16) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Sash Whip",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 8 (10) damage. If the last card played this combat was an Attack, apply 1 (2) Weak.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Third Eye",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain 7 (9) Block. Scry 3 (5).",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Tranquility",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1 (0)",
+    "Desc": "Retain. Enter Calm. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Battle Hymn",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the start of each turn, add a Smite into your hand.",
+    "DescPlus": "Innate. At the start of each turn, add a Smite into your hand."
+  },
+  {
+    "Name": "Carve Reality",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 6 (10) damage. Add a Smite into your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Collect",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "X",
+    "Desc": "Put a Miracle+ into your hand at the start of your next X turns. Exhaust.",
+    "DescPlus": "Put a Miracle+ into your hand at the start of your next X+1 turns. Exhaust."
+  },
+  {
+    "Name": "Conclude",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 12 (16) damage to ALL enemies. End your turn.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Deceive Reality",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Gain 4 (7) Block. Add a Safety into your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Empty Mind",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Draw 2 (3) cards. Exit your Stance.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Fasting",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Gain 3 (4) Strength. Gain 3 (4) Dexterity. Gain 1 less [W] at the start of each turn.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Fear No Evil",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 8 (11) damage. If the enemy intends to Attack, enter Calm.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Foreign Influence",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Choose 1 of 3 Attacks of any color to add into your hand. Exhaust.",
+    "DescPlus": "Choose 1 of 3 Attacks of any color to add into your hand. It costs 0 this turn. Exhaust."
+  },
+  {
+    "Name": "Foresight",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the start of your turn, Scry 3 (4).",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Indignation",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "If you are in Wrath, apply 3 (5) Vulnerable to ALL enemies, otherwise enter Wrath.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Inner Peace",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "If you are in Calm, draw 3 (4) cards, otherwise enter Calm.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Like Water",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the end of your turn, if you are in Calm, gain 5 (7) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Meditate",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Put a card from your discard pile into your hand and Retain it. Enter Calm. End your turn.",
+    "DescPlus": "Put 2 cards from your discard pile into your hand and Retain them. Enter Calm. End your turn."
+  },
+  {
+    "Name": "Mental Fortress",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Whenever you change Stances, gain 4 (6) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Nirvana",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Whenever you Scry, gain 3 (4) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Perseverance",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Retain. Gain 5 (7) Block. When Retained, increase its Block by 2 (3) this combat.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Pray",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Gain 3 (4) Mantra. Shuffle an Insight into your draw pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Reach Heaven",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Deal 10 (15) damage. Shuffle a Through Violence into your draw pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Rushdown",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1 (0)",
+    "Desc": "Whenever you enter Wrath, draw 2 cards.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Sanctity",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Gain 6 (9) Block. If the last card played this combat was a Skill, draw 2 cards.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Sands of Time",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "4",
+    "Desc": "Retain. Deal 20 (26) damage. When Retained, lower its cost by 1 this combat.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Signature Move",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Can only be played if this is the only Attack in your hand. Deal 30 (40) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Simmering Fury",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the start of your next turn, enter Wrath and draw 2 (3) cards.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Study",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "2 (1)",
+    "Desc": "At the end of your turn, shuffle an Insight into your draw pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Swivel",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Gain 8 (11) Block. The next Attack you play costs 0.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Talk to the Hand",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 5 (7) damage. Whenever you attack this enemy, gain 2 (3) Block. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Tantrum",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 3 damage 3 (4) times. Enter Wrath. Shuffle this card into your draw pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Wallop",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Deal 9 (12) damage. Gain Block equal to unblocked damage dealt.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Wave of the Hand",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Whenever you gain Block this turn, apply 1 (2) Weak to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Weave",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Deal 4 (6) damage. Whenever you Scry, return this from the discard pile to your Hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Wheel Kick",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Deal 15 (20) damage. Draw 2 cards.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Windmill Strike",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Retain. Deal 7 (10) damage. When Retained, increase its damage by 4 (5) this combat.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Worship",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Gain 5 Mantra.",
+    "DescPlus": "Retain. Gain 5 Mantra."
+  },
+  {
+    "Name": "Wreath of Flame",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Your next Attack deals 5 (8) additional damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Alpha",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Shuffle a Beta into your draw pile. Exhaust.",
+    "DescPlus": "Innate. Shuffle a Beta into your draw pile. Exhaust."
+  },
+  {
+    "Name": "Blasphemy",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Enter Divinity. Die next turn. Exhaust.",
+    "DescPlus": "Retain. Enter Divinity. Die next turn. Exhaust."
+  },
+  {
+    "Name": "Brilliance",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Deal 12 (16) damage. Deals additional damage equal to Mantra gained this combat.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Conjure Blade",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "X",
+    "Desc": "Shuffle an Expunger into your draw pile. Exhaust.",
+    "DescPlus": "Shuffle an Expunger with X+1 into your draw pile. Exhaust."
+  },
+  {
+    "Name": "Deus Ex Machina",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. When you draw this card, add 2 (3) Miracles to your hand and Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Deva Form",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "3",
+    "Desc": "Ethereal. At the start of your turn, gain [W] and increase this gain by 1.",
+    "DescPlus": "At the start of your turn, gain [W] and increase this gain by 1."
+  },
+  {
+    "Name": "Devotion",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "At the start of your turn, gain 2 (3) Mantra.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Establishment",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Whenever a card is Retained, reduce its cost by 1 this combat.",
+    "DescPlus": "Innate. Whenever a card is Retained, reduce its cost by 1 this combat."
+  },
+  {
+    "Name": "Judgment",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "If the enemy has 30 (40) or less HP, set their HP to 0.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Lesson Learned",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Deal 10 (13) damage. If Fatal, Upgrade a random card in your deck. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Master Reality",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "1 (0)",
+    "Desc": "Whenever a card is created during combat, Upgrade it.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Omniscience",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "4 (3)",
+    "Desc": "Choose a card in your draw pile. Play the chosen card twice and exhaust it. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Ragnarok",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "3",
+    "Desc": "Deal 5 (6) damage to a random enemy 5 (6) times.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Scrawl",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "1 (0)",
+    "Desc": "Draw cards until your hand is full. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Spirit Shield",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Gain 3 (4) Block for each card in your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Vault",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "3 (2)",
+    "Desc": "Take an extra turn after this one. End your turn. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Wish",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "3",
+    "Desc": "Choose one: Gain 6 (8) Plated Armor, 3 (4) Strength, or 25 (30) Gold. Exhaust.",
+    "DescPlus": ""
+  }
+]

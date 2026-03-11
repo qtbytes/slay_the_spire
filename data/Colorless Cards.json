@@ -1,0 +1,410 @@
+[
+  {
+    "Name": "Bandage Up",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Heal 4 (6) HP. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Blind",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Apply 2 Weak.",
+    "DescPlus": "Apply 2 Weak to ALL enemies."
+  },
+  {
+    "Name": "Dark Shackles",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Enemy loses 9 (15) Strength this turn. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Deep Breath",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Shuffle your discard pile into your draw pile. Draw 1 card.",
+    "DescPlus": "Shuffle your discard pile into your draw pile. Draw 2 cards."
+  },
+  {
+    "Name": "Discovery",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Choose 1 of 3 random cards to add into your hand. It costs 0 this turn. Exhaust.",
+    "DescPlus": "Choose 1 of 3 random cards to add into your hand. It costs 0 this turn."
+  },
+  {
+    "Name": "Dramatic Entrance",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Innate. Deal 8 (12) damage to ALL enemies. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Enlightenment",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Reduce the cost of all cards in your hand to 1 this turn.",
+    "DescPlus": "Reduce the cost of all cards in your hand to 1 this combat."
+  },
+  {
+    "Name": "Finesse",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Gain 2 (4) Block. Draw 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Flash of Steel",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Deal 3 (6) damage. Draw 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Forethought",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Put a card from your hand to the bottom of your draw pile. It costs 0 until played.",
+    "DescPlus": "Put any number of cards from your hand to the bottom of your draw pile. They cost 0 until played."
+  },
+  {
+    "Name": "Good Instincts",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Gain 6 (9) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Impatience",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "If you have no Attacks in your hand, draw 2 (3) cards.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Jack of All Trades",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Add 1 random Colorless card into your hand. Exhaust.",
+    "DescPlus": "Add 2 random Colorless cards into your hand. Exhaust."
+  },
+  {
+    "Name": "Madness",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1 (0)",
+    "Desc": "Reduce the cost of a random card in your hand to 0 this combat. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Mind Blast",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2 (1)",
+    "Desc": "Innate. Deal damage equal to the number of cards in your draw pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Panacea",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Gain 1 (2) Artifact. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Panic Button",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Gain 30 (40) Block. You cannot gain Block from cards for 2 turns. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Purity",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Exhaust up to 3 (5) cards in your hand. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Swift Strike",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Deal 7 (10) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Trip",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Apply 2 Vulnerable.",
+    "DescPlus": "Apply 2 Vulnerable to ALL enemies."
+  },
+  {
+    "Name": "Apotheosis",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "2 (1)",
+    "Desc": "Upgrade ALL your cards for the rest of combat. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Chrysalis",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Shuffle 3 (5) random Skills into your draw pile. They cost 0 this combat. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Hand of Greed",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Deal 20 (25) damage. If Fatal, gain 20 (25) Gold.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Magnetism",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "2 (1)",
+    "Desc": "At the start of your turn, add a random Colorless card into your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Master of Strategy",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Draw 3 (4) cards. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Mayhem",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "2 (1)",
+    "Desc": "At the start of your turn, play the top card of your draw pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Metamorphosis",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Shuffle 3 (5) random Attacks into your draw pile. They cost 0 this combat. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Panache",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Every time you play 5 cards in a single turn, deal 10 (14) damage to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Sadistic Nature",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Whenever you apply a debuff to an enemy, they take 5 (7) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Secret Technique",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Put a Skill from your draw pile into your hand. Exhaust.",
+    "DescPlus": "Put a Skill from your draw pile into your hand."
+  },
+  {
+    "Name": "Secret Weapon",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Put an Attack from your draw pile into your hand. Exhaust.",
+    "DescPlus": "Put an Attack from your draw pile into your hand."
+  },
+  {
+    "Name": "The Bomb",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "At the end of 3 turns, deal 40 (50) damage to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Thinking Ahead",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Draw 2 cards. Put a card from your hand on top of your draw pile. Exhaust.",
+    "DescPlus": "Draw 2 cards. Put a card from your hand on top of your draw pile."
+  },
+  {
+    "Name": "Transmutation",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "X",
+    "Desc": "Add X random Colorless cards into your hand. They cost 0 this turn. Exhaust.",
+    "DescPlus": "Add X random Upgraded Colorless cards into your hand. They cost 0 this turn. Exhaust."
+  },
+  {
+    "Name": "Violence",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Put 3 (4) random Attacks from your draw pile into your hand. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Apparition",
+    "Type": "Skill",
+    "Rarity": "Special",
+    "Cost": "1",
+    "Desc": "Ethereal. Gain 1 Intangible. Exhaust.",
+    "DescPlus": "Gain 1 Intangible. Exhaust."
+  },
+  {
+    "Name": "Become Almighty",
+    "Type": "Power",
+    "Rarity": "Special",
+    "Cost": "Unplayable",
+    "Desc": "Gain 3 (4) Strength.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Beta",
+    "Type": "Skill",
+    "Rarity": "Special",
+    "Cost": "2 (1)",
+    "Desc": "Shuffle an Omega into your draw pile. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Bite",
+    "Type": "Attack",
+    "Rarity": "Special",
+    "Cost": "1",
+    "Desc": "Deal 7 (8) damage. Heal 2 (3) HP.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Expunger",
+    "Type": "Attack",
+    "Rarity": "Special",
+    "Cost": "1",
+    "Desc": "Deal 9 (15) damage X times.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Fame and Fortune",
+    "Type": "Skill",
+    "Rarity": "Special",
+    "Cost": "Unplayable",
+    "Desc": "Gain 25 (30) Gold.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Insight",
+    "Type": "Skill",
+    "Rarity": "Special",
+    "Cost": "0",
+    "Desc": "Retain. Draw 2 (3) cards. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "J.A.X.",
+    "Type": "Skill",
+    "Rarity": "Special",
+    "Cost": "0",
+    "Desc": "Lose 3 HP. Gain 2 (3) Strength.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Live Forever",
+    "Type": "Power",
+    "Rarity": "Special",
+    "Cost": "Unplayable",
+    "Desc": "Gain 6 (8) Plated Armor.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Miracle",
+    "Type": "Skill",
+    "Rarity": "Special",
+    "Cost": "0",
+    "Desc": "Retain. Gain [W]. Exhaust.",
+    "DescPlus": "Retain. Gain [W] [W]. Exhaust."
+  },
+  {
+    "Name": "Omega",
+    "Type": "Power",
+    "Rarity": "Special",
+    "Cost": "3",
+    "Desc": "At the end of your turn, deal 50 (60) damage to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Ritual Dagger",
+    "Type": "Attack",
+    "Rarity": "Special",
+    "Cost": "1",
+    "Desc": "Deal 15 damage. If Fatal, permanently increase this card's damage by 3 (5). Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Safety",
+    "Type": "Skill",
+    "Rarity": "Special",
+    "Cost": "1",
+    "Desc": "Retain. Gain 12 (16) Block. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Shiv",
+    "Type": "Attack",
+    "Rarity": "Special",
+    "Cost": "0",
+    "Desc": "Deal 4 (6) damage. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Smite",
+    "Type": "Attack",
+    "Rarity": "Special",
+    "Cost": "1",
+    "Desc": "Retain. Deal 12 (16) damage. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Through Violence",
+    "Type": "Attack",
+    "Rarity": "Special",
+    "Cost": "0",
+    "Desc": "Retain. Deal 20 (30) damage. Exhaust.",
+    "DescPlus": ""
+  }
+]

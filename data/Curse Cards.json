@@ -1,0 +1,114 @@
+[
+  {
+    "Name": "Clumsy",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. Ethereal.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Decay",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. At the end of your turn, take 2 damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Doubt",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. At the end of your turn, gain 1 Weak.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Injury",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Normality",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. While in hand, you cannot play more than 3 cards this turn.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Pain",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. While in hand, lose 1 HP whenever you play another card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Parasite",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. If transformed or removed from your deck, lose 3 Max HP.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Regret",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. At the end of your turn, lose HP equal to the number of cards in your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Shame",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. At the end of your turn, gain 1 Frail.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Writhe",
+    "Type": "Curse",
+    "Rarity": "Curse",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. Innate.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Ascender's Bane",
+    "Type": "Curse",
+    "Rarity": "Special",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. Ethereal. Cannot be removed from your deck.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Curse of the Bell",
+    "Type": "Curse",
+    "Rarity": "Special",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. Cannot be removed from your deck.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Necronomicurse",
+    "Type": "Curse",
+    "Rarity": "Special",
+    "Cost": "Unplayable",
+    "Desc": "Unplayable. There is no escape from this Curse.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Pride",
+    "Type": "Curse",
+    "Rarity": "Special",
+    "Cost": "1",
+    "Desc": "Innate. At the end of your turn, put a copy of this card on top of your draw pile. Exhaust.",
+    "DescPlus": ""
+  }
+]

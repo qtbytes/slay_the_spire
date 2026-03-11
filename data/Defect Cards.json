@@ -1,0 +1,602 @@
+[
+  {
+    "Name": "Defend",
+    "Type": "Skill",
+    "Rarity": "Basic",
+    "Cost": "1",
+    "Desc": "Gain 5 (8) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Dualcast",
+    "Type": "Skill",
+    "Rarity": "Basic",
+    "Cost": "1 (0)",
+    "Desc": "Evoke your next Orb twice.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Strike",
+    "Type": "Attack",
+    "Rarity": "Basic",
+    "Cost": "1",
+    "Desc": "Deal 6 (9) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Zap",
+    "Type": "Skill",
+    "Rarity": "Basic",
+    "Cost": "1 (0)",
+    "Desc": "Channel 1 Lightning.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Ball Lightning",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 7 (10) damage. Channel 1 Lightning.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Barrage",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 4 (6) damage for each Channeled Orb.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Beam Cell",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Deal 3 (4) damage. Apply 1 (2) Vulnerable.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Charge Battery",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain 7 (10) Block. Next turn, gain [B].",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Claw",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Deal 3 (5) damage. Increase the damage of ALL Claw cards by 2 this combat.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Cold Snap",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 6 (9) damage. Channel 1 Frost.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Compile Driver",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 7 (10) damage. Draw 1 card for each unique Orb you have.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Coolheaded",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Channel 1 Frost. Draw 1 card.",
+    "DescPlus": "Channel 1 Frost. Draw 2 cards."
+  },
+  {
+    "Name": "Go for the Eyes",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Deal 3 (4) damage. If the enemy intends to attack, apply 1 (2) Weak.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Hologram",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain 3 Block. Put a card from your discard pile into your hand. Exhaust.",
+    "DescPlus": "Gain 5 Block. Put a card from your discard pile into your hand."
+  },
+  {
+    "Name": "Leap",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain 9 (12) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Rebound",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 9 (12) damage. Put the next card you play this turn on top of your draw pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Recursion",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1 (0)",
+    "Desc": "Evoke your next Orb. Channel the Orb that was just Evoked.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Stack",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Gain Block equal to the number of cards in your discard pile.",
+    "DescPlus": "Gain Block equal to the number of cards in your discard pile +3."
+  },
+  {
+    "Name": "Steam Barrier",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Gain 6 (8) Block. Decrease this card's Block by 1 this combat.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Streamline",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "2",
+    "Desc": "Deal 15 (20) damage. Reduce this card's cost by 1 this combat.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Sweeping Beam",
+    "Type": "Attack",
+    "Rarity": "Common",
+    "Cost": "1",
+    "Desc": "Deal 6 (9) damage to ALL enemies. Draw 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "TURBO",
+    "Type": "Skill",
+    "Rarity": "Common",
+    "Cost": "0",
+    "Desc": "Gain [B] [B]. Add a Void into your discard pile.",
+    "DescPlus": "Gain [B] [B] [B]. Add a Void into your discard pile."
+  },
+  {
+    "Name": "Aggregate",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Gain [B] for every 4 (3) cards in your draw pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Auto-Shields",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "If you have no Block, gain 11 (15) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Blizzard",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal damage equal to 2 (3) times the number of Frost Channeled this combat to ALL enemies.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Boot Sequence",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Innate. Gain 10 (13) Block. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Bullseye",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 8 (11) damage. Apply 2 (3) Lock-On.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Capacitor",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Gain 2 (3) Orb slots.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Chaos",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Channel 1 random Orb.",
+    "DescPlus": "Channel 2 random Orbs."
+  },
+  {
+    "Name": "Chill",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Channel 1 Frost for each enemy in combat. Exhaust.",
+    "DescPlus": "Innate. Channel 1 Frost for each enemy in combat. Exhaust."
+  },
+  {
+    "Name": "Consume",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Gain 2 (3) Focus. Lose 1 Orb slot.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Darkness",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Channel 1 Dark.",
+    "DescPlus": "Channel 1 Dark. Trigger the passive ability of all Dark orbs."
+  },
+  {
+    "Name": "Defragment",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Gain 1 (2) Focus.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Doom and Gloom",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Deal 10 (14) damage to ALL enemies. Channel 1 Dark.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Double Energy",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1 (0)",
+    "Desc": "Double your Energy. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Equilibrium",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Gain 13 (16) Block. Retain your hand this turn.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "FTL",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Deal 5 (6) damage. If you have played less than 3 (4) cards this turn, draw 1 card.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Force Field",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "4",
+    "Desc": "Costs 1 less [B] for each Power card played this combat. Gain 12 (16) Block.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Fusion",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "2 (1)",
+    "Desc": "Channel 1 Plasma.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Genetic Algorithm",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Gain 1 Block. Permanently increase this card's Block by 2 (3). Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Glacier",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "2",
+    "Desc": "Gain 7 (10) Block. Channel 2 Frost.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Heatsinks",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Whenever you play a Power card, draw 1 card.",
+    "DescPlus": "Whenever you play a Power card, draw 2 cards."
+  },
+  {
+    "Name": "Hello World",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the start of your turn, add a random Common card into your hand.",
+    "DescPlus": "Innate. At the start of your turn, add a random Common card into your hand."
+  },
+  {
+    "Name": "Loop",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the start of your turn, trigger the passive ability of your next Orb.",
+    "DescPlus": "At the start of your turn, trigger the passive ability of your next Orb 2 times."
+  },
+  {
+    "Name": "Melter",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Remove all Block from the enemy. Deal 10 (14) damage.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Overclock",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "0",
+    "Desc": "Draw 2 (3) cards. Add a Burn into your discard pile.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Recycle",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1 (0)",
+    "Desc": "Exhaust a card. Gain [B] equal to its cost.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Reinforced Body",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "X",
+    "Desc": "Gain 7 (9) Block X times.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Reprogram",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Lose 1 (2) Focus. Gain 1 (2) Strength. Gain 1 (2) Dexterity.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Rip and Tear",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 7 (9) damage to a random enemy twice.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Scrape",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Deal 7 (10) damage. Draw 4 (5) cards. Discard all cards drawn this way that do not cost 0.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Self Repair",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "At the end of combat, heal 7 (10) HP.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Skim",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Draw 3 (4) cards.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Static Discharge",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Whenever you receive unblocked attack damage, Channel 1 (2) Lightning.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Storm",
+    "Type": "Power",
+    "Rarity": "Uncommon",
+    "Cost": "1",
+    "Desc": "Whenever you play a Power card, Channel 1 Lightning.",
+    "DescPlus": "Innate. Whenever you play a Power card, Channel 1 Lightning."
+  },
+  {
+    "Name": "Sunder",
+    "Type": "Attack",
+    "Rarity": "Uncommon",
+    "Cost": "3",
+    "Desc": "Deal 24 (32) damage. If this kills an enemy, gain [B] [B] [B].",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Tempest",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "X",
+    "Desc": "Channel X Lightning. Exhaust.",
+    "DescPlus": "Channel X+1 Lightning. Exhaust."
+  },
+  {
+    "Name": "White Noise",
+    "Type": "Skill",
+    "Rarity": "Uncommon",
+    "Cost": "1 (0)",
+    "Desc": "Add a random Power card into your hand. It costs 0 this turn. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "All for One",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Deal 10 (14) damage. Put all cost 0 cards from your discard pile into your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Amplify",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "This turn, your next Power card is played twice.",
+    "DescPlus": "This turn, your next 2 Power cards are played twice."
+  },
+  {
+    "Name": "Biased Cognition",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Gain 4 (5) Focus. At the start of your turn, lose 1 Focus.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Buffer",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Prevent the next time you would lose HP.",
+    "DescPlus": "Prevent the next 2 times you would lose HP."
+  },
+  {
+    "Name": "Core Surge",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "Deal 11 (15) damage. Gain 1 Artifact. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Creative AI",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "3 (2)",
+    "Desc": "At the start of your turn, add a random Power card into your hand.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Echo Form",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "3",
+    "Desc": "Ethereal. The first card you play each turn is played twice.",
+    "DescPlus": "The first card you play each turn is played twice."
+  },
+  {
+    "Name": "Electrodynamics",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Lightning now hits ALL enemies. Channel 2 (3) Lightning.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Fission",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Remove all your Orbs. Gain [B] and draw 1 card for each Orb removed. Exhaust.",
+    "DescPlus": "Evoke all your Orbs. Gain [B] and draw 1 card for each Orb Evoked. Exhaust."
+  },
+  {
+    "Name": "Hyperbeam",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Deal 26 (34) damage to ALL enemies. Lose 3 Focus.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Machine Learning",
+    "Type": "Power",
+    "Rarity": "Rare",
+    "Cost": "1",
+    "Desc": "At the start of your turn, draw 1 additional card.",
+    "DescPlus": "Innate. At the start of your turn, draw 1 additional card."
+  },
+  {
+    "Name": "Meteor Strike",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "5",
+    "Desc": "Deal 24 (30) damage. Channel 3 Plasma.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Multi-Cast",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "X",
+    "Desc": "Evoke your next Orb X times.",
+    "DescPlus": "Evoke your next Orb X+1 times."
+  },
+  {
+    "Name": "Rainbow",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "2",
+    "Desc": "Channel 1 Lightning. Channel 1 Frost. Channel 1 Dark. Exhaust.",
+    "DescPlus": "Channel 1 Lightning. Channel 1 Frost. Channel 1 Dark."
+  },
+  {
+    "Name": "Reboot",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Shuffle ALL your cards into your draw pile. Draw 4 (6) cards. Exhaust.",
+    "DescPlus": ""
+  },
+  {
+    "Name": "Seek",
+    "Type": "Skill",
+    "Rarity": "Rare",
+    "Cost": "0",
+    "Desc": "Put 1 card from your draw pile into your hand. Exhaust.",
+    "DescPlus": "Put 2 cards from your draw pile into your hand. Exhaust."
+  },
+  {
+    "Name": "Thunder Strike",
+    "Type": "Attack",
+    "Rarity": "Rare",
+    "Cost": "3",
+    "Desc": "Deal 7 (9) damage to a random enemy for each Lightning Channeled this combat.",
+    "DescPlus": ""
+  }
+]
