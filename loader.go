@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -39,6 +40,30 @@ var curseCardsJSON []byte
 
 //go:embed "data/Status Cards.json"
 var statusCardsJSON []byte
+
+// descUpgradePattern matches embedded "base (plus)" numeric pairs inside description text,
+// e.g. the "8 (10)" in "Deal 8 (10) damage."
+var descUpgradePattern = regexp.MustCompile(`(\d+) \((\d+)\)`)
+
+// energyRunPattern matches one or more consecutive energy symbols (optionally space-separated).
+// [R]=Ironclad, [G]=Silent, [B]=Defect, [P]=Watcher, [W]=Colorless/special.
+// All colours mean the same thing in play: 1 Energy each.
+var energyRunPattern = regexp.MustCompile(`\[(?:R|G|B|P|W)\](?:\s*\[(?:R|G|B|P|W)\])*`)
+
+// singleEnergyPattern counts individual symbols within a matched run.
+var singleEnergyPattern = regexp.MustCompile(`\[(?:R|G|B|P|W)\]`)
+
+// replaceEnergy converts runs of energy symbols to human-readable "N Energy".
+//
+//	[R]        → "1 Energy"
+//	[R] [R]    → "2 Energy"
+//	[R][R][R]  → "3 Energy"
+func replaceEnergy(s string) string {
+	return energyRunPattern.ReplaceAllStringFunc(s, func(match string) string {
+		count := len(singleEnergyPattern.FindAllString(match, -1))
+		return fmt.Sprintf("%d Energy", count)
+	})
+}
 
 // Special sentinel values for non-numeric costs.
 const (
@@ -80,6 +105,30 @@ func parseCost(s string) (cost int, costPlus int) {
 	return n, n
 }
 
+// parseDesc resolves base and upgraded descriptions, mirroring parseCost logic.
+//
+// When DescPlus is already provided (non-empty), both are used as-is:
+//
+//	Desc:     "Apply 2 Weak."
+//	DescPlus: "Apply 2 Weak to ALL enemies."  →  kept exactly
+//
+// When DescPlus is empty, upgrade values are embedded inside Desc as
+// "base (plus)" numeric pairs and are split out:
+//
+//	"Deal 8 (10) damage. Apply 2 (3) Vulnerable."
+//	  → Desc:     "Deal 8 damage. Apply 2 Vulnerable."
+//	  → DescPlus: "Deal 10 damage. Apply 3 Vulnerable."
+//
+// If Desc contains no such pairs, both return values are identical.
+func parseDesc(desc, descPlus string) (base, plus string) {
+	if descPlus != "" {
+		return replaceEnergy(desc), replaceEnergy(descPlus)
+	}
+	base = replaceEnergy(descUpgradePattern.ReplaceAllString(desc, "$1"))
+	plus = replaceEnergy(descUpgradePattern.ReplaceAllString(desc, "$2"))
+	return base, plus
+}
+
 // inferFlags scans a card's description text and sets the boolean status flags.
 // The JSON data encodes these as keywords in the description rather than
 // explicit boolean fields.
@@ -115,14 +164,15 @@ func parseCards(data []byte) ([]CardData, error) {
 	cards := make([]CardData, 0, len(raw))
 	for _, r := range raw {
 		cost, costPlus := parseCost(r.Cost)
+		desc, descPlus := parseDesc(r.Desc, r.DescPlus)
 		card := CardData{
 			Name:     r.Name,
 			Type:     CardType(r.Type),
 			Rarity:   Rarity(r.Rarity),
 			Cost:     cost,
 			CostPlus: costPlus,
-			Desc:     r.Desc,
-			DescPlus: r.DescPlus,
+			Desc:     desc,
+			DescPlus: descPlus,
 		}
 		inferFlags(&card)
 		cards = append(cards, card)
