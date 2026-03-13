@@ -18,11 +18,14 @@ type Game struct {
 	// you have climbed to which floor
 	floor uint8
 	// you can choose from 4 roles
-	role *Role
+	role    *Role
+	enemies []*Role
 	// whether successfully meet the first boss (start event depends on it)
 	successd bool
 	// handle user input
 	reader *bufio.Reader
+	// seeded rng shared across all game systems (card rewards, enemies, events, etc.)
+	rng *Rng
 }
 
 func (g Game) Read(limit uint8) uint {
@@ -79,6 +82,5 @@ func (g Game) start_event() {
 }
 
 func (g Game) climb() {
-	fmt.Println("Start climbing!")
-
+	g.role.PrintDeck()
 }
