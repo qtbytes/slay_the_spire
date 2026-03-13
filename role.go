@@ -6,14 +6,27 @@ import (
 )
 
 type Role struct {
-	id        uint
-	name      string
-	HP        uint
-	MAX_HP    uint
+	id     uint
+	name   string
+	HP     uint
+	MAX_HP uint
+
 	Strength  int // Increases damage dealt by Attacks.
 	Dexterity int // Increases block given by cards.
-	Block     uint
-	relics    []Relic
+	Focus     int
+
+	Block           uint
+	WeakCount       uint
+	VulnerableCount uint
+
+	Relics []Relic
+	pool   *CardPool
+}
+
+// GenCardReward rolls n distinct cards from this role's card pool.
+// Pass the run's Rng so results are seed-deterministic.
+func (r *Role) GenCardReward(rng *Rng, n int) []CardData {
+	return r.pool.RollCards(rng, n)
 }
 
 func (r Role) String() string {
@@ -50,3 +63,4 @@ func (r *Role) New(id uint) {
 func (r *Role) DealDemage(target *Role, dmg uint)     {}
 func (r *Role) DealVulnerable(target *Role, vul uint) {}
 func (r *Role) DealWeak(target *Role, weak uint)      {}
+func (r *Role) DealRitual(target *Role, ritual uint)  {}

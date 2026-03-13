@@ -1,0 +1,127 @@
+package main
+
+import (
+	"math/rand/v2"
+)
+
+// Rng is a seeded, deterministic random number generator.
+// The same seed always produces the same sequence of results,
+// which makes runs fully reproducible.
+type Rng struct {
+	r    *rand.Rand
+	Seed uint64
+}
+
+// NewRng creates a new Rng from a seed.
+func NewRng(seed uint64) *Rng {
+	return &Rng{
+		r:    rand.New(rand.NewPCG(seed, 0)),
+		Seed: seed,
+	}
+}
+
+// Intn returns a random int in [0, n).
+func (rng *Rng) Intn(n int) int {
+	return rng.r.IntN(n)
+}
+
+// Pick returns a random element from a non-empty slice.
+func Pick[T any](rng *Rng, items []T) T {
+	return items[rng.Intn(len(items))]
+}
+
+// Shuffle randomises the order of a slice in place.
+func Shuffle[T any](rng *Rng, items []T) {
+	rng.r.Shuffle(len(items), func(i, j int) {
+		items[i], items[j] = items[j], items[i]
+	})
+}
+
+// ---------------------------------------------------------------------------
+// CardPool
+// ---------------------------------------------------------------------------
+
+// CardPool holds a character's available cards split by rarity,
+// ready for weighted random selection.
+type CardPool struct {
+	Common   []CardData
+	Uncommon []CardData
+	Rare     []CardData
+}
+
+// NewCardPool builds a CardPool from a flat slice of cards.
+// Basic cards (Starter) and unplayable cards are excluded — they are never
+// offered as rewards.
+func NewCardPool(cards []CardData) *CardPool {
+	pool := &CardPool{}
+	for _, c := range cards {
+		switch c.Rarity {
+		case RarityCommon:
+			pool.Common = append(pool.Common, c)
+		case RarityUncommon:
+			pool.Uncommon = append(pool.Uncommon, c)
+		case RarityRare:
+			pool.Rare = append(pool.Rare, c)
+		}
+	}
+	return pool
+}
+
+// Rarity weight table — matches Slay the Spire's approximate reward odds.
+//
+//	Rare      3 %   (slots  0 –  2)
+//	Uncommon 37 %   (slots  3 – 39)
+//	Common   60 %   (slots 40 – 99)
+const (
+	weightRare     = 3
+	weightUncommon = 37
+	// weightCommon is the remainder up to 100
+)
+
+// rollRarity picks a rarity using the weight table.
+// If the winning bucket is empty it falls back to the next lower rarity.
+func (pool *CardPool) rollRarity(rng *Rng) Rarity {
+	n := rng.Intn(100)
+	if n < weightRare && len(pool.Rare) > 0 {
+		return RarityRare
+	}
+	if n < weightRare+weightUncommon && len(pool.Uncommon) > 0 {
+		return RarityUncommon
+	}
+	return RarityCommon
+}
+
+// RollCards draws n distinct cards from the pool for a reward screen.
+// Each card's rarity is chosen independently with the weighted table, then
+// a random card is picked from that rarity bucket.
+// Duplicate names are rejected and re-rolled automatically.
+func (pool *CardPool) RollCards(rng *Rng, n int) []CardData {
+	seen := make(map[string]bool, n)
+	result := make([]CardData, 0, n)
+
+	for len(result) < n {
+		rarity := pool.rollRarity(rng)
+
+		var bucket []CardData
+		switch rarity {
+		case RarityRare:
+			bucket = pool.Rare
+		case RarityUncommon:
+			bucket = pool.Uncommon
+		default:
+			bucket = pool.Common
+		}
+
+		if len(bucket) == 0 {
+			continue
+		}
+
+		card := bucket[rng.Intn(len(bucket))]
+		if !seen[card.Name] {
+			seen[card.Name] = true
+			result = append(result, card)
+		}
+	}
+
+	return result
+}
