@@ -21,6 +21,40 @@ type Role struct {
 
 	Relics []Relic
 	pool   *CardPool
+	Deck   []*Card
+}
+
+// AddCard appends a card to the role's deck.
+func (r *Role) AddCard(c *Card) {
+	r.Deck = append(r.Deck, c)
+}
+
+// RemoveCard removes the first card in the deck whose name matches.
+// Returns true if a card was removed, false if no match was found.
+func (r *Role) RemoveCard(name string) bool {
+	for i, c := range r.Deck {
+		if c.Name == name {
+			r.Deck = append(r.Deck[:i], r.Deck[i+1:]...)
+			return true
+		}
+	}
+	return false
+}
+
+// PrintDeck prints every card in the deck with its index, cost, and description.
+func (r *Role) PrintDeck() {
+	fmt.Printf("=== %v's Deck (%d cards) ===\n", r.name, len(r.Deck))
+	for i, c := range r.Deck {
+		name := c.Name
+		cost := c.Cost
+		desc := c.Desc
+		if c.Upgraded {
+			name += "+"
+			cost = c.CostPlus
+			desc = c.DescPlus
+		}
+		fmt.Printf("  %2d. [%d] %-20s %s\n", i+1, cost, name, desc)
+	}
 }
 
 // GenCardReward rolls n distinct cards from this role's card pool.

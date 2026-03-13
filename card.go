@@ -37,41 +37,76 @@ type CardData struct {
 	Ethereal bool // Automatically Exhausted if they are in your hand at the end of your turn
 }
 
-func (c CardData) String() string {
-	if !c.Upgraded {
-		return fmt.Sprintf("%v cost %v energy, %v", c.Name, c.Cost, c.Desc)
-	} else {
-		return fmt.Sprintf("%v+ cost %v energy, %v", c.Name, c.CostPlus, c.DescPlus)
-	}
-}
-
 type CardEffect func(r *Role, upgraded bool)
+
 type Card struct {
 	CardData
 	Effect CardEffect
 }
 
-func NewBash() *Card {
-	return &Card{
-		CardData: CardData{
-			Name:     "Bash",
-			Rarity:   RarityBasic,
-			Type:     TypeAttack,
-			Cost:     2,
-			CostPlus: 2,
-			Desc:     "deal 8 damage, apply 2 Vulnerable",
-			DescPlus: "deal 10 damage, apply 3 Vulnerable",
-		},
-		Effect: func(r *Role, upgraded bool) {
-			dmg := 8
-			vuln := 2
-			if upgraded {
-				dmg = 10
-				vuln = 3
-			}
-			dmg = max(0, dmg+r.Strength)
-			fmt.Printf("Bash deal %d damage & apply %d vulnerable\n", uint(dmg), vuln)
-			r.DealDemage(nil, uint(dmg))
-		},
+// NewCard combines CardData loaded from the catalog with a behaviour function.
+// This is the only constructor needed — data lives in JSON, logic lives in code.
+func NewCard(data CardData, effect CardEffect) *Card {
+	return &Card{CardData: data, Effect: effect}
+}
+
+// FindCard returns the first card in cards whose name matches, and whether it was found.
+func FindCard(cards []CardData, name string) (CardData, bool) {
+	for _, c := range cards {
+		if c.Name == name {
+			return c, true
+		}
 	}
+	return CardData{}, false
+}
+
+// ---------------------------------------------------------------------------
+// Shared basic card effects (Strike and Defend exist for every class)
+// ---------------------------------------------------------------------------
+
+// StrikeEffect deals damage scaled by the role's Strength.
+//
+//	base: 6 damage
+//	upgraded: 9 damage
+var StrikeEffect CardEffect = func(r *Role, upgraded bool) {
+	dmg := 6
+	if upgraded {
+		dmg = 9
+	}
+	dmg = max(0, dmg+r.Strength)
+	fmt.Printf("Strike deals %d damage\n", dmg)
+	r.DealDemage(nil, uint(dmg))
+}
+
+// DefendEffect gains Block scaled by the role's Dexterity.
+//
+//	base: 5 Block
+//	upgraded: 8 Block
+var DefendEffect CardEffect = func(r *Role, upgraded bool) {
+	block := 5
+	if upgraded {
+		block = 8
+	}
+	gain := uint(max(0, block+r.Dexterity))
+	fmt.Printf("Defend gains %d Block\n", gain)
+	r.Block += gain
+}
+
+// ---------------------------------------------------------------------------
+// Ironclad basic card effects
+// ---------------------------------------------------------------------------
+
+// BashEffect deals damage and applies Vulnerable to the target.
+//
+//	base: 8 damage, 2 Vulnerable
+//	upgraded: 10 damage, 3 Vulnerable
+var BashEffect CardEffect = func(r *Role, upgraded bool) {
+	dmg, vuln := 8, 2
+	if upgraded {
+		dmg, vuln = 10, 3
+	}
+	dmg = max(0, dmg+r.Strength)
+	fmt.Printf("Bash deals %d damage & applies %d Vulnerable\n", dmg, vuln)
+	r.DealDemage(nil, uint(dmg))
+	r.DealVulnerable(nil, uint(vuln))
 }
