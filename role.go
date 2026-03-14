@@ -18,6 +18,7 @@ type Role struct {
 	Block           uint
 	WeakCount       uint
 	VulnerableCount uint
+	Ritual          uint // At end of turn, gain Ritual Strength
 
 	Relics []Relic
 	pool   *CardPool
@@ -94,7 +95,49 @@ func (r *Role) New(id uint) {
 	}
 }
 
-func (r *Role) DealDemage(target *Role, dmg uint)     {}
-func (r *Role) DealVulnerable(target *Role, vul uint) {}
-func (r *Role) DealWeak(target *Role, weak uint)      {}
-func (r *Role) DealRitual(target *Role, ritual uint)  {}
+// DealDemage applies damage from r to target, accounting for Weak (attacker),
+// Vulnerable (target), and Block absorption.
+func (r *Role) DealDemage(target *Role, dmg uint) {
+	if target == nil {
+		return
+	}
+	d := int(dmg)
+	// Weak: attacker deals 25% less damage (floor)
+	if r.WeakCount > 0 {
+		d = int(float64(d) * 0.75)
+	}
+	// Vulnerable: target takes 50% more damage (floor)
+	if target.VulnerableCount > 0 {
+		d = int(float64(d) * 1.5)
+	}
+	if d <= 0 {
+		return
+	}
+	// Block absorbs damage first
+	absorbed := min(target.Block, uint(d))
+	target.Block -= absorbed
+	if remaining := uint(d) - absorbed; remaining > 0 {
+		target.HP = uint(max(0, int(target.HP)-int(remaining)))
+	}
+}
+
+// DealVulnerable applies vul stacks of Vulnerable to target.
+func (r *Role) DealVulnerable(target *Role, vul uint) {
+	if target != nil {
+		target.VulnerableCount += vul
+	}
+}
+
+// DealWeak applies weak stacks of Weak to target.
+func (r *Role) DealWeak(target *Role, weak uint) {
+	if target != nil {
+		target.WeakCount += weak
+	}
+}
+
+// DealRitual applies ritual stacks of Ritual to target.
+func (r *Role) DealRitual(target *Role, ritual uint) {
+	if target != nil {
+		target.Ritual += ritual
+	}
+}
