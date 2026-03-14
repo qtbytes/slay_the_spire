@@ -15,6 +15,11 @@ func NewCultist(rng *Rng) *Enemy {
 			HP:     hp,
 			MAX_HP: hp,
 		},
+		currentIdx: 0, // always starts with Incantation
+		selectNext: func(_ *Rng, current int) int {
+			// After Incantation (0), always use Dark Strike (1) forever
+			return 1
+		},
 		actions: []EnemyAction{
 			{
 				Name:   "Incantation",

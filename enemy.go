@@ -7,10 +7,11 @@ import "fmt"
 type IntentType string
 
 const (
-	IntentAttack  IntentType = "Attack"
-	IntentBuff    IntentType = "Buff"
-	IntentDebuff  IntentType = "Debuff"
-	IntentUnknown IntentType = "Unknown"
+	IntentAttack       IntentType = "Attack"
+	IntentBuff         IntentType = "Buff"
+	IntentDebuff       IntentType = "Debuff"
+	IntentAttackDefend IntentType = "Attack/Defend"
+	IntentBuffDefend   IntentType = "Buff/Defend"
 )
 
 // EnemyAction is a single action an enemy can execute.
@@ -20,34 +21,30 @@ type EnemyAction struct {
 	Effect func(e *Enemy, target *Role)
 }
 
-// Enemy is a Role with a fixed action sequence and a turn counter.
-// The last action in the list repeats once reached, so you only need to
-// list the unique prefix of the pattern (e.g. [Incantation, DarkStrike]
-// means: Incantation once, then DarkStrike forever).
+// Enemy is a Role with a list of possible actions and a pluggable selectNext
+// function that decides which action comes next after each turn.
+//
+// This supports both fixed sequences (Cultist: Incantation → Dark Strike forever)
+// and weighted random patterns (Jaw Worm: 45/30/25 weighted roll each turn).
 type Enemy struct {
 	Role
-	actions []EnemyAction
-	turn    int
-}
-
-// currentAction returns the action for the current turn.
-// Once the last action is reached it keeps returning it.
-func (e *Enemy) currentAction() EnemyAction {
-	i := min(e.turn, len(e.actions)-1)
-	return e.actions[i]
+	actions    []EnemyAction
+	currentIdx int
+	selectNext func(rng *Rng, currentIdx int) int
 }
 
 // Intent returns a short description of what the enemy will do this turn,
 // displayed to the player before they take their own turn.
 func (e *Enemy) Intent() string {
-	a := e.currentAction()
+	a := e.actions[e.currentIdx]
 	return fmt.Sprintf("%v (%v)", a.Name, a.Intent)
 }
 
-// TakeTurn executes the current action against target, then applies any
-// end-of-turn triggers (Ritual → Strength) and advances the turn counter.
-func (e *Enemy) TakeTurn(target *Role) {
-	a := e.currentAction()
+// TakeTurn executes the current action against target, applies end-of-turn
+// triggers (Ritual → Strength gain), then calls selectNext to queue the
+// next action.
+func (e *Enemy) TakeTurn(target *Role, rng *Rng) {
+	a := e.actions[e.currentIdx]
 	fmt.Printf("%v uses %v!\n", e.name, a.Name)
 	a.Effect(e, target)
 
@@ -58,5 +55,5 @@ func (e *Enemy) TakeTurn(target *Role) {
 			e.name, e.Ritual, e.Strength)
 	}
 
-	e.turn++
+	e.currentIdx = e.selectNext(rng, e.currentIdx)
 }

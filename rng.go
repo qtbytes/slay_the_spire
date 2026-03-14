@@ -37,6 +37,27 @@ func Shuffle[T any](rng *Rng, items []T) {
 	})
 }
 
+// WeightedIndex returns a random index chosen by relative integer weights.
+// weights[i] is the relative chance of selecting index i.
+//
+// Example — 25 % index 0, 30 % index 1, 45 % index 2:
+//
+//	WeightedIndex(rng, []int{25, 30, 45})
+func WeightedIndex(rng *Rng, weights []int) int {
+	total := 0
+	for _, w := range weights {
+		total += w
+	}
+	n := rng.Intn(total)
+	for i, w := range weights {
+		n -= w
+		if n < 0 {
+			return i
+		}
+	}
+	return len(weights) - 1
+}
+
 // ---------------------------------------------------------------------------
 // CardPool
 // ---------------------------------------------------------------------------
