@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+
+	"github.com/qtbytes/slay_the_spire/core"
 )
 
 func main() {
@@ -21,7 +23,7 @@ func main() {
 
 	g := &Game{
 		reader: bufio.NewReader(os.Stdin),
-		rng:    NewRng(seed),
+		rng:    core.NewRng(seed),
 	}
 
 	ic := NewIronclad(catalog)

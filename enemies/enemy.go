@@ -1,6 +1,10 @@
-package main
+package enemies
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/qtbytes/slay_the_spire/core"
+)
 
 // IntentType describes the category of an enemy's next action,
 // shown to the player before their turn so they can plan.
@@ -18,7 +22,7 @@ const (
 type EnemyAction struct {
 	Name   string
 	Intent IntentType
-	Effect func(e *Enemy, target *Role)
+	Effect func(e *Enemy, target *core.Role)
 }
 
 // Enemy is a Role with a list of possible actions and a pluggable selectNext
@@ -27,10 +31,10 @@ type EnemyAction struct {
 // This supports both fixed sequences (Cultist: Incantation → Dark Strike forever)
 // and weighted random patterns (Jaw Worm: 45/30/25 weighted roll each turn).
 type Enemy struct {
-	Role
+	core.Role
 	actions    []EnemyAction
 	currentIdx int
-	selectNext func(rng *Rng, currentIdx int) int
+	selectNext func(rng *core.Rng, currentIdx int) int
 }
 
 // Intent returns a short description of what the enemy will do this turn,
@@ -43,16 +47,16 @@ func (e *Enemy) Intent() string {
 // TakeTurn executes the current action against target, applies end-of-turn
 // triggers (Ritual → Strength gain), then calls selectNext to queue the
 // next action.
-func (e *Enemy) TakeTurn(target *Role, rng *Rng) {
+func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
 	a := e.actions[e.currentIdx]
-	fmt.Printf("%v uses %v!\n", e.name, a.Name)
+	fmt.Printf("%v uses %v!\n", e.Name, a.Name)
 	a.Effect(e, target)
 
 	// Ritual triggers at the end of every turn.
 	if e.Ritual > 0 {
 		e.Strength += int(e.Ritual)
 		fmt.Printf("%v gains %d Strength from Ritual. (Strength: %d)\n",
-			e.name, e.Ritual, e.Strength)
+			e.Name, e.Ritual, e.Strength)
 	}
 
 	e.currentIdx = e.selectNext(rng, e.currentIdx)

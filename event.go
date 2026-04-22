@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"strings"
+
+	"github.com/qtbytes/slay_the_spire/core"
 )
 
 // - Get a Card (random or chooss)
@@ -12,14 +14,14 @@ import (
 // - Remove cards (choose)
 // - Get Money
 type Buff interface {
-	apply(r *Role)
+	apply(r *core.Role)
 	String() string
 }
 
 // - Loss HP
 // - Get a curse Card
 type Debuff interface {
-	apply(r *Role)
+	apply(r *core.Role)
 	String() string
 }
 
@@ -32,7 +34,7 @@ type Event struct {
 	Debuff Debuff
 }
 
-func (e Event) Apply(r *Role) {
+func (e Event) Apply(r *core.Role) {
 	fmt.Println("Trying to apply event", e)
 	if e.Buff != nil {
 		e.Buff.apply(r)
@@ -81,7 +83,7 @@ func (a AddMaxHP) String() string {
 	return fmt.Sprintf("Max HP +%v.", a.GetAmount())
 }
 
-func (a AddMaxHP) apply(r *Role) {
+func (a AddMaxHP) apply(r *core.Role) {
 	amount := a.GetAmount()
 	r.MAX_HP += amount
 	r.HP = min(r.HP+amount, r.MAX_HP)
@@ -89,21 +91,21 @@ func (a AddMaxHP) apply(r *Role) {
 }
 
 type AppendRelic struct {
-	relic Relic
+	relic core.Relic
 }
 
-func (a AppendRelic) apply(r *Role) {
-	r.relics = append(r.relics, a.relic)
+func (a AppendRelic) apply(r *core.Role) {
+	r.Relics = append(r.Relics, a.relic)
 }
 
 type NeowsBlessing struct {
-	relic Relic
+	relic core.Relic
 }
 
 func (n NeowsBlessing) String() string {
 	return "NeowsBlessing Enemies in the next three combat will have one health. "
 }
 
-func (n NeowsBlessing) apply(r *Role) {
-	r.relics = append(r.relics, n.relic)
+func (n NeowsBlessing) apply(r *core.Role) {
+	r.Relics = append(r.Relics, n.relic)
 }

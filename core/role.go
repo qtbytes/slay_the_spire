@@ -1,4 +1,4 @@
-package main
+package core
 
 import (
 	"fmt"
@@ -6,8 +6,8 @@ import (
 )
 
 type Role struct {
-	id     uint
-	name   string
+	ID     uint
+	Name   string
 	HP     uint
 	MAX_HP uint
 
@@ -16,12 +16,13 @@ type Role struct {
 	Focus     int
 
 	Block           uint
+	FrailCount      uint
 	WeakCount       uint
 	VulnerableCount uint
 	Ritual          uint // At end of turn, gain Ritual Strength
 
 	Relics []Relic
-	pool   *CardPool
+	Pool   *CardPool
 	Deck   []*Card
 }
 
@@ -44,7 +45,7 @@ func (r *Role) RemoveCard(name string) bool {
 
 // PrintDeck prints every card in the deck with its index, cost, and description.
 func (r *Role) PrintDeck() {
-	fmt.Printf("=== %v's Deck (%d cards) ===\n", r.name, len(r.Deck))
+	fmt.Printf("=== %v's Deck (%d cards) ===\n", r.Name, len(r.Deck))
 	for i, c := range r.Deck {
 		name := c.Name
 		cost := c.Cost
@@ -61,12 +62,12 @@ func (r *Role) PrintDeck() {
 // GenCardReward rolls n distinct cards from this role's card pool.
 // Pass the run's Rng so results are seed-deterministic.
 func (r *Role) GenCardReward(rng *Rng, n int) []CardData {
-	return r.pool.RollCards(rng, n)
+	return r.Pool.RollCards(rng, n)
 }
 
 func (r Role) String() string {
 	desc := []string{}
-	desc = append(desc, r.name)
+	desc = append(desc, r.Name)
 	desc = append(desc, fmt.Sprintf("HP: %d/%d", r.HP, r.MAX_HP))
 	// TODO: ADD relics, cards, energy
 	// desc = append(desc, fmt.Sprintf("%d/%d", r.HP, r.MAX_HP))
@@ -74,22 +75,22 @@ func (r Role) String() string {
 }
 
 func (r *Role) New(id uint) {
-	r.id = id
+	r.ID = id
 	switch id {
 	case 1:
-		r.name = "Ironclad"
+		r.Name = "Ironclad"
 		r.HP = 80
 		r.MAX_HP = 80
 	case 2:
-		r.name = "Silent"
+		r.Name = "Silent"
 		r.HP = 70
 		r.MAX_HP = 70
 	case 3:
-		r.name = "Defect"
+		r.Name = "Defect"
 		r.HP = 75
 		r.MAX_HP = 75
 	default:
-		r.name = "Watcher"
+		r.Name = "Watcher"
 		r.HP = 72
 		r.MAX_HP = 72
 	}
@@ -119,6 +120,13 @@ func (r *Role) DealDemage(target *Role, dmg uint) {
 	if remaining := uint(d) - absorbed; remaining > 0 {
 		target.HP = uint(max(0, int(target.HP)-int(remaining)))
 	}
+}
+
+func (r *Role) DealBlock(block uint) {
+	if r.FrailCount > 0 {
+		block = uint(float64(block) * 0.75)
+	}
+	r.Block += block
 }
 
 // DealVulnerable applies vul stacks of Vulnerable to target.

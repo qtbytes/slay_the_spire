@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/qtbytes/slay_the_spire/core"
 )
 
 // jsonCardData mirrors the structure of the JSON card files.
@@ -137,7 +139,7 @@ func parseDesc(desc, descPlus string) (base, plus string) {
 //   - Exhaust  – card exhausts itself after play; description ends with "Exhaust."
 //   - Random   – card targets a random enemy; description mentions "random enem"
 //   - Ethereal – card is auto-exhausted at end of turn; description contains "Ethereal."
-func inferFlags(cd *CardData) {
+func inferFlags(cd *core.CardData) {
 	desc := strings.TrimSpace(cd.Desc)
 
 	// AOE: attacks/effects that hit every enemy simultaneously.
@@ -155,20 +157,20 @@ func inferFlags(cd *CardData) {
 }
 
 // parseCards unmarshals raw JSON bytes into a slice of CardData.
-func parseCards(data []byte) ([]CardData, error) {
+func parseCards(data []byte) ([]core.CardData, error) {
 	var raw []jsonCardData
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parseCards: %w", err)
 	}
 
-	cards := make([]CardData, 0, len(raw))
+	cards := make([]core.CardData, 0, len(raw))
 	for _, r := range raw {
 		cost, costPlus := parseCost(r.Cost)
 		desc, descPlus := parseDesc(r.Desc, r.DescPlus)
-		card := CardData{
+		card := core.CardData{
 			Name:     r.Name,
-			Type:     CardType(r.Type),
-			Rarity:   Rarity(r.Rarity),
+			Type:     core.CardType(r.Type),
+			Rarity:   core.Rarity(r.Rarity),
 			Cost:     cost,
 			CostPlus: costPlus,
 			Desc:     desc,
@@ -182,13 +184,13 @@ func parseCards(data []byte) ([]CardData, error) {
 
 // CardCatalog holds all cards grouped by their source file / class.
 type CardCatalog struct {
-	Ironclad  []CardData
-	Silent    []CardData
-	Defect    []CardData
-	Watcher   []CardData
-	Colorless []CardData
-	Curses    []CardData
-	Statuses  []CardData
+	Ironclad  []core.CardData
+	Silent    []core.CardData
+	Defect    []core.CardData
+	Watcher   []core.CardData
+	Colorless []core.CardData
+	Curses    []core.CardData
+	Statuses  []core.CardData
 }
 
 // LoadCardCatalog reads all embedded JSON files and returns the full catalog.
@@ -196,7 +198,7 @@ type CardCatalog struct {
 func LoadCardCatalog() (*CardCatalog, error) {
 	type entry struct {
 		data []byte
-		dest *[]CardData
+		dest *[]core.CardData
 		name string
 	}
 
