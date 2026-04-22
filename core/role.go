@@ -99,10 +99,7 @@ func (r *Role) New(id uint) {
 // DealDemage applies damage from r to target, accounting for Weak (attacker),
 // Vulnerable (target), and Block absorption.
 func (r *Role) DealDemage(target *Role, dmg uint) {
-	if target == nil {
-		return
-	}
-	d := int(dmg)
+	d := max(0, int(dmg)+r.Strength)
 	// Weak: attacker deals 25% less damage (floor)
 	if r.WeakCount > 0 {
 		d = int(float64(d) * 0.75)
@@ -122,7 +119,11 @@ func (r *Role) DealDemage(target *Role, dmg uint) {
 	}
 }
 
-func (r *Role) DealBlock(block uint) {
+func (r *Role) GainBlock(block uint) {
+	b := int(block) + r.Dexterity
+	if b <= 0 {
+		return
+	}
 	if r.FrailCount > 0 {
 		block = uint(float64(block) * 0.75)
 	}

@@ -160,13 +160,22 @@ func (g *Game) playCard(handIdx int) {
 	}
 	g.energy -= cost
 
-	// Resolve target for single-target attacks so the UI is already correct
-	// once CardEffect signatures are updated to accept a *core.Role target.
-	if card.Type == core.TypeAttack && !card.AOE && !card.Random {
-		_ = g.chooseTarget() // TODO: pass to card.Effect when signature supports it
+	if card.Type == core.TypeAttack {
+		if !card.AOE && !card.Random {
+			target := g.chooseTarget()
+			card.Effect(g.role, target, card.Upgraded)
+		} else if card.AOE {
+			for _, enemy := range g.foes {
+				card.Effect(g.role, &enemy.Role, card.Upgraded)
+			}
+		} else {
+			target := g.rng.Intn(len(g.foes))
+			card.Effect(g.role, &g.foes[target].Role, card.Upgraded)
+		}
+	} else {
+		card.Effect(g.role, nil, card.Upgraded)
 	}
 
-	card.Effect(g.role, card.Upgraded)
 	fmt.Printf("  Played %v.\n", card.Name)
 
 	if card.Exhaust {
@@ -271,8 +280,7 @@ func (g *Game) End() bool {
 
 func (g *Game) climb() {
 	cultist := en.NewCultist(g.rng)
-	jawWorm := en.NewJawWorm(g.rng)
-	g.foes = []*en.Enemy{cultist, jawWorm}
+	g.foes = []*en.Enemy{cultist}
 	g.initCombat()
 
 	for !g.End() {

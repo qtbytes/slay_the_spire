@@ -35,7 +35,7 @@ type CardData struct {
 	Ethereal bool // Automatically Exhausted if they are in your hand at the end of your turn
 }
 
-type CardEffect func(r *Role, upgraded bool)
+type CardEffect func(r, target *Role, upgraded bool)
 
 type Card struct {
 	CardData
@@ -66,25 +66,24 @@ func FindCard(cards []CardData, name string) (CardData, bool) {
 // MakeAttackEffect returns a simple single-target attack effect.
 // damage = base + Strength (non-upgraded) or plus + Strength (upgraded).
 func MakeAttackEffect(base, plus int) CardEffect {
-	return func(r *Role, upgraded bool) {
+	return func(r, target *Role, upgraded bool) {
 		dmg := base
 		if upgraded {
 			dmg = plus
 		}
-		dmg = max(0, dmg+r.Strength)
-		r.DealDemage(nil, uint(dmg))
+		r.DealDemage(target, uint(max(0, dmg)))
 	}
 }
 
 // MakeBlockEffect returns a simple block-gain effect.
 // block = base + Dexterity (non-upgraded) or plus + Dexterity (upgraded).
 func MakeBlockEffect(base, plus int) CardEffect {
-	return func(r *Role, upgraded bool) {
+	return func(r, _ *Role, upgraded bool) {
 		block := base
 		if upgraded {
 			block = plus
 		}
-		r.Block += uint(max(0, block+r.Dexterity))
+		r.GainBlock(uint(block))
 	}
 }
 
@@ -107,12 +106,12 @@ var DefendEffect = MakeBlockEffect(5, 8)
 //
 //	base: 8 damage, 2 Vulnerable
 //	upgraded: 10 damage, 3 Vulnerable
-var BashEffect CardEffect = func(r *Role, upgraded bool) {
+var BashEffect CardEffect = func(r, target *Role, upgraded bool) {
 	dmg, vuln := 8, 2
 	if upgraded {
 		dmg, vuln = 10, 3
 	}
 	dmg = max(0, dmg+r.Strength)
-	r.DealDemage(nil, uint(dmg))
-	r.DealVulnerable(nil, uint(vuln))
+	r.DealDemage(target, uint(dmg))
+	r.DealVulnerable(target, uint(vuln))
 }
