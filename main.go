@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -22,8 +21,8 @@ func main() {
 	fmt.Printf("Seed: %d\n", seed)
 
 	g := &Game{
-		reader: bufio.NewReader(os.Stdin),
-		rng:    core.NewRng(seed),
+		rng:       core.NewRng(seed),
+		maxEnergy: 3,
 	}
 
 	ic := NewIronclad(catalog)

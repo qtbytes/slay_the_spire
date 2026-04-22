@@ -1,34 +1,36 @@
 package main
 
+import "github.com/qtbytes/slay_the_spire/core"
+
 type Ironclad struct {
-	Role
+	core.Role
 }
 
 func NewIronclad(catalog *CardCatalog) *Ironclad {
 	ic := &Ironclad{
-		Role: Role{
-			id:     1,
-			name:   "Ironclad",
+		Role: core.Role{
+			ID:     1,
+			Name:   "Ironclad",
 			HP:     80,
 			MAX_HP: 80,
 		},
 	}
 
 	// Reward pool: Ironclad cards only — Colorless are not offered as combat rewards.
-	ic.pool = NewCardPool(catalog.Ironclad)
+	ic.Pool = core.NewCardPool(catalog.Ironclad)
 
 	// Starting deck: data from catalog, logic from effect vars.
-	strike, _ := FindCard(catalog.Ironclad, "Strike")
-	defend, _ := FindCard(catalog.Ironclad, "Defend")
-	bash, _ := FindCard(catalog.Ironclad, "Bash")
+	strike, _ := core.FindCard(catalog.Ironclad, "Strike")
+	defend, _ := core.FindCard(catalog.Ironclad, "Defend")
+	bash, _ := core.FindCard(catalog.Ironclad, "Bash")
 
 	for range 5 {
-		ic.AddCard(NewCard(strike, StrikeEffect))
+		ic.AddCard(core.NewCard(strike, core.StrikeEffect))
 	}
 	for range 4 {
-		ic.AddCard(NewCard(defend, DefendEffect))
+		ic.AddCard(core.NewCard(defend, core.DefendEffect))
 	}
-	ic.AddCard(NewCard(bash, BashEffect))
+	ic.AddCard(core.NewCard(bash, core.BashEffect))
 
 	return ic
 }
