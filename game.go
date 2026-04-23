@@ -380,19 +380,25 @@ func (g *Game) enterRoom(node *MapNode) {
 
 // ─── Room handlers ────────────────────────────────────────────────────────────
 
-// runMonsterRoom spawns a random normal (or elite) encounter and runs combat.
+// runMonsterRoom selects and runs a combat encounter.
+// Floors 1–3 draw from the First Three table; floors 4+ from the Remaining
+// table; elite=true always draws from the Elite table.
 func (g *Game) runMonsterRoom(elite bool) {
 	if elite {
 		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
+		g.foes = g.spawnEliteEncounter()
+	} else if g.floor <= 3 {
+		g.foes = g.spawnFirstThreeEncounter()
+	} else {
+		g.foes = g.spawnRemainingEncounter()
 	}
 
-	// Pick a random encounter from the pool of implemented enemies.
-	// Elite encounters use the same pool for now (boss enemies TODO).
-	switch g.rng.Intn(2) {
-	case 0:
-		g.foes = []*en.Enemy{en.NewCultist(g.rng)}
-	default:
-		g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	// Give every enemy a pointer to the live foes slice so multi-enemy
+	// interactions (e.g. Shield Gremlin protecting allies) work correctly.
+	if len(g.foes) > 1 {
+		for _, foe := range g.foes {
+			foe.Allies = &g.foes
+		}
 	}
 
 	g.initCombat()
@@ -423,6 +429,115 @@ func (g *Game) spawnFirstThreeEncounter() []*en.Enemy {
 		return []*en.Enemy{en.NewAcidSlimeM(g.rng), en.NewSpikeSlimeS(g.rng)}
 	}
 }
+
+// spawnRemainingEncounter picks from the Remaining Encounters pool.
+// Fractional weights (1.5) are doubled so all weights are integers.
+//
+//	Gremlin Gang 2 | Large Slime 4 | Lots of Slimes 2 | Blue Slaver 4
+//	Red Slaver 2   | 3 Louse 4     | 2 Fungi Beasts 4 | Exordium Thugs 3
+//	Exordium Wildlife 3 | Looter 4
+func (g *Game) spawnRemainingEncounter() []*en.Enemy {
+	weights := []int{2, 4, 2, 4, 2, 4, 4, 3, 3, 4}
+	switch core.WeightedIndex(g.rng, weights) {
+	case 0: // Gremlin Gang — 4 random gremlins from the 8-member pool
+		return en.NewGremlinGang(g.rng)
+	case 1: // Large Slime — Spike(L) or Acid(L)
+		if g.rng.Intn(2) == 0 {
+			return []*en.Enemy{en.NewSpikeSlimeL(g.rng)}
+		}
+		return []*en.Enemy{en.NewAcidSlimeL(g.rng)}
+	case 2: // Lots of Slimes — 3×Spike(S) + 2×Acid(S)
+		return []*en.Enemy{
+			en.NewSpikeSlimeS(g.rng),
+			en.NewSpikeSlimeS(g.rng),
+			en.NewSpikeSlimeS(g.rng),
+			en.NewAcidSlimeS(g.rng),
+			en.NewAcidSlimeS(g.rng),
+		}
+	case 3: // Blue Slaver
+		return []*en.Enemy{en.NewBlueSlaver(g.rng)}
+	case 4: // Red Slaver
+		return []*en.Enemy{en.NewRedSlaver(g.rng)}
+	case 5: // 3 Louse — each independently 50 % Red / 50 % Green
+		return []*en.Enemy{
+			en.NewRedOrGreenLouse(g.rng),
+			en.NewRedOrGreenLouse(g.rng),
+			en.NewRedOrGreenLouse(g.rng),
+		}
+	case 6: // 2 Fungi Beasts
+		return []*en.Enemy{en.NewFungiBeast(g.rng), en.NewFungiBeast(g.rng)}
+	case 7: // Exordium Thugs
+		return g.spawnExordiumThugs()
+	case 8: // Exordium Wildlife
+		return g.spawnExordiumWildlife()
+	default: // 9 — Looter
+		return []*en.Enemy{en.NewLooter(g.rng)}
+	}
+}
+
+// spawnEliteEncounter picks from the three Act 1 Elite encounters (equal weight).
+func (g *Game) spawnEliteEncounter() []*en.Enemy {
+	switch g.rng.Intn(3) {
+	case 0:
+		return []*en.Enemy{en.NewGremlinNob(g.rng)}
+	case 1:
+		return []*en.Enemy{en.NewLagavulin(g.rng)}
+	default:
+		return en.NewThreeSentries(g.rng)
+	}
+}
+
+// spawnExordiumThugs builds the Exordium Thugs two-enemy encounter.
+//   - First : 50 % Louse (any) | 50 % Medium Slime (any)
+//   - Second: 1/3 Slaver (any) | 1/3 Cultist | 1/3 Looter
+func (g *Game) spawnExordiumThugs() []*en.Enemy {
+	var first *en.Enemy
+	if g.rng.Intn(2) == 0 {
+		first = en.NewRedOrGreenLouse(g.rng)
+	} else if g.rng.Intn(2) == 0 {
+		first = en.NewSpikeSlimeM(g.rng)
+	} else {
+		first = en.NewAcidSlimeM(g.rng)
+	}
+
+	var second *en.Enemy
+	switch g.rng.Intn(3) {
+	case 0: // Slaver (any)
+		if g.rng.Intn(2) == 0 {
+			second = en.NewBlueSlaver(g.rng)
+		} else {
+			second = en.NewRedSlaver(g.rng)
+		}
+	case 1:
+		second = en.NewCultist(g.rng)
+	default:
+		second = en.NewLooter(g.rng)
+	}
+	return []*en.Enemy{first, second}
+}
+
+// spawnExordiumWildlife builds the Exordium Wildlife two-enemy encounter.
+//   - First : 50 % Fungi Beast | 50 % Jaw Worm
+//   - Second: 50 % Louse (any) | 50 % Medium Slime (any)
+func (g *Game) spawnExordiumWildlife() []*en.Enemy {
+	var first *en.Enemy
+	if g.rng.Intn(2) == 0 {
+		first = en.NewFungiBeast(g.rng)
+	} else {
+		first = en.NewJawWorm(g.rng)
+	}
+
+	var second *en.Enemy
+	if g.rng.Intn(2) == 0 {
+		second = en.NewRedOrGreenLouse(g.rng)
+	} else if g.rng.Intn(2) == 0 {
+		second = en.NewSpikeSlimeM(g.rng)
+	} else {
+		second = en.NewAcidSlimeM(g.rng)
+	}
+	return []*en.Enemy{first, second}
+}
+
 // runCombat executes a full combat loop using whatever is in g.foes.
 // Returns when the player or all enemies are dead.
 func (g *Game) runCombat() {
