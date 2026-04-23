@@ -5,6 +5,17 @@ import (
 	"strings"
 )
 
+// BuffType identifies a status effect that can be applied to a Role.
+type BuffType string
+
+const (
+	BuffVulnerable BuffType = "Vulnerable"
+	BuffWeak       BuffType = "Weak"
+	BuffFrail      BuffType = "Frail"
+	BuffRitual     BuffType = "Ritual"
+	BuffStrength   BuffType = "Strength"
+)
+
 type Role struct {
 	ID     uint
 	Name   string
@@ -128,23 +139,19 @@ func (r *Role) GainBlock(block uint) {
 	r.Block += block
 }
 
-// DealVulnerable applies vul stacks of Vulnerable to target.
-func (r *Role) DealVulnerable(target *Role, vul uint) {
-	if target != nil {
-		target.VulnerableCount += vul
-	}
-}
-
-// DealWeak applies weak stacks of Weak to target.
-func (r *Role) DealWeak(target *Role, weak uint) {
-	if target != nil {
-		target.WeakCount += weak
-	}
-}
-
-// DealRitual applies ritual stacks of Ritual to target.
-func (r *Role) DealRitual(target *Role, ritual uint) {
-	if target != nil {
-		target.Ritual += ritual
+// ApplyBuff adds stacks of the given buff to the role itself.
+// stacks may be negative to reduce a buff (clamped at 0 for unsigned fields).
+func (r *Role) ApplyBuff(buff BuffType, stacks int) {
+	switch buff {
+	case BuffVulnerable:
+		r.VulnerableCount = uint(max(0, int(r.VulnerableCount)+stacks))
+	case BuffWeak:
+		r.WeakCount = uint(max(0, int(r.WeakCount)+stacks))
+	case BuffFrail:
+		r.FrailCount = uint(max(0, int(r.FrailCount)+stacks))
+	case BuffRitual:
+		r.Ritual = uint(max(0, int(r.Ritual)+stacks))
+	case BuffStrength:
+		r.Strength += stacks
 	}
 }

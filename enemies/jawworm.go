@@ -63,7 +63,7 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Name:   "Bellow",
 				Intent: IntentBuffDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.Strength += 3
+					e.ApplyBuff(core.BuffStrength, 3)
 					e.Block += 6
 					fmt.Printf("%v bellows: gains 3 Strength and 6 Block. (Strength: %d, Block: %d)\n",
 						e.Name, e.Strength, e.Block)

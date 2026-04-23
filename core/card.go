@@ -113,5 +113,5 @@ var BashEffect CardEffect = func(r, target *Role, upgraded bool) {
 	}
 	dmg = max(0, dmg+r.Strength)
 	r.DealDemage(target, uint(dmg))
-	r.DealVulnerable(target, uint(vuln))
+	target.ApplyBuff(BuffVulnerable, vuln)
 }
