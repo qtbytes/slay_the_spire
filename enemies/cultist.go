@@ -37,9 +37,7 @@ func NewCultist(rng *core.Rng) *Enemy {
 				Name:   "Dark Strike",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					dmg := max(0, 6+e.Strength)
-					fmt.Printf("%v deals %d damage.\n", e.Name, dmg)
-					e.DealDemage(target, uint(dmg))
+					e.DealDemage(target, 6)
 				},
 			},
 		},

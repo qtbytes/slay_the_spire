@@ -108,9 +108,7 @@ func (r *Role) DealDemage(target *Role, dmg uint) {
 	if target.VulnerableCount > 0 {
 		d = int(float64(d) * 1.5)
 	}
-	if d <= 0 {
-		return
-	}
+	fmt.Printf("%v deals %d damage.\n", r.Name, d)
 	// Block absorbs damage first
 	absorbed := min(target.Block, uint(d))
 	target.Block -= absorbed
