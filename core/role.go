@@ -76,13 +76,30 @@ func (r *Role) GenCardReward(rng *Rng, n int) []CardData {
 	return r.Pool.RollCards(rng, n)
 }
 
+// String returns a compact status line: Name HP: x/max, then any non-zero
+// stats separated by " │ " so it composes cleanly into the combat header.
 func (r Role) String() string {
-	desc := []string{}
-	desc = append(desc, r.Name)
-	desc = append(desc, fmt.Sprintf("HP: %d/%d", r.HP, r.MAX_HP))
-	// TODO: ADD relics, cards, energy
-	// desc = append(desc, fmt.Sprintf("%d/%d", r.HP, r.MAX_HP))
-	return strings.Join(desc, ", ")
+	parts := []string{fmt.Sprintf("%s HP: %d/%d", r.Name, r.HP, r.MAX_HP)}
+	if r.Block > 0 {
+		parts = append(parts, fmt.Sprintf("Block %d", r.Block))
+
+	}
+	if r.Strength != 0 {
+		parts = append(parts, fmt.Sprintf("Str %d", r.Strength))
+	}
+	if r.VulnerableCount > 0 {
+		parts = append(parts, fmt.Sprintf("Vulnerable %d", r.VulnerableCount))
+	}
+	if r.WeakCount > 0 {
+		parts = append(parts, fmt.Sprintf("Weak %d", r.WeakCount))
+	}
+	if r.FrailCount > 0 {
+		parts = append(parts, fmt.Sprintf("Frail %d", r.FrailCount))
+	}
+	if r.Ritual > 0 {
+		parts = append(parts, fmt.Sprintf("Ritual %d", r.Ritual))
+	}
+	return strings.Join(parts, " │ ")
 }
 
 func (r *Role) New(id uint) {

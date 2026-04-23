@@ -112,7 +112,7 @@ func (g *Game) printCombatState() {
 
 	fmt.Println()
 	for i, e := range g.foes {
-		fmt.Printf("  Enemy %d: %v — %v\n", i+1, e, e.Intent())
+		fmt.Printf("  Enemy %d: %v — %v\n", i+1, e, e.Intent(g.role))
 	}
 
 	fmt.Println()
