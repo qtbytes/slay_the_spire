@@ -124,10 +124,11 @@ func (r *Role) New(id uint) {
 	}
 }
 
-// DealDemage applies damage from r to target, accounting for Weak (attacker),
-// Vulnerable (target), and Block absorption.
-func (r *Role) DealDemage(target *Role, dmg uint) {
-	d := max(0, int(dmg)+r.Strength)
+// CalcDamage computes the final damage r would deal to target for the given
+// base damage value, applying Strength, Weak (attacker), and Vulnerable (target).
+// It does NOT modify any state; use it for intent display or inside DealDemage.
+func (r *Role) CalcDamage(target *Role, baseDmg int) int {
+	d := max(0, baseDmg+r.Strength)
 	// Weak: attacker deals 25% less damage (floor)
 	if r.WeakCount > 0 {
 		d = int(float64(d) * 0.75)
@@ -136,6 +137,13 @@ func (r *Role) DealDemage(target *Role, dmg uint) {
 	if target.VulnerableCount > 0 {
 		d = int(float64(d) * 1.5)
 	}
+	return d
+}
+
+// DealDemage applies damage from r to target, accounting for Weak (attacker),
+// Vulnerable (target), and Block absorption.
+func (r *Role) DealDemage(target *Role, dmg uint) {
+	d := r.CalcDamage(target, int(dmg))
 	fmt.Printf("%v deals %d damage.\n", r.Name, d)
 	// Block absorbs damage first
 	absorbed := min(target.Block, uint(d))
