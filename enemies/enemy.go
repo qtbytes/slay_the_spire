@@ -47,6 +47,10 @@ type Enemy struct {
 	// multi-enemy encounters so enemies can reference or buff each other.
 	// Nil for single-enemy fights.
 	Allies *[]*Enemy
+
+	// PostTurn is called at the end of TakeTurn, after the action and Ritual
+	// tick. Use it for persistent per-turn effects (e.g. Metallicize).
+	PostTurn func(e *Enemy)
 }
 
 // Intent returns a short description of what the enemy will do this turn.
@@ -77,4 +81,8 @@ func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
 	}
 
 	e.currentIdx = e.selectNext(rng, e.currentIdx)
+
+	if e.PostTurn != nil {
+		e.PostTurn(e)
+	}
 }
