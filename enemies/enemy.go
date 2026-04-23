@@ -16,6 +16,7 @@ const (
 	IntentDebuff       IntentType = "Debuff"
 	IntentAttackDefend IntentType = "Attack/Defend"
 	IntentBuffDefend   IntentType = "Buff/Defend"
+	IntentUnknown      IntentType = "Unknown"
 )
 
 // EnemyAction is a single action an enemy can execute.
@@ -41,6 +42,11 @@ type Enemy struct {
 	actions    []EnemyAction
 	currentIdx int
 	selectNext func(rng *core.Rng, currentIdx int) int
+
+	// Allies points to the game's live foes slice. Set by the game for
+	// multi-enemy encounters so enemies can reference or buff each other.
+	// Nil for single-enemy fights.
+	Allies *[]*Enemy
 }
 
 // Intent returns a short description of what the enemy will do this turn.
