@@ -52,7 +52,7 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Intent: IntentAttackDefend,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDemage(target, 7)
-					e.Block += 5
+					e.GainBlock(5)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 7)
@@ -64,7 +64,7 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Intent: IntentBuffDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.ApplyBuff(core.BuffStrength, 3)
-					e.Block += 6
+					e.GainBlock(6)
 					fmt.Printf("%v bellows: gains 3 Strength and 6 Block. (Strength: %d, Block: %d)\n",
 						e.Name, e.Strength, e.Block)
 				},
