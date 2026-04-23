@@ -1,0 +1,89 @@
+package enemies
+
+import (
+	"fmt"
+
+	"github.com/qtbytes/slay_the_spire/core"
+)
+
+// NewLagavulin creates a Lagavulin elite enemy with seeded random HP (109–111).
+//
+// Action pattern:
+//   - Turns 1–3: Sleep  — no effect, gains 8 Block each end-of-turn (Metallicize)
+//   - Turn 4+  : Attack, Attack, Siphon Soul (repeating cycle)
+//
+// The enemy starts with 8 innate Block and sleeps for 3 turns before waking.
+func NewLagavulin(rng *core.Rng) *Enemy {
+	hp := uint(109 + rng.Intn(3)) // 109–111
+
+	awake := false
+	sleepTurns := 0
+	wakeSeq := []int{1, 1, 2} // Attack, Attack, Siphon Soul
+	wakePos := 0
+
+	e := &Enemy{
+		Role: core.Role{
+			Name:   "Lagavulin",
+			HP:     hp,
+			MAX_HP: hp,
+			Block:  8, // Innate Block 8
+		},
+		currentIdx: 0, // always opens with Sleep
+		actions: []EnemyAction{
+			{
+				// index 0: Sleep
+				Name:   "Sleep",
+				Intent: IntentBuff,
+				Effect: func(e *Enemy, _ *core.Role) {
+					fmt.Printf("%v sleeps...\n", e.Name)
+				},
+			},
+			{
+				// index 1: Attack
+				Name:   "Attack",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDemage(target, 18)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 18)
+				},
+			},
+			{
+				// index 2: Siphon Soul
+				Name:   "Siphon Soul",
+				Intent: IntentDebuff,
+				Effect: func(e *Enemy, target *core.Role) {
+					target.ApplyBuff(core.BuffStrength, -1)
+					target.ApplyBuff(core.BuffDexterity, -1)
+					fmt.Printf("%v siphons soul! Target loses 1 Strength and 1 Dexterity.\n", e.Name)
+				},
+			},
+		},
+	}
+
+	e.selectNext = func(rng *core.Rng, current int) int {
+		if !awake {
+			sleepTurns++
+			if sleepTurns >= 3 {
+				awake = true
+				fmt.Printf("%v wakes up with fury! Metallicize fades.\n", e.Name)
+				wakePos = 0
+				return wakeSeq[0] // first Attack
+			}
+			return 0 // Sleep again
+		}
+		wakePos = (wakePos + 1) % 3
+		return wakeSeq[wakePos]
+	}
+
+	// PostTurn: while asleep, regenerate 8 Block each turn (Metallicize 8).
+	e.PostTurn = func(e *Enemy) {
+		if !awake {
+			e.Block += 8
+			fmt.Printf("%v regenerates 8 Block (Metallicize).\n", e.Name)
+		}
+	}
+
+	return e
+}
