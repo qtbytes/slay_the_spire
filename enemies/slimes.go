@@ -1,0 +1,363 @@
+package enemies
+
+import (
+	"fmt"
+
+	"github.com/qtbytes/slay_the_spire/core"
+)
+
+// NewSpikeSlimeS creates a small Spike Slime with seeded random HP (10–14).
+//
+// Action pattern:
+//   - idx 0: Tackle — deals 5 damage (always)
+func NewSpikeSlimeS(rng *core.Rng) *Enemy {
+	hp := uint(10 + rng.Intn(5)) // 10–14
+	return &Enemy{
+		Role: core.Role{
+			Name:   "Spike Slime (S)",
+			HP:     hp,
+			MAX_HP: hp,
+		},
+		currentIdx: 0,
+		selectNext: func(_ *core.Rng, _ int) int { return 0 },
+		actions: []EnemyAction{
+			{
+				// index 0
+				Name:   "Tackle",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDemage(target, 5)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 5)
+				},
+			},
+		},
+	}
+}
+
+// NewAcidSlimeS creates a small Acid Slime with seeded random HP (8–12).
+//
+// Action pattern (strictly alternates):
+//   - idx 0: Tackle — deals 3 damage
+//   - idx 1: Lick   — applies 1 Weak to target
+//
+// Starting action is chosen randomly (50/50).
+func NewAcidSlimeS(rng *core.Rng) *Enemy {
+	hp := uint(8 + rng.Intn(5)) // 8–12
+	return &Enemy{
+		Role: core.Role{
+			Name:   "Acid Slime (S)",
+			HP:     hp,
+			MAX_HP: hp,
+		},
+		currentIdx: rng.Intn(2),
+		selectNext: func(_ *core.Rng, current int) int { return 1 - current },
+		actions: []EnemyAction{
+			{
+				// index 0
+				Name:   "Tackle",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDemage(target, 3)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 3)
+				},
+			},
+			{
+				// index 1
+				Name:   "Lick",
+				Intent: IntentDebuff,
+				Effect: func(e *Enemy, target *core.Role) {
+					target.ApplyBuff(core.BuffWeak, 1)
+					fmt.Printf("%v licks %v: applies 1 Weak.\n", e.Name, target.Name)
+				},
+			},
+		},
+	}
+}
+
+// NewSpikeSlimeM creates a medium Spike Slime with seeded random HP (28–32).
+//
+// Action pattern:
+//   - idx 0: Flame Tackle — deals 8 damage, adds 1 Slimed to discard (30 %)
+//   - idx 1: Lick         — applies 1 Frail to target                 (70 %)
+//
+// Neither action can be used 3 times in a row.
+func NewSpikeSlimeM(rng *core.Rng) *Enemy {
+	hp := uint(28 + rng.Intn(5)) // 28–32
+
+	prevIdx, streak := -1, 0
+
+	return &Enemy{
+		Role: core.Role{
+			Name:   "Spike Slime (M)",
+			HP:     hp,
+			MAX_HP: hp,
+		},
+		currentIdx: 0,
+		selectNext: func(rng *core.Rng, current int) int {
+			if current == prevIdx {
+				streak++
+			} else {
+				streak = 1
+				prevIdx = current
+			}
+			w := []int{30, 70} // [Flame Tackle, Lick]
+			// Neither can be used 3 times in a row.
+			if prevIdx == 0 && streak >= 2 {
+				w[0] = 0
+			}
+			if prevIdx == 1 && streak >= 2 {
+				w[1] = 0
+			}
+			return core.WeightedIndex(rng, w)
+		},
+		actions: []EnemyAction{
+			{
+				// index 0
+				Name:   "Flame Tackle",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDemage(target, 8)
+					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 8)
+				},
+			},
+			{
+				// index 1
+				Name:   "Lick",
+				Intent: IntentDebuff,
+				Effect: func(e *Enemy, target *core.Role) {
+					target.ApplyBuff(core.BuffFrail, 1)
+					fmt.Printf("%v licks %v: applies 1 Frail.\n", e.Name, target.Name)
+				},
+			},
+		},
+	}
+}
+
+// NewAcidSlimeM creates a medium Acid Slime with seeded random HP (28–32).
+//
+// Action pattern:
+//   - idx 0: Corrosive Spit — deals 7 damage, adds 1 Slimed to discard (30 %)
+//   - idx 1: Tackle         — deals 10 damage                           (40 %)
+//   - idx 2: Lick           — applies 1 Weak to target                  (30 %)
+//
+// Tackle cannot be used twice in a row.
+// Corrosive Spit and Lick cannot be used 3 times in a row.
+func NewAcidSlimeM(rng *core.Rng) *Enemy {
+	hp := uint(28 + rng.Intn(5)) // 28–32
+
+	prevIdx, streak := -1, 0
+
+	return &Enemy{
+		Role: core.Role{
+			Name:   "Acid Slime (M)",
+			HP:     hp,
+			MAX_HP: hp,
+		},
+		currentIdx: 0,
+		selectNext: func(rng *core.Rng, current int) int {
+			if current == prevIdx {
+				streak++
+			} else {
+				streak = 1
+				prevIdx = current
+			}
+			w := []int{30, 40, 30} // [Corrosive Spit, Tackle, Lick]
+			// Tackle: no 2 in a row.
+			if prevIdx == 1 && streak >= 1 {
+				w[1] = 0
+			}
+			// Corrosive Spit and Lick: no 3 in a row.
+			if prevIdx == 0 && streak >= 2 {
+				w[0] = 0
+			}
+			if prevIdx == 2 && streak >= 2 {
+				w[2] = 0
+			}
+			return core.WeightedIndex(rng, w)
+		},
+		actions: []EnemyAction{
+			{
+				// index 0
+				Name:   "Corrosive Spit",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDemage(target, 7)
+					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 7)
+				},
+			},
+			{
+				// index 1
+				Name:   "Tackle",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDemage(target, 10)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 10)
+				},
+			},
+			{
+				// index 2
+				Name:   "Lick",
+				Intent: IntentDebuff,
+				Effect: func(e *Enemy, target *core.Role) {
+					target.ApplyBuff(core.BuffWeak, 1)
+					fmt.Printf("%v licks %v: applies 1 Weak.\n", e.Name, target.Name)
+				},
+			},
+		},
+	}
+}
+
+// NewSpikeSlimeL creates a large Spike Slime with seeded random HP (64–70).
+//
+// Action pattern:
+//   - idx 0: Flame Tackle — deals 16 damage, adds 2 Slimed to discard (30 %)
+//   - idx 1: Lick         — applies 2 Frail to target                  (70 %)
+//
+// Neither action can be used 3 times in a row.
+// Note: split mechanic (spawn 2 M-slimes at 50 % HP) is not implemented.
+func NewSpikeSlimeL(rng *core.Rng) *Enemy {
+	hp := uint(64 + rng.Intn(7)) // 64–70
+
+	prevIdx, streak := -1, 0
+
+	return &Enemy{
+		Role: core.Role{
+			Name:   "Spike Slime (L)",
+			HP:     hp,
+			MAX_HP: hp,
+		},
+		currentIdx: 0,
+		selectNext: func(rng *core.Rng, current int) int {
+			if current == prevIdx {
+				streak++
+			} else {
+				streak = 1
+				prevIdx = current
+			}
+			w := []int{30, 70} // [Flame Tackle, Lick]
+			// Neither can be used 3 times in a row.
+			if prevIdx == 0 && streak >= 2 {
+				w[0] = 0
+			}
+			if prevIdx == 1 && streak >= 2 {
+				w[1] = 0
+			}
+			return core.WeightedIndex(rng, w)
+		},
+		actions: []EnemyAction{
+			{
+				// index 0
+				Name:   "Flame Tackle",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDemage(target, 16)
+					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 16)
+				},
+			},
+			{
+				// index 1
+				Name:   "Lick",
+				Intent: IntentDebuff,
+				Effect: func(e *Enemy, target *core.Role) {
+					target.ApplyBuff(core.BuffFrail, 2)
+					fmt.Printf("%v licks %v: applies 2 Frail.\n", e.Name, target.Name)
+				},
+			},
+		},
+	}
+}
+
+// NewAcidSlimeL creates a large Acid Slime with seeded random HP (65–69).
+//
+// Action pattern:
+//   - idx 0: Corrosive Spit — deals 11 damage, adds 2 Slimed to discard (30 %)
+//   - idx 1: Tackle         — deals 16 damage                            (40 %)
+//   - idx 2: Lick           — applies 2 Weak to target                   (30 %)
+//
+// Tackle cannot be used twice in a row.
+// Corrosive Spit and Lick cannot be used 3 times in a row.
+// Note: split mechanic (spawn 2 M-slimes at 50 % HP) is not implemented.
+func NewAcidSlimeL(rng *core.Rng) *Enemy {
+	hp := uint(65 + rng.Intn(5)) // 65–69
+
+	prevIdx, streak := -1, 0
+
+	return &Enemy{
+		Role: core.Role{
+			Name:   "Acid Slime (L)",
+			HP:     hp,
+			MAX_HP: hp,
+		},
+		currentIdx: 0,
+		selectNext: func(rng *core.Rng, current int) int {
+			if current == prevIdx {
+				streak++
+			} else {
+				streak = 1
+				prevIdx = current
+			}
+			w := []int{30, 40, 30} // [Corrosive Spit, Tackle, Lick]
+			// Tackle: no 2 in a row.
+			if prevIdx == 1 && streak >= 1 {
+				w[1] = 0
+			}
+			// Corrosive Spit and Lick: no 3 in a row.
+			if prevIdx == 0 && streak >= 2 {
+				w[0] = 0
+			}
+			if prevIdx == 2 && streak >= 2 {
+				w[2] = 0
+			}
+			return core.WeightedIndex(rng, w)
+		},
+		actions: []EnemyAction{
+			{
+				// index 0
+				Name:   "Corrosive Spit",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDemage(target, 11)
+					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 11)
+				},
+			},
+			{
+				// index 1
+				Name:   "Tackle",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDemage(target, 16)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 16)
+				},
+			},
+			{
+				// index 2
+				Name:   "Lick",
+				Intent: IntentDebuff,
+				Effect: func(e *Enemy, target *core.Role) {
+					target.ApplyBuff(core.BuffWeak, 2)
+					fmt.Printf("%v licks %v: applies 2 Weak.\n", e.Name, target.Name)
+				},
+			},
+		},
+	}
+}
