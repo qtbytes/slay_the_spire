@@ -44,6 +44,9 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 					fmt.Printf("%v bites for %d damage.\n", e.Name, dmg)
 					e.DealDemage(target, uint(dmg))
 				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 11)
+				},
 			},
 			{
 				// index 1
@@ -54,6 +57,9 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 					fmt.Printf("%v thrashes for %d damage and gains 5 Block.\n", e.Name, dmg)
 					e.DealDemage(target, uint(dmg))
 					e.Block += 5
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 7)
 				},
 			},
 			{

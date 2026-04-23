@@ -39,6 +39,9 @@ func NewCultist(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDemage(target, 6)
 				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 6)
+				},
 			},
 		},
 	}

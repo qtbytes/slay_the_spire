@@ -19,10 +19,16 @@ const (
 )
 
 // EnemyAction is a single action an enemy can execute.
+// If Damage is non-nil it is called during Intent() to preview the
+// final damage value (after Weak/Vulnerable) without applying it.
 type EnemyAction struct {
 	Name   string
 	Intent IntentType
 	Effect func(e *Enemy, target *core.Role)
+	// Damage returns the expected damage this action will deal to target,
+	// accounting for the enemy's current Strength/Weak and target's Vulnerable.
+	// Leave nil for non-damaging actions.
+	Damage func(e *Enemy, target *core.Role) int
 }
 
 // Enemy is a Role with a list of possible actions and a pluggable selectNext
@@ -37,11 +43,16 @@ type Enemy struct {
 	selectNext func(rng *core.Rng, currentIdx int) int
 }
 
-// Intent returns a short description of what the enemy will do this turn,
-// displayed to the player before they take their own turn.
-func (e *Enemy) Intent() string {
+// Intent returns a short description of what the enemy will do this turn.
+// target is the player role, used to compute displayed damage (Vulnerable etc.).
+func (e *Enemy) Intent(target *core.Role) string {
 	a := e.actions[e.currentIdx]
-	return fmt.Sprintf("%v (%v)", a.Name, a.Intent)
+	base := fmt.Sprintf("%v (%v)", a.Name, a.Intent)
+	if a.Damage != nil {
+		dmg := a.Damage(e, target)
+		return fmt.Sprintf("%v — %d dmg", base, dmg)
+	}
+	return base
 }
 
 // TakeTurn executes the current action against target, applies end-of-turn
