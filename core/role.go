@@ -14,6 +14,7 @@ const (
 	BuffFrail      BuffType = "Frail"
 	BuffRitual     BuffType = "Ritual"
 	BuffStrength   BuffType = "Strength"
+	BuffDexterity  BuffType = "Dexterity"
 )
 
 type Role struct {
@@ -178,5 +179,7 @@ func (r *Role) ApplyBuff(buff BuffType, stacks int) {
 		r.Ritual = uint(max(0, int(r.Ritual)+stacks))
 	case BuffStrength:
 		r.Strength += stacks
+	case BuffDexterity:
+		r.Dexterity += stacks
 	}
 }
