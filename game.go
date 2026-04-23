@@ -400,6 +400,29 @@ func (g *Game) runMonsterRoom(elite bool) {
 	g.foes = nil
 }
 
+// ── Encounter spawners ────────────────────────────────────────────────────────
+
+// spawnFirstThreeEncounter picks from the First Three Encounters pool.
+// Weights from act1.md: Cultist 2, Jaw Worm 2, 2 Louse 2, Small Slimes 2.
+func (g *Game) spawnFirstThreeEncounter() []*en.Enemy {
+	switch core.WeightedIndex(g.rng, []int{2, 2, 2, 2}) {
+	case 0:
+		return []*en.Enemy{en.NewCultist(g.rng)}
+	case 1:
+		return []*en.Enemy{en.NewJawWorm(g.rng)}
+	case 2:
+		// 2 Louse — each independently 50 % Red / 50 % Green.
+		return []*en.Enemy{
+			en.NewRedOrGreenLouse(g.rng),
+			en.NewRedOrGreenLouse(g.rng),
+		}
+	default: // 3 — Small Slimes: either Spike(M)+Acid(S) or Acid(M)+Spike(S)
+		if g.rng.Intn(2) == 0 {
+			return []*en.Enemy{en.NewSpikeSlimeM(g.rng), en.NewAcidSlimeS(g.rng)}
+		}
+		return []*en.Enemy{en.NewAcidSlimeM(g.rng), en.NewSpikeSlimeS(g.rng)}
+	}
+}
 // runCombat executes a full combat loop using whatever is in g.foes.
 // Returns when the player or all enemies are dead.
 func (g *Game) runCombat() {
