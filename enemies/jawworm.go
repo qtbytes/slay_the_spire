@@ -40,9 +40,7 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Name:   "Chomp",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					dmg := max(0, 11+e.Strength)
-					fmt.Printf("%v bites for %d damage.\n", e.Name, dmg)
-					e.DealDemage(target, uint(dmg))
+					e.DealDemage(target, 11)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 11)
@@ -53,9 +51,7 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Name:   "Thrash",
 				Intent: IntentAttackDefend,
 				Effect: func(e *Enemy, target *core.Role) {
-					dmg := max(0, 7+e.Strength)
-					fmt.Printf("%v thrashes for %d damage and gains 5 Block.\n", e.Name, dmg)
-					e.DealDemage(target, uint(dmg))
+					e.DealDemage(target, 7)
 					e.Block += 5
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
