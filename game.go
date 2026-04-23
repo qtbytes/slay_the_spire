@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"sort"
 
 	"golang.org/x/term"
 
@@ -18,6 +19,7 @@ const FINAL_STAGE = 50
 
 const keyEndTurn = 'e'
 const keyQuit = 'q'
+const keyMap = 'm'
 
 type Game struct {
 	// you have climbed to which floor
@@ -37,6 +39,9 @@ type Game struct {
 	exhaustPile []*core.Card
 	energy      int
 	maxEnergy   int
+
+	// act map state
+	actMap *ActMap
 }
 
 // ReadKey puts stdin into raw mode, reads exactly one byte, restores the terminal,
@@ -130,7 +135,7 @@ func (g *Game) printCombatState() {
 		fmt.Printf("  %s%d. [%d] %-20s %s\n", affordable, i+1, cost, name, desc)
 	}
 
-	fmt.Printf("\n  [1-%d] play card   [E] end turn\n", len(g.hand))
+	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map\n", len(g.hand))
 }
 
 // chooseTarget asks the player to pick one of the living enemies and
@@ -226,6 +231,9 @@ func (g *Game) HandleUserTurn() {
 		key := g.ReadKey()
 		switch {
 
+		case key == keyMap && g.actMap != nil:
+			g.actMap.Print(-1, -1)
+
 		case key == keyEndTurn:
 			g.endPlayerTurn()
 			return
@@ -274,24 +282,136 @@ func (g *Game) start_event() {
 	startEvent[option].Apply(g.role)
 }
 
-func (g *Game) End() bool {
-	return g.role.HP <= 0 || len(g.foes) == 0
-}
+// ─── Act navigation ───────────────────────────────────────────────────────────
 
-func (g *Game) climb() {
-	cultist := en.NewCultist(g.rng)
-	g.foes = []*en.Enemy{cultist}
-	g.initCombat()
+// runAct1 generates the Act 1 map and walks the player through it room by room.
+func (g *Game) runAct1() {
+	fmt.Println("\n═══ Act 1: The Exordium ═══")
 
-	for !g.End() {
-		// Player turn
-		g.HandleUserTurn()
-		if g.End() {
-			break
+	g.actMap = GenerateAct1(g.rng)
+	g.actMap.Print(-1, -1)
+
+	// Pick the starting room.
+	current := g.chooseNextRoom(0, g.actMap.StartingCols())
+
+	for {
+		g.floor = uint8(current.Floor + 1)
+		g.actMap.Print(current.Floor, current.Col)
+
+		fmt.Printf("\n  ── Floor %d: %s ──\n", g.floor, current.Type)
+		g.enterRoom(current)
+
+		if g.role.HP <= 0 {
+			fmt.Println("\nYou have been defeated.")
+			return
 		}
 
-		// Enemy turn: remove the dead first, then let survivors act
-		var alive []*en.Enemy
+		// After the last playable floor, fight the boss.
+		if current.Floor+1 >= g.actMap.Floors {
+			g.runBoss()
+			if g.role.HP <= 0 {
+				fmt.Println("\nYou have been defeated.")
+			} else {
+				fmt.Println("\nAct 1 complete!")
+			}
+			return
+		}
+
+		// Sort the reachable columns so display order is always left→right.
+		nextCols := make([]int, len(current.Next))
+		copy(nextCols, current.Next)
+		sort.Ints(nextCols)
+
+		current = g.chooseNextRoom(current.Floor+1, nextCols)
+	}
+}
+
+// chooseNextRoom shows the player the available nodes at `floor` limited to
+// `cols` and returns the chosen one. Auto-selects when there is only one option.
+func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
+	// Collect actual nodes (guard against nil slots).
+	var options []*MapNode
+	for _, col := range cols {
+		if n := g.actMap.NodeAt(floor, col); n != nil {
+			options = append(options, n)
+		}
+	}
+
+	if len(options) == 1 {
+		fmt.Printf("\n  Next: [%s] %s (Floor %d)\n",
+			options[0].Type.Icon(), options[0].Type, floor+1)
+		return options[0]
+	}
+
+	fmt.Printf("\n  Floor %d — choose your path:\n", floor+1)
+	for i, n := range options {
+		fmt.Printf("    %d. [%s] %s\n", i+1, n.Type.Icon(), n.Type)
+	}
+	choice := g.Read(uint8(len(options)))
+	return options[choice-1]
+}
+
+// enterRoom dispatches to the correct handler for the node's room type.
+// Unknown (Event) rooms are resolved first, then the resolved type is run.
+func (g *Game) enterRoom(node *MapNode) {
+	roomType := node.Type
+	if roomType == RoomEvent {
+		resolved := ResolveEvent(g.rng)
+		fmt.Printf("  The unknown room reveals: %s!\n", resolved)
+		roomType = resolved
+	}
+
+	switch roomType {
+	case RoomMonster:
+		g.runMonsterRoom(false)
+	case RoomElite:
+		g.runMonsterRoom(true)
+	case RoomRest:
+		g.runRestSite()
+	case RoomShop:
+		g.runShop()
+	case RoomTreasure:
+		g.runTreasure()
+	case RoomEvent:
+		// Resolved to an actual shrine/text event — stub until events are implemented.
+		fmt.Println("  You encounter a mysterious shrine. (Events not yet implemented)")
+	}
+}
+
+// ─── Room handlers ────────────────────────────────────────────────────────────
+
+// runMonsterRoom spawns a random normal (or elite) encounter and runs combat.
+func (g *Game) runMonsterRoom(elite bool) {
+	if elite {
+		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
+	}
+
+	// Pick a random encounter from the pool of implemented enemies.
+	// Elite encounters use the same pool for now (boss enemies TODO).
+	switch g.rng.Intn(2) {
+	case 0:
+		g.foes = []*en.Enemy{en.NewCultist(g.rng)}
+	default:
+		g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	}
+
+	g.initCombat()
+	g.runCombat()
+	g.foes = nil
+}
+
+// runCombat executes a full combat loop using whatever is in g.foes.
+// Returns when the player or all enemies are dead.
+func (g *Game) runCombat() {
+	for {
+		// ── Player turn ──────────────────────────────────────────────────
+		g.HandleUserTurn()
+		if g.role.HP <= 0 {
+			return
+		}
+
+		// Remove enemies that died during the player's turn.
+		alive := g.foes[:0]
 		for _, e := range g.foes {
 			if e.HP > 0 {
 				alive = append(alive, e)
@@ -299,14 +419,82 @@ func (g *Game) climb() {
 		}
 		g.foes = alive
 
+		if len(g.foes) == 0 {
+			fmt.Println("\n  Victory!")
+			return
+		}
+
+		// ── Enemy turn ───────────────────────────────────────────────────
 		for _, e := range g.foes {
 			e.TakeTurn(g.role, g.rng)
 		}
-	}
 
-	if g.role.HP <= 0 {
-		fmt.Println("You died.")
-	} else {
-		fmt.Println("All enemies defeated!")
+		// Tick enemy status durations at end of their turn.
+		for _, e := range g.foes {
+			if e.WeakCount > 0 {
+				e.WeakCount--
+			}
+			if e.VulnerableCount > 0 {
+				e.VulnerableCount--
+			}
+			if e.FrailCount > 0 {
+				e.FrailCount--
+			}
+		}
+
+		if g.role.HP <= 0 {
+			return
+		}
 	}
+}
+
+// runRestSite lets the player rest (heal 30 % max HP) or smith (upgrade a card).
+func (g *Game) runRestSite() {
+	fmt.Println("\n  ── Rest Site ──")
+	fmt.Println("    1. Rest  — Heal 30% of your max HP")
+	fmt.Println("    2. Smith — Upgrade a card  (not yet implemented)")
+
+	choice := g.Read(2)
+	switch choice {
+	case 1:
+		heal := g.role.MAX_HP * 30 / 100
+		if heal == 0 {
+			heal = 1
+		}
+		g.role.HP = min(g.role.HP+heal, g.role.MAX_HP)
+		fmt.Printf("  You rest and recover. %v\n", g.role)
+	case 2:
+		fmt.Println("  The smith's hammer rings out.  (Upgrade not yet implemented)")
+	}
+}
+
+// runShop stubs the merchant screen.
+func (g *Game) runShop() {
+	fmt.Println("\n  ── Shop ──")
+	fmt.Printf("  %v\n", g.role)
+	fmt.Println("  The merchant eyes you warily.  (Shop not yet implemented)")
+}
+
+// runTreasure stubs the chest interaction.
+func (g *Game) runTreasure() {
+	fmt.Println("\n  ── Treasure ──")
+	fmt.Println("  You pry open a chest.  (Relic rewards not yet implemented)")
+}
+
+// runBoss runs a placeholder Act 1 boss encounter.
+// Replace with real boss enemies (Slime Boss / Hexaghost / Guardian) later.
+func (g *Game) runBoss() {
+	fmt.Println("\n═══ Boss Encounter ═══")
+	fmt.Println("  A massive creature blocks the path to Act 2!")
+
+	// Placeholder: Jaw Worm with significantly boosted stats.
+	boss := en.NewJawWorm(g.rng)
+	boss.Name = "Slime Boss"
+	boss.HP = 140
+	boss.MAX_HP = 140
+
+	g.foes = []*en.Enemy{boss}
+	g.initCombat()
+	g.runCombat()
+	g.foes = nil
 }

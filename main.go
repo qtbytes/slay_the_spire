@@ -30,5 +30,5 @@ func main() {
 
 	g.select_role()
 	g.start_event()
-	g.climb()
+	g.runAct1()
 }
