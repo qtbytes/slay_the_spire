@@ -51,6 +51,12 @@ type Enemy struct {
 	// PostTurn is called at the end of TakeTurn, after the action and Ritual
 	// tick. Use it for persistent per-turn effects (e.g. Metallicize).
 	PostTurn func(e *Enemy)
+
+	// InnateDesc describes a passive ability shown alongside the enemy in combat.
+	InnateDesc string
+
+	// OnDeath is called when the enemy dies; use it for death-trigger effects.
+	OnDeath func(e *Enemy, player *core.Role)
 }
 
 // Intent returns a short description of what the enemy will do this turn.

@@ -13,13 +13,13 @@ import (
 //   - Bite (idx 1): deal 6 damage;  cannot be used 3 times in a row
 //   - Starts on a random action; 40 % Grow / 60 % Bite each turn.
 //
-// Note: Innate Spore Cloud (apply Vulnerable 2 on death) is not implemented.
+// Innate: Spore Cloud — applies 2 Vulnerable to the player on death.
 func NewFungiBeast(rng *core.Rng) *Enemy {
 	hp := uint(22 + rng.Intn(7)) // 22–28
 
 	prevIdx, streak := -1, 0
 
-	return &Enemy{
+	e := &Enemy{
 		Role: core.Role{
 			Name:   "Fungi Beast",
 			HP:     hp,
@@ -65,5 +65,12 @@ func NewFungiBeast(rng *core.Rng) *Enemy {
 				},
 			},
 		},
+		InnateDesc: "Spore Cloud (Vulnerable 2 on death)",
 	}
+	// Innate: Spore Cloud — apply 2 Vulnerable to the player on death.
+	e.OnDeath = func(e *Enemy, player *core.Role) {
+		player.ApplyBuff(core.BuffVulnerable, 2)
+		fmt.Printf("%v releases Spore Cloud! You gain Vulnerable 2.\n", e.Name)
+	}
+	return e
 }
