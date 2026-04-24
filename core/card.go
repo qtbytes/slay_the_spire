@@ -134,3 +134,22 @@ func MakeSlimed() *Card {
 		},
 	}
 }
+
+// MakeDaze creates a Daze status card.
+// Added to the player's discard by Sentry's Bolt action.
+func MakeDaze() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Daze",
+			Type:       TypeStatus,
+			Rarity:     RarityBasic,
+			Cost:       0,
+			Desc:       "Unplayable. Ethereal.",
+			Unplayable: true,
+			Ethereal:   true,
+		},
+		Effect: func(r, _ *Role, _ bool) {
+			// Unplayable — auto-exhausted at end of turn via Ethereal.
+		},
+	}
+}
