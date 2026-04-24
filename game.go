@@ -74,15 +74,24 @@ func (g *Game) ReadKey() byte {
 	return b[0]
 }
 
-// Read waits for a single keypress that is a digit in ['1'..'limit']
-// and returns its numeric value. Any other key produces an inline prompt.
+// Read waits for a keypress that is a digit in ['1'..'limit'] and returns its
+// numeric value. Global keys are handled inline while waiting:
+//   - 'm' shows the act map (if available)
+//   - 'q' sets player HP to 0 (quit signal) and returns 1
 func (g *Game) Read(limit uint8) uint {
 	for {
 		key := g.ReadKey()
-		if key >= '1' && key <= '0'+limit {
+		switch {
+		case key == keyMap && g.actMap != nil:
+			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		case key == keyQuit:
+			g.role.HP = 0
+			return 1 // sentinel; callers must check g.role.HP
+		case key >= '1' && key <= '0'+limit:
 			return uint(key - '0')
+		default:
+			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 		}
-		fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 	}
 }
 
@@ -332,6 +341,9 @@ func (g *Game) runAct1() {
 	g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 
 	current := g.chooseNextRoom(0, startCols)
+	if g.role.HP <= 0 {
+		return
+	}
 
 	for {
 		g.floor = uint8(current.Floor + 1)
@@ -366,6 +378,9 @@ func (g *Game) runAct1() {
 		// Show updated map then let the player explicitly choose next room.
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		current = g.chooseNextRoom(current.Floor+1, nextCols)
+		if g.role.HP <= 0 {
+			return
+		}
 	}
 }
 
