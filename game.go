@@ -565,6 +565,12 @@ func (g *Game) runCombat() {
 		// ── Enemy turn ───────────────────────────────────────────────────
 		for _, e := range g.foes {
 			e.TakeTurn(g.role, g.rng)
+			// Drain any status cards the enemy added (e.g. Slimed, Daze).
+			for _, sc := range g.role.StatusCards {
+				g.discardPile = append(g.discardPile, sc)
+				fmt.Printf("  %v added to your discard pile.\n", sc.Name)
+			}
+			g.role.StatusCards = nil
 		}
 
 		// Tick enemy status durations at end of their turn.

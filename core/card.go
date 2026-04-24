@@ -28,11 +28,12 @@ type CardData struct {
 	Cost     int
 	CostPlus int
 
-	Upgraded bool
-	AOE      bool // Whether deal damage to ALL enemies
-	Random   bool // Whether deal damage to RANDOM enemies
-	Exhaust  bool // Whether exhaust after using
-	Ethereal bool // Automatically Exhausted if they are in your hand at the end of your turn
+	Upgraded   bool
+	AOE        bool // Whether deal damage to ALL enemies
+	Random     bool // Whether deal damage to RANDOM enemies
+	Exhaust    bool // Whether exhaust after using
+	Ethereal   bool // Automatically Exhausted if they are in your hand at the end of your turn
+	Unplayable bool // Cannot be played manually
 }
 
 type CardEffect func(r, target *Role, upgraded bool)
@@ -114,4 +115,22 @@ var BashEffect CardEffect = func(r, target *Role, upgraded bool) {
 	dmg = max(0, dmg+r.Strength)
 	r.DealDemage(target, uint(dmg))
 	target.ApplyBuff(BuffVulnerable, vuln)
+}
+
+// MakeSlimed creates a Slimed status card.
+// Added to the player's discard by slime enemy attacks.
+func MakeSlimed() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:    "Slimed",
+			Type:    TypeStatus,
+			Rarity:  RarityBasic,
+			Cost:    1,
+			Desc:    "Exhaust.",
+			Exhaust: true,
+		},
+		Effect: func(r, _ *Role, _ bool) {
+			// Playing it just exhausts it (handled by Exhaust flag).
+		},
+	}
 }
