@@ -36,6 +36,7 @@ type Role struct {
 	Relics []Relic
 	Pool   *CardPool
 	Deck   []*Card
+	OnHit        func(hpLost int) // Called when this role actually loses HP from damage
 }
 
 // AddCard appends a card to the role's deck.
@@ -146,11 +147,15 @@ func (r *Role) CalcDamage(target *Role, baseDmg int) int {
 func (r *Role) DealDemage(target *Role, dmg uint) {
 	d := r.CalcDamage(target, int(dmg))
 	fmt.Printf("%v deals %d damage.\n", r.Name, d)
-	// Block absorbs damage first
 	absorbed := min(target.Block, uint(d))
 	target.Block -= absorbed
+	hpLost := 0
 	if remaining := uint(d) - absorbed; remaining > 0 {
-		target.HP = uint(max(0, int(target.HP)-int(remaining)))
+		hpLost = int(remaining)
+		target.HP = uint(max(0, int(target.HP)-hpLost))
+	}
+	if hpLost > 0 && target.OnHit != nil {
+		target.OnHit(hpLost)
 	}
 }
 
