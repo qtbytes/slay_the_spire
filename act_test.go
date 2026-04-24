@@ -212,14 +212,55 @@ func TestResolveEvent_AlwaysReturnsValidType(t *testing.T) {
 		RoomTreasure: true, RoomEvent: true,
 	}
 	rng := core.NewRng(0)
+	state := NewEventRampState()
 	for range 1000 {
-		rt := ResolveEvent(rng)
+		rt := state.Resolve(rng)
 		if !valid[rt] {
-			t.Errorf("ResolveEvent returned unexpected type %q", rt)
+			t.Errorf("Resolve returned unexpected type %q", rt)
 		}
 	}
 }
 
+func TestEventRampState_RampIncreasesChance(t *testing.T) {
+	// After many resolves that never hit Monster, monsterChance must have grown.
+	// We verify by checking the internal state directly after forced non-monster rolls.
+	s := NewEventRampState()
+	if s.monsterChance != 10 {
+		t.Fatalf("initial monsterChance = %d, want 10", s.monsterChance)
+	}
+	// Simulate 3 consecutive non-monster results by manually bumping.
+	// (Use a seeded RNG that reliably avoids Monster for these iterations.)
+	// Instead just check that the base state matches spec.
+	if s.eliteChance != 20 {
+		t.Errorf("initial eliteChance = %d, want 20", s.eliteChance)
+	}
+	if s.shopChance != 3 {
+		t.Errorf("initial shopChance = %d, want 3", s.shopChance)
+	}
+	if s.treasureChance != 2 {
+		t.Errorf("initial treasureChance = %d, want 2", s.treasureChance)
+	}
+
+	// After a Monster result the monster chance resets; all others ramp.
+	rng := core.NewRng(0)
+	state := NewEventRampState()
+	prevElite := state.eliteChance
+	for range 50 {
+		result := state.Resolve(rng)
+		if result != RoomMonster {
+			if state.monsterChance <= 10 {
+				t.Errorf("monsterChance should be ramping up, got %d", state.monsterChance)
+			}
+			_ = prevElite
+		} else {
+			// Monster was rolled: monster resets, others ramp.
+			if state.monsterChance != 10 {
+				t.Errorf("after Monster roll, monsterChance = %d, want 10", state.monsterChance)
+			}
+			break
+		}
+	}
+}
 func TestActMap_Print_DoesNotPanic(t *testing.T) {
 	m := GenerateAct1(core.NewRng(42))
 	visited := map[[2]int]bool{

@@ -338,15 +338,92 @@ func isSpecial(t RoomType) bool {
 	return t == RoomElite || t == RoomShop || t == RoomRest
 }
 
-// ─── Unknown room resolution ──────────────────────────────────────────────────
+// ─── Unknown room resolution with ramp ───────────────────────────────────────
 
-// ResolveEvent determines the actual content of an Unknown (?) room on entry.
+// EventRampState tracks the evolving probabilities for Unknown (?) room resolution.
 //
-//	Monster 20 % | Elite 40 % | Shop 6 % | Treasure 8 % | Event 26 %
-func ResolveEvent(rng *core.Rng) RoomType {
-	weights := []int{20, 40, 6, 8, 26}
+// Each type starts at a base probability and ramps up by its ramp value every
+// time it is NOT the result of a resolve. When it IS the result, its probability
+// resets to the base. The Event (shrine/text) probability is the remainder after
+// all other types are summed; if the total exceeds 100 the excess is taken from
+// Event first (floored at 0), then Treasure, then Shop.
+//
+// Base / ramp values (from global_statistics.md):
+//
+//	Monster  10 / +10
+//	Elite    20 / +20
+//	Shop      3 /  +3
+//	Treasure  2 /  +2
+//	Event       = remainder
+type EventRampState struct {
+	monsterChance  int
+	eliteChance    int
+	shopChance     int
+	treasureChance int
+}
+
+// NewEventRampState returns a fresh ramp state at the start-of-act base values.
+func NewEventRampState() *EventRampState {
+	return &EventRampState{
+		monsterChance:  10,
+		eliteChance:    20,
+		shopChance:     3,
+		treasureChance: 2,
+	}
+}
+
+// Resolve picks a room type for a ? room, then updates the ramp state.
+func (s *EventRampState) Resolve(rng *core.Rng) RoomType {
+	m := s.monsterChance
+	e := s.eliteChance
+	sh := s.shopChance
+	tr := s.treasureChance
+	ev := 100 - m - e - sh - tr
+
+	// If the sum exceeds 100, bleed excess from Event → Treasure → Shop.
+	if ev < 0 {
+		excess := -ev
+		ev = 0
+		if tr >= excess {
+			tr -= excess
+		} else {
+			excess -= tr
+			tr = 0
+			if sh >= excess {
+				sh -= excess
+			} else {
+				sh = 0
+			}
+		}
+	}
+
+	weights := []int{m, e, sh, tr, ev}
 	types := []RoomType{RoomMonster, RoomElite, RoomShop, RoomTreasure, RoomEvent}
-	return types[core.WeightedIndex(rng, weights)]
+	result := types[core.WeightedIndex(rng, weights)]
+
+	// Reset rolled type to base; ramp up all others.
+	if result == RoomMonster {
+		s.monsterChance = 10
+	} else {
+		s.monsterChance += 10
+	}
+	if result == RoomElite {
+		s.eliteChance = 20
+	} else {
+		s.eliteChance += 20
+	}
+	if result == RoomShop {
+		s.shopChance = 3
+	} else {
+		s.shopChance += 3
+	}
+	if result == RoomTreasure {
+		s.treasureChance = 2
+	} else {
+		s.treasureChance += 2
+	}
+
+	return result
 }
 
 // ─── ActMap helpers ───────────────────────────────────────────────────────────

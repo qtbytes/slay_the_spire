@@ -45,6 +45,7 @@ type Game struct {
 	mapVisited   map[[2]int]bool
 	mapNextFloor int
 	mapNextCols  []int
+	eventRamp    *EventRampState
 
 	// gold carried by the player
 	Gold int
@@ -321,6 +322,7 @@ func (g *Game) runAct1() {
 	g.Gold = 99 // starting gold
 
 	g.mapVisited = make(map[[2]int]bool)
+	g.eventRamp = NewEventRampState()
 	g.actMap = GenerateAct1(g.rng)
 
 	// Show initial map with starting columns highlighted as {X}.
@@ -380,7 +382,7 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
 
 	fmt.Printf("\n  Choose your path to Floor %d:\n", floor+1)
 	for i, n := range options {
-		fmt.Printf("    %d. {%s} %s\n", i+1, n.Type.Icon(), n.Type)
+		fmt.Printf("    %d. %s\n", i+1, n.Type)
 	}
 	choice := g.Read(uint8(len(options)))
 	return options[choice-1]
@@ -391,7 +393,7 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
 func (g *Game) enterRoom(node *MapNode) {
 	roomType := node.Type
 	if roomType == RoomEvent {
-		resolved := ResolveEvent(g.rng)
+		resolved := g.eventRamp.Resolve(g.rng)
 		fmt.Printf("  The unknown room reveals: %s!\n", resolved)
 		roomType = resolved
 	}
