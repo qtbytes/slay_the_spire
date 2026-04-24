@@ -269,6 +269,13 @@ func (g *Game) HandleUserTurn() {
 					foe.OnPlayerCardPlayed(foe, card.Type)
 				}
 			}
+			// Handle split triggers, then remove newly dead enemies.
+			g.checkSplits()
+			g.removeDead()
+			if len(g.foes) == 0 {
+				// All enemies defeated mid-turn; end player turn immediately.
+				return
+			}
 		}
 	}
 }
@@ -572,14 +579,8 @@ func (g *Game) runCombat() {
 			return
 		}
 
-		// Remove enemies that died during the player's turn.
-		alive := g.foes[:0]
-		for _, e := range g.foes {
-			if e.HP > 0 {
-				alive = append(alive, e)
-			}
-		}
-		g.foes = alive
+		// Remove enemies that died during the player's turn (safety pass).
+		g.removeDead()
 
 		if len(g.foes) == 0 {
 			fmt.Println("\n  Victory!")
@@ -616,6 +617,22 @@ func (g *Game) runCombat() {
 	}
 }
 
+// removeDead removes all enemies with HP ≤ 0 from g.foes,
+// firing each one's OnDeath hook (if set) before removal.
+func (g *Game) removeDead() {
+	alive := g.foes[:0]
+	for _, e := range g.foes {
+		if e.HP <= 0 {
+			fmt.Printf("\n  %v has been slain!\n", e.Name)
+			if e.OnDeath != nil {
+				e.OnDeath(e, g.role)
+			}
+		} else {
+			alive = append(alive, e)
+		}
+	}
+	g.foes = alive
+}
 
 // checkSplits inspects all living enemies and splits any whose HP has fallen
 // to or below their SplitHP threshold, replacing them with the returned children.
