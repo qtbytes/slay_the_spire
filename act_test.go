@@ -261,6 +261,63 @@ func TestEventRampState_RampIncreasesChance(t *testing.T) {
 		}
 	}
 }
+
+// TestActMap_RandomTraversal generates a map then walks it floor-by-floor,
+// printing the map state at each step and randomly choosing the next node.
+// It validates path integrity and exercises the Print function end-to-end.
+func TestActMap_RandomTraversal(t *testing.T) {
+	rng := core.NewRng(77)
+	m := GenerateAct1(rng)
+
+	visited := make(map[[2]int]bool)
+
+	// Pick a random starting column.
+	starts := m.StartingCols()
+	if len(starts) == 0 {
+		t.Fatal("no starting columns on floor 0")
+	}
+	startCol := starts[rng.Intn(len(starts))]
+	current := m.NodeAt(0, startCol)
+	if current == nil {
+		t.Fatalf("starting node at col %d is nil", startCol)
+	}
+
+	for {
+		nextCols := append([]int(nil), current.Next...)
+
+		// Print map: current node is visited, its exits highlighted as next.
+		m.Print(visited, current.Floor+1, nextCols)
+		t.Logf("Floor %2d col %d  type=%-8s  next=%v",
+			current.Floor+1, current.Col, current.Type, nextCols)
+
+		// Mark as visited after printing (so it shows as (X) next iteration).
+		visited[[2]int{current.Floor, current.Col}] = true
+
+		// Reached the last playable floor — done.
+		if current.Floor+1 >= m.Floors {
+			break
+		}
+
+		if len(current.Next) == 0 {
+			t.Errorf("floor %d col %d: no outgoing edges", current.Floor+1, current.Col)
+			break
+		}
+
+		// Randomly choose next.
+		nextCol := current.Next[rng.Intn(len(current.Next))]
+		next := m.NodeAt(current.Floor+1, nextCol)
+		if next == nil {
+			t.Fatalf("next node (floor %d col %d) is nil — broken edge",
+				current.Floor+2, nextCol)
+		}
+		current = next
+	}
+
+	// Print the final fully-visited state.
+	m.Print(visited, -1, nil)
+	t.Logf("traversal complete: visited %d rooms", len(visited))
+}
+
 func TestActMap_Print_DoesNotPanic(t *testing.T) {
 	m := GenerateAct1(core.NewRng(42))
 	visited := map[[2]int]bool{
