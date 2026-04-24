@@ -115,12 +115,16 @@ func (g *Game) drawCards(n int) {
 // printCombatState renders the enemies (with intents), then the hand.
 // Cards that cost more than the current energy are marked with '!'.
 func (g *Game) printCombatState() {
-	fmt.Printf("\n═══ %v │ Energy %d/%d │ Draw %d │ Discard %d ═══\n",
-		g.role, g.energy, g.maxEnergy, len(g.drawPile), len(g.discardPile))
+	fmt.Printf("\n═══ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d ═══\n",
+		g.role, g.energy, g.maxEnergy, g.Gold, len(g.drawPile), len(g.discardPile))
 
 	fmt.Println()
 	for i, e := range g.foes {
-		fmt.Printf("  Enemy %d: %v — %v\n", i+1, e, e.Intent(g.role))
+		innate := ""
+		if e.InnateDesc != "" {
+			innate = fmt.Sprintf(" [%s]", e.InnateDesc)
+		}
+		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, innate, e.Intent(g.role))
 	}
 
 	fmt.Println()
@@ -256,6 +260,10 @@ func (g *Game) HandleUserTurn() {
 			}
 			if cost > g.energy {
 				fmt.Printf("  Need %d energy, have %d.\n", cost, g.energy)
+				continue
+			}
+			if card.Unplayable {
+				fmt.Printf("  %v is unplayable.\n", card.Name)
 				continue
 			}
 			if card.Type == core.TypeAttack && g.role.EntangleCount > 0 {
