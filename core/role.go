@@ -37,6 +37,7 @@ type Role struct {
 	Pool   *CardPool
 	Deck   []*Card
 	OnHit        func(hpLost int) // Called when this role actually loses HP from damage
+	OnGoldStolen func(amount int) // Called when an enemy steals gold from this role
 }
 
 // AddCard appends a card to the role's deck.

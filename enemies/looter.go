@@ -25,6 +25,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 			HP:     hp,
 			MAX_HP: hp,
 		},
+		InnateDesc: "Thievery 15 (steals 15 gold per hit)",
 		currentIdx: 1, // always opens with Mug
 		selectNext: func(rng *core.Rng, current int) int {
 			step++
@@ -53,6 +54,9 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDemage(target, 12)
+					if target.OnGoldStolen != nil {
+						target.OnGoldStolen(15)
+					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 12)
@@ -64,6 +68,9 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDemage(target, 10)
+					if target.OnGoldStolen != nil {
+						target.OnGoldStolen(15)
+					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 10)
