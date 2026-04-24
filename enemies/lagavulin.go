@@ -28,6 +28,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 			MAX_HP: hp,
 			Block:  8, // Innate Block 8
 		},
+		InnateDesc: "Metallicize 8 (while asleep)",
 		currentIdx: 0, // always opens with Sleep
 		actions: []EnemyAction{
 			{
@@ -68,13 +69,14 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 			if sleepTurns >= 3 {
 				awake = true
 				fmt.Printf("%v wakes up with fury! Metallicize fades.\n", e.Name)
-				wakePos = 0
-				return wakeSeq[0] // first Attack
 			}
-			return 0 // Sleep again
 		}
-		wakePos = (wakePos + 1) % 3
-		return wakeSeq[wakePos]
+		if awake {
+			idx := wakePos % 3
+			wakePos++
+			return wakeSeq[idx]
+		}
+		return 0 // Sleep again
 	}
 
 	// PostTurn: while asleep, regenerate 8 Block each turn (Metallicize 8).
@@ -82,6 +84,15 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 		if !awake {
 			e.Block += 8
 			fmt.Printf("%v regenerates 8 Block (Metallicize).\n", e.Name)
+		}
+	}
+
+	// Innate: if Lagavulin loses HP while asleep, wake it immediately.
+	e.Role.OnHit = func(hpLost int) {
+		if !awake && hpLost > 0 {
+			awake = true
+			wakePos = 0
+			fmt.Printf("%v wakes up from taking damage! Metallicize fades.\n", e.Name)
 		}
 	}
 
