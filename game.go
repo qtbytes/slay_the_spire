@@ -255,6 +255,10 @@ func (g *Game) HandleUserTurn() {
 				fmt.Printf("  Need %d energy, have %d.\n", cost, g.energy)
 				continue
 			}
+			if card.Type == core.TypeAttack && g.role.EntangleCount > 0 {
+				fmt.Println("  You are Entangled! Cannot play Attack cards.")
+				continue
+			}
 			g.playCard(idx)
 		}
 	}
