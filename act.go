@@ -221,27 +221,29 @@ func (m *ActMap) NodeAt(floor, col int) *MapNode {
 
 // ─── ASCII map display ────────────────────────────────────────────────────────
 
-// Print renders a compact top-down grid of the act map to stdout.
+// Print renders the act map to stdout.
 //
-// Layout (3-wide cells):
+// Cell styles (3 chars wide):
 //
-//	  Col │  0  1  2  3  4  5
-//	──────┼──────────────────
-//	    1 │  M     M     ?
-//	    2 │  M  M  M        M
-//	   ...
-//	   15 │        M
-//	══════╪══════════════════
-//	 Boss │        B
+//	(X) — room has been visited (key in visitedSet)
+//	{X} — room is reachable next (nextFloor + one of nextCols)
+//	 X  — room exists but is neither visited nor next
+//	    — empty slot (no node at this position)
 //
-// The current position is shown as [X]; unvisited nodes as " X "; empty
-// slots as "   ". Pass curFloor=-1 to highlight nothing (before the run).
-func (m *ActMap) Print(curFloor, curCol int) {
-	cellW := 3 // " X " or "[X]"
+// Pass nextFloor = -1 to suppress {X} highlighting (e.g. initial display
+// before the player has chosen a starting room).
+func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int) {
+	// Build a fast lookup for next-accessible columns on nextFloor.
+	nextSet := make(map[int]bool, len(nextCols))
+	for _, c := range nextCols {
+		nextSet[c] = true
+	}
+
+	cellW := 3
 	ruler := strings.Repeat("─", cellW*m.Cols)
 	dRuler := strings.Repeat("═", cellW*m.Cols)
 
-	// Header
+	// Column header.
 	fmt.Println()
 	var hdr strings.Builder
 	hdr.WriteString("  Col │")
@@ -251,7 +253,7 @@ func (m *ActMap) Print(curFloor, curCol int) {
 	fmt.Println(hdr.String())
 	fmt.Printf("──────┼%s\n", ruler)
 
-	// Floor rows
+	// Floor rows (top = floor 1, bottom = floor 15).
 	for f := range m.Floors {
 		var row strings.Builder
 		fmt.Fprintf(&row, "  %3d │", f+1)
@@ -260,8 +262,12 @@ func (m *ActMap) Print(curFloor, curCol int) {
 			switch {
 			case n == nil:
 				row.WriteString(strings.Repeat(" ", cellW))
-			case f == curFloor && col == curCol:
-				row.WriteString("[" + n.Type.Icon() + "]")
+			case visitedSet[[2]int{f, col}]:
+				// Already visited.
+				row.WriteString("(" + n.Type.Icon() + ")")
+			case f == nextFloor && nextSet[col]:
+				// Reachable next.
+				row.WriteString("{" + n.Type.Icon() + "}")
 			default:
 				row.WriteString(" " + n.Type.Icon() + " ")
 			}
@@ -269,7 +275,7 @@ func (m *ActMap) Print(curFloor, curCol int) {
 		fmt.Println(row.String())
 	}
 
-	// Boss row
+	// Boss row.
 	fmt.Printf("══════╪%s\n", dRuler)
 	var bossRow strings.Builder
 	bossRow.WriteString(" Boss │")
@@ -283,9 +289,10 @@ func (m *ActMap) Print(curFloor, curCol int) {
 	}
 	fmt.Println(bossRow.String())
 
-	// Legend
+	// Legend.
 	fmt.Println()
-	fmt.Println("  M=Monster  E=Elite  R=Rest  $=Shop  ?=Event  T=Treasure  [X]=You")
+	fmt.Println("  M=Monster  E=Elite  R=Rest  $=Shop  ?=Event  T=Treasure")
+	fmt.Println("  (X)=Visited  {X}=Next choice")
 	fmt.Println()
 }
 
