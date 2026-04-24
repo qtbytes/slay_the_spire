@@ -24,6 +24,7 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 			MAX_HP: hp,
 		},
 		currentIdx: 2, // always opens with Bellow
+		InnateDesc: "Anger 2 (gains 2 Str per Skill)",
 		selectNext: func(rng *core.Rng, current int) int {
 			if current == prevIdx {
 				streak++
@@ -69,8 +70,14 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 				Name:   "Bellow",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ApplyBuff(core.BuffStrength, 2)
-					fmt.Printf("%v bellows! (Anger 2 → +2 Strength)\n", e.Name)
+					// Set up Anger 2: gain 2 Strength whenever player plays a Skill.
+					e.OnPlayerCardPlayed = func(e *Enemy, ct core.CardType) {
+						if ct == core.TypeSkill {
+							e.Strength += 2
+							fmt.Printf("%v enrages at your Skill! (Strength: %d)\n", e.Name, e.Strength)
+						}
+					}
+					fmt.Printf("%v bellows! (Anger 2: gains 2 Strength per Skill card played)\n", e.Name)
 				},
 			},
 		},

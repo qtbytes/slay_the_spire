@@ -58,6 +58,9 @@ type Enemy struct {
 	// OnDeath is called when the enemy dies; use it for death-trigger effects.
 	OnDeath func(e *Enemy, player *core.Role)
 
+	// OnPlayerCardPlayed is called each time the player plays a card.
+	OnPlayerCardPlayed func(e *Enemy, cardType core.CardType)
+
 	// SplitHP is the HP threshold at which the enemy splits into smaller enemies.
 	// Zero means no split mechanic.
 	SplitHP uint

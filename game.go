@@ -260,6 +260,12 @@ func (g *Game) HandleUserTurn() {
 				continue
 			}
 			g.playCard(idx)
+			// Notify enemies of the card played (e.g. Gremlin Nob Anger/Enrage).
+			for _, foe := range g.foes {
+				if foe.OnPlayerCardPlayed != nil {
+					foe.OnPlayerCardPlayed(foe, card.Type)
+				}
+			}
 		}
 	}
 }
