@@ -49,6 +49,9 @@ type Game struct {
 
 	// gold carried by the player
 	Gold int
+
+	// combat reward / relic state
+	lastCombatWasElite bool
 	neowsLamentCharges int
 }
 
@@ -443,6 +446,7 @@ func (g *Game) enterRoom(node *MapNode) {
 // Floors 1–3 draw from the First Three table; floors 4+ from the Remaining
 // table; elite=true always draws from the Elite table.
 func (g *Game) runMonsterRoom(elite bool) {
+	g.lastCombatWasElite = elite
 	if elite {
 		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
 		g.foes = g.spawnEliteEncounter()
@@ -478,7 +482,6 @@ func (g *Game) runMonsterRoom(elite bool) {
 
 	g.initCombat()
 	g.runCombat()
-	g.foes = nil
 }
 
 // ── Encounter spawners ────────────────────────────────────────────────────────
@@ -638,6 +641,7 @@ func (g *Game) runCombat() {
 
 		if len(g.foes) == 0 {
 			fmt.Println("\n  Victory!")
+			g.grantCombatRewards()
 			return
 		}
 
@@ -745,6 +749,43 @@ func (g *Game) runShop() {
 func (g *Game) runTreasure() {
 	fmt.Println("\n  ── Treasure ──")
 	fmt.Println("  You pry open a chest.  (Relic rewards not yet implemented)")
+}
+
+// grantCombatRewards gives post-combat healing from relics, gold, and a card reward.
+func (g *Game) grantCombatRewards() {
+	if core.HasRelic(g.role.Relics, "Burning Blood") {
+		oldHP := g.role.HP
+		g.role.HP = min(g.role.HP+6, g.role.MAX_HP)
+		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.role.HP-oldHP, g.role.HP, g.role.MAX_HP)
+	}
+
+	goldMin, goldMax := 10, 20
+	if g.lastCombatWasElite {
+		goldMin, goldMax = 25, 35
+	}
+	gold := goldMin + g.rng.Intn(goldMax-goldMin+1)
+	g.Gold += gold
+	fmt.Printf("  You gain %d gold. (Gold: %d)\n", gold, g.Gold)
+
+	rewards := g.role.GenCardReward(g.rng, 3)
+	if len(rewards) == 0 {
+		return
+	}
+
+	fmt.Println("\n  Card reward:")
+	for i, c := range rewards {
+		fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
+	}
+	fmt.Println("    4. Skip")
+
+	choice := g.Read(4)
+	if choice >= 1 && choice <= 3 {
+		card := rewards[choice-1]
+		g.role.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+		fmt.Printf("  Added %s to your deck.\n", card.Name)
+	} else {
+		fmt.Println("  Skipped card reward.")
+	}
 }
 
 // runBoss runs a placeholder Act 1 boss encounter.
