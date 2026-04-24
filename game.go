@@ -42,6 +42,9 @@ type Game struct {
 
 	// act map state
 	actMap *ActMap
+
+	// gold carried by the player
+	Gold int
 }
 
 // ReadKey puts stdin into raw mode, reads exactly one byte, restores the terminal,
@@ -297,6 +300,7 @@ func (g *Game) start_event() {
 // runAct1 generates the Act 1 map and walks the player through it room by room.
 func (g *Game) runAct1() {
 	fmt.Println("\n═══ Act 1: The Exordium ═══")
+	g.Gold = 99 // starting gold
 
 	g.actMap = GenerateAct1(g.rng)
 	g.actMap.Print(-1, -1)
@@ -551,6 +555,16 @@ func (g *Game) spawnExordiumWildlife() []*en.Enemy {
 // runCombat executes a full combat loop using whatever is in g.foes.
 // Returns when the player or all enemies are dead.
 func (g *Game) runCombat() {
+	// Wire the gold-steal callback so Looter's Thievery deducts from g.Gold.
+	g.role.OnGoldStolen = func(amount int) {
+		if amount > g.Gold {
+			amount = g.Gold
+		}
+		g.Gold -= amount
+		fmt.Printf("  An enemy steals %d gold! (Gold remaining: %d)\n", amount, g.Gold)
+	}
+	defer func() { g.role.OnGoldStolen = nil }()
+
 	for {
 		// ── Player turn ──────────────────────────────────────────────────
 		g.HandleUserTurn()
