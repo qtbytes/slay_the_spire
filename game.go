@@ -133,11 +133,14 @@ func (g *Game) printCombatState() {
 
 	fmt.Println()
 	for i, e := range g.foes {
-		innate := ""
+		extra := ""
 		if e.InnateDesc != "" {
-			innate = fmt.Sprintf(" [%s]", e.InnateDesc)
+			extra = fmt.Sprintf(" [%s]", e.InnateDesc)
 		}
-		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, innate, e.Intent(g.role))
+		if e.Name == "Gremlin Nob" && e.OnPlayerCardPlayed != nil {
+			extra = " [Anger 2 (gains 2 Str per Skill)]"
+		}
+		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, e.Intent(g.role))
 	}
 
 	fmt.Println()
