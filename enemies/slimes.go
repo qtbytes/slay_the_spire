@@ -286,7 +286,11 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 	}
 	sl.OnSplit = func(e *Enemy, rng *core.Rng) []*Enemy {
 		fmt.Printf("%v splits into two Spike Slimes (M)!\n", e.Name)
-		return []*Enemy{NewSpikeSlimeM(rng), NewSpikeSlimeM(rng)}
+		left := NewSpikeSlimeM(rng)
+		right := NewSpikeSlimeM(rng)
+		left.HP, left.MAX_HP = e.HP, e.HP
+		right.HP, right.MAX_HP = e.HP, e.HP
+		return []*Enemy{left, right}
 	}
 	return sl
 }
@@ -373,7 +377,11 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 	}
 	al.OnSplit = func(e *Enemy, rng *core.Rng) []*Enemy {
 		fmt.Printf("%v splits into two Acid Slimes (M)!\n", e.Name)
-		return []*Enemy{NewAcidSlimeM(rng), NewAcidSlimeM(rng)}
+		left := NewAcidSlimeM(rng)
+		right := NewAcidSlimeM(rng)
+		left.HP, left.MAX_HP = e.HP, e.HP
+		right.HP, right.MAX_HP = e.HP, e.HP
+		return []*Enemy{left, right}
 	}
 	return al
 }
