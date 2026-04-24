@@ -592,6 +592,33 @@ func (g *Game) runCombat() {
 	}
 }
 
+
+// checkSplits inspects all living enemies and splits any whose HP has fallen
+// to or below their SplitHP threshold, replacing them with the returned children.
+func (g *Game) checkSplits() {
+	changed := false
+	newFoes := make([]*en.Enemy, 0, len(g.foes))
+	for _, e := range g.foes {
+		if e.OnSplit != nil && e.SplitHP > 0 && e.HP > 0 && e.HP <= e.SplitHP {
+			children := e.OnSplit(e, g.rng)
+			for _, c := range children {
+				c.Allies = &g.foes
+			}
+			newFoes = append(newFoes, children...)
+			changed = true
+		} else {
+			newFoes = append(newFoes, e)
+		}
+	}
+	if changed {
+		g.foes = newFoes
+		// Re-wire Allies so every enemy sees the updated slice.
+		for _, e := range g.foes {
+			e.Allies = &g.foes
+		}
+	}
+}
+
 // runRestSite lets the player rest (heal 30 % max HP) or smith (upgrade a card).
 func (g *Game) runRestSite() {
 	fmt.Println("\n  ── Rest Site ──")

@@ -228,19 +228,20 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 //   - idx 1: Lick         — applies 2 Frail to target                  (70 %)
 //
 // Neither action can be used 3 times in a row.
-// Note: split mechanic (spawn 2 M-slimes at 50 % HP) is not implemented.
+// Splits into two Spike Slimes (M) at 50 % HP.
 func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 	hp := uint(64 + rng.Intn(7)) // 64–70
 
 	prevIdx, streak := -1, 0
 
-	return &Enemy{
+	sl := &Enemy{
 		Role: core.Role{
 			Name:   "Spike Slime (L)",
 			HP:     hp,
 			MAX_HP: hp,
 		},
 		currentIdx: 0,
+		SplitHP:    hp / 2,
 		selectNext: func(rng *core.Rng, current int) int {
 			if current == prevIdx {
 				streak++
@@ -283,6 +284,11 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 			},
 		},
 	}
+	sl.OnSplit = func(e *Enemy, rng *core.Rng) []*Enemy {
+		fmt.Printf("%v splits into two Spike Slimes (M)!\n", e.Name)
+		return []*Enemy{NewSpikeSlimeM(rng), NewSpikeSlimeM(rng)}
+	}
+	return sl
 }
 
 // NewAcidSlimeL creates a large Acid Slime with seeded random HP (65–69).
@@ -294,19 +300,20 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 //
 // Tackle cannot be used twice in a row.
 // Corrosive Spit and Lick cannot be used 3 times in a row.
-// Note: split mechanic (spawn 2 M-slimes at 50 % HP) is not implemented.
+// Splits into two Acid Slimes (M) at 50 % HP.
 func NewAcidSlimeL(rng *core.Rng) *Enemy {
 	hp := uint(65 + rng.Intn(5)) // 65–69
 
 	prevIdx, streak := -1, 0
 
-	return &Enemy{
+	al := &Enemy{
 		Role: core.Role{
 			Name:   "Acid Slime (L)",
 			HP:     hp,
 			MAX_HP: hp,
 		},
 		currentIdx: 0,
+		SplitHP:    hp / 2,
 		selectNext: func(rng *core.Rng, current int) int {
 			if current == prevIdx {
 				streak++
@@ -364,4 +371,9 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 			},
 		},
 	}
+	al.OnSplit = func(e *Enemy, rng *core.Rng) []*Enemy {
+		fmt.Printf("%v splits into two Acid Slimes (M)!\n", e.Name)
+		return []*Enemy{NewAcidSlimeM(rng), NewAcidSlimeM(rng)}
+	}
+	return al
 }

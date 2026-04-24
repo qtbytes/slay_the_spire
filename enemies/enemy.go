@@ -57,6 +57,14 @@ type Enemy struct {
 
 	// OnDeath is called when the enemy dies; use it for death-trigger effects.
 	OnDeath func(e *Enemy, player *core.Role)
+
+	// SplitHP is the HP threshold at which the enemy splits into smaller enemies.
+	// Zero means no split mechanic.
+	SplitHP uint
+
+	// OnSplit is called when the enemy's HP drops to or below SplitHP.
+	// It returns the replacement enemies to insert in place of this one.
+	OnSplit func(e *Enemy, rng *core.Rng) []*Enemy
 }
 
 // Intent returns a short description of what the enemy will do this turn.
