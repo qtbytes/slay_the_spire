@@ -13,6 +13,7 @@ func NewIronclad(catalog *CardCatalog) *Ironclad {
 			Name:   "Ironclad",
 			HP:     80,
 			MAX_HP: 80,
+			Relics: []core.Relic{core.NewBurningBlood()},
 		},
 	}
 

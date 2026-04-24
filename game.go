@@ -49,6 +49,7 @@ type Game struct {
 
 	// gold carried by the player
 	Gold int
+	neowsLamentCharges int
 }
 
 // ReadKey puts stdin into raw mode, reads exactly one byte, restores the terminal,
@@ -332,6 +333,9 @@ func (g *Game) start_event() {
 func (g *Game) runAct1() {
 	fmt.Println("\n═══ Act 1: The Exordium ═══")
 	g.Gold = 99 // starting gold
+	if core.HasRelic(g.role.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
+		g.neowsLamentCharges = 3
+	}
 
 	g.mapVisited = make(map[[2]int]bool)
 	g.eventRamp = NewEventRampState()
@@ -446,6 +450,22 @@ func (g *Game) runMonsterRoom(elite bool) {
 		g.foes = g.spawnFirstThreeEncounter()
 	} else {
 		g.foes = g.spawnRemainingEncounter()
+	}
+
+	if g.neowsLamentCharges > 0 {
+		for _, foe := range g.foes {
+			foe.HP = 1
+			if foe.MAX_HP > 0 {
+				foe.MAX_HP = max(foe.MAX_HP, 1)
+			}
+		}
+		fmt.Printf("  Neow's Lament weakens your foes. (%d combat%s remaining)\n",
+			g.neowsLamentCharges, map[bool]string{true: "", false: "s"}[g.neowsLamentCharges == 1])
+		g.neowsLamentCharges--
+		if g.neowsLamentCharges == 0 {
+			g.role.Relics = core.RemoveRelic(g.role.Relics, "Neow's Lament")
+			fmt.Println("  Neow's Lament fades.")
+		}
 	}
 
 	// Give every enemy a pointer to the live foes slice so multi-enemy

@@ -98,14 +98,12 @@ func (a AppendRelic) apply(r *core.Role) {
 	r.Relics = append(r.Relics, a.relic)
 }
 
-type NeowsBlessing struct {
-	relic core.Relic
-}
+type NeowsBlessing struct{}
 
 func (n NeowsBlessing) String() string {
-	return "NeowsBlessing Enemies in the next three combat will have one health. "
+	return "Gain Neow's Lament. Enemies in your next 3 combats have 1 HP."
 }
 
 func (n NeowsBlessing) apply(r *core.Role) {
-	r.Relics = append(r.Relics, n.relic)
+	r.Relics = append(r.Relics, core.NewNeowsLament())
 }
