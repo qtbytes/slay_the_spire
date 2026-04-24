@@ -15,6 +15,7 @@ const (
 	BuffRitual     BuffType = "Ritual"
 	BuffStrength   BuffType = "Strength"
 	BuffDexterity  BuffType = "Dexterity"
+	BuffEntangle   BuffType = "Entangle"
 )
 
 type Role struct {
@@ -32,10 +33,13 @@ type Role struct {
 	WeakCount       uint
 	VulnerableCount uint
 	Ritual          uint // At end of turn, gain Ritual Strength
+	EntangleCount   uint // Cannot play Attack cards (permanent for combat)
 
-	Relics []Relic
-	Pool   *CardPool
-	Deck   []*Card
+	Relics      []Relic
+	Pool        *CardPool
+	Deck        []*Card
+	StatusCards []*Card // Status cards added to player discard by enemy effects
+
 	OnHit        func(hpLost int) // Called when this role actually loses HP from damage
 	OnGoldStolen func(amount int) // Called when an enemy steals gold from this role
 }
@@ -101,6 +105,9 @@ func (r Role) String() string {
 	}
 	if r.Ritual > 0 {
 		parts = append(parts, fmt.Sprintf("Ritual %d", r.Ritual))
+	}
+	if r.EntangleCount > 0 {
+		parts = append(parts, "Entangled")
 	}
 	return strings.Join(parts, " │ ")
 }
@@ -187,5 +194,9 @@ func (r *Role) ApplyBuff(buff BuffType, stacks int) {
 		r.Strength += stacks
 	case BuffDexterity:
 		r.Dexterity += stacks
+	case BuffEntangle:
+		if stacks > 0 {
+			r.EntangleCount = 1 // permanent for combat, not ticked each turn
+		}
 	}
 }

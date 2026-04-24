@@ -165,8 +165,8 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Name:   "Entangle",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffWeak, 2)
-					fmt.Printf("%v entangles you! (Weak 2 applied as substitute)\n", e.Name)
+					target.ApplyBuff(core.BuffEntangle, 1)
+					fmt.Printf("%v entangles you! You cannot play Attack cards this combat.\n", e.Name)
 				},
 			},
 		},
