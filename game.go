@@ -41,7 +41,10 @@ type Game struct {
 	maxEnergy   int
 
 	// act map state
-	actMap *ActMap
+	actMap       *ActMap
+	mapVisited   map[[2]int]bool
+	mapNextFloor int
+	mapNextCols  []int
 
 	// gold carried by the player
 	Gold int
@@ -239,7 +242,7 @@ func (g *Game) HandleUserTurn() {
 		switch {
 
 		case key == keyMap && g.actMap != nil:
-			g.actMap.Print(-1, -1)
+			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 
 		case key == keyEndTurn:
 			g.endPlayerTurn()
@@ -317,17 +320,29 @@ func (g *Game) runAct1() {
 	fmt.Println("\n═══ Act 1: The Exordium ═══")
 	g.Gold = 99 // starting gold
 
+	g.mapVisited = make(map[[2]int]bool)
 	g.actMap = GenerateAct1(g.rng)
-	g.actMap.Print(-1, -1)
 
-	// Pick the starting room.
-	current := g.chooseNextRoom(0, g.actMap.StartingCols())
+	// Show initial map with starting columns highlighted as {X}.
+	startCols := g.actMap.StartingCols()
+	g.mapNextFloor = 0
+	g.mapNextCols = startCols
+	g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+
+	current := g.chooseNextRoom(0, startCols)
 
 	for {
 		g.floor = uint8(current.Floor + 1)
-		g.actMap.Print(current.Floor, current.Col)
 
-		fmt.Printf("\n  ── Floor %d: %s ──\n", g.floor, current.Type)
+		// Mark current room as visited; pre-compute exits for mid-combat map view.
+		g.mapVisited[[2]int{current.Floor, current.Col}] = true
+		nextCols := append([]int(nil), current.Next...)
+		sort.Ints(nextCols)
+		g.mapNextFloor = current.Floor + 1
+		g.mapNextCols = nextCols
+
+		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		fmt.Printf("  ── Floor %d: %s ──\n", g.floor, current.Type)
 		g.enterRoom(current)
 
 		if g.role.HP <= 0 {
@@ -346,17 +361,14 @@ func (g *Game) runAct1() {
 			return
 		}
 
-		// Sort the reachable columns so display order is always left→right.
-		nextCols := make([]int, len(current.Next))
-		copy(nextCols, current.Next)
-		sort.Ints(nextCols)
-
+		// Show updated map then let the player explicitly choose next room.
+		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		current = g.chooseNextRoom(current.Floor+1, nextCols)
 	}
 }
 
 // chooseNextRoom shows the player the available nodes at `floor` limited to
-// `cols` and returns the chosen one. Auto-selects when there is only one option.
+// `cols` and returns the chosen one. Always prompts — never auto-selects.
 func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
 	// Collect actual nodes (guard against nil slots).
 	var options []*MapNode
@@ -366,15 +378,9 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
 		}
 	}
 
-	if len(options) == 1 {
-		fmt.Printf("\n  Next: [%s] %s (Floor %d)\n",
-			options[0].Type.Icon(), options[0].Type, floor+1)
-		return options[0]
-	}
-
-	fmt.Printf("\n  Floor %d — choose your path:\n", floor+1)
+	fmt.Printf("\n  Choose your path to Floor %d:\n", floor+1)
 	for i, n := range options {
-		fmt.Printf("    %d. [%s] %s\n", i+1, n.Type.Icon(), n.Type)
+		fmt.Printf("    %d. {%s} %s\n", i+1, n.Type.Icon(), n.Type)
 	}
 	choice := g.Read(uint8(len(options)))
 	return options[choice-1]

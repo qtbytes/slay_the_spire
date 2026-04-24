@@ -6,18 +6,90 @@ import (
 	"github.com/qtbytes/slay_the_spire/core"
 )
 
-func TestGenerateAct1_FirstThreeFloorsAreMonster(t *testing.T) {
+func TestGenerateAct1_Floor0IsAllMonster(t *testing.T) {
 	rng := core.NewRng(42)
 	m := GenerateAct1(rng)
 
-	for f := range 3 {
+	for col := range m.Cols {
+		n := m.Nodes[0][col]
+		if n == nil {
+			continue
+		}
+		if n.Type != RoomMonster {
+			t.Errorf("floor 0 col %d: got %s, want Monster", col, n.Type)
+		}
+	}
+}
+
+func TestGenerateAct1_LastFloorIsAllRest(t *testing.T) {
+	rng := core.NewRng(42)
+	m := GenerateAct1(rng)
+
+	lastF := m.Floors - 1
+	for col := range m.Cols {
+		n := m.Nodes[lastF][col]
+		if n == nil {
+			continue
+		}
+		if n.Type != RoomRest {
+			t.Errorf("floor %d (last) col %d: got %s, want Rest", lastF, col, n.Type)
+		}
+	}
+}
+
+func TestGenerateAct1_NoEliteOrRestOnFloors0to4(t *testing.T) {
+	for seed := range uint64(20) {
+		m := GenerateAct1(core.NewRng(seed))
+		for f := range 5 {
+			for col := range m.Cols {
+				n := m.Nodes[f][col]
+				if n == nil {
+					continue
+				}
+				if n.Type == RoomElite || n.Type == RoomRest {
+					t.Errorf("seed %d floor %d col %d: got %s, Elite/Rest not allowed below floor 5",
+						seed, f, col, n.Type)
+				}
+			}
+		}
+	}
+}
+
+func TestGenerateAct1_NoRestOnFloor13(t *testing.T) {
+	for seed := range uint64(20) {
+		m := GenerateAct1(core.NewRng(seed))
 		for col := range m.Cols {
-			n := m.Nodes[f][col]
+			n := m.Nodes[13][col]
 			if n == nil {
 				continue
 			}
-			if n.Type != RoomMonster {
-				t.Errorf("floor %d col %d: got %s, want Monster", f, col, n.Type)
+			if n.Type == RoomRest {
+				t.Errorf("seed %d floor 13 col %d: Rest not allowed on floor 13 (display 14)",
+					seed, col)
+			}
+		}
+	}
+}
+
+func TestGenerateAct1_NoConsecutiveSpecialRooms(t *testing.T) {
+	isSpecial := func(rt RoomType) bool {
+		return rt == RoomElite || rt == RoomShop || rt == RoomRest
+	}
+	for seed := range uint64(20) {
+		m := GenerateAct1(core.NewRng(seed))
+		for f := 0; f < m.Floors-1; f++ {
+			for col := range m.Cols {
+				src := m.Nodes[f][col]
+				if src == nil || !isSpecial(src.Type) {
+					continue
+				}
+				for _, dc := range src.Next {
+					dst := m.Nodes[f+1][dc]
+					if dst != nil && isSpecial(dst.Type) {
+						t.Errorf("seed %d floor %d col %d (%s) → floor %d col %d (%s): consecutive special rooms",
+							seed, f, col, src.Type, f+1, dc, dst.Type)
+					}
+				}
 			}
 		}
 	}
@@ -148,21 +220,14 @@ func TestResolveEvent_AlwaysReturnsValidType(t *testing.T) {
 	}
 }
 
-func TestActMap_Print(t *testing.T) {
-	tests := []struct {
-		name string // description of this test case
-		// Named input parameters for receiver constructor.
-		rng *core.Rng
-		// Named input parameters for target function.
-		curFloor int
-		curCol   int
-	}{
-		// TODO: Add test cases.
+func TestActMap_Print_DoesNotPanic(t *testing.T) {
+	m := GenerateAct1(core.NewRng(42))
+	visited := map[[2]int]bool{
+		{0, 0}: true,
+		{1, 0}: true,
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			m := GenerateAct1(tt.rng)
-			m.Print(tt.curFloor, tt.curCol)
-		})
-	}
+	// Should print without panicking for any combination of args.
+	m.Print(visited, 2, []int{0, 1})
+	m.Print(visited, -1, nil)
+	m.Print(map[[2]int]bool{}, 0, m.StartingCols())
 }

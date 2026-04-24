@@ -9,19 +9,19 @@ import (
 	"github.com/qtbytes/slay_the_spire/core"
 )
 
-// ─── Room types ──────────────────────────────────────────────────────────────
+// ─── Room types ───────────────────────────────────────────────────────────────
 
 // RoomType identifies what a map node contains.
 type RoomType string
 
 const (
-	RoomMonster  RoomType = "Monster"  // Normal combat encounter
-	RoomElite    RoomType = "Elite"    // Elite combat encounter
-	RoomRest     RoomType = "Rest"     // Rest site
-	RoomShop     RoomType = "Shop"     // Merchant
-	RoomEvent    RoomType = "Event"    // Unknown — resolved on entry
-	RoomTreasure RoomType = "Treasure" // Chest (relic reward)
-	RoomBoss     RoomType = "Boss"     // Act boss
+	RoomMonster  RoomType = "Monster"
+	RoomElite    RoomType = "Elite"
+	RoomRest     RoomType = "Rest"
+	RoomShop     RoomType = "Shop"
+	RoomEvent    RoomType = "Event"
+	RoomTreasure RoomType = "Treasure"
+	RoomBoss     RoomType = "Boss"
 )
 
 // Icon returns the single-character label used in the ASCII map.
@@ -52,7 +52,7 @@ type MapNode struct {
 	Type  RoomType
 	Floor int   // 0-indexed floor (0 = first playable floor)
 	Col   int   // 0-indexed column
-	Next  []int // sorted column indices reachable in floor+1
+	Next  []int // sorted column indices reachable at floor+1
 }
 
 // ActMap is the fully generated map for one act.
@@ -65,7 +65,7 @@ type ActMap struct {
 // ─── Generation constants ─────────────────────────────────────────────────────
 
 const (
-	act1Floors = 15 // playable floors; boss lives on floor act1Floors
+	act1Floors = 15 // playable floors; boss lives beyond floor act1Floors-1
 	mapCols    = 6
 	numPaths   = 6
 )
@@ -74,16 +74,20 @@ const (
 
 // GenerateAct1 builds a complete Act 1 map with the seeded RNG.
 //
-// Algorithm:
-//  1. Generate numPaths independent column-walks (random steps -1/0/+1).
-//  2. Fix any edge crossings at each floor transition.
-//  3. Collect unique (floor, col) pairs as nodes and wire their edges.
-//  4. Assign room types: floors 0-2 are always Monster; the rest use the
-//     base percentage table (53 % M / 8 % E / 12 % R / 5 % $ / 22 % ?).
+// Layout rules (based on the STS map oracle):
+//  1. 6 random column-walks form the skeleton; edge-crossings are fixed.
+//  2. The first two paths must start at different columns.
+//  3. Floor  0 (display  1): all Monster (forced).
+//  4. Floor 14 (display 15): all Rest Site (forced).
+//  5. Floors 0-4  (display 1-5):  Elite and Rest may not appear.
+//  6. Floor  13 (display 14):     Rest may not appear.
+//  7. Elite, Shop, and Rest cannot be placed in path-consecutive rooms.
+//  8. From one room with ≥2 outgoing paths, no two special-type (Elite/Shop/Rest)
+//     destinations may share the same type.
 func GenerateAct1(rng *core.Rng) *ActMap {
 	paths := generatePaths(rng)
 
-	// Allocate the node grid.
+	// Allocate node grid.
 	nodes := make([][]*MapNode, act1Floors)
 	for f := range act1Floors {
 		nodes[f] = make([]*MapNode, mapCols)
@@ -116,26 +120,32 @@ func GenerateAct1(rng *core.Rng) *ActMap {
 		}
 	}
 
-	// Assign room types floor by floor.
-	for f := range act1Floors {
-		for col := range mapCols {
-			if n := nodes[f][col]; n != nil {
-				n.Type = rollRoomType(rng, f)
-			}
-		}
-	}
+	// Build predecessor map, then assign room types with constraint enforcement.
+	prev := buildPrevMap(nodes)
+	assignRoomTypes(rng, nodes, prev)
 
 	return &ActMap{Nodes: nodes, Floors: act1Floors, Cols: mapCols}
 }
 
 // generatePaths creates numPaths random column-walks of length act1Floors,
 // fixing pairwise crossing edges after every floor step.
+// The first two paths are guaranteed to start at different columns.
 func generatePaths(rng *core.Rng) [][]int {
 	paths := make([][]int, numPaths)
 	for i := range numPaths {
 		paths[i] = make([]int, act1Floors)
-		paths[i][0] = rng.Intn(mapCols)
 	}
+
+	paths[0][0] = rng.Intn(mapCols)
+	for i := 1; i < numPaths; i++ {
+		col := rng.Intn(mapCols)
+		// Guarantee the first two starting columns are different.
+		if i == 1 && col == paths[0][0] {
+			col = (col + 1) % mapCols
+		}
+		paths[i][0] = col
+	}
+
 	for f := range act1Floors - 1 {
 		for i := range paths {
 			prev := paths[i][f]
@@ -148,8 +158,7 @@ func generatePaths(rng *core.Rng) [][]int {
 
 // fixCrossings eliminates edge crossings at the transition floor → floor+1.
 // Two edges (a→c) and (b→d) cross when (a<b && c>d) or (a>b && c<d).
-// Swapping c and d makes both edges non-crossing without changing which
-// columns are visited.
+// Swapping c and d makes both non-crossing without changing which columns exist.
 func fixCrossings(paths [][]int, floor int) {
 	n := len(paths)
 	for i := range n {
@@ -163,34 +172,177 @@ func fixCrossings(paths [][]int, floor int) {
 	}
 }
 
-// rollRoomType selects a room type for the given 0-indexed floor.
-//
-// Floors 0-2 (the "First Three Combat Encounters") are always Monster so
-// the player eases into the run before harder room types appear.
-// Floors 3-14 use the base percentage table from the wiki:
-//
-//	Monster 53 % | Elite 8 % | Rest 12 % | Shop 5 % | Unknown 22 %
-func rollRoomType(rng *core.Rng, floor int) RoomType {
-	if floor < 3 {
-		return RoomMonster
+// buildPrevMap returns prev[f][c] = sorted column indices in floor f-1 that
+// have a path edge pointing to (f, c).
+func buildPrevMap(nodes [][]*MapNode) [][][]int {
+	floors := len(nodes)
+	cols := len(nodes[0])
+	prev := make([][][]int, floors)
+	for f := range floors {
+		prev[f] = make([][]int, cols)
 	}
-	weights := []int{53, 8, 12, 5, 22}
-	types := []RoomType{RoomMonster, RoomElite, RoomRest, RoomShop, RoomEvent}
-	return types[core.WeightedIndex(rng, weights)]
+	for f := 0; f < floors-1; f++ {
+		for c := range cols {
+			if n := nodes[f][c]; n != nil {
+				for _, nc := range n.Next {
+					prev[f+1][nc] = append(prev[f+1][nc], c)
+				}
+			}
+		}
+	}
+	return prev
+}
+
+// assignRoomTypes fills in Type for every non-nil node, obeying all placement
+// rules. Nodes are processed floor-by-floor, column-by-column.
+//
+// Fixed floors are pre-assigned first so that the forward consecutive check
+// in isValidRoomType can see them when processing adjacent floors.
+func assignRoomTypes(rng *core.Rng, nodes [][]*MapNode, prev [][][]int) {
+	floors := len(nodes)
+	cols := len(nodes[0])
+
+	// Pre-assign forced floors so constraint checks on adjacent floors see them.
+	for c := range cols {
+		if n := nodes[0][c]; n != nil {
+			n.Type = RoomMonster
+		}
+		if n := nodes[floors-1][c]; n != nil {
+			n.Type = RoomRest
+		}
+	}
+
+	for f := range floors {
+		// Skip fixed floors — already assigned above.
+		if f == 0 || f == floors-1 {
+			continue
+		}
+
+		for c := range cols {
+			n := nodes[f][c]
+			if n == nil {
+				continue
+			}
+
+			// Try up to maxRetries random rolls, then fall back systematically.
+			const maxRetries = 20
+			assigned := false
+			for retry := range maxRetries {
+				_ = retry
+				t := rollRoomTypeForFloor(rng, f)
+				if isValidRoomType(t, f, c, nodes, prev) {
+					n.Type = t
+					assigned = true
+					break
+				}
+			}
+			if !assigned {
+				// Systematic fallback: try each type in priority order.
+				for _, ft := range []RoomType{RoomMonster, RoomEvent, RoomShop, RoomElite, RoomRest} {
+					if isValidRoomType(ft, f, c, nodes, prev) {
+						n.Type = ft
+						assigned = true
+						break
+					}
+				}
+				if !assigned {
+					n.Type = RoomMonster
+				}
+			}
+		}
+	}
+}
+
+// rollRoomTypeForFloor returns a weighted-random room type valid for the floor.
+//
+//   - Floors  0-4 : Monster 53 / Shop 5 / Event 22  (no Elite, no Rest)
+//   - Floor  13   : Monster 53 / Elite 8 / Shop 5 / Event 22  (no Rest)
+//   - Others      : Monster 53 / Elite 8 / Rest 12 / Shop 5 / Event 22
+func rollRoomTypeForFloor(rng *core.Rng, floor int) RoomType {
+	switch {
+	case floor < 5:
+		w := []int{53, 5, 22}
+		t := []RoomType{RoomMonster, RoomShop, RoomEvent}
+		return t[core.WeightedIndex(rng, w)]
+	case floor == 13:
+		w := []int{53, 8, 5, 22}
+		t := []RoomType{RoomMonster, RoomElite, RoomShop, RoomEvent}
+		return t[core.WeightedIndex(rng, w)]
+	default:
+		w := []int{53, 8, 12, 5, 22}
+		t := []RoomType{RoomMonster, RoomElite, RoomRest, RoomShop, RoomEvent}
+		return t[core.WeightedIndex(rng, w)]
+	}
+}
+
+// isValidRoomType reports whether type t may be placed at node (floor, col)
+// given the rooms already assigned to earlier columns on the same floor and to
+// the previous and next floors.
+//
+// Constraints (only checked for "special" types — Elite, Shop, Rest):
+//  1. Consecutive (backward): no predecessor node at floor-1 may also be special.
+//  2. Consecutive (forward):  no successor node at floor+1 that is already
+//     assigned may also be special (catches the floor-13 → forced-Rest-14 case).
+//  3. Uniqueness: no sibling node at the same floor that shares a predecessor
+//     may already carry the same special type.
+func isValidRoomType(t RoomType, floor, col int, nodes [][]*MapNode, prev [][][]int) bool {
+	if !isSpecial(t) {
+		// Monster and Event are structurally unconstrained beyond floor rules.
+		return true
+	}
+	if floor == 0 {
+		// Floor 0 is all Monster; special types are never rolled here.
+		return true
+	}
+
+	// 1. Consecutive constraint — backward (predecessors).
+	for _, pc := range prev[floor][col] {
+		if pn := nodes[floor-1][pc]; pn != nil && isSpecial(pn.Type) {
+			return false
+		}
+	}
+
+	// 2. Consecutive constraint — forward (successors, may be pre-assigned).
+	if floor+1 < len(nodes) {
+		if curNode := nodes[floor][col]; curNode != nil {
+			for _, nc := range curNode.Next {
+				if succ := nodes[floor+1][nc]; succ != nil && succ.Type != "" && isSpecial(succ.Type) {
+					return false
+				}
+			}
+		}
+	}
+
+	// 3. Uniqueness constraint: siblings sharing a predecessor cannot both be t.
+	for _, pc := range prev[floor][col] {
+		pn := nodes[floor-1][pc]
+		if pn == nil {
+			continue
+		}
+		for _, nc := range pn.Next {
+			if nc == col {
+				continue
+			}
+			if sib := nodes[floor][nc]; sib != nil && sib.Type == t {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+// isSpecial reports whether a room type is subject to the consecutive and
+// uniqueness placement constraints.
+func isSpecial(t RoomType) bool {
+	return t == RoomElite || t == RoomShop || t == RoomRest
 }
 
 // ─── Unknown room resolution ──────────────────────────────────────────────────
 
-// ResolveEvent determines the actual content when a player enters an Unknown
-// (Event / ?) room. Ramp variants are collapsed into their base type (they
-// differ only in when they become available, not in gameplay mechanics).
-// "Deadly Events" Elites are included — they always lurk in the unknown.
+// ResolveEvent determines the actual content of an Unknown (?) room on entry.
 //
-//	Monster  20 %  (10 Normal + 10 Normal-Ramp)
-//	Elite    40 %  (20 Deadly + 20 Deadly-Ramp)
-//	Shop      6 %  (3 Shop + 3 Shop-Ramp)
-//	Treasure  8 %  (2 + 2 Ramp + 4 Deadly-Ramp)
-//	Event    26 %  (actual shrine / text event; remainder to 100)
+//	Monster 20 % | Elite 40 % | Shop 6 % | Treasure 8 % | Event 26 %
 func ResolveEvent(rng *core.Rng) RoomType {
 	weights := []int{20, 40, 6, 8, 26}
 	types := []RoomType{RoomMonster, RoomElite, RoomShop, RoomTreasure, RoomEvent}
