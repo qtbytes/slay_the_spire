@@ -37,6 +37,21 @@ func TestGenerateAct1_LastFloorIsAllRest(t *testing.T) {
 	}
 }
 
+func TestGenerateAct1_Floor8IsAllTreasure(t *testing.T) {
+	for seed := range uint64(20) {
+		m := GenerateAct1(core.NewRng(seed))
+		for col := range m.Cols {
+			n := m.Nodes[8][col]
+			if n == nil {
+				continue
+			}
+			if n.Type != RoomTreasure {
+				t.Errorf("seed %d floor 8 col %d: got %s, want Treasure", seed, col, n.Type)
+			}
+		}
+	}
+}
+
 func TestGenerateAct1_NoEliteOrRestOnFloors0to4(t *testing.T) {
 	for seed := range uint64(20) {
 		m := GenerateAct1(core.NewRng(seed))

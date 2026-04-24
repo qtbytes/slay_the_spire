@@ -203,9 +203,16 @@ func assignRoomTypes(rng *core.Rng, nodes [][]*MapNode, prev [][][]int) {
 	cols := len(nodes[0])
 
 	// Pre-assign forced floors so constraint checks on adjacent floors see them.
+	// Floor  0 (display  1): all Monster
+	// Floor  8 (display  9): all Treasure
+	// Floor 14 (display 15): all Rest
+	const treasureFloor = 8
 	for c := range cols {
 		if n := nodes[0][c]; n != nil {
 			n.Type = RoomMonster
+		}
+		if n := nodes[treasureFloor][c]; n != nil {
+			n.Type = RoomTreasure
 		}
 		if n := nodes[floors-1][c]; n != nil {
 			n.Type = RoomRest
@@ -214,7 +221,7 @@ func assignRoomTypes(rng *core.Rng, nodes [][]*MapNode, prev [][][]int) {
 
 	for f := range floors {
 		// Skip fixed floors — already assigned above.
-		if f == 0 || f == floors-1 {
+		if f == 0 || f == treasureFloor || f == floors-1 {
 			continue
 		}
 
