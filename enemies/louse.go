@@ -6,6 +6,21 @@ import (
 	"github.com/qtbytes/slay_the_spire/core"
 )
 
+func applyCurlUp(e *Enemy, rng *core.Rng) {
+	curlUp := uint(3 + rng.Intn(5)) // 3–7
+	triggered := false
+	e.InnateDesc = fmt.Sprintf("Curl Up %d", curlUp)
+	e.OnHit = func(hpLost int) {
+		if hpLost <= 0 || triggered {
+			return
+		}
+		triggered = true
+		e.GainBlock(curlUp)
+		e.InnateDesc = ""
+		fmt.Printf("%v curls up and gains %d Block.\n", e.Name, curlUp)
+	}
+}
+
 // NewRedLouse creates a Red Louse with seeded random HP (10–15) and
 // a per-instance bite damage (5–7).
 //
@@ -20,7 +35,7 @@ func NewRedLouse(rng *core.Rng) *Enemy {
 
 	prevIdx, streak := -1, 0
 
-	return &Enemy{
+	e := &Enemy{
 		Role: core.Role{
 			Name:   "Red Louse",
 			HP:     hp,
@@ -67,6 +82,8 @@ func NewRedLouse(rng *core.Rng) *Enemy {
 			},
 		},
 	}
+	applyCurlUp(e, rng)
+	return e
 }
 
 // NewGreenLouse creates a Green Louse with seeded random HP (11–17) and
@@ -83,7 +100,7 @@ func NewGreenLouse(rng *core.Rng) *Enemy {
 
 	prevIdx, streak := -1, 0
 
-	return &Enemy{
+	e := &Enemy{
 		Role: core.Role{
 			Name:   "Green Louse",
 			HP:     hp,
@@ -130,6 +147,8 @@ func NewGreenLouse(rng *core.Rng) *Enemy {
 			},
 		},
 	}
+	applyCurlUp(e, rng)
+	return e
 }
 
 // NewRedOrGreenLouse returns either a Red Louse or a Green Louse with equal
