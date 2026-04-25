@@ -782,6 +782,19 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			r.DealDemage(target, uint(max(0, dmg)))
 		}
+	case "Shockwave":
+		return func(g GameState, r, _ *Role, card *Card) {
+			amt := 3
+			if card != nil && card.Upgraded {
+				amt = 5
+			}
+			if g != nil {
+				g.ForEachEnemy(func(e *Role) {
+					e.ApplyBuff(BuffWeak, amt)
+					e.ApplyBuff(BuffVulnerable, amt)
+				})
+			}
+		}
 	case "Uppercut":
 		return func(r, target *Role, upgraded bool) {
 			stacks := 1
