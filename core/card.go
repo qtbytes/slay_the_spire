@@ -815,6 +815,23 @@ func ResolveCardEffect(name string) CardEffect {
 			target.ApplyBuff(BuffWeak, amt)
 			target.ApplyBuff(BuffVulnerable, amt)
 		}
+	case "Whirlwind":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			hits := g.CurrentEnergy()
+			g.SetCurrentEnergy(0)
+			dmg := 5
+			if card != nil && card.Upgraded {
+				dmg = 8
+			}
+			for range hits {
+				g.ForEachEnemy(func(e *Role) {
+					r.DealDemage(e, uint(max(0, dmg)))
+				})
+			}
+		}
 	case "Bludgeon":
 		return MakeAttackEffect(32, 42)
 	case "Impervious":

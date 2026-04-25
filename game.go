@@ -464,6 +464,14 @@ func (g *Game) EnemyIntendsToAttack(target *core.Role) bool {
 	return false
 }
 
+func (g *Game) CurrentEnergy() int {
+	return g.energy
+}
+
+func (g *Game) SetCurrentEnergy(n int) {
+	g.energy = max(0, n)
+}
+
 func (g *Game) CurrentHand() []*core.Card {
 	return g.hand
 }
