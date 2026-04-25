@@ -396,6 +396,23 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			r.DealDemage(target, uint(dmg))
 			r.DealDemage(target, uint(dmg))
+	case "Warcry":
+		return func(g GameState, r, _ *Role, card *Card) {
+			draw := 1
+			if card != nil && card.Upgraded {
+				draw = 2
+			}
+			if g == nil {
+				return
+			}
+			g.DrawCards(draw)
+			if len(g.CurrentHand()) == 0 {
+				return
+			}
+			idx := g.ChooseHandCard("Put a card from your hand on top of your draw pile:", true)
+			if idx >= 0 {
+				g.MoveHandToDrawTop(idx)
+			}
 		}
 	case "Wild Strike":
 		// TODO: Shuffle a Wound into your draw pile.

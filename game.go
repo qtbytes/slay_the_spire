@@ -272,6 +272,36 @@ func (g *Game) chooseTarget() *core.Role {
 	return &g.foes[n-1].Role
 }
 
+func (g *Game) chooseCardFromSlice(prompt string, cards []*core.Card, allowSkip bool) int {
+	if len(cards) == 0 {
+		return -1
+	}
+	fmt.Println("  " + prompt)
+	for i, c := range cards {
+		name := c.Name
+		desc := c.Desc
+		cost := c.EffectiveCost()
+		if c.Upgraded {
+			name += "+"
+			desc = c.DescPlus
+		}
+		fmt.Printf("    %d. [%d] %-20s %s\n", i+1, cost, name, desc)
+	}
+	limit := len(cards)
+	if allowSkip {
+		limit++
+		fmt.Printf("    %d. Skip\n", limit)
+	}
+	choice := int(g.Read(uint8(limit))) - 1
+	if allowSkip && choice == len(cards) {
+		return -1
+	}
+	return choice
+}
+
+func (g *Game) ChooseHandCard(prompt string, allowSkip bool) int {
+	return g.chooseCardFromSlice(prompt, g.hand, allowSkip)
+}
 func (g *Game) DrawCards(n int) {
 	g.drawCards(n)
 }
@@ -301,6 +331,24 @@ func (g *Game) AddCardToHand(card *core.Card) {
 	g.hand = append(g.hand, card)
 	fmt.Printf("  %s added to your hand.\n", card.Name)
 }
+func (g *Game) AddCardToDrawTop(card *core.Card) {
+	if card == nil {
+		return
+	}
+	g.drawPile = append(g.drawPile, card)
+	fmt.Printf("  %s placed on top of your draw pile.\n", card.Name)
+}
+
+func (g *Game) MoveHandToDrawTop(idx int) *core.Card {
+	if idx < 0 || idx >= len(g.hand) {
+		return nil
+	}
+	card := g.hand[idx]
+	g.hand = append(g.hand[:idx], g.hand[idx+1:]...)
+	g.AddCardToDrawTop(card)
+	return card
+}
+
 func (g *Game) MoveDrawTopToHand() *core.Card {
 	if len(g.drawPile) == 0 {
 		return nil
