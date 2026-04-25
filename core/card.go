@@ -552,6 +552,14 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Carnage":
 		return MakeAttackEffect(20, 28)
+	case "Combust":
+		return func(g GameState, r, _ *Role, card *Card) {
+			amt := 5
+			if card != nil && card.Upgraded {
+				amt = 7
+			}
+			r.CombustDamage = amt
+		}
 	case "Dark Embrace":
 		return func(g GameState, r, _ *Role, card *Card) {
 			r.DarkEmbrace = 1

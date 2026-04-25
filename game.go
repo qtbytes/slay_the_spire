@@ -549,6 +549,9 @@ func (g *Game) endPlayerTurn() {
 			g.dealPlayerDamage(&foe.Role, g.role.CombustDamage)
 		}
 		fmt.Printf("  Combust deals %d damage to all enemies.\n", g.role.CombustDamage)
+		g.checkSplits()
+		g.removeDead()
+	}
 	if g.role.WeakCount > 0 {
 		g.role.WeakCount--
 	}
