@@ -493,6 +493,10 @@ func (g *Game) playCard(handIdx int) {
 	}
 	g.energy -= cost
 
+	if card.Type == core.TypeAttack && g.role.Rage > 0 {
+		g.role.GainBlock(uint(g.role.Rage))
+	}
+
 	if card.Type == core.TypeAttack {
 		if !card.AOE && !card.Random {
 			target := g.chooseTarget()
@@ -543,6 +547,7 @@ func (g *Game) endPlayerTurn() {
 		g.role.TempStrengthLoss = 0
 	}
 	g.role.CannotDrawThisTurn = false
+	g.role.Rage = 0
 	g.role.FlameBarrier = 0
 
 	if g.role.CombustDamage > 0 {

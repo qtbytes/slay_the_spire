@@ -704,6 +704,13 @@ func ResolveCardEffect(name string) CardEffect {
 				r.DealDemage(target, 2)
 			}
 		}
+	case "Rage":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.Rage = 3
+			if card != nil && card.Upgraded {
+				r.Rage = 5
+			}
+		}
 	case "Seeing Red":
 		return func(g GameState, r, _ *Role, card *Card) {
 			if g != nil {
