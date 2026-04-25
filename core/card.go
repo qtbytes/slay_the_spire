@@ -584,6 +584,27 @@ func ResolveCardEffect(name string) CardEffect {
 				g.DrawCards(1)
 			}
 		}
+	case "Dual Wield":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil || len(g.CurrentHand()) == 0 {
+				return
+			}
+			idx := g.ChooseHandCard("Choose an Attack or Power card:", true)
+			if idx < 0 {
+				return
+			}
+			src := g.CurrentHand()[idx]
+			if src.Type != TypeAttack && src.Type != TypePower {
+				return
+			}
+			copies := 1
+			if card != nil && card.Upgraded {
+				copies = 2
+			}
+			for range copies {
+				g.AddCardToHand(src.Clone())
+			}
+		}
 	case "Ghostly Armor":
 		return MakeBlockEffect(10, 13)
 	case "Hemokinesis":
