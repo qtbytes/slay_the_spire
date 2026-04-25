@@ -806,14 +806,14 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 		}
 	case "Uppercut":
-		return func(r, target *Role, upgraded bool) {
-			stacks := 1
-			if upgraded {
-				stacks = 2
+		return func(g GameState, r, target *Role, card *Card) {
+			amt := 1
+			if card != nil && card.Upgraded {
+				amt = 2
 			}
 			r.DealDemage(target, 13)
-			target.ApplyBuff(BuffWeak, stacks)
-			target.ApplyBuff(BuffVulnerable, stacks)
+			target.ApplyBuff(BuffWeak, amt)
+			target.ApplyBuff(BuffVulnerable, amt)
 		}
 	case "Bludgeon":
 		return MakeAttackEffect(32, 42)
