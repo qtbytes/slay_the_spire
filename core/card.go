@@ -795,6 +795,16 @@ func ResolveCardEffect(name string) CardEffect {
 				})
 			}
 		}
+	case "Spot Weakness":
+		return func(g GameState, r, target *Role, card *Card) {
+			if g != nil && g.EnemyIntendsToAttack(target) {
+				amt := 3
+				if card != nil && card.Upgraded {
+					amt = 4
+				}
+				r.ApplyBuff(BuffStrength, amt)
+			}
+		}
 	case "Uppercut":
 		return func(r, target *Role, upgraded bool) {
 			stacks := 1

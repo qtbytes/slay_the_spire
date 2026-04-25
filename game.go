@@ -454,6 +454,16 @@ func (g *Game) RandomEnemy() *core.Role {
 	return living[g.rng.Intn(len(living))]
 }
 
+func (g *Game) EnemyIntendsToAttack(target *core.Role) bool {
+	for _, foe := range g.foes {
+		if &foe.Role == target {
+			intent := foe.Intent(g.role)
+			return len(intent) >= 6 && intent[len(intent)-3:] == "dmg"
+		}
+	}
+	return false
+}
+
 func (g *Game) CurrentHand() []*core.Card {
 	return g.hand
 }
