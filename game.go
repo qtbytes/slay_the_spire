@@ -219,6 +219,9 @@ func (g *Game) drawCards(n int) {
 		card := g.drawPile[top]
 		g.hand = append(g.hand, card)
 		g.drawPile = g.drawPile[:top]
+		if g.role.OnCardDrawn != nil {
+			g.role.OnCardDrawn(card)
+		}
 	}
 }
 
