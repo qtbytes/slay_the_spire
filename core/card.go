@@ -836,6 +836,15 @@ func ResolveCardEffect(name string) CardEffect {
 		return func(g GameState, r, _ *Role, card *Card) {
 			r.Barricade = true
 		}
+	case "Berserk":
+		return func(g GameState, r, _ *Role, card *Card) {
+			vuln := 2
+			if card != nil && card.Upgraded {
+				vuln = 1
+			}
+			r.ApplyBuff(BuffVulnerable, vuln)
+			r.Berserk = 1
+		}
 	case "Bludgeon":
 		return MakeAttackEffect(32, 42)
 	case "Impervious":

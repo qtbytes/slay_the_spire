@@ -603,6 +603,9 @@ func (g *Game) HandleUserTurn() {
 		g.role.Block = 0
 	}
 	g.energy = g.maxEnergy
+	if g.role.Berserk > 0 {
+		g.energy += g.role.Berserk
+	}
 	if g.role.Brutality {
 		g.LoseHP(1)
 		g.drawCards(1)
