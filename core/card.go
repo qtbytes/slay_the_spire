@@ -903,6 +903,23 @@ func ResolveCardEffect(name string) CardEffect {
 				r.HP += amt
 			}
 		}
+	case "Fiend Fire":
+		return func(g GameState, r, target *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			exhausted := len(g.CurrentHand())
+			for i := len(g.CurrentHand()) - 1; i >= 0; i-- {
+				g.ExhaustHandCard(i)
+			}
+			dmg := 7
+			if card != nil && card.Upgraded {
+				dmg = 10
+			}
+			for range exhausted {
+				r.DealDemage(target, uint(max(0, dmg)))
+			}
+		}
 	case "Impervious":
 		return MakeBlockEffect(30, 40)
 	case "Limit Break":
