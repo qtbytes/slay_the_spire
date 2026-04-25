@@ -321,6 +321,17 @@ func ResolveCardEffect(name string) CardEffect {
 			r.ApplyBuff(BuffStrength, amt)
 			r.TempStrengthLoss += amt
 		}
+	case "Havoc":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil || len(g.CurrentDrawPile()) == 0 {
+				return
+			}
+			top := g.MoveDrawTopToHand()
+			if top == nil {
+				return
+			}
+			top.Exhaust = true
+		}
 	case "Heavy Blade":
 		return func(r, target *Role, upgraded bool) {
 			base, mult := 14, 3

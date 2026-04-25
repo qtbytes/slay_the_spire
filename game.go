@@ -286,6 +286,24 @@ func (g *Game) LoseHP(amount int) {
 		fmt.Printf("  You lose %d HP. (%d/%d)\n", lost, g.role.HP, g.role.MAX_HP)
 	}
 }
+func (g *Game) AddCardToHand(card *core.Card) {
+	if card == nil {
+		return
+	}
+	g.hand = append(g.hand, card)
+	fmt.Printf("  %s added to your hand.\n", card.Name)
+}
+func (g *Game) MoveDrawTopToHand() *core.Card {
+	if len(g.drawPile) == 0 {
+		return nil
+	}
+	top := len(g.drawPile) - 1
+	card := g.drawPile[top]
+	g.drawPile = g.drawPile[:top]
+	g.AddCardToHand(card)
+	return card
+}
+
 func (g *Game) UpgradeHandCard(idx int) {
 	if idx < 0 || idx >= len(g.hand) {
 		return
@@ -307,6 +325,9 @@ func (g *Game) UpgradeDeckCard(idx int) {
 	}
 	g.role.Deck[idx].Upgrade()
 	fmt.Printf("  Upgraded %s in your deck.\n", g.role.Deck[idx].Name)
+}
+func (g *Game) CurrentDrawPile() []*core.Card {
+	return g.drawPile
 }
 func (g *Game) RecordLoseHPFromCard(amount int) {
 	if amount <= 0 {
