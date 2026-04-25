@@ -387,6 +387,24 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			r.DealDemage(target, uint(dmg))
 			target.ApplyBuff(BuffVulnerable, 1)
+	case "True Grit":
+		return func(g GameState, r, _ *Role, card *Card) {
+			block := 7
+			if card != nil && card.Upgraded {
+				block = 9
+			}
+			r.GainBlock(uint(block))
+			if g == nil || len(g.CurrentHand()) == 0 {
+				return
+			}
+			if card != nil && card.Upgraded {
+				idx := g.ChooseHandCard("Exhaust a card:", true)
+				if idx >= 0 {
+					g.ExhaustHandCard(idx)
+				}
+			} else {
+				g.ExhaustRandomHandCard()
+			}
 		}
 	case "Twin Strike":
 		return func(r, target *Role, upgraded bool) {

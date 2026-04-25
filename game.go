@@ -358,6 +358,13 @@ func (g *Game) ExhaustHandCard(idx int) *core.Card {
 	return card
 }
 
+func (g *Game) ExhaustRandomHandCard() *core.Card {
+	if len(g.hand) == 0 {
+		return nil
+	}
+	idx := g.rng.Intn(len(g.hand))
+	return g.ExhaustHandCard(idx)
+}
 func (g *Game) MoveHandToDrawTop(idx int) *core.Card {
 	if idx < 0 || idx >= len(g.hand) {
 		return nil
