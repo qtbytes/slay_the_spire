@@ -206,8 +206,6 @@ func MakeSlimed() *Card {
 	}
 }
 
-// MakeDaze creates a Daze status card.
-// Added to the player's discard by Sentry's Bolt action.
 func MakeDaze() *Card {
 	return &Card{
 		CardData: CardData{
@@ -215,13 +213,13 @@ func MakeDaze() *Card {
 			Type:       TypeStatus,
 			Rarity:     RarityBasic,
 			Cost:       0,
+			CostPlus:   0,
 			Desc:       "Unplayable. Ethereal.",
+			DescPlus:   "Unplayable. Ethereal.",
 			Unplayable: true,
 			Ethereal:   true,
 		},
-		Effect: func(r, _ *Role, _ bool) {
-			// Unplayable — auto-exhausted at end of turn via Ethereal.
-		},
+		Effect: MakeNoOpEffect(),
 	}
 }
 
@@ -724,6 +722,17 @@ func ResolveCardEffect(name string) CardEffect {
 				} else {
 					card.Misc += 5
 				}
+			}
+		}
+	case "Reckless Charge":
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg := 7
+			if card != nil && card.Upgraded {
+				dmg = 10
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+			if g != nil {
+				g.ShuffleCardIntoDraw(MakeDaze())
 			}
 		}
 	case "Seeing Red":
