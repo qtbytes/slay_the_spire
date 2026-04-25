@@ -355,12 +355,12 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 		}
 	case "Heavy Blade":
-		return func(r, target *Role, upgraded bool) {
+		return func(g GameState, r, target *Role, card *Card) {
 			base, mult := 14, 3
-			if upgraded {
+			if card != nil && card.Upgraded {
 				mult = 5
 			}
-			dmg := max(0, base+r.Strength*(mult-1))
+			dmg := max(0, base+r.Strength*mult)
 			r.DealDemage(target, uint(dmg))
 		}
 	case "Iron Wave":
