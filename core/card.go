@@ -311,12 +311,12 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 		}
 	case "Clothesline":
-		return func(r, target *Role, upgraded bool) {
+		return func(g GameState, r, target *Role, card *Card) {
 			dmg, weak := 12, 2
-			if upgraded {
+			if card != nil && card.Upgraded {
 				dmg, weak = 14, 3
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDemage(target, uint(max(0, dmg)))
 			target.ApplyBuff(BuffWeak, weak)
 		}
 	case "Flex":
