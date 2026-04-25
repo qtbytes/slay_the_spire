@@ -662,12 +662,16 @@ func ResolveCardEffect(name string) CardEffect {
 			r.ApplyBuff(BuffStrength, amt)
 		}
 	case "Intimidate":
-		return func(r, target *Role, upgraded bool) {
-			weak := 1
-			if upgraded {
-				weak = 2
+		return func(g GameState, r, _ *Role, card *Card) {
+			amt := 1
+			if card != nil && card.Upgraded {
+				amt = 2
 			}
-			target.ApplyBuff(BuffWeak, weak)
+			if g != nil {
+				g.ForEachEnemy(func(e *Role) {
+					e.ApplyBuff(BuffWeak, amt)
+				})
+			}
 		}
 	case "Pummel":
 		return func(r, target *Role, upgraded bool) {
