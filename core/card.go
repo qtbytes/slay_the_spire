@@ -673,6 +673,13 @@ func ResolveCardEffect(name string) CardEffect {
 				})
 			}
 		}
+	case "Metallicize":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.Metallicize = 3
+			if card != nil && card.Upgraded {
+				r.Metallicize = 4
+			}
+		}
 	case "Pummel":
 		return func(r, target *Role, upgraded bool) {
 			hits := 4

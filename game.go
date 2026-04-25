@@ -554,6 +554,11 @@ func (g *Game) endPlayerTurn() {
 		g.checkSplits()
 		g.removeDead()
 	}
+	if g.role.Metallicize > 0 {
+		g.role.GainBlock(uint(g.role.Metallicize))
+		fmt.Printf("  Metallicize grants %d Block.\n", g.role.Metallicize)
+	}
+
 	if g.role.WeakCount > 0 {
 		g.role.WeakCount--
 	}
