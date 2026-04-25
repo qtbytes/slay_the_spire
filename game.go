@@ -510,25 +510,32 @@ func (g *Game) playCard(handIdx int) {
 		cost = 0
 	}
 	g.energy -= cost
+	g.RecordCardPlayed(card)
 
 	if card.Type == core.TypeAttack && g.role.Rage > 0 {
 		g.role.GainBlock(uint(g.role.Rage))
 	}
 
-	if card.Type == core.TypeAttack {
-		if !card.AOE && !card.Random {
-			target := g.chooseTarget()
-			card.Effect(g.role, target, card.Upgraded)
-		} else if card.AOE {
-			for _, enemy := range g.foes {
-				card.Effect(g.role, &enemy.Role, card.Upgraded)
+	resolve := func() {
+		if card.Type == core.TypeAttack {
+			if !card.AOE && !card.Random {
+				target := g.chooseTarget()
+				card.Effect(g, g.role, target, card)
+			} else if card.AOE {
+				card.Effect(g, g.role, nil, card)
+			} else {
+				card.Effect(g, g.role, nil, card)
 			}
 		} else {
-			target := g.rng.Intn(len(g.foes))
-			card.Effect(g.role, &g.foes[target].Role, card.Upgraded)
+			card.Effect(g, g.role, nil, card)
 		}
-	} else {
-		card.Effect(g.role, nil, card.Upgraded)
+	}
+
+	resolve()
+	if card.Type == core.TypeAttack && g.role.DoubleTapCharges > 0 {
+		g.role.DoubleTapCharges--
+		fmt.Printf("  Double Tap replays %v.\n", card.Name)
+		resolve()
 	}
 
 	fmt.Printf("  Played %v.\n", card.Name)
@@ -538,11 +545,13 @@ func (g *Game) playCard(handIdx int) {
 	}
 
 	if card.Exhaust {
-		g.exhaustPile = append(g.exhaustPile, card)
-		fmt.Printf("  (%v exhausted.)\n", card.Name)
+		g.recordExhaust(card)
 	} else {
 		g.discardPile = append(g.discardPile, card)
 	}
+
+	g.checkSplits()
+	g.removeDead()
 }
 
 // endPlayerTurn discards the remaining hand (Ethereal cards are exhausted instead)
@@ -557,7 +566,7 @@ func (g *Game) endPlayerTurn() {
 			g.LoseHP(burnDmg)
 		}
 		if c.Ethereal {
-			g.exhaustPile = append(g.exhaustPile, c)
+			g.recordExhaust(c)
 		} else {
 			g.discardPile = append(g.discardPile, c)
 		}
@@ -620,6 +629,9 @@ func (g *Game) HandleUserTurn() {
 	g.drawCards(5)
 
 	for {
+		if len(g.foes) == 0 {
+			return
+		}
 		g.printCombatState()
 
 		key := g.ReadKey()
@@ -644,6 +656,11 @@ func (g *Game) HandleUserTurn() {
 			if g.role.Corruption && card.Type == core.TypeSkill {
 				cost = 0
 			}
+			if cost == CostX && g.energy <= 0 {
+				fmt.Println("  Need at least 1 energy for X-cost.")
+				continue
+			}
+			if cost >= 0 && cost > g.energy {
 				fmt.Printf("  Need %d energy, have %d.\n", cost, g.energy)
 				continue
 			}
@@ -656,17 +673,14 @@ func (g *Game) HandleUserTurn() {
 				continue
 			}
 			g.playCard(idx)
-			// Notify enemies of the card played (e.g. Gremlin Nob Anger/Enrage).
 			for _, foe := range g.foes {
 				if foe.OnPlayerCardPlayed != nil {
 					foe.OnPlayerCardPlayed(foe, card.Type)
 				}
 			}
-			// Handle split triggers, then remove newly dead enemies.
 			g.checkSplits()
 			g.removeDead()
 			if len(g.foes) == 0 {
-				// All enemies defeated mid-turn; end player turn immediately.
 				return
 			}
 		}

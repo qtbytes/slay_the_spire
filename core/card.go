@@ -862,6 +862,13 @@ func ResolveCardEffect(name string) CardEffect {
 				r.DemonForm = 3
 			}
 		}
+	case "Double Tap":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.DoubleTapCharges = 1
+			if card != nil && card.Upgraded {
+				r.DoubleTapCharges = 2
+			}
+		}
 	case "Impervious":
 		return MakeBlockEffect(30, 40)
 	case "Limit Break":
