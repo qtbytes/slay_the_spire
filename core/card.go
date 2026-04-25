@@ -887,6 +887,22 @@ func ResolveCardEffect(name string) CardEffect {
 				g.MoveExhaustToHand(idx)
 			}
 		}
+	case "Feed":
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg := 10
+			if card != nil && card.Upgraded {
+				dmg = 12
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+			if g != nil && g.LastAttackWasFatal() {
+				amt := uint(3)
+				if card != nil && card.Upgraded {
+					amt = 4
+				}
+				r.MAX_HP += amt
+				r.HP += amt
+			}
+		}
 	case "Impervious":
 		return MakeBlockEffect(30, 40)
 	case "Limit Break":

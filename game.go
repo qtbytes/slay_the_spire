@@ -513,6 +513,28 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 		fmt.Printf("  Rupture grants %d Strength.\n", g.role.Rupture)
 	}
 }
+
+func (g *Game) LastAttackWasFatal() bool {
+	return g.lastAttackFatal
+}
+
+func (g *Game) dealPlayerDamage(target *core.Role, dmg int) {
+	if target == nil {
+		g.lastAttackFatal = false
+		g.lastAttackUnblockedDamage = 0
+		return
+	}
+	beforeHP := target.HP
+	beforeBlock := target.Block
+	g.role.DealDemage(target, uint(max(0, dmg)))
+	unblocked := int(beforeHP - target.HP)
+	if int(beforeBlock) < dmg {
+		unblocked = min(max(0, dmg-int(beforeBlock)), int(beforeHP))
+	}
+	g.lastAttackUnblockedDamage = unblocked
+	g.lastAttackFatal = beforeHP > 0 && target.HP == 0
+}
+
 // playCard plays the card at handIdx: deducts energy, resolves targeting,
 // runs the card effect, then moves the card to the discard or exhaust pile.
 func (g *Game) playCard(handIdx int) {
