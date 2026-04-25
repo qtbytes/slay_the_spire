@@ -186,6 +186,10 @@ func (r *Role) DealDemage(target *Role, dmg uint) {
 	if remaining := uint(d) - absorbed; remaining > 0 {
 		hpLost = int(remaining)
 		target.HP = uint(max(0, int(target.HP)-hpLost))
+		target.HPDamageTakenThisCombat += hpLost
+		if target.OnLoseHP != nil {
+			target.OnLoseHP(hpLost)
+		}
 	}
 	if hpLost > 0 && target.OnHit != nil {
 		target.OnHit(hpLost)

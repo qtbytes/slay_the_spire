@@ -271,6 +271,31 @@ func (g *Game) GainEnergy(n int) {
 	g.energy += n
 	fmt.Printf("  Gained %d Energy. (%d/%d)\n", n, g.energy, g.maxEnergy)
 }
+func (g *Game) LoseHP(amount int) {
+	if amount <= 0 {
+		return
+	}
+	old := g.role.HP
+	g.role.HP = uint(max(0, int(g.role.HP)-amount))
+	lost := int(old - g.role.HP)
+	if lost > 0 {
+		g.role.HPDamageTakenThisCombat += lost
+		if g.role.OnLoseHP != nil {
+			g.role.OnLoseHP(lost)
+		}
+		fmt.Printf("  You lose %d HP. (%d/%d)\n", lost, g.role.HP, g.role.MAX_HP)
+	}
+}
+func (g *Game) RecordLoseHPFromCard(amount int) {
+	if amount <= 0 {
+		return
+	}
+	g.role.HPDamageTakenThisCombat += amount
+	if g.role.Rupture > 0 {
+		g.role.ApplyBuff(core.BuffStrength, g.role.Rupture)
+		fmt.Printf("  Rupture grants %d Strength.\n", g.role.Rupture)
+	}
+}
 // playCard plays the card at handIdx: deducts energy, resolves targeting,
 // runs the card effect, then moves the card to the discard or exhaust pile.
 func (g *Game) playCard(handIdx int) {
@@ -314,6 +339,13 @@ func (g *Game) playCard(handIdx int) {
 // and decrements all status-effect durations by one.
 func (g *Game) endPlayerTurn() {
 	for _, c := range g.hand {
+		if c.Name == "Burn" {
+			burnDmg := 2
+			if c.Upgraded {
+				burnDmg = 4
+			}
+			g.LoseHP(burnDmg)
+		}
 		if c.Ethereal {
 			g.exhaustPile = append(g.exhaustPile, c)
 		} else {
@@ -323,6 +355,12 @@ func (g *Game) endPlayerTurn() {
 	g.hand = nil
 
 	// tick status durations
+	if g.role.CombustDamage > 0 {
+		g.LoseHP(1)
+		for _, foe := range g.foes {
+			g.dealPlayerDamage(&foe.Role, g.role.CombustDamage)
+		}
+		fmt.Printf("  Combust deals %d damage to all enemies.\n", g.role.CombustDamage)
 	if g.role.WeakCount > 0 {
 		g.role.WeakCount--
 	}
@@ -342,6 +380,10 @@ func (g *Game) endPlayerTurn() {
 func (g *Game) HandleUserTurn() {
 	g.role.Block = 0 // player block does not persist between rounds
 	g.energy = g.maxEnergy
+	if g.role.Brutality {
+		g.LoseHP(1)
+		g.drawCards(1)
+	}
 	g.drawCards(5)
 
 	for {

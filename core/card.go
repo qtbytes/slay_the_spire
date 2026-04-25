@@ -388,8 +388,17 @@ func ResolveCardEffect(name string) CardEffect {
 	case "Ghostly Armor":
 		return MakeBlockEffect(10, 13)
 	case "Hemokinesis":
-		// TODO: Lose HP
-		return MakeAttackEffect(15, 20)
+		return func(g GameState, r, target *Role, card *Card) {
+			if g != nil {
+				g.LoseHP(2)
+				g.RecordLoseHPFromCard(2)
+			}
+			dmg := 15
+			if card != nil && card.Upgraded {
+				dmg = 20
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+		}
 	case "Inflame":
 		return func(r, _ *Role, upgraded bool) {
 			str := 2
