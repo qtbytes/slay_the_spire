@@ -943,7 +943,7 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 		}
 	case "Limit Break":
-		return func(r, _ *Role, _ bool) {
+		return func(g GameState, r, _ *Role, card *Card) {
 			r.Strength *= 2
 		}
 	case "Offering":
