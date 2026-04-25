@@ -564,6 +564,14 @@ func ResolveCardEffect(name string) CardEffect {
 		return func(g GameState, r, _ *Role, card *Card) {
 			r.DarkEmbrace = 1
 		}
+	case "Disarm":
+		return func(g GameState, r, target *Role, card *Card) {
+			amt := 2
+			if card != nil && card.Upgraded {
+				amt = 3
+			}
+			target.ApplyBuff(BuffStrength, -amt)
+		}
 	case "Dropkick":
 		return func(g GameState, r, target *Role, card *Card) {
 			dmg := 5
