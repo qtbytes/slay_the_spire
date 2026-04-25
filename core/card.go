@@ -414,8 +414,16 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 		}
 	case "Shrug It Off":
-		// TODO: Draw cards
-		return MakeBlockEffect(8, 11)
+		return func(g GameState, r, _ *Role, card *Card) {
+			block := 8
+			if card != nil && card.Upgraded {
+				block = 11
+			}
+			r.GainBlock(uint(block))
+			if g != nil {
+				g.DrawCards(1)
+			}
+		}
 	case "Thunderclap":
 		return func(r, target *Role, upgraded bool) {
 			dmg := 4
