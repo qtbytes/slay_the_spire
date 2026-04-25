@@ -605,6 +605,10 @@ func ResolveCardEffect(name string) CardEffect {
 				g.AddCardToHand(src.Clone())
 			}
 		}
+	case "Entrench":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.Block *= 2
+		}
 	case "Ghostly Armor":
 		return MakeBlockEffect(10, 13)
 	case "Hemokinesis":
