@@ -735,6 +735,13 @@ func ResolveCardEffect(name string) CardEffect {
 				g.ShuffleCardIntoDraw(MakeDaze())
 			}
 		}
+	case "Rupture":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.Rupture = 1
+			if card != nil && card.Upgraded {
+				r.Rupture = 2
+			}
+		}
 	case "Seeing Red":
 		return func(g GameState, r, _ *Role, card *Card) {
 			if g != nil {
