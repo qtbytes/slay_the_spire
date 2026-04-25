@@ -366,8 +366,16 @@ func ResolveCardEffect(name string) CardEffect {
 			r.DealDemage(target, uint(dmg))
 		}
 	case "Pommel Strike":
-		// TODO: Draw cards
-		return MakeAttackEffect(9, 10)
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg, draw := 9, 1
+			if card != nil && card.Upgraded {
+				dmg, draw = 10, 2
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+			if g != nil {
+				g.DrawCards(draw)
+			}
+		}
 	case "Shrug It Off":
 		// TODO: Draw cards
 		return MakeBlockEffect(8, 11)

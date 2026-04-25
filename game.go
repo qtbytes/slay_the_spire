@@ -201,6 +201,10 @@ func (g *Game) installCombatHooks() {
 // drawCards draws up to n cards from the draw pile into the hand.
 // When the draw pile is empty it reshuffles the discard pile into it first.
 func (g *Game) drawCards(n int) {
+	if g.role.CannotDrawThisTurn {
+		fmt.Println("  You cannot draw additional cards this turn.")
+		return
+	}
 	for range n {
 		if len(g.drawPile) == 0 {
 			if len(g.discardPile) == 0 {
@@ -212,7 +216,8 @@ func (g *Game) drawCards(n int) {
 			fmt.Println("(Reshuffled discard pile into draw pile.)")
 		}
 		top := len(g.drawPile) - 1
-		g.hand = append(g.hand, g.drawPile[top])
+		card := g.drawPile[top]
+		g.hand = append(g.hand, card)
 		g.drawPile = g.drawPile[:top]
 	}
 }
@@ -267,6 +272,9 @@ func (g *Game) chooseTarget() *core.Role {
 	return &g.foes[n-1].Role
 }
 
+func (g *Game) DrawCards(n int) {
+	g.drawCards(n)
+}
 func (g *Game) GainEnergy(n int) {
 	g.energy += n
 	fmt.Printf("  Gained %d Energy. (%d/%d)\n", n, g.energy, g.maxEnergy)
