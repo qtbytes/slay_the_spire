@@ -287,7 +287,7 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 		}
 	case "Body Slam":
-		return func(r, target *Role, _ bool) {
+		return func(g GameState, r, target *Role, card *Card) {
 			r.DealDemage(target, r.Block)
 		}
 	case "Clash":
