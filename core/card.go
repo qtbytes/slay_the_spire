@@ -855,6 +855,13 @@ func ResolveCardEffect(name string) CardEffect {
 		return func(g GameState, r, _ *Role, card *Card) {
 			r.Corruption = true
 		}
+	case "Demon Form":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.DemonForm = 2
+			if card != nil && card.Upgraded {
+				r.DemonForm = 3
+			}
+		}
 	case "Impervious":
 		return MakeBlockEffect(30, 40)
 	case "Limit Break":

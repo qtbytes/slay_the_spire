@@ -610,6 +610,9 @@ func (g *Game) HandleUserTurn() {
 	if g.role.Berserk > 0 {
 		g.energy += g.role.Berserk
 	}
+	if g.role.DemonForm > 0 {
+		g.role.ApplyBuff(core.BuffStrength, g.role.DemonForm)
+	}
 	if g.role.Brutality {
 		g.LoseHP(1)
 		g.drawCards(1)
