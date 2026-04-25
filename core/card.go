@@ -312,6 +312,15 @@ func ResolveCardEffect(name string) CardEffect {
 			r.DealDemage(target, uint(dmg))
 			target.ApplyBuff(BuffWeak, weak)
 		}
+	case "Flex":
+		return func(g GameState, r, _ *Role, card *Card) {
+			amt := 2
+			if card != nil && card.Upgraded {
+				amt = 4
+			}
+			r.ApplyBuff(BuffStrength, amt)
+			r.TempStrengthLoss += amt
+		}
 	case "Heavy Blade":
 		return func(r, target *Role, upgraded bool) {
 			base, mult := 14, 3
