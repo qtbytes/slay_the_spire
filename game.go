@@ -599,7 +599,9 @@ func (g *Game) endPlayerTurn() {
 //  3. Loop: render state, wait for a keypress, play a card or end the turn.
 //  4. On end-turn: discard hand, tick statuses.
 func (g *Game) HandleUserTurn() {
-	g.role.Block = 0 // player block does not persist between rounds
+	if !g.role.Barricade {
+		g.role.Block = 0
+	}
 	g.energy = g.maxEnergy
 	if g.role.Brutality {
 		g.LoseHP(1)

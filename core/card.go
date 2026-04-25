@@ -832,6 +832,10 @@ func ResolveCardEffect(name string) CardEffect {
 				})
 			}
 		}
+	case "Barricade":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.Barricade = true
+		}
 	case "Bludgeon":
 		return MakeAttackEffect(32, 42)
 	case "Impervious":
