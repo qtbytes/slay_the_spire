@@ -366,9 +366,9 @@ func ResolveCardEffect(name string) CardEffect {
 			r.DealDemage(target, uint(v))
 		}
 	case "Perfected Strike":
-		return func(r, target *Role, upgraded bool) {
+		return func(g GameState, r, target *Role, card *Card) {
 			perStrike := 2
-			if upgraded {
+			if card != nil && card.Upgraded {
 				perStrike = 3
 			}
 			count := 0
@@ -377,8 +377,30 @@ func ResolveCardEffect(name string) CardEffect {
 					count++
 				}
 			}
+			if g != nil {
+				for _, c := range g.CurrentHand() {
+					if strings.Contains(c.Name, "Strike") {
+						count++
+					}
+				}
+				for _, c := range g.CurrentDiscard() {
+					if strings.Contains(c.Name, "Strike") {
+						count++
+					}
+				}
+				for _, c := range g.CurrentExhaust() {
+					if strings.Contains(c.Name, "Strike") {
+						count++
+					}
+				}
+				for _, c := range g.CurrentDrawPile() {
+					if strings.Contains(c.Name, "Strike") {
+						count++
+					}
+				}
+			}
 			dmg := 6 + count*perStrike
-			r.DealDemage(target, uint(dmg))
+			r.DealDemage(target, uint(max(0, dmg)))
 		}
 	case "Pommel Strike":
 		return func(g GameState, r, target *Role, card *Card) {

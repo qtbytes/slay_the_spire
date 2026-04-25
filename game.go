@@ -424,9 +424,22 @@ func (g *Game) UpgradeDeckCard(idx int) {
 	g.role.Deck[idx].Upgrade()
 	fmt.Printf("  Upgraded %s in your deck.\n", g.role.Deck[idx].Name)
 }
+func (g *Game) CurrentHand() []*core.Card {
+	return g.hand
+}
+
+func (g *Game) CurrentDiscard() []*core.Card {
+	return g.discardPile
+}
+
+func (g *Game) CurrentExhaust() []*core.Card {
+	return g.exhaustPile
+}
+
 func (g *Game) CurrentDrawPile() []*core.Card {
 	return g.drawPile
 }
+
 func (g *Game) RecordLoseHPFromCard(amount int) {
 	if amount <= 0 {
 		return
