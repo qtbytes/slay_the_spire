@@ -261,12 +261,16 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 
 	case "Anger":
-		return func(r, target *Role, upgraded bool) {
+		return func(g GameState, r, target *Role, card *Card) {
 			dmg := 6
-			if upgraded {
+			if card != nil && card.Upgraded {
 				dmg = 8
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDemage(target, uint(max(0, dmg)))
+			if g != nil && card != nil {
+				g.AddCardToDiscard(card.Clone())
+			}
+		}
 	case "Armaments":
 		return func(g GameState, r, _ *Role, card *Card) {
 			r.GainBlock(5)
