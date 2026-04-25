@@ -21,6 +21,59 @@ const (
 	RarityRare     Rarity = "Rare"
 )
 
+// GameState is the minimal game-facing interface card effects need.
+// The concrete game type in the main package should implement this.
+type GameState interface {
+	ChooseTarget() *Role
+	ChooseHandCard(prompt string, allowSkip bool) int
+	ChooseDiscardCard(prompt string, allowSkip bool) int
+	ChooseExhaustCard(prompt string, allowSkip bool) int
+	ChooseDrawPileCard(prompt string, allowSkip bool) int
+
+	DrawCards(n int)
+	GainEnergy(n int)
+	LoseHP(amount int)
+	Heal(amount int)
+
+	AddCardToHand(card *Card)
+	AddCardToDiscard(card *Card)
+	AddCardToDrawTop(card *Card)
+	ShuffleCardIntoDraw(card *Card)
+
+	ExhaustHandCard(idx int) *Card
+	ExhaustRandomHandCard() *Card
+	MoveDiscardToDrawTop(idx int) *Card
+	MoveHandToDrawTop(idx int) *Card
+	MoveExhaustToHand(idx int) *Card
+	MoveDrawTopToHand() *Card
+
+	UpgradeHandCard(idx int)
+	UpgradeAllHandCards()
+	UpgradeDeckCard(idx int)
+
+	ForEachEnemy(func(*Role))
+	RandomEnemy() *Role
+	EnemyCount() int
+	EnemyIntendsToAttack(target *Role) bool
+
+	CurrentEnergy() int
+	SetCurrentEnergy(n int)
+
+	CurrentHand() []*Card
+	CurrentDiscard() []*Card
+	CurrentExhaust() []*Card
+	CurrentDrawPile() []*Card
+
+	RecordCardPlayed(card *Card)
+	RecordCardExhausted(card *Card)
+	RecordLoseHPFromCard(amount int)
+	LastAttackWasFatal() bool
+	LastAttackUnblockedDamage() int
+}
+
+// CardEffect is game-aware so cards can manipulate piles, energy, hooks, and combat state.
+type CardEffect func(g GameState, r, target *Role, card *Card)
+
 type CardData struct {
 	Name     string
 	Type     CardType
@@ -31,27 +84,68 @@ type CardData struct {
 	CostPlus int
 
 	Upgraded   bool
-	AOE        bool // Whether deal damage to ALL enemies
-	Random     bool // Whether deal damage to RANDOM enemies
-	Exhaust    bool // Whether exhaust after using
-	Ethereal   bool // Automatically Exhausted if they are in your hand at the end of your turn
-	Unplayable bool // Cannot be played manually
+	AOE        bool
+	Random     bool
+	Exhaust    bool
+	Ethereal   bool
+	Unplayable bool
 }
-
-type CardEffect func(r, target *Role, upgraded bool)
 
 type Card struct {
 	CardData
 	Effect CardEffect
+
+	TempCost      *int
+	CostForCombat *int
+	Misc          int
 }
 
-// NewCard combines CardData loaded from the catalog with a behaviour function.
-// This is the only constructor needed — data lives in JSON, logic lives in code.
 func NewCard(data CardData, effect CardEffect) *Card {
 	return &Card{CardData: data, Effect: effect}
 }
 
-// FindCard returns the first card in cards whose name matches, and whether it was found.
+func (c *Card) Clone() *Card {
+	cp := *c
+	if c.TempCost != nil {
+		v := *c.TempCost
+		cp.TempCost = &v
+	}
+	if c.CostForCombat != nil {
+		v := *c.CostForCombat
+		cp.CostForCombat = &v
+	}
+	return &cp
+}
+
+func (c *Card) EffectiveCost() int {
+	if c.TempCost != nil {
+		return *c.TempCost
+	}
+	if c.CostForCombat != nil {
+		return *c.CostForCombat
+	}
+	if c.Upgraded {
+		return c.CostPlus
+	}
+	return c.Cost
+}
+
+func (c *Card) SetTempCost(cost int) {
+	c.TempCost = &cost
+}
+
+func (c *Card) SetCombatCost(cost int) {
+	c.CostForCombat = &cost
+}
+
+func (c *Card) ClearTempCost() {
+	c.TempCost = nil
+}
+
+func (c *Card) Upgrade() {
+	c.Upgraded = true
+}
+
 func FindCard(cards []CardData, name string) (CardData, bool) {
 	for _, c := range cards {
 		if c.Name == name {
