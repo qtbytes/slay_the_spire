@@ -358,8 +358,33 @@ func ResolveCardEffect(name string) CardEffect {
 	case "Wild Strike":
 		// TODO: Shuffle a Wound into your draw pile.
 		return MakeAttackEffect(12, 17)
+	case "Bloodletting":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			g.LoseHP(3)
+			g.RecordLoseHPFromCard(3)
+			energy := 2
+			if card != nil && card.Upgraded {
+				energy = 3
+			}
+			g.GainEnergy(energy)
+		}
 	case "Carnage":
 		return MakeAttackEffect(20, 28)
+	case "Dropkick":
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg := 5
+			if card != nil && card.Upgraded {
+				dmg = 8
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+			if g != nil && target.VulnerableCount > 0 {
+				g.GainEnergy(1)
+				g.DrawCards(1)
+			}
+		}
 	case "Ghostly Armor":
 		return MakeBlockEffect(10, 13)
 	case "Hemokinesis":
@@ -391,6 +416,12 @@ func ResolveCardEffect(name string) CardEffect {
 				r.DealDemage(target, 2)
 			}
 		}
+	case "Seeing Red":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g != nil {
+				g.GainEnergy(2)
+			}
+		}
 	case "Uppercut":
 		return func(r, target *Role, upgraded bool) {
 			stacks := 1
@@ -408,6 +439,20 @@ func ResolveCardEffect(name string) CardEffect {
 	case "Limit Break":
 		return func(r, _ *Role, _ bool) {
 			r.Strength *= 2
+		}
+	case "Offering":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			g.LoseHP(6)
+			g.RecordLoseHPFromCard(6)
+			g.GainEnergy(2)
+			draw := 3
+			if card != nil && card.Upgraded {
+				draw = 5
+			}
+			g.DrawCards(draw)
 		}
 	case "Reaper":
 		// TODO: Heal HP

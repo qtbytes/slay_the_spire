@@ -267,6 +267,10 @@ func (g *Game) chooseTarget() *core.Role {
 	return &g.foes[n-1].Role
 }
 
+func (g *Game) GainEnergy(n int) {
+	g.energy += n
+	fmt.Printf("  Gained %d Energy. (%d/%d)\n", n, g.energy, g.maxEnergy)
+}
 // playCard plays the card at handIdx: deducts energy, resolves targeting,
 // runs the card effect, then moves the card to the discard or exhaust pile.
 func (g *Game) playCard(handIdx int) {
