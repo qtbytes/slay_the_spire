@@ -424,6 +424,23 @@ func ResolveCardEffect(name string) CardEffect {
 				g.DrawCards(1)
 			}
 		}
+	case "Sword Boomerang":
+		return func(g GameState, r, _ *Role, card *Card) {
+			hits := 3
+			if card != nil && card.Upgraded {
+				hits = 4
+			}
+			if g == nil {
+				return
+			}
+			for range hits {
+				target := g.RandomEnemy()
+				if target == nil {
+					return
+				}
+				r.DealDemage(target, 3)
+			}
+		}
 	case "Thunderclap":
 		return func(r, target *Role, upgraded bool) {
 			dmg := 4

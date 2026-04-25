@@ -424,6 +424,19 @@ func (g *Game) UpgradeDeckCard(idx int) {
 	g.role.Deck[idx].Upgrade()
 	fmt.Printf("  Upgraded %s in your deck.\n", g.role.Deck[idx].Name)
 }
+func (g *Game) RandomEnemy() *core.Role {
+	living := make([]*core.Role, 0, len(g.foes))
+	for _, foe := range g.foes {
+		if foe.HP > 0 {
+			living = append(living, &foe.Role)
+		}
+	}
+	if len(living) == 0 {
+		return nil
+	}
+	return living[g.rng.Intn(len(living))]
+}
+
 func (g *Game) CurrentHand() []*core.Card {
 	return g.hand
 }
