@@ -518,6 +518,10 @@ func (g *Game) LastAttackWasFatal() bool {
 	return g.lastAttackFatal
 }
 
+func (g *Game) LastAttackUnblockedDamage() int {
+	return g.lastAttackUnblockedDamage
+}
+
 func (g *Game) dealPlayerDamage(target *core.Role, dmg int) {
 	if target == nil {
 		g.lastAttackFatal = false

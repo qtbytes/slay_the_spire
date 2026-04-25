@@ -961,9 +961,21 @@ func ResolveCardEffect(name string) CardEffect {
 			g.DrawCards(draw)
 		}
 	case "Reaper":
-		// TODO: Heal HP
-		return MakeAttackEffect(4, 5)
-	default:
-		return func(r, target *Role, upgraded bool) {}
+		return func(g GameState, r, _ *Role, card *Card) {
+			dmg := 4
+			if card != nil && card.Upgraded {
+				dmg = 5
+			}
+			if g == nil {
+				return
+			}
+			totalHeal := 0
+			g.ForEachEnemy(func(e *Role) {
+				r.DealDemage(e, uint(max(0, dmg)))
+				totalHeal += g.LastAttackUnblockedDamage()
+			})
+			g.Heal(totalHeal)
+		}
 	}
+
 }
