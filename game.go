@@ -457,6 +457,7 @@ func (g *Game) endPlayerTurn() {
 		g.role.ApplyBuff(core.BuffStrength, -g.role.TempStrengthLoss)
 		g.role.TempStrengthLoss = 0
 	}
+	g.role.CannotDrawThisTurn = false
 	if g.role.CombustDamage > 0 {
 		g.LoseHP(1)
 		for _, foe := range g.foes {

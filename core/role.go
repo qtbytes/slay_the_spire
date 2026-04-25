@@ -134,6 +134,9 @@ func (r Role) String() string {
 	if r.EntangleCount > 0 {
 		parts = append(parts, "Entangled")
 	}
+	if r.CannotDrawThisTurn {
+		parts = append(parts, "No Draw")
+	}
 	return strings.Join(parts, " │ ")
 }
 
