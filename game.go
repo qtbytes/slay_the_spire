@@ -245,10 +245,9 @@ func (g *Game) printCombatState() {
 
 	fmt.Println()
 	for i, c := range g.hand {
-		name, cost, desc := c.Name, c.Cost, c.Desc
+		name, cost, desc := c.Name, c.EffectiveCost(), c.Desc
 		if c.Upgraded {
 			name += "+"
-			cost = c.CostPlus
 			desc = c.DescPlus
 		}
 		affordable := " "
@@ -317,10 +316,12 @@ func (g *Game) ChooseExhaustCard(prompt string, allowSkip bool) int {
 func (g *Game) DrawCards(n int) {
 	g.drawCards(n)
 }
+
 func (g *Game) GainEnergy(n int) {
 	g.energy += n
 	fmt.Printf("  Gained %d Energy. (%d/%d)\n", n, g.energy, g.maxEnergy)
 }
+
 func (g *Game) LoseHP(amount int) {
 	if amount <= 0 {
 		return
@@ -546,7 +547,6 @@ func (g *Game) dealPlayerDamage(target *core.Role, dmg int) {
 // runs the card effect, then moves the card to the discard or exhaust pile.
 func (g *Game) playCard(handIdx int) {
 	card := g.hand[handIdx]
-	// remove from hand
 	g.hand = append(g.hand[:handIdx], g.hand[handIdx+1:]...)
 
 	cost := card.EffectiveCost()
@@ -836,7 +836,6 @@ func (g *Game) runAct1() {
 // chooseNextRoom shows the player the available nodes at `floor` limited to
 // `cols` and returns the chosen one. Always prompts — never auto-selects.
 func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
-	// Collect actual nodes (guard against nil slots).
 	var options []*MapNode
 	for _, col := range cols {
 		if n := g.actMap.NodeAt(floor, col); n != nil {
@@ -874,16 +873,12 @@ func (g *Game) enterRoom(node *MapNode) {
 	case RoomTreasure:
 		g.runTreasure()
 	case RoomEvent:
-		// Resolved to an actual shrine/text event — stub until events are implemented.
 		fmt.Println("  You encounter a mysterious shrine. (Events not yet implemented)")
 	}
 }
 
 // ─── Room handlers ────────────────────────────────────────────────────────────
 
-// runMonsterRoom selects and runs a combat encounter.
-// Floors 1–3 draw from the First Three table; floors 4+ from the Remaining
-// table; elite=true always draws from the Elite table.
 func (g *Game) runMonsterRoom(elite bool) {
 	g.lastCombatWasElite = elite
 	if elite {
@@ -911,8 +906,6 @@ func (g *Game) runMonsterRoom(elite bool) {
 		}
 	}
 
-	// Give every enemy a pointer to the live foes slice so multi-enemy
-	// interactions (e.g. Shield Gremlin protecting allies) work correctly.
 	if len(g.foes) > 1 {
 		for _, foe := range g.foes {
 			foe.Allies = &g.foes
@@ -1112,6 +1105,7 @@ func (g *Game) runCombat() {
 			}
 		}
 
+		g.removeDead()
 		if g.role.HP <= 0 {
 			return
 		}
