@@ -767,6 +767,21 @@ func ResolveCardEffect(name string) CardEffect {
 				g.GainEnergy(2)
 			}
 		}
+	case "Sever Soul":
+		return func(g GameState, r, target *Role, card *Card) {
+			if g != nil {
+				for i := len(g.CurrentHand()) - 1; i >= 0; i-- {
+					if g.CurrentHand()[i].Type != TypeAttack {
+						g.ExhaustHandCard(i)
+					}
+				}
+			}
+			dmg := 16
+			if card != nil && card.Upgraded {
+				dmg = 22
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+		}
 	case "Uppercut":
 		return func(r, target *Role, upgraded bool) {
 			stacks := 1
