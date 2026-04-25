@@ -654,12 +654,12 @@ func ResolveCardEffect(name string) CardEffect {
 			r.DealDemage(target, uint(max(0, dmg)))
 		}
 	case "Inflame":
-		return func(r, _ *Role, upgraded bool) {
-			str := 2
-			if upgraded {
-				str = 3
+		return func(g GameState, r, _ *Role, card *Card) {
+			amt := 2
+			if card != nil && card.Upgraded {
+				amt = 3
 			}
-			r.ApplyBuff(BuffStrength, str)
+			r.ApplyBuff(BuffStrength, amt)
 		}
 	case "Intimidate":
 		return func(r, target *Role, upgraded bool) {
