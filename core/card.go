@@ -251,15 +251,15 @@ func ResolveCardEffect(name string) CardEffect {
 	case "Defend":
 		return MakeBlockEffect(5, 8)
 	case "Bash":
-		return func(r, target *Role, upgraded bool) {
+		return func(g GameState, r, target *Role, card *Card) {
 			dmg, vuln := 8, 2
-			if upgraded {
+			if card != nil && card.Upgraded {
 				dmg, vuln = 10, 3
 			}
-			dmg = max(0, dmg+r.Strength)
-			r.DealDemage(target, uint(dmg))
+			r.DealDemage(target, uint(max(0, dmg)))
 			target.ApplyBuff(BuffVulnerable, vuln)
 		}
+
 	case "Anger":
 		return func(r, target *Role, upgraded bool) {
 			dmg := 6
