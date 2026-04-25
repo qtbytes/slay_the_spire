@@ -307,6 +307,10 @@ func (g *Game) ChooseDiscardCard(prompt string, allowSkip bool) int {
 	return g.chooseCardFromSlice(prompt, g.discardPile, allowSkip)
 }
 
+func (g *Game) ChooseExhaustCard(prompt string, allowSkip bool) int {
+	return g.chooseCardFromSlice(prompt, g.exhaustPile, allowSkip)
+}
+
 func (g *Game) DrawCards(n int) {
 	g.drawCards(n)
 }
@@ -400,6 +404,16 @@ func (g *Game) MoveHandToDrawTop(idx int) *core.Card {
 	return card
 }
 
+func (g *Game) MoveExhaustToHand(idx int) *core.Card {
+	if idx < 0 || idx >= len(g.exhaustPile) {
+		return nil
+	}
+	card := g.exhaustPile[idx]
+	g.exhaustPile = append(g.exhaustPile[:idx], g.exhaustPile[idx+1:]...)
+	g.AddCardToHand(card)
+	return card
+}
+
 func (g *Game) MoveDrawTopToHand() *core.Card {
 	if len(g.drawPile) == 0 {
 		return nil
@@ -433,6 +447,7 @@ func (g *Game) UpgradeDeckCard(idx int) {
 	g.role.Deck[idx].Upgrade()
 	fmt.Printf("  Upgraded %s in your deck.\n", g.role.Deck[idx].Name)
 }
+
 func (g *Game) ForEachEnemy(fn func(*core.Role)) {
 	for _, foe := range g.foes {
 		if foe.HP > 0 {

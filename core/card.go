@@ -877,6 +877,16 @@ func ResolveCardEffect(name string) CardEffect {
 				r.DoubleTapCharges = 2
 			}
 		}
+	case "Exhume":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil || len(g.CurrentExhaust()) == 0 {
+				return
+			}
+			idx := g.ChooseExhaustCard("Put a card from your exhaust pile into your hand:", true)
+			if idx >= 0 {
+				g.MoveExhaustToHand(idx)
+			}
+		}
 	case "Impervious":
 		return MakeBlockEffect(30, 40)
 	case "Limit Break":
