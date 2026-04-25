@@ -623,6 +623,13 @@ func ResolveCardEffect(name string) CardEffect {
 				r.FeelNoPain = 4
 			}
 		}
+	case "Fire Breathing":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.FireBreathing = 6
+			if card != nil && card.Upgraded {
+				r.FireBreathing = 10
+			}
+		}
 	case "Ghostly Armor":
 		return MakeBlockEffect(10, 13)
 	case "Hemokinesis":
