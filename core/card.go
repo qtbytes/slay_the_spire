@@ -935,6 +935,13 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Impervious":
 		return MakeBlockEffect(30, 40)
+	case "Juggernaut":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.Juggernaut = 5
+			if card != nil && card.Upgraded {
+				r.Juggernaut = 7
+			}
+		}
 	case "Limit Break":
 		return func(r, _ *Role, _ bool) {
 			r.Strength *= 2
