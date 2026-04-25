@@ -364,13 +364,13 @@ func ResolveCardEffect(name string) CardEffect {
 			r.DealDemage(target, uint(dmg))
 		}
 	case "Iron Wave":
-		return func(r, target *Role, upgraded bool) {
+		return func(g GameState, r, target *Role, card *Card) {
 			v := 5
-			if upgraded {
+			if card != nil && card.Upgraded {
 				v = 7
 			}
 			r.GainBlock(uint(v))
-			r.DealDemage(target, uint(v))
+			r.DealDemage(target, uint(max(0, v)))
 		}
 	case "Perfected Strike":
 		return func(g GameState, r, target *Role, card *Card) {
