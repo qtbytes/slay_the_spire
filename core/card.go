@@ -847,6 +847,10 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Bludgeon":
 		return MakeAttackEffect(32, 42)
+	case "Brutality":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.Brutality = true
+		}
 	case "Impervious":
 		return MakeBlockEffect(30, 40)
 	case "Limit Break":
