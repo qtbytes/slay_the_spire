@@ -442,13 +442,18 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 		}
 	case "Thunderclap":
-		return func(r, target *Role, upgraded bool) {
+		return func(g GameState, r, _ *Role, card *Card) {
 			dmg := 4
-			if upgraded {
+			if card != nil && card.Upgraded {
 				dmg = 7
 			}
-			r.DealDemage(target, uint(dmg))
-			target.ApplyBuff(BuffVulnerable, 1)
+			if g != nil {
+				g.ForEachEnemy(func(e *Role) {
+					r.DealDemage(e, uint(max(0, dmg)))
+					e.ApplyBuff(BuffVulnerable, 1)
+				})
+			}
+		}
 	case "True Grit":
 		return func(g GameState, r, _ *Role, card *Card) {
 			block := 7
