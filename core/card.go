@@ -239,7 +239,6 @@ func MakeWound() *Card {
 	}
 }
 
-// MakeBurn creates a Burn status card.
 func MakeBurn() *Card {
 	return &Card{
 		CardData: CardData{
@@ -247,11 +246,12 @@ func MakeBurn() *Card {
 			Type:       TypeStatus,
 			Rarity:     RarityBasic,
 			Cost:       0,
+			CostPlus:   0,
 			Desc:       "Unplayable. At the end of your turn, take 2 damage.",
+			DescPlus:   "Unplayable. At the end of your turn, take 4 damage.",
 			Unplayable: true,
 		},
-		// TODO: lose HP
-		Effect: func(r, _ *Role, _ bool) {},
+		Effect: MakeNoOpEffect(),
 	}
 }
 
@@ -918,6 +918,19 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			for range exhausted {
 				r.DealDemage(target, uint(max(0, dmg)))
+			}
+		}
+	case "Immolate":
+		return func(g GameState, r, _ *Role, card *Card) {
+			dmg := 21
+			if card != nil && card.Upgraded {
+				dmg = 28
+			}
+			if g != nil {
+				g.ForEachEnemy(func(e *Role) {
+					r.DealDemage(e, uint(max(0, dmg)))
+				})
+				g.AddCardToDiscard(MakeBurn())
 			}
 		}
 	case "Impervious":
