@@ -26,12 +26,12 @@ func NewIronclad(catalog *CardCatalog) *Ironclad {
 	bash, _ := core.FindCard(catalog.Ironclad, "Bash")
 
 	for range 5 {
-		ic.AddCard(core.NewCard(strike, core.StrikeEffect))
+		ic.AddCard(core.NewCard(strike, core.ResolveCardEffect(strike.Name)))
 	}
 	for range 4 {
-		ic.AddCard(core.NewCard(defend, core.DefendEffect))
+		ic.AddCard(core.NewCard(defend, core.ResolveCardEffect(defend.Name)))
 	}
-	ic.AddCard(core.NewCard(bash, core.BashEffect))
+	ic.AddCard(core.NewCard(bash, core.ResolveCardEffect(bash.Name)))
 
 	return ic
 }
