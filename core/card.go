@@ -630,6 +630,15 @@ func ResolveCardEffect(name string) CardEffect {
 				r.FireBreathing = 10
 			}
 		}
+	case "Flame Barrier":
+		return func(g GameState, r, _ *Role, card *Card) {
+			block, thorns := 12, 4
+			if card != nil && card.Upgraded {
+				block, thorns = 16, 6
+			}
+			r.GainBlock(uint(block))
+			r.FlameBarrier = thorns
+		}
 	case "Ghostly Armor":
 		return MakeBlockEffect(10, 13)
 	case "Hemokinesis":

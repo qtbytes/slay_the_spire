@@ -543,6 +543,8 @@ func (g *Game) endPlayerTurn() {
 		g.role.TempStrengthLoss = 0
 	}
 	g.role.CannotDrawThisTurn = false
+	g.role.FlameBarrier = 0
+
 	if g.role.CombustDamage > 0 {
 		g.LoseHP(1)
 		for _, foe := range g.foes {
@@ -973,6 +975,10 @@ func (g *Game) runCombat() {
 		// ── Enemy turn ───────────────────────────────────────────────────
 		for _, e := range g.foes {
 			e.TakeTurn(g.role, g.rng)
+			if g.role.FlameBarrier > 0 {
+				e.HP = uint(max(0, int(e.HP)-g.role.FlameBarrier))
+				fmt.Printf("  Flame Barrier deals %d damage back to %s.\n", g.role.FlameBarrier, e.Name)
+			}
 			// Drain any status cards the enemy added (e.g. Slimed, Daze).
 			for _, sc := range g.role.StatusCards {
 				g.discardPile = append(g.discardPile, sc)
