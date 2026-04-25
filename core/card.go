@@ -481,13 +481,14 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 		}
 	case "Twin Strike":
-		return func(r, target *Role, upgraded bool) {
+		return func(g GameState, r, target *Role, card *Card) {
 			dmg := 5
-			if upgraded {
+			if card != nil && card.Upgraded {
 				dmg = 7
 			}
-			r.DealDemage(target, uint(dmg))
-			r.DealDemage(target, uint(dmg))
+			r.DealDemage(target, uint(max(0, dmg)))
+			r.DealDemage(target, uint(max(0, dmg)))
+		}
 	case "Warcry":
 		return func(g GameState, r, _ *Role, card *Card) {
 			draw := 1
