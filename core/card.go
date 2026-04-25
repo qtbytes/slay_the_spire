@@ -155,54 +155,39 @@ func FindCard(cards []CardData, name string) (CardData, bool) {
 	return CardData{}, false
 }
 
-// ---------------------------------------------------------------------------
-// Generic effect factories — cover the majority of cards in the game.
-// Cards with unique mechanics get their own hand-written CardEffect instead.
-// ---------------------------------------------------------------------------
-
-// MakeAttackEffect returns a simple single-target attack effect.
-// damage = base + Strength (non-upgraded) or plus + Strength (upgraded).
 func MakeAttackEffect(base, plus int) CardEffect {
-	return func(r, target *Role, upgraded bool) {
+	return func(g GameState, r, target *Role, card *Card) {
 		dmg := base
-		if upgraded {
+		if card != nil && card.Upgraded {
 			dmg = plus
 		}
 		r.DealDemage(target, uint(max(0, dmg)))
 	}
 }
 
-// MakeBlockEffect returns a simple block-gain effect.
-// block = base + Dexterity (non-upgraded) or plus + Dexterity (upgraded).
 func MakeBlockEffect(base, plus int) CardEffect {
-	return func(r, _ *Role, upgraded bool) {
+	return func(g GameState, r, _ *Role, card *Card) {
 		block := base
-		if upgraded {
+		if card != nil && card.Upgraded {
 			block = plus
 		}
 		r.GainBlock(uint(block))
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Named effect vars — thin wrappers so character files can reference by name.
-// ---------------------------------------------------------------------------
-
-// MakeSlimed creates a Slimed status card.
-// Added to the player's discard by slime enemy attacks.
 func MakeSlimed() *Card {
 	return &Card{
 		CardData: CardData{
-			Name:    "Slimed",
-			Type:    TypeStatus,
-			Rarity:  RarityBasic,
-			Cost:    1,
-			Desc:    "Exhaust.",
-			Exhaust: true,
+			Name:     "Slimed",
+			Type:     TypeStatus,
+			Rarity:   RarityBasic,
+			Cost:     1,
+			CostPlus: 1,
+			Desc:     "Exhaust.",
+			DescPlus: "Exhaust.",
+			Exhaust:  true,
 		},
-		Effect: func(r, _ *Role, _ bool) {
-			// Playing it just exhausts it (handled by Exhaust flag).
-		},
+		Effect: MakeNoOpEffect(),
 	}
 }
 
