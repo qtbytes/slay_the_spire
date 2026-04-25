@@ -441,6 +441,22 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			g.GainEnergy(energy)
 		}
+	case "Burning Pact":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil || len(g.CurrentHand()) == 0 {
+				return
+			}
+			idx := g.ChooseHandCard("Exhaust a card:", true)
+			if idx < 0 {
+				return
+			}
+			g.ExhaustHandCard(idx)
+			draw := 2
+			if card != nil && card.Upgraded {
+				draw = 3
+			}
+			g.DrawCards(draw)
+		}
 	case "Carnage":
 		return MakeAttackEffect(20, 28)
 	case "Dropkick":

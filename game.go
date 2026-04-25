@@ -339,6 +339,25 @@ func (g *Game) AddCardToDrawTop(card *core.Card) {
 	fmt.Printf("  %s placed on top of your draw pile.\n", card.Name)
 }
 
+func (g *Game) recordExhaust(card *core.Card) {
+	if card == nil {
+		return
+	}
+	g.exhaustPile = append(g.exhaustPile, card)
+	g.RecordCardExhausted(card)
+	fmt.Printf("  (%v exhausted.)\n", card.Name)
+}
+
+func (g *Game) ExhaustHandCard(idx int) *core.Card {
+	if idx < 0 || idx >= len(g.hand) {
+		return nil
+	}
+	card := g.hand[idx]
+	g.hand = append(g.hand[:idx], g.hand[idx+1:]...)
+	g.recordExhaust(card)
+	return card
+}
+
 func (g *Game) MoveHandToDrawTop(idx int) *core.Card {
 	if idx < 0 || idx >= len(g.hand) {
 		return nil
