@@ -40,8 +40,33 @@ type Role struct {
 	Deck        []*Card
 	StatusCards []*Card // Status cards added to player discard by enemy effects
 
-	OnHit        func(hpLost int) // Called when this role actually loses HP from damage
-	OnGoldStolen func(amount int) // Called when an enemy steals gold from this role
+	TempStrengthLoss        int  // Strength to lose at end of turn (e.g. Flex)
+	CannotDrawThisTurn      bool // Battle Trance
+	HPDamageTakenThisCombat int  // Blood for Blood
+	ArmamentsAllThisCombat  bool // Armaments+
+	DarkEmbrace             int  // Draw this many cards whenever a card is exhausted
+	CombustDamage           int  // End of turn: lose 1 HP and deal this much to all enemies
+	Metallicize             int  // End of turn gain this much Block
+	FeelNoPain              int  // Gain this much Block whenever a card is exhausted
+	FireBreathing           int  // Deal this much to all enemies when drawing Status/Curse
+	FlameBarrier            int  // Deal this much back when attacked this turn
+	Rage                    int  // Gain this much Block when playing an Attack this turn
+	Rupture                 int  // Gain this much Strength when losing HP from a card
+	Evolve                  int  // Draw this many cards when drawing a Status
+	Juggernaut              int  // Deal this much to a random enemy when gaining Block
+	DemonForm               int  // Start of turn gain this much Strength
+	Berserk                 int  // Start of turn gain this much Energy
+	DoubleTapCharges        int  // Next N Attacks are played twice
+	Barricade               bool // Block is not removed at start of turn
+	Brutality               bool // Start of turn lose 1 HP and draw 1
+	Corruption              bool // Skills cost 0 and exhaust when played
+
+	OnHit           func(hpLost int) // Called when this role actually loses HP from damage
+	OnGoldStolen    func(amount int) // Called when an enemy steals gold from this role
+	OnCardExhausted func()           // Called when a card is exhausted
+	OnCardDrawn     func(c *Card)    // Called when a card is drawn
+	OnGainBlock     func(amount uint)
+	OnLoseHP        func(amount int)
 }
 
 // AddCard appends a card to the role's deck.

@@ -40,6 +40,11 @@ type Game struct {
 	energy      int
 	maxEnergy   int
 
+	// combat bookkeeping
+	lastAttackFatal           bool
+	lastAttackUnblockedDamage int
+	lastPlayedCard            *core.Card
+
 	// act map state
 	actMap       *ActMap
 	mapVisited   map[[2]int]bool
@@ -108,6 +113,89 @@ func (g *Game) initCombat() {
 	g.hand = nil
 	g.discardPile = nil
 	g.exhaustPile = nil
+	g.lastAttackFatal = false
+	g.lastAttackUnblockedDamage = 0
+	g.lastPlayedCard = nil
+
+	g.role.Block = 0
+	g.role.TempStrengthLoss = 0
+	g.role.CannotDrawThisTurn = false
+	g.role.HPDamageTakenThisCombat = 0
+	g.role.ArmamentsAllThisCombat = false
+	g.role.DarkEmbrace = 0
+	g.role.CombustDamage = 0
+	g.role.Metallicize = 0
+	g.role.FeelNoPain = 0
+	g.role.FireBreathing = 0
+	g.role.FlameBarrier = 0
+	g.role.Rage = 0
+	g.role.Rupture = 0
+	g.role.Evolve = 0
+	g.role.Juggernaut = 0
+	g.role.DemonForm = 0
+	g.role.Berserk = 0
+	g.role.DoubleTapCharges = 0
+	g.role.Barricade = false
+	g.role.Brutality = false
+	g.role.Corruption = false
+
+	g.role.OnCardExhausted = nil
+	g.role.OnCardDrawn = nil
+	g.role.OnGainBlock = nil
+	g.role.OnLoseHP = nil
+
+	g.installCombatHooks()
+}
+
+// installCombatHooks wires player-side combat hooks used by Ironclad cards.
+func (g *Game) installCombatHooks() {
+	g.role.OnCardExhausted = func() {
+		if g.role.FeelNoPain > 0 {
+			g.role.GainBlock(uint(g.role.FeelNoPain))
+			fmt.Printf("  Feel No Pain grants %d Block.\n", g.role.FeelNoPain)
+		}
+		if g.role.DarkEmbrace > 0 {
+			g.drawCards(g.role.DarkEmbrace)
+			fmt.Printf("  Dark Embrace draws %d card(s).\n", g.role.DarkEmbrace)
+		}
+	}
+
+	g.role.OnCardDrawn = func(c *core.Card) {
+		if c == nil {
+			return
+		}
+		if c.Type == core.TypeStatus && g.role.Evolve > 0 {
+			g.drawCards(g.role.Evolve)
+			fmt.Printf("  Evolve draws %d card(s).\n", g.role.Evolve)
+		}
+		if (c.Type == core.TypeStatus || c.Type == core.TypeCurse) && g.role.FireBreathing > 0 {
+			for _, foe := range g.foes {
+				g.dealPlayerDamage(&foe.Role, g.role.FireBreathing)
+			}
+			fmt.Printf("  Fire Breathing deals %d damage to all enemies.\n", g.role.FireBreathing)
+			g.checkSplits()
+			g.removeDead()
+		}
+	}
+
+	g.role.OnGainBlock = func(amount uint) {
+		if g.role.Juggernaut > 0 {
+			target := g.RandomEnemy()
+			if target != nil {
+				g.dealPlayerDamage(target, g.role.Juggernaut)
+				fmt.Printf("  Juggernaut deals %d damage.\n", g.role.Juggernaut)
+				g.checkSplits()
+				g.removeDead()
+			}
+		}
+	}
+
+	g.role.OnLoseHP = func(amount int) {
+		if g.lastPlayedCard != nil && g.role.Rupture > 0 {
+			g.role.ApplyBuff(core.BuffStrength, g.role.Rupture)
+			fmt.Printf("  Rupture grants %d Strength.\n", g.role.Rupture)
+		}
+	}
 }
 
 // drawCards draws up to n cards from the draw pile into the hand.
