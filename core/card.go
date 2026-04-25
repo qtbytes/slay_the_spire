@@ -742,6 +742,25 @@ func ResolveCardEffect(name string) CardEffect {
 				r.Rupture = 2
 			}
 		}
+	case "Second Wind":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			exhausted := 0
+			for i := len(g.CurrentHand()) - 1; i >= 0; i-- {
+				if g.CurrentHand()[i].Type != TypeAttack {
+					if g.ExhaustHandCard(i) != nil {
+						exhausted++
+					}
+				}
+			}
+			per := 5
+			if card != nil && card.Upgraded {
+				per = 7
+			}
+			r.GainBlock(uint(exhausted * per))
+		}
 	case "Seeing Red":
 		return func(g GameState, r, _ *Role, card *Card) {
 			if g != nil {
