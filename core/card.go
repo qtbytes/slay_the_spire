@@ -282,6 +282,20 @@ func ResolveCardEffect(name string) CardEffect {
 				dmg = 8
 			}
 			r.DealDemage(target, uint(dmg))
+	case "Armaments":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.GainBlock(5)
+			if g == nil {
+				return
+			}
+			if card != nil && card.Upgraded {
+				g.UpgradeAllHandCards()
+				return
+			}
+			idx := g.ChooseHandCard("Upgrade a card in your hand:", true)
+			if idx >= 0 {
+				g.UpgradeHandCard(idx)
+			}
 		}
 	case "Body Slam":
 		return func(r, target *Role, _ bool) {

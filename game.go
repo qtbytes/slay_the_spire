@@ -286,6 +286,28 @@ func (g *Game) LoseHP(amount int) {
 		fmt.Printf("  You lose %d HP. (%d/%d)\n", lost, g.role.HP, g.role.MAX_HP)
 	}
 }
+func (g *Game) UpgradeHandCard(idx int) {
+	if idx < 0 || idx >= len(g.hand) {
+		return
+	}
+	g.hand[idx].Upgrade()
+	fmt.Printf("  Upgraded %s.\n", g.hand[idx].Name)
+}
+
+func (g *Game) UpgradeAllHandCards() {
+	for _, c := range g.hand {
+		c.Upgrade()
+	}
+	fmt.Println("  Upgraded all cards in hand.")
+}
+
+func (g *Game) UpgradeDeckCard(idx int) {
+	if idx < 0 || idx >= len(g.role.Deck) {
+		return
+	}
+	g.role.Deck[idx].Upgrade()
+	fmt.Printf("  Upgraded %s in your deck.\n", g.role.Deck[idx].Name)
+}
 func (g *Game) RecordLoseHPFromCard(amount int) {
 	if amount <= 0 {
 		return
@@ -856,7 +878,7 @@ func (g *Game) checkSplits() {
 func (g *Game) runRestSite() {
 	fmt.Println("\n  ── Rest Site ──")
 	fmt.Println("    1. Rest  — Heal 30% of your max HP")
-	fmt.Println("    2. Smith — Upgrade a card  (not yet implemented)")
+	fmt.Println("    2. Smith — Upgrade a card")
 
 	choice := g.Read(2)
 	switch choice {
@@ -868,7 +890,23 @@ func (g *Game) runRestSite() {
 		g.role.HP = min(g.role.HP+heal, g.role.MAX_HP)
 		fmt.Printf("  You rest and recover. %v\n", g.role)
 	case 2:
-		fmt.Println("  The smith's hammer rings out.  (Upgrade not yet implemented)")
+		if len(g.role.Deck) == 0 {
+			fmt.Println("  No cards to upgrade.")
+			return
+		}
+		fmt.Println("  Choose a card to upgrade:")
+		for i, c := range g.role.Deck {
+			name := c.Name
+			desc := c.Desc
+			cost := c.EffectiveCost()
+			if c.Upgraded {
+				name += "+"
+				desc = c.DescPlus
+			}
+			fmt.Printf("    %d. [%d] %-20s %s\n", i+1, cost, name, desc)
+		}
+		idx := int(g.Read(uint8(len(g.role.Deck)))) - 1
+		g.UpgradeDeckCard(idx)
 	}
 }
 
