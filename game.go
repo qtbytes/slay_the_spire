@@ -668,6 +668,22 @@ func (g *Game) HandleUserTurn() {
 				fmt.Printf("  %v is unplayable.\n", card.Name)
 				continue
 			}
+			if card.Name == "Clash" {
+				ok := true
+				for i, hc := range g.hand {
+					if i == idx {
+						continue
+					}
+					if hc.Type != core.TypeAttack {
+						ok = false
+						break
+					}
+				}
+				if !ok {
+					fmt.Println("  Clash can only be played if every card in your hand is an Attack.")
+					continue
+				}
+			}
 			if card.Type == core.TypeAttack && g.role.EntangleCount > 0 {
 				fmt.Println("  You are Entangled! Cannot play Attack cards.")
 				continue

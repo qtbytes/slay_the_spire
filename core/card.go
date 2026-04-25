@@ -301,6 +301,14 @@ func ResolveCardEffect(name string) CardEffect {
 		return func(r, target *Role, _ bool) {
 			r.DealDemage(target, r.Block)
 		}
+	case "Clash":
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg := 14
+			if card != nil && card.Upgraded {
+				dmg = 18
+			}
+			r.DealDemage(target, uint(dmg))
+		}
 	case "Cleave":
 		return MakeAttackEffect(8, 11)
 	case "Clothesline":
