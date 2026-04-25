@@ -505,9 +505,9 @@ func (g *Game) playCard(handIdx int) {
 	// remove from hand
 	g.hand = append(g.hand[:handIdx], g.hand[handIdx+1:]...)
 
-	cost := card.Cost
-	if card.Upgraded {
-		cost = card.CostPlus
+	cost := card.EffectiveCost()
+	if g.role.Corruption && card.Type == core.TypeSkill {
+		cost = 0
 	}
 	g.energy -= cost
 
@@ -532,6 +532,10 @@ func (g *Game) playCard(handIdx int) {
 	}
 
 	fmt.Printf("  Played %v.\n", card.Name)
+
+	if g.role.Corruption && card.Type == core.TypeSkill {
+		card.Exhaust = true
+	}
 
 	if card.Exhaust {
 		g.exhaustPile = append(g.exhaustPile, card)
@@ -617,7 +621,6 @@ func (g *Game) HandleUserTurn() {
 
 		key := g.ReadKey()
 		switch {
-
 		case key == keyMap && g.actMap != nil:
 			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 
@@ -634,11 +637,10 @@ func (g *Game) HandleUserTurn() {
 				continue
 			}
 			card := g.hand[idx]
-			cost := card.Cost
-			if card.Upgraded {
-				cost = card.CostPlus
+			cost := card.EffectiveCost()
+			if g.role.Corruption && card.Type == core.TypeSkill {
+				cost = 0
 			}
-			if cost > g.energy {
 				fmt.Printf("  Need %d energy, have %d.\n", cost, g.energy)
 				continue
 			}
