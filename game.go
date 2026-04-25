@@ -344,6 +344,15 @@ func (g *Game) AddCardToDrawTop(card *core.Card) {
 	fmt.Printf("  %s placed on top of your draw pile.\n", card.Name)
 }
 
+func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
+	if card == nil {
+		return
+	}
+	g.drawPile = append(g.drawPile, card)
+	core.Shuffle(g.rng, g.drawPile)
+	fmt.Printf("  %s shuffled into your draw pile.\n", card.Name)
+}
+
 func (g *Game) recordExhaust(card *core.Card) {
 	if card == nil {
 		return

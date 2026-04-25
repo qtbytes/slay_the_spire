@@ -500,8 +500,16 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 		}
 	case "Wild Strike":
-		// TODO: Shuffle a Wound into your draw pile.
-		return MakeAttackEffect(12, 17)
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg := 12
+			if card != nil && card.Upgraded {
+				dmg = 17
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+			if g != nil {
+				g.ShuffleCardIntoDraw(MakeWound())
+			}
+		}
 	case "Battle Trance":
 		return func(g GameState, r, _ *Role, card *Card) {
 			draw := 3
