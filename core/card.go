@@ -225,7 +225,6 @@ func MakeDaze() *Card {
 	}
 }
 
-// MakeWound creates a Wound status card.
 func MakeWound() *Card {
 	return &Card{
 		CardData: CardData{
@@ -233,10 +232,12 @@ func MakeWound() *Card {
 			Type:       TypeStatus,
 			Rarity:     RarityBasic,
 			Cost:       0,
+			CostPlus:   0,
 			Desc:       "Unplayable.",
+			DescPlus:   "Unplayable.",
 			Unplayable: true,
 		},
-		Effect: func(r, _ *Role, _ bool) {},
+		Effect: MakeNoOpEffect(),
 	}
 }
 
@@ -256,9 +257,10 @@ func MakeBurn() *Card {
 	}
 }
 
-// ResolveCardEffect maps a card name to its current gameplay effect.
-// Cards without bespoke logic fall back to a simple no-op effect so they can
-// still exist in rewards and decks without crashing the game.
+func MakeNoOpEffect() CardEffect {
+	return func(g GameState, r, target *Role, card *Card) {}
+}
+
 func ResolveCardEffect(name string) CardEffect {
 	switch name {
 	case "Strike":
@@ -679,6 +681,18 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				r.Metallicize = 4
 			}
+		}
+	case "Power Through":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g != nil {
+				g.AddCardToHand(MakeWound())
+				g.AddCardToHand(MakeWound())
+			}
+			block := 15
+			if card != nil && card.Upgraded {
+				block = 20
+			}
+			r.GainBlock(uint(block))
 		}
 	case "Pummel":
 		return func(r, target *Role, upgraded bool) {
