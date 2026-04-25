@@ -302,6 +302,11 @@ func (g *Game) chooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 func (g *Game) ChooseHandCard(prompt string, allowSkip bool) int {
 	return g.chooseCardFromSlice(prompt, g.hand, allowSkip)
 }
+
+func (g *Game) ChooseDiscardCard(prompt string, allowSkip bool) int {
+	return g.chooseCardFromSlice(prompt, g.discardPile, allowSkip)
+}
+
 func (g *Game) DrawCards(n int) {
 	g.drawCards(n)
 }
@@ -365,6 +370,17 @@ func (g *Game) ExhaustRandomHandCard() *core.Card {
 	idx := g.rng.Intn(len(g.hand))
 	return g.ExhaustHandCard(idx)
 }
+
+func (g *Game) MoveDiscardToDrawTop(idx int) *core.Card {
+	if idx < 0 || idx >= len(g.discardPile) {
+		return nil
+	}
+	card := g.discardPile[idx]
+	g.discardPile = append(g.discardPile[:idx], g.discardPile[idx+1:]...)
+	g.AddCardToDrawTop(card)
+	return card
+}
+
 func (g *Game) MoveHandToDrawTop(idx int) *core.Card {
 	if idx < 0 || idx >= len(g.hand) {
 		return nil

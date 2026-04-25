@@ -332,6 +332,21 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			top.Exhaust = true
 		}
+	case "Headbutt":
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg := 9
+			if card != nil && card.Upgraded {
+				dmg = 12
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+			if g == nil || len(g.CurrentDiscard()) == 0 {
+				return
+			}
+			idx := g.ChooseDiscardCard("Put a discard card on top of your draw pile:", true)
+			if idx >= 0 {
+				g.MoveDiscardToDrawTop(idx)
+			}
+		}
 	case "Heavy Blade":
 		return func(r, target *Role, upgraded bool) {
 			base, mult := 14, 3
