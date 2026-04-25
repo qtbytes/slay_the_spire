@@ -693,9 +693,9 @@ func ResolveCardEffect(name string) CardEffect {
 			r.GainBlock(uint(block))
 		}
 	case "Pummel":
-		return func(r, target *Role, upgraded bool) {
+		return func(g GameState, r, target *Role, card *Card) {
 			hits := 4
-			if upgraded {
+			if card != nil && card.Upgraded {
 				hits = 5
 			}
 			for range hits {
