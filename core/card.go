@@ -459,6 +459,10 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Carnage":
 		return MakeAttackEffect(20, 28)
+	case "Dark Embrace":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.DarkEmbrace = 1
+		}
 	case "Dropkick":
 		return func(g GameState, r, target *Role, card *Card) {
 			dmg := 5
