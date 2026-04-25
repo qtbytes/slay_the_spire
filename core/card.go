@@ -609,6 +609,13 @@ func ResolveCardEffect(name string) CardEffect {
 		return func(g GameState, r, _ *Role, card *Card) {
 			r.Block *= 2
 		}
+	case "Evolve":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.Evolve = 1
+			if card != nil && card.Upgraded {
+				r.Evolve = 2
+			}
+		}
 	case "Ghostly Armor":
 		return MakeBlockEffect(10, 13)
 	case "Hemokinesis":
