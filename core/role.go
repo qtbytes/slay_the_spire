@@ -208,6 +208,9 @@ func (r *Role) GainBlock(block uint) {
 		block = uint(float64(block) * 0.75)
 	}
 	r.Block += block
+	if block > 0 && r.OnGainBlock != nil {
+		r.OnGainBlock(block)
+	}
 }
 
 // ApplyBuff adds stacks of the given buff to the role itself.
