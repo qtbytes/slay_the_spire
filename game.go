@@ -274,6 +274,11 @@ func (g *Game) chooseTarget() *core.Role {
 	return &g.foes[n-1].Role
 }
 
+// ChooseTarget implements the card engine interface.
+func (g *Game) ChooseTarget() *core.Role {
+	return g.chooseTarget()
+}
+
 func (g *Game) chooseCardFromSlice(prompt string, cards []*core.Card, allowSkip bool) int {
 	if len(cards) == 0 {
 		return -1
@@ -313,6 +318,10 @@ func (g *Game) ChooseExhaustCard(prompt string, allowSkip bool) int {
 	return g.chooseCardFromSlice(prompt, g.exhaustPile, allowSkip)
 }
 
+func (g *Game) ChooseDrawPileCard(prompt string, allowSkip bool) int {
+	return g.chooseCardFromSlice(prompt, g.drawPile, allowSkip)
+}
+
 func (g *Game) DrawCards(n int) {
 	g.drawCards(n)
 }
@@ -337,6 +346,16 @@ func (g *Game) LoseHP(amount int) {
 		fmt.Printf("  You lose %d HP. (%d/%d)\n", lost, g.role.HP, g.role.MAX_HP)
 	}
 }
+
+func (g *Game) Heal(amount int) {
+	if amount <= 0 {
+		return
+	}
+	old := g.role.HP
+	g.role.HP = min(g.role.HP+uint(amount), g.role.MAX_HP)
+	fmt.Printf("  Healed %d HP. (%d/%d)\n", g.role.HP-old, g.role.HP, g.role.MAX_HP)
+}
+
 func (g *Game) AddCardToHand(card *core.Card) {
 	if card == nil {
 		return
@@ -344,6 +363,15 @@ func (g *Game) AddCardToHand(card *core.Card) {
 	g.hand = append(g.hand, card)
 	fmt.Printf("  %s added to your hand.\n", card.Name)
 }
+
+func (g *Game) AddCardToDiscard(card *core.Card) {
+	if card == nil {
+		return
+	}
+	g.discardPile = append(g.discardPile, card)
+	fmt.Printf("  %s added to your discard pile.\n", card.Name)
+}
+
 func (g *Game) AddCardToDrawTop(card *core.Card) {
 	if card == nil {
 		return
@@ -473,6 +501,16 @@ func (g *Game) RandomEnemy() *core.Role {
 	return living[g.rng.Intn(len(living))]
 }
 
+func (g *Game) EnemyCount() int {
+	count := 0
+	for _, foe := range g.foes {
+		if foe.HP > 0 {
+			count++
+		}
+	}
+	return count
+}
+
 func (g *Game) EnemyIntendsToAttack(target *core.Role) bool {
 	for _, foe := range g.foes {
 		if &foe.Role == target {
@@ -505,6 +543,16 @@ func (g *Game) CurrentExhaust() []*core.Card {
 
 func (g *Game) CurrentDrawPile() []*core.Card {
 	return g.drawPile
+}
+
+func (g *Game) RecordCardPlayed(card *core.Card) {
+	g.lastPlayedCard = card
+}
+
+func (g *Game) RecordCardExhausted(card *core.Card) {
+	if g.role.OnCardExhausted != nil {
+		g.role.OnCardExhausted()
+	}
 }
 
 func (g *Game) RecordLoseHPFromCard(amount int) {
