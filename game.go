@@ -1571,6 +1571,8 @@ func (g *Game) shopApplyRelic(relic core.Relic) {
 		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.role.MAX_HP)
 	case "Dolly's Mirror":
 		g.resolveDollysMirror()
+	case "Orrery":
+		g.resolveOrrery()
 	}
 }
 
@@ -1624,6 +1626,27 @@ func (g *Game) resolveDollysMirror() {
 	copyCard := g.role.Deck[choice-1].Clone()
 	g.role.AddCard(copyCard)
 	fmt.Printf("  Dolly's Mirror duplicates %s.\n", copyCard.Name)
+}
+
+func (g *Game) resolveOrrery() {
+	if g.role == nil || g.role.Pool == nil {
+		return
+	}
+
+	fmt.Println("  Orrery reveals 5 cards to add to your deck:")
+	for range 5 {
+		rewards := g.role.GenCardReward(g.rng, 3)
+		if len(rewards) == 0 {
+			return
+		}
+		for i, c := range rewards {
+			fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
+		}
+		choice := g.Read(uint8(len(rewards)))
+		card := rewards[choice-1]
+		g.role.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+		fmt.Printf("  Orrery adds %s to your deck.\n", card.Name)
+	}
 }
 
 func (g *Game) shopBuyRelic(relic core.Relic, price int) bool {

@@ -695,6 +695,24 @@ func TestShopApplyRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
 	}
 }
 
+func TestShopApplyRelic_OrreryAddsFiveCardsToDeck(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.role.Deck)
+	g.queuedInputs = []uint{1, 1, 1, 1, 1}
+
+	g.shopApplyRelic(core.Relic{
+		Name: "Orrery",
+		Desc: "Upon pickup, choose and add 5 cards to your deck.",
+	})
+
+	if !core.HasRelic(g.role.Relics, "Orrery") {
+		t.Fatal("expected Orrery added to relics")
+	}
+	if got := len(g.role.Deck); got != before+5 {
+		t.Fatalf("expected Orrery to add 5 cards to deck, got deck size %d -> %d", before, got)
+	}
+}
+
 func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.role.Relics = append(g.role.Relics, core.Relic{
