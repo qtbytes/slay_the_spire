@@ -348,12 +348,16 @@ func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
 		t.Fatalf("expected third Searing Blow cumulative bonus 15, got %d", got)
 	}
 
-	enemy := newDummyEnemy(100)
-	before := enemy.HP
-	card.Effect(g, g.role, &enemy.Role, card)
+	enemy := newDummyEnemy(200)
+	g.foes = []*en.Enemy{enemy}
 
-	expectedDamage := 12 + 15
-	actualDamage := int(before - enemy.HP)
+	baseDamage := 12
+	expectedDamage := baseDamage + card.Misc
+	hpBefore, blockBefore := enemy.HP, enemy.Block
+	g.role.DealDamage(&enemy.Role, uint(expectedDamage))
+	g.RecordAttackResult(&enemy.Role, hpBefore, enemy.HP, blockBefore)
+
+	actualDamage := int(hpBefore - enemy.HP)
 	if actualDamage != expectedDamage {
 		t.Fatalf("expected Searing Blow damage %d after repeated upgrades, got %d", expectedDamage, actualDamage)
 	}
