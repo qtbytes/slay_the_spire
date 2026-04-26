@@ -749,6 +749,34 @@ func TestRead_QueuedInputsSupportsMultiDigitChoices(t *testing.T) {
 	}
 }
 
+func TestToolboxGenerateOffers_ReturnsUniqueColorlessCards(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	offers := g.toolboxGenerateOffers(3)
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 Toolbox offers, got %d", len(offers))
+	}
+
+	seen := make(map[string]bool)
+	for _, offer := range offers {
+		if seen[offer.Name] {
+			t.Fatalf("expected unique Toolbox offers, found duplicate %q", offer.Name)
+		}
+		seen[offer.Name] = true
+
+		found := false
+		for _, colorless := range g.catalog.Colorless {
+			if offer.Name == colorless.Name {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("expected Toolbox offer %q to come from Colorless pool", offer.Name)
+		}
+	}
+}
+
 func TestPlayCard_StrangeSpoonPreventsExhaustWhenRollSucceeds(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Infernal Blade")
