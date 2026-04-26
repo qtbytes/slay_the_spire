@@ -189,7 +189,7 @@ func (g *Game) installCombatHooks() {
 		}
 		if (c.Type == core.TypeStatus || c.Type == core.TypeCurse) && g.role.FireBreathing > 0 {
 			for _, foe := range g.foes {
-				g.dealPlayerDamage(&foe.Role, g.role.FireBreathing)
+				g.dealRawDamageToEnemy(&foe.Role, g.role.FireBreathing)
 			}
 			fmt.Printf("  Fire Breathing deals %d damage to all enemies.\n", g.role.FireBreathing)
 			g.checkSplits()
@@ -201,7 +201,7 @@ func (g *Game) installCombatHooks() {
 		if g.role.Juggernaut > 0 {
 			target := g.RandomEnemy()
 			if target != nil {
-				g.dealPlayerDamage(target, g.role.Juggernaut)
+				g.dealRawDamageToEnemy(target, g.role.Juggernaut)
 				fmt.Printf("  Juggernaut deals %d damage.\n", g.role.Juggernaut)
 				g.checkSplits()
 				g.removeDead()
@@ -635,7 +635,7 @@ func (g *Game) RandomAttackCard() *core.Card {
 	return card
 }
 
-func (g *Game) dealPlayerDamage(target *core.Role, dmg int) {
+func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 	if target == nil {
 		g.lastAttackFatal = false
 		g.lastAttackUnblockedDamage = 0
@@ -741,7 +741,7 @@ func (g *Game) endPlayerTurn() {
 	if g.role.CombustDamage > 0 {
 		g.LoseHP(1)
 		for _, foe := range g.foes {
-			g.dealPlayerDamage(&foe.Role, g.role.CombustDamage)
+			g.dealRawDamageToEnemy(&foe.Role, g.role.CombustDamage)
 		}
 		fmt.Printf("  Combust deals %d damage to all enemies.\n", g.role.CombustDamage)
 		g.checkSplits()
