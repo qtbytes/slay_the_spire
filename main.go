@@ -22,6 +22,7 @@ func main() {
 
 	g := &Game{
 		rng:       core.NewRng(seed),
+		catalog:   catalog,
 		maxEnergy: 3,
 	}
 

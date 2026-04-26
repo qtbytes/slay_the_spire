@@ -31,6 +31,8 @@ type Game struct {
 	successd bool
 	// seeded rng shared across all game systems (card rewards, enemies, events, etc.)
 	rng *core.Rng
+	// loaded card catalog used by rewards, shops, and other generators
+	catalog *CardCatalog
 
 	// per-combat card state
 	drawPile    []*core.Card
@@ -57,6 +59,9 @@ type Game struct {
 
 	// gold carried by the player
 	Gold int
+
+	// shop state
+	shopRemoveCost int
 
 	// combat reward / relic state
 	lastCombatWasElite bool
@@ -1343,11 +1348,305 @@ func (g *Game) runRestSite() {
 	}
 }
 
-// runShop stubs the merchant screen.
+// shopCardOffer is a purchasable card entry in the merchant inventory.
+type shopCardOffer struct {
+	card  core.CardData
+	price int
+}
+
+// shopRelicOffer is a purchasable relic entry in the merchant inventory.
+type shopRelicOffer struct {
+	relic core.Relic
+	price int
+}
+
+func (g *Game) shopCardBasePrice(card core.CardData, colorless bool) int {
+	base := 50
+	switch card.Rarity {
+	case core.RarityUncommon:
+		base = 75
+	case core.RarityRare:
+		base = 150
+	}
+	if colorless {
+		base = base * 120 / 100
+	}
+	return base
+}
+
+func (g *Game) shopRelicBasePrice() int {
+	return 150
+}
+
+func (g *Game) shopPriceWithVariance(base int, percent int) int {
+	if base <= 0 {
+		return 0
+	}
+	span := base * percent / 100
+	if span <= 0 {
+		return base
+	}
+	return base - span + g.rng.Intn(span*2+1)
+}
+
+func (g *Game) shopCardPrice(card core.CardData, colorless bool) int {
+	return g.shopPriceWithVariance(g.shopCardBasePrice(card, colorless), 10)
+}
+
+func (g *Game) shopRelicPrice() int {
+	return g.shopPriceWithVariance(g.shopRelicBasePrice(), 5)
+}
+
+func (g *Game) shopRemovalCost() int {
+	if core.HasRelic(g.role.Relics, "Smiling Mask") {
+		return 50
+	}
+	if g.shopRemoveCost <= 0 {
+		g.shopRemoveCost = 75
+	}
+	return g.shopRemoveCost
+}
+
+func (g *Game) shopCardPool() []core.CardData {
+	if g.role == nil || g.role.Pool == nil {
+		return nil
+	}
+	pool := make([]core.CardData, 0, len(g.role.Pool.Common)+len(g.role.Pool.Uncommon)+len(g.role.Pool.Rare))
+	pool = append(pool, g.role.Pool.Common...)
+	pool = append(pool, g.role.Pool.Uncommon...)
+	pool = append(pool, g.role.Pool.Rare...)
+	return pool
+}
+
+func (g *Game) shopRollCard(cards []core.CardData) (core.CardData, bool) {
+	if len(cards) == 0 {
+		return core.CardData{}, false
+	}
+	weights := []int{54, 37, 9}
+	rarities := []core.Rarity{core.RarityCommon, core.RarityUncommon, core.RarityRare}
+	target := rarities[core.WeightedIndex(g.rng, weights)]
+
+	var filtered []core.CardData
+	for _, c := range cards {
+		if c.Rarity == target {
+			filtered = append(filtered, c)
+		}
+	}
+	if len(filtered) == 0 {
+		filtered = cards
+	}
+	return filtered[g.rng.Intn(len(filtered))], true
+}
+
+func (g *Game) shopGenerateCardOffers(cards []core.CardData, count int, colorless bool) []shopCardOffer {
+	offers := make([]shopCardOffer, 0, count)
+	used := make(map[string]bool)
+	for len(offers) < count && len(used) < len(cards) {
+		card, ok := g.shopRollCard(cards)
+		if !ok {
+			break
+		}
+		if used[card.Name] {
+			continue
+		}
+		used[card.Name] = true
+		offers = append(offers, shopCardOffer{
+			card:  card,
+			price: g.shopCardPrice(card, colorless),
+		})
+	}
+	return offers
+}
+
+func (g *Game) shopRelicPool() []core.Relic {
+	return []core.Relic{
+		{Name: "Chemical X", Desc: "The effects of your cost X cards are increased by 2."},
+		{Name: "Clockwork Souvenir", Desc: "Start each combat with 1 Artifact."},
+		{Name: "Dolly's Mirror", Desc: "Upon pickup, obtain an additional copy of a card in your deck."},
+		{Name: "Frozen Eye", Desc: "When viewing your Draw Pile, the cards are now shown in order."},
+		{Name: "Hand Drill", Desc: "Whenever you break an enemy's Block, apply 2 Vulnerable."},
+		{Name: "Lee's Waffle", Desc: "Upon pickup, raise your Max HP by 7 and heal all of your HP."},
+		{Name: "Medical Kit", Desc: "Unplayable Status cards can now be played. Whenever you play a Status card, Exhaust it."},
+		{Name: "Membership Card", Desc: "50% discount on all products!"},
+		{Name: "Orange Pellets", Desc: "Whenever you play a Power, Attack, and Skill in the same turn, remove all of your debuffs."},
+		{Name: "Orrery", Desc: "Upon pickup, choose and add 5 cards to your deck."},
+		{Name: "Prismatic Shard", Desc: "Combat reward screens now contain Colorless cards and cards from other colors."},
+		{Name: "Sling of Courage", Desc: "Start each Elite combat with 2 Strength."},
+		{Name: "Strange Spoon", Desc: "Cards which Exhaust when played will instead discard 50% of the time."},
+		{Name: "The Abacus", Desc: "Whenever you shuffle your draw pile, gain 6 Block."},
+		{Name: "Toolbox", Desc: "At the start of each combat, choose 1 of 3 random Colorless cards and add the chosen card into your hand."},
+	}
+}
+
+func (g *Game) shopGenerateRelicOffer() (shopRelicOffer, bool) {
+	pool := g.shopRelicPool()
+	if len(pool) == 0 {
+		return shopRelicOffer{}, false
+	}
+	available := make([]core.Relic, 0, len(pool))
+	for _, relic := range pool {
+		if !core.HasRelic(g.role.Relics, relic.Name) {
+			available = append(available, relic)
+		}
+	}
+	if len(available) == 0 {
+		return shopRelicOffer{}, false
+	}
+	relic := available[g.rng.Intn(len(available))]
+	return shopRelicOffer{relic: relic, price: g.shopRelicPrice()}, true
+}
+
+func (g *Game) shopApplyRelic(relic core.Relic) {
+	g.role.Relics = append(g.role.Relics, relic)
+	switch relic.Name {
+	case "Lee's Waffle":
+		g.role.MAX_HP += 7
+		g.role.HP = g.role.MAX_HP
+		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.role.MAX_HP)
+	}
+}
+
+func (g *Game) shopBuyCard(card core.CardData, price int) bool {
+	if g.Gold < price {
+		fmt.Println("  You do not have enough gold.")
+		return false
+	}
+	g.Gold -= price
+	g.role.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", card.Name, price, g.Gold)
+	return true
+}
+
+func (g *Game) shopBuyRelic(relic core.Relic, price int) bool {
+	if g.Gold < price {
+		fmt.Println("  You do not have enough gold.")
+		return false
+	}
+	g.Gold -= price
+	g.shopApplyRelic(relic)
+	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", relic.Name, price, g.Gold)
+	return true
+}
+
+func (g *Game) shopRemoveCard() bool {
+	if len(g.role.Deck) == 0 {
+		fmt.Println("  You have no cards to remove.")
+		return false
+	}
+	cost := g.shopRemovalCost()
+	if g.Gold < cost {
+		fmt.Printf("  Card removal costs %d gold. You only have %d.\n", cost, g.Gold)
+		return false
+	}
+
+	fmt.Printf("\n  Remove a card for %d gold:\n", cost)
+	for i, c := range g.role.Deck {
+		name := c.Name
+		if c.Upgraded {
+			name += "+"
+		}
+		fmt.Printf("    %d. %s\n", i+1, name)
+	}
+	choice := g.Read(uint8(len(g.role.Deck)))
+	removed := g.role.Deck[choice-1]
+	g.role.Deck = append(g.role.Deck[:choice-1], g.role.Deck[choice:]...)
+	g.Gold -= cost
+	if core.HasRelic(g.role.Relics, "Smiling Mask") {
+		g.shopRemoveCost = 50
+	} else {
+		if g.shopRemoveCost <= 0 {
+			g.shopRemoveCost = 75
+		}
+		g.shopRemoveCost += 25
+	}
+	fmt.Printf("  Removed %s for %d gold. (Gold: %d)\n", removed.Name, cost, g.Gold)
+	return true
+}
+
+// runShop runs a minimal merchant with cards, colorless cards, one relic, and card removal.
 func (g *Game) runShop() {
 	fmt.Println("\n  ── Shop ──")
-	fmt.Printf("  %v\n", g.role)
-	fmt.Println("  The merchant eyes you warily.  (Shop not yet implemented)")
+	fmt.Printf("  %v │ Gold %d\n", g.role, g.Gold)
+
+	if g.catalog == nil {
+		fmt.Println("  The merchant shrugs. (No catalog loaded.)")
+		return
+	}
+
+	classOffers := g.shopGenerateCardOffers(g.shopCardPool(), 3, false)
+	colorlessOffers := g.shopGenerateCardOffers(g.catalog.Colorless, 2, true)
+	relicOffer, hasRelic := g.shopGenerateRelicOffer()
+
+	for {
+		fmt.Printf("\n  Gold: %d\n", g.Gold)
+		option := uint(1)
+		cardOptions := make(map[uint]shopCardOffer)
+		relicOptions := make(map[uint]shopRelicOffer)
+		removeOption := uint(0)
+
+		fmt.Println("  Cards:")
+		for _, offer := range classOffers {
+			fmt.Printf("    %d. %-24s %3d gold\n", option, offer.card.Name, offer.price)
+			cardOptions[option] = offer
+			option++
+		}
+
+		fmt.Println("  Colorless:")
+		for _, offer := range colorlessOffers {
+			fmt.Printf("    %d. %-24s %3d gold\n", option, offer.card.Name, offer.price)
+			cardOptions[option] = offer
+			option++
+		}
+
+		if hasRelic {
+			fmt.Println("  Relic:")
+			fmt.Printf("    %d. %-24s %3d gold\n", option, relicOffer.relic.Name, relicOffer.price)
+			relicOptions[option] = relicOffer
+			option++
+		}
+
+		removeOption = option
+		fmt.Printf("    %d. Remove a card            %3d gold\n", removeOption, g.shopRemovalCost())
+		fmt.Printf("    %d. Leave\n", removeOption+1)
+
+		choice := g.Read(uint8(removeOption + 1))
+		if choice == removeOption+1 {
+			fmt.Println("  You leave the shop.")
+			return
+		}
+
+		if offer, ok := cardOptions[choice]; ok {
+			if g.shopBuyCard(offer.card, offer.price) {
+				next := classOffers[:0]
+				for _, existing := range classOffers {
+					if existing.card.Name != offer.card.Name {
+						next = append(next, existing)
+					}
+				}
+				classOffers = next
+
+				nextColorless := colorlessOffers[:0]
+				for _, existing := range colorlessOffers {
+					if existing.card.Name != offer.card.Name {
+						nextColorless = append(nextColorless, existing)
+					}
+				}
+				colorlessOffers = nextColorless
+			}
+			continue
+		}
+
+		if offer, ok := relicOptions[choice]; ok {
+			if g.shopBuyRelic(offer.relic, offer.price) {
+				hasRelic = false
+			}
+			continue
+		}
+
+		if choice == removeOption {
+			g.shopRemoveCard()
+		}
+	}
 }
 
 // runTreasure stubs the chest interaction.

@@ -26,6 +26,7 @@ func newTestGame(t *testing.T) (*Game, *CardCatalog) {
 
 	g := &Game{
 		rng:       core.NewRng(1),
+		catalog:   catalog,
 		maxEnergy: 3,
 	}
 	ic := NewIronclad(catalog)
@@ -355,5 +356,129 @@ func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
 	actualDamage := int(before - enemy.HP)
 	if actualDamage != expectedDamage {
 		t.Fatalf("expected Searing Blow damage %d after repeated upgrades, got %d", expectedDamage, actualDamage)
+	}
+}
+
+func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.catalog = catalog
+
+	common, ok := core.FindCard(catalog.Ironclad, "Clothesline")
+	if !ok {
+		t.Fatal("missing common ironclad card")
+	}
+	uncommon, ok := core.FindCard(catalog.Ironclad, "Inflame")
+	if !ok {
+		t.Fatal("missing uncommon ironclad card")
+	}
+	rare, ok := core.FindCard(catalog.Ironclad, "Barricade")
+	if !ok {
+		t.Fatal("missing rare ironclad card")
+	}
+	colorless, ok := core.FindCard(catalog.Colorless, "Swift Strike")
+	if !ok {
+		t.Fatal("missing colorless card")
+	}
+
+	if got := g.shopCardBasePrice(common, false); got != 50 {
+		t.Fatalf("expected common card base price 50, got %d", got)
+	}
+	if got := g.shopCardBasePrice(uncommon, false); got != 75 {
+		t.Fatalf("expected uncommon card base price 75, got %d", got)
+	}
+	if got := g.shopCardBasePrice(rare, false); got != 150 {
+		t.Fatalf("expected rare card base price 150, got %d", got)
+	}
+	if got := g.shopCardBasePrice(colorless, true); got != 90 {
+		t.Fatalf("expected colorless uncommon card base price 90, got %d", got)
+	}
+}
+
+func TestShopGenerateCardOffers_UniqueAndRequestedCount(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.catalog = catalog
+
+	offers := g.shopGenerateCardOffers(g.shopCardPool(), 3, false)
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 class card offers, got %d", len(offers))
+	}
+
+	seen := make(map[string]bool)
+	for _, offer := range offers {
+		if seen[offer.card.Name] {
+			t.Fatalf("expected unique shop offers, found duplicate %q", offer.card.Name)
+		}
+		seen[offer.card.Name] = true
+		if offer.price <= 0 {
+			t.Fatalf("expected positive price for %q, got %d", offer.card.Name, offer.price)
+		}
+	}
+
+	colorlessOffers := g.shopGenerateCardOffers(catalog.Colorless, 2, true)
+	if len(colorlessOffers) != 2 {
+		t.Fatalf("expected 2 colorless offers, got %d", len(colorlessOffers))
+	}
+	for _, offer := range colorlessOffers {
+		if offer.price < 54 {
+			t.Fatalf("expected colorless offer price to include 20%% markup and variance floor, got %d for %q", offer.price, offer.card.Name)
+		}
+	}
+}
+
+func TestShopGenerateRelicOffer_SkipsOwnedRelics(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.role.Relics = append(g.role.Relics,
+		core.Relic{Name: "Chemical X"},
+		core.Relic{Name: "Clockwork Souvenir"},
+		core.Relic{Name: "Dolly's Mirror"},
+		core.Relic{Name: "Frozen Eye"},
+		core.Relic{Name: "Hand Drill"},
+		core.Relic{Name: "Lee's Waffle"},
+		core.Relic{Name: "Medical Kit"},
+		core.Relic{Name: "Membership Card"},
+		core.Relic{Name: "Orange Pellets"},
+		core.Relic{Name: "Orrery"},
+		core.Relic{Name: "Prismatic Shard"},
+		core.Relic{Name: "Sling of Courage"},
+		core.Relic{Name: "Strange Spoon"},
+		core.Relic{Name: "The Abacus"},
+	)
+
+	offer, ok := g.shopGenerateRelicOffer()
+	if !ok {
+		t.Fatal("expected a relic offer when one shop relic remains")
+	}
+	if offer.relic.Name != "Toolbox" {
+		t.Fatalf("expected remaining relic offer to be Toolbox, got %q", offer.relic.Name)
+	}
+	if offer.price <= 0 {
+		t.Fatalf("expected positive relic price, got %d", offer.price)
+	}
+}
+
+func TestShopBuyRelic_LeesWaffleAppliesPickupEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 999
+	g.role.HP = 12
+	g.role.MAX_HP = 80
+
+	ok := g.shopBuyRelic(core.Relic{
+		Name: "Lee's Waffle",
+		Desc: "Upon pickup, raise your Max HP by 7 and heal all of your HP.",
+	}, 150)
+	if !ok {
+		t.Fatal("expected Lee's Waffle purchase to succeed")
+	}
+	if !core.HasRelic(g.role.Relics, "Lee's Waffle") {
+		t.Fatal("expected Lee's Waffle added to relics")
+	}
+	if got := g.role.MAX_HP; got != 87 {
+		t.Fatalf("expected Lee's Waffle to raise max HP to 87, got %d", got)
+	}
+	if got := g.role.HP; got != 87 {
+		t.Fatalf("expected Lee's Waffle to fully heal to 87, got %d", got)
+	}
+	if got := g.Gold; got != 849 {
+		t.Fatalf("expected gold reduced by relic price to 849, got %d", got)
 	}
 }
