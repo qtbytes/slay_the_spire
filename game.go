@@ -94,8 +94,9 @@ func (g *Game) ReadKey() byte {
 	return b[0]
 }
 
-// Read waits for a keypress that is a digit in ['1'..'limit'] and returns its
-// numeric value. Global keys are handled inline while waiting:
+// Read waits for a numeric choice in [1..limit] and returns its value.
+// Supports multi-digit input for menus with more than 9 options.
+// Global keys are handled inline while waiting:
 //   - 'm' shows the act map (if available)
 //   - 'q' sets player HP to 0 (quit signal) and returns 1
 func (g *Game) Read(limit uint8) uint {
@@ -114,14 +115,47 @@ func (g *Game) Read(limit uint8) uint {
 		switch {
 		case key == keyMap && g.actMap != nil:
 			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			continue
 		case key == keyQuit:
 			g.role.HP = 0
 			return 1 // sentinel; callers must check g.role.HP
-		case key >= '1' && key <= '0'+limit:
-			return uint(key - '0')
-		default:
+		case key < '0' || key > '9':
 			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
+			continue
 		}
+
+		choice := uint(key - '0')
+		if choice == 0 {
+			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
+			continue
+		}
+
+		if limit >= 10 {
+			for {
+				next := g.ReadKey()
+				switch {
+				case next == keyMap && g.actMap != nil:
+					g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+					continue
+				case next == keyQuit:
+					g.role.HP = 0
+					return 1
+				case next >= '0' && next <= '9':
+					candidate := choice*10 + uint(next-'0')
+					if candidate <= uint(limit) {
+						choice = candidate
+					}
+					return choice
+				default:
+					return choice
+				}
+			}
+		}
+
+		if choice <= uint(limit) {
+			return choice
+		}
+		fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 	}
 }
 
