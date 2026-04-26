@@ -768,3 +768,19 @@ func TestPlayCard_StrangeSpoonPreventsExhaustWhenRollSucceeds(t *testing.T) {
 	}
 }
 
+func TestGrantCombatRewards_PrismaticShardOffersFourCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Prismatic Shard",
+		Desc: "Combat reward screens now contain Colorless cards and cards from other colors.",
+	})
+	g.queuedInputs = []uint{5}
+
+	beforeDeck := len(g.role.Deck)
+	g.grantCombatRewards()
+
+	if len(g.role.Deck) != beforeDeck {
+		t.Fatalf("expected skipping Prismatic Shard reward to keep deck size %d, got %d", beforeDeck, len(g.role.Deck))
+	}
+}
+

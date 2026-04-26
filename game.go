@@ -1904,7 +1904,30 @@ func (g *Game) grantCombatRewards() {
 	g.Gold += gold
 	fmt.Printf("  You gain %d gold. (Gold: %d)\n", gold, g.Gold)
 
-	rewards := g.role.GenCardReward(g.rng, 3)
+	rewardCount := 3
+
+	var rewards []core.CardData
+	if core.HasRelic(g.role.Relics, "Prismatic Shard") && g.catalog != nil {
+		pool := make([]core.CardData, 0, len(g.catalog.Colorless)+len(g.catalog.Ironclad)+len(g.catalog.Silent)+len(g.catalog.Defect)+len(g.catalog.Watcher))
+		pool = append(pool, g.catalog.Colorless...)
+		pool = append(pool, g.catalog.Ironclad...)
+		pool = append(pool, g.catalog.Silent...)
+		pool = append(pool, g.catalog.Defect...)
+		pool = append(pool, g.catalog.Watcher...)
+
+		seen := make(map[string]bool, rewardCount)
+		for len(rewards) < rewardCount && len(seen) < len(pool) {
+			card := pool[g.rng.Intn(len(pool))]
+			if card.Rarity == core.RarityBasic || card.Unplayable || seen[card.Name] {
+				continue
+			}
+			seen[card.Name] = true
+			rewards = append(rewards, card)
+		}
+	} else {
+		rewards = g.role.GenCardReward(g.rng, rewardCount)
+	}
+
 	if len(rewards) == 0 {
 		return
 	}
@@ -1913,10 +1936,10 @@ func (g *Game) grantCombatRewards() {
 	for i, c := range rewards {
 		fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
 	}
-	fmt.Println("    4. Skip")
+	fmt.Printf("    %d. Skip\n", len(rewards)+1)
 
-	choice := g.Read(4)
-	if choice >= 1 && choice <= 3 {
+	choice := g.Read(uint8(len(rewards) + 1))
+	if choice >= 1 && choice <= uint(len(rewards)) {
 		card := rewards[choice-1]
 		g.role.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 		fmt.Printf("  Added %s to your deck.\n", card.Name)
