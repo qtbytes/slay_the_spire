@@ -870,3 +870,25 @@ func TestPrintPileView_DrawPileHiddenWithoutFrozenEye(t *testing.T) {
 	}
 }
 
+func TestPrintPileView_DrawPileOrderedWithFrozenEye(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.drawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Bash"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+
+	out := captureStdout(t, func() {
+		g.printPileView("Draw Pile", g.drawPile, true)
+	})
+
+	if !strings.Contains(out, "1. [1] Defend") {
+		t.Fatalf("expected Frozen Eye ordered draw pile to show top card first, got %q", out)
+	}
+	if !strings.Contains(out, "2. [2] Bash") {
+		t.Fatalf("expected Frozen Eye ordered draw pile to show second card next, got %q", out)
+	}
+	if !strings.Contains(out, "3. [1] Strike") {
+		t.Fatalf("expected Frozen Eye ordered draw pile to show bottom card last, got %q", out)
+	}
+}
