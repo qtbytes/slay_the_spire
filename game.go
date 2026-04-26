@@ -1617,22 +1617,40 @@ func (g *Game) shopBuyCard(card core.CardData, price int) bool {
 	return true
 }
 
+func (g *Game) toolboxGenerateOffers(count int) []core.CardData {
+	if g.catalog == nil || len(g.catalog.Colorless) == 0 || count <= 0 {
+		return nil
+	}
+
+	offers := make([]core.CardData, 0, count)
+	used := make(map[string]bool)
+	for len(offers) < count && len(used) < len(g.catalog.Colorless) {
+		card := g.catalog.Colorless[g.rng.Intn(len(g.catalog.Colorless))]
+		if used[card.Name] {
+			continue
+		}
+		used[card.Name] = true
+		offers = append(offers, card)
+	}
+	return offers
+}
+
 func (g *Game) resolveToolbox() {
 	if g.catalog == nil || len(g.catalog.Colorless) == 0 {
 		return
 	}
 
-	offers := g.shopGenerateCardOffers(g.catalog.Colorless, 3, true)
+	offers := g.toolboxGenerateOffers(3)
 	if len(offers) == 0 {
 		return
 	}
 
 	fmt.Println("  Toolbox offers a Colorless card:")
-	for i, offer := range offers {
-		fmt.Printf("    %d. %s [%d] %s\n", i+1, offer.card.Name, offer.card.Cost, offer.card.Desc)
+	for i, card := range offers {
+		fmt.Printf("    %d. %s [%d] %s\n", i+1, card.Name, card.Cost, card.Desc)
 	}
 	choice := g.Read(uint8(len(offers)))
-	card := core.NewCard(offers[choice-1].card, core.ResolveCardEffect(offers[choice-1].card.Name))
+	card := core.NewCard(offers[choice-1], core.ResolveCardEffect(offers[choice-1].Name))
 	g.AddCardToHand(card)
 	fmt.Printf("  Toolbox adds %s to your hand.\n", card.Name)
 	g.toolboxPending = false
