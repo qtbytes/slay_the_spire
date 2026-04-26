@@ -609,3 +609,40 @@ func TestWhirlwind_ChemicalXAddsTwoExtraHits(t *testing.T) {
 	}
 }
 
+func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Orange Pellets",
+		Desc: "Whenever you play a Power, Attack, and Skill in the same turn, remove all of your debuffs.",
+	})
+
+	g.role.WeakCount = 2
+	g.role.VulnerableCount = 3
+	g.role.FrailCount = 1
+	g.role.EntangleCount = 1
+
+	g.playedPowerThisTurn = true
+	g.playedAttackThisTurn = true
+	g.playedSkillThisTurn = false
+
+	skill := &core.Card{
+		CardData: core.CardData{
+			Name:     "Test Skill",
+			Type:     core.TypeSkill,
+			Cost:     1,
+			CostPlus: 1,
+			Desc:     "Test.",
+			DescPlus: "Test.",
+		},
+		Effect: core.MakeNoOpEffect(),
+	}
+	g.hand = []*core.Card{skill}
+	g.energy = 3
+
+	g.playCard(0)
+
+	if g.role.WeakCount != 0 || g.role.VulnerableCount != 0 || g.role.FrailCount != 0 || g.role.EntangleCount != 0 {
+		t.Fatalf("expected Orange Pellets to clear debuffs, got weak=%d vulnerable=%d frail=%d entangle=%d",
+			g.role.WeakCount, g.role.VulnerableCount, g.role.FrailCount, g.role.EntangleCount)
+	}
+}

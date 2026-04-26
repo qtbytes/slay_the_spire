@@ -34,6 +34,11 @@ type Game struct {
 	// loaded card catalog used by rewards, shops, and other generators
 	catalog *CardCatalog
 
+	// per-turn / per-combat relic bookkeeping
+	playedAttackThisTurn bool
+	playedSkillThisTurn  bool
+	playedPowerThisTurn  bool
+
 	// per-combat card state
 	drawPile    []*core.Card
 	hand        []*core.Card
@@ -125,6 +130,9 @@ func (g *Game) initCombat() {
 	g.role.Hand = &g.hand
 	g.role.DiscardPile = &g.discardPile
 	g.role.ExhaustPile = &g.exhaustPile
+	g.playedAttackThisTurn = false
+	g.playedSkillThisTurn = false
+	g.playedPowerThisTurn = false
 	g.lastAttackFatal = false
 	g.lastAttackUnblockedDamage = 0
 	g.lastPlayedCard = nil
@@ -707,8 +715,28 @@ func (g *Game) playCard(handIdx int) {
 	g.energy -= cost
 	g.RecordCardPlayed(card)
 
-	if card.Type == core.TypeAttack && g.role.Rage > 0 {
-		g.role.GainBlock(uint(g.role.Rage))
+	switch card.Type {
+	case core.TypeAttack:
+		g.playedAttackThisTurn = true
+		if g.role.Rage > 0 {
+			g.role.GainBlock(uint(g.role.Rage))
+		}
+	case core.TypeSkill:
+		g.playedSkillThisTurn = true
+	case core.TypePower:
+		g.playedPowerThisTurn = true
+	}
+
+	if core.HasRelic(g.role.Relics, "Orange Pellets") &&
+		g.playedAttackThisTurn && g.playedSkillThisTurn && g.playedPowerThisTurn {
+		g.role.FrailCount = 0
+		g.role.WeakCount = 0
+		g.role.VulnerableCount = 0
+		g.role.EntangleCount = 0
+		fmt.Println("  Orange Pellets removes your debuffs.")
+		g.playedAttackThisTurn = false
+		g.playedSkillThisTurn = false
+		g.playedPowerThisTurn = false
 	}
 
 	resolve := func() {
@@ -812,6 +840,9 @@ func (g *Game) endPlayerTurn() {
 //  3. Loop: render state, wait for a keypress, play a card or end the turn.
 //  4. On end-turn: discard hand, tick statuses.
 func (g *Game) HandleUserTurn() {
+	g.playedAttackThisTurn = false
+	g.playedSkillThisTurn = false
+	g.playedPowerThisTurn = false
 	if !g.role.Barricade {
 		g.role.Block = 0
 	}
@@ -1716,6 +1747,9 @@ func (g *Game) grantCombatRewards() {
 	g.role.OnGainBlock = nil
 	g.role.OnLoseHP = nil
 	g.role.OnAttacked = nil
+	g.playedAttackThisTurn = false
+	g.playedSkillThisTurn = false
+	g.playedPowerThisTurn = false
 
 	goldMin, goldMax := 10, 20
 	if g.lastCombatWasElite {
