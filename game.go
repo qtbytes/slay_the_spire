@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"golang.org/x/term"
 
@@ -1508,6 +1509,11 @@ func (g *Game) removeDead() {
 	for _, e := range g.foes {
 		if e.HP <= 0 {
 			fmt.Printf("\n  %v has been slain!\n", e.Name)
+			if e.Name == "Looter" && e.GoldStolen > 0 {
+				g.Gold += e.GoldStolen
+				fmt.Printf("  You recover %d stolen gold from the Looter! (Gold: %d)\n", e.GoldStolen, g.Gold)
+				e.GoldStolen = 0
+			}
 			if e.OnDeath != nil {
 				e.OnDeath(e, g.role)
 			}

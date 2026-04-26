@@ -71,6 +71,9 @@ type Enemy struct {
 	// OnSplit is called when the enemy's HP drops to or below SplitHP.
 	// It returns the replacement enemies to insert in place of this one.
 	OnSplit func(e *Enemy, rng *core.Rng) []*Enemy
+
+	// GoldStolen tracks how much gold this enemy has stolen during the current combat.
+	GoldStolen int
 }
 
 // Intent returns a short description of what the enemy will do this turn.

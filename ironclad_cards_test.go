@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"io"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -838,7 +842,7 @@ func TestGrantCombatRewards_PrismaticShardOffersFourCards(t *testing.T) {
 		Name: "Prismatic Shard",
 		Desc: "Combat reward screens now contain Colorless cards and cards from other colors.",
 	})
-	g.queuedInputs = []uint{5}
+	g.queuedInputs = []uint{4}
 
 	beforeDeck := len(g.role.Deck)
 	g.grantCombatRewards()
@@ -916,5 +920,23 @@ func TestPrintPileView_DrawPileOrderedWithFrozenEye(t *testing.T) {
 	}
 	if !strings.Contains(out, "3. [1] Strike") {
 		t.Fatalf("expected Frozen Eye ordered draw pile to show bottom card last, got %q", out)
+	}
+}
+
+func TestRemoveDead_LooterRefundsStolenGoldOnDeath(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 100
+	looter := newDummyEnemy(0)
+	looter.Name = "Looter"
+	looter.GoldStolen = 30
+	g.foes = []*en.Enemy{looter}
+
+	g.removeDead()
+
+	if got := g.Gold; got != 130 {
+		t.Fatalf("expected looter death to refund stolen gold to 130, got %d", got)
+	}
+	if looter.GoldStolen != 0 {
+		t.Fatalf("expected looter stolen gold tracker reset to 0, got %d", looter.GoldStolen)
 	}
 }

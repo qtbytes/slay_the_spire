@@ -18,8 +18,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 	hp := uint(44 + rng.Intn(5)) // 44–48
 
 	step := 0
-
-	return &Enemy{
+	looter := &Enemy{
 		Role: core.Role{
 			Name:   "Looter",
 			HP:     hp,
@@ -56,6 +55,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 					e.DealDamage(target, 12)
 					if target.OnGoldStolen != nil {
 						target.OnGoldStolen(15)
+						e.GoldStolen += 15
 					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
@@ -70,6 +70,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 					e.DealDamage(target, 10)
 					if target.OnGoldStolen != nil {
 						target.OnGoldStolen(15)
+						e.GoldStolen += 15
 					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
@@ -96,4 +97,5 @@ func NewLooter(rng *core.Rng) *Enemy {
 			},
 		},
 	}
+	return looter
 }
