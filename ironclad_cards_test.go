@@ -587,3 +587,25 @@ func TestMedicalKit_AllowsPlayingStatusCardsAndExhaustsThem(t *testing.T) {
 	}
 }
 
+func TestWhirlwind_ChemicalXAddsTwoExtraHits(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Whirlwind")
+	enemy := newDummyEnemy(100)
+
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Chemical X",
+		Desc: "The effects of your cost X cards are increased by 2.",
+	})
+	g.foes = []*en.Enemy{enemy}
+	g.energy = 3
+
+	card.Effect(g, g.role, nil, card)
+
+	if got := enemy.HP; got != 75 {
+		t.Fatalf("expected Chemical X Whirlwind to deal 25 total damage from 5 hits, got enemy HP %d", got)
+	}
+	if got := g.energy; got != 0 {
+		t.Fatalf("expected Whirlwind to consume all energy, got %d", got)
+	}
+}
+

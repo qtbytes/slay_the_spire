@@ -848,6 +848,9 @@ func ResolveCardEffect(name string) CardEffect {
 				return
 			}
 			hits := g.CurrentEnergy()
+			if r != nil && HasRelic(r.Relics, "Chemical X") {
+				hits += 2
+			}
 			g.SetCurrentEnergy(0)
 			dmg := 5
 			if card != nil && card.Upgraded {
