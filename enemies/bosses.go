@@ -166,13 +166,9 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 6)
-					if infernoUsed {
-						upgradeBurnsInPile(target.DrawPile)
-						upgradeBurnsInPile(target.DiscardPile)
-					}
 					target.StatusCards = append(target.StatusCards, makeBurn(infernoUsed))
 					if infernoUsed {
-						fmt.Printf("%v sears you: adds 1 Burn+ to your discard and upgrades Burns in your draw/discard piles.\n", e.Name)
+						fmt.Printf("%v sears you: adds 1 Burn+ to your discard.\n", e.Name)
 					} else {
 						fmt.Printf("%v sears you: adds 1 Burn to your discard.\n", e.Name)
 					}
@@ -200,10 +196,12 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 					for range 6 {
 						e.DealDamage(target, 2)
 					}
+					upgradeBurnsInPile(target.DrawPile)
+					upgradeBurnsInPile(target.DiscardPile)
 					target.StatusCards = append(target.StatusCards,
 						makeBurn(false), makeBurn(false), makeBurn(false))
 					infernoUsed = true
-					fmt.Printf("%v unleashes Inferno: adds 3 Burn to your discard and empowers future burns.\n", e.Name)
+					fmt.Printf("%v unleashes Inferno: upgrades Burns in your draw/discard piles, adds 3 Burn to your discard, and empowers future burns.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 2)
