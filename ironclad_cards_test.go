@@ -739,6 +739,16 @@ func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
 		t.Fatal("expected Toolbox to add a Colorless card to hand at combat start")
 	}
 }
+
+func TestRead_QueuedInputsSupportsMultiDigitChoices(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.queuedInputs = []uint{12}
+
+	if got := g.Read(15); got != 12 {
+		t.Fatalf("expected queued multi-digit choice 12, got %d", got)
+	}
+}
+
 func TestPlayCard_StrangeSpoonPreventsExhaustWhenRollSucceeds(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Infernal Blade")
