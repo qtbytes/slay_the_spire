@@ -143,6 +143,14 @@ func (g *Game) initCombat() {
 	}
 
 	g.role.Block = 0
+	g.role.FrailCount = 0
+	g.role.WeakCount = 0
+	g.role.VulnerableCount = 0
+	g.role.Ritual = 0
+	g.role.EntangleCount = 0
+	g.role.Strength = 0
+	g.role.Dexterity = 0
+	g.role.Focus = 0
 	g.role.TempStrengthLoss = 0
 	g.role.CannotDrawThisTurn = false
 	g.role.HPDamageTakenThisCombat = 0
@@ -1355,6 +1363,41 @@ func (g *Game) grantCombatRewards() {
 		g.role.HP = min(g.role.HP+6, g.role.MAX_HP)
 		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.role.HP-oldHP, g.role.HP, g.role.MAX_HP)
 	}
+
+	g.role.Block = 0
+	g.role.FrailCount = 0
+	g.role.WeakCount = 0
+	g.role.VulnerableCount = 0
+	g.role.Ritual = 0
+	g.role.EntangleCount = 0
+	g.role.Strength = 0
+	g.role.Dexterity = 0
+	g.role.Focus = 0
+	g.role.TempStrengthLoss = 0
+	g.role.CannotDrawThisTurn = false
+	g.role.HPDamageTakenThisCombat = 0
+	g.role.ArmamentsAllThisCombat = false
+	g.role.DarkEmbrace = 0
+	g.role.CombustDamage = 0
+	g.role.Metallicize = 0
+	g.role.FeelNoPain = 0
+	g.role.FireBreathing = 0
+	g.role.FlameBarrier = 0
+	g.role.Rage = 0
+	g.role.Rupture = 0
+	g.role.Evolve = 0
+	g.role.Juggernaut = 0
+	g.role.DemonForm = 0
+	g.role.Berserk = 0
+	g.role.DoubleTapCharges = 0
+	g.role.Barricade = false
+	g.role.Brutality = false
+	g.role.Corruption = false
+	g.role.OnCardExhausted = nil
+	g.role.OnCardDrawn = nil
+	g.role.OnGainBlock = nil
+	g.role.OnLoseHP = nil
+	g.role.OnAttacked = nil
 
 	goldMin, goldMax := 10, 20
 	if g.lastCombatWasElite {

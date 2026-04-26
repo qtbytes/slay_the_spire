@@ -34,6 +34,84 @@ func newTestGame(t *testing.T) (*Game, *CardCatalog) {
 	return g, catalog
 }
 
+func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	g.role.Block = 9
+	g.role.FrailCount = 2
+	g.role.WeakCount = 3
+	g.role.VulnerableCount = 4
+	g.role.Ritual = 5
+	g.role.EntangleCount = 1
+	g.role.Strength = 7
+	g.role.Dexterity = 2
+	g.role.Focus = 3
+	g.role.TempStrengthLoss = 2
+	g.role.CannotDrawThisTurn = true
+	g.role.HPDamageTakenThisCombat = 11
+	g.role.ArmamentsAllThisCombat = true
+	g.role.DarkEmbrace = 1
+	g.role.CombustDamage = 5
+	g.role.Metallicize = 4
+	g.role.FeelNoPain = 3
+	g.role.FireBreathing = 6
+	g.role.FlameBarrier = 4
+	g.role.Rage = 3
+	g.role.Rupture = 2
+	g.role.Evolve = 1
+	g.role.Juggernaut = 7
+	g.role.DemonForm = 2
+	g.role.Berserk = 1
+	g.role.DoubleTapCharges = 1
+	g.role.Barricade = true
+	g.role.Brutality = true
+	g.role.Corruption = true
+	g.role.OnCardExhausted = func() {}
+	g.role.OnCardDrawn = func(*core.Card) {}
+	g.role.OnGainBlock = func(uint) {}
+	g.role.OnLoseHP = func(int) {}
+	g.role.OnAttacked = func(int) {}
+
+	g.initCombat()
+
+	if g.role.Block != 0 {
+		t.Fatalf("expected Block reset to 0, got %d", g.role.Block)
+	}
+	if g.role.FrailCount != 0 || g.role.WeakCount != 0 || g.role.VulnerableCount != 0 {
+		t.Fatalf("expected Frail/Weak/Vulnerable reset, got frail=%d weak=%d vulnerable=%d", g.role.FrailCount, g.role.WeakCount, g.role.VulnerableCount)
+	}
+	if g.role.Ritual != 0 || g.role.EntangleCount != 0 {
+		t.Fatalf("expected Ritual/Entangle reset, got ritual=%d entangle=%d", g.role.Ritual, g.role.EntangleCount)
+	}
+	if g.role.Strength != 0 || g.role.Dexterity != 0 || g.role.Focus != 0 {
+		t.Fatalf("expected Strength/Dexterity/Focus reset, got str=%d dex=%d focus=%d", g.role.Strength, g.role.Dexterity, g.role.Focus)
+	}
+	if g.role.TempStrengthLoss != 0 || g.role.CannotDrawThisTurn {
+		t.Fatalf("expected temp combat state reset, got tempStrengthLoss=%d cannotDraw=%v", g.role.TempStrengthLoss, g.role.CannotDrawThisTurn)
+	}
+	if g.role.HPDamageTakenThisCombat != 0 || g.role.ArmamentsAllThisCombat {
+		t.Fatalf("expected combat bookkeeping reset, got hpTaken=%d armamentsAll=%v", g.role.HPDamageTakenThisCombat, g.role.ArmamentsAllThisCombat)
+	}
+	if g.role.DarkEmbrace != 0 || g.role.CombustDamage != 0 || g.role.Metallicize != 0 {
+		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.role.DarkEmbrace, g.role.CombustDamage, g.role.Metallicize)
+	}
+	if g.role.FeelNoPain != 0 || g.role.FireBreathing != 0 || g.role.FlameBarrier != 0 {
+		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.role.FeelNoPain, g.role.FireBreathing, g.role.FlameBarrier)
+	}
+	if g.role.Rage != 0 || g.role.Rupture != 0 || g.role.Evolve != 0 || g.role.Juggernaut != 0 {
+		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.role.Rage, g.role.Rupture, g.role.Evolve, g.role.Juggernaut)
+	}
+	if g.role.DemonForm != 0 || g.role.Berserk != 0 || g.role.DoubleTapCharges != 0 {
+		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.role.DemonForm, g.role.Berserk, g.role.DoubleTapCharges)
+	}
+	if g.role.Barricade || g.role.Brutality || g.role.Corruption {
+		t.Fatalf("expected stance booleans reset, got barricade=%v brutality=%v corruption=%v", g.role.Barricade, g.role.Brutality, g.role.Corruption)
+	}
+	if g.role.OnCardExhausted == nil || g.role.OnCardDrawn == nil || g.role.OnGainBlock == nil || g.role.OnLoseHP == nil || g.role.OnAttacked == nil {
+		t.Fatalf("expected combat hooks reinstalled after initCombat")
+	}
+}
+
 func newDummyEnemy(hp uint) *en.Enemy {
 	return &en.Enemy{
 		Role: core.Role{
