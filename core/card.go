@@ -69,6 +69,8 @@ type GameState interface {
 	RecordLoseHPFromCard(amount int)
 	LastAttackWasFatal() bool
 	LastAttackUnblockedDamage() int
+
+	RandomAttackCard() *Card
 }
 
 // CardEffect is game-aware so cards can manipulate piles, energy, hooks, and combat state.
@@ -668,6 +670,17 @@ func ResolveCardEffect(name string) CardEffect {
 				dmg = 20
 			}
 			r.DealDemage(target, uint(max(0, dmg)))
+		}
+	case "Infernal Blade":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			attack := g.RandomAttackCard()
+			if attack == nil {
+				return
+			}
+			g.AddCardToHand(attack)
 		}
 	case "Inflame":
 		return func(g GameState, r, _ *Role, card *Card) {

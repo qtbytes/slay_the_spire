@@ -44,6 +44,7 @@ type Game struct {
 	lastAttackFatal           bool
 	lastAttackUnblockedDamage int
 	lastPlayedCard            *core.Card
+	attackCards               []core.CardData
 
 	// act map state
 	actMap       *ActMap
@@ -116,6 +117,22 @@ func (g *Game) initCombat() {
 	g.lastAttackFatal = false
 	g.lastAttackUnblockedDamage = 0
 	g.lastPlayedCard = nil
+	g.attackCards = g.attackCards[:0]
+	for _, c := range g.role.Pool.Common {
+		if c.Type == core.TypeAttack {
+			g.attackCards = append(g.attackCards, c)
+		}
+	}
+	for _, c := range g.role.Pool.Uncommon {
+		if c.Type == core.TypeAttack {
+			g.attackCards = append(g.attackCards, c)
+		}
+	}
+	for _, c := range g.role.Pool.Rare {
+		if c.Type == core.TypeAttack {
+			g.attackCards = append(g.attackCards, c)
+		}
+	}
 
 	g.role.Block = 0
 	g.role.TempStrengthLoss = 0
@@ -596,6 +613,16 @@ func (g *Game) LastAttackWasFatal() bool {
 
 func (g *Game) LastAttackUnblockedDamage() int {
 	return g.lastAttackUnblockedDamage
+}
+
+func (g *Game) RandomAttackCard() *core.Card {
+	if len(g.attackCards) == 0 {
+		return nil
+	}
+	data := g.attackCards[g.rng.Intn(len(g.attackCards))]
+	card := core.NewCard(data, core.ResolveCardEffect(data.Name))
+	card.SetTempCost(0)
+	return card
 }
 
 func (g *Game) dealPlayerDamage(target *core.Role, dmg int) {
