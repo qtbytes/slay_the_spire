@@ -44,6 +44,7 @@ type Game struct {
 	lastAttackFatal           bool
 	lastAttackUnblockedDamage int
 	lastPlayedCard            *core.Card
+	lastCardExhausted         *core.Card
 	attackCards               []core.CardData
 
 	// act map state
@@ -117,6 +118,7 @@ func (g *Game) initCombat() {
 	g.lastAttackFatal = false
 	g.lastAttackUnblockedDamage = 0
 	g.lastPlayedCard = nil
+	g.lastCardExhausted = nil
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.role.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -567,6 +569,15 @@ func (g *Game) RecordCardPlayed(card *core.Card) {
 }
 
 func (g *Game) RecordCardExhausted(card *core.Card) {
+	g.lastCardExhausted = card
+	if g.lastCardExhausted != nil && g.lastCardExhausted.Name == "Sentinel" {
+		energy := 2
+		if g.lastCardExhausted.Upgraded {
+			energy = 3
+		}
+		g.GainEnergy(energy)
+		fmt.Printf("  Sentinel grants %d Energy.\n", energy)
+	}
 	if g.role.OnCardExhausted != nil {
 		g.role.OnCardExhausted()
 	}

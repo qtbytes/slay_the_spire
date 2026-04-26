@@ -804,6 +804,8 @@ func ResolveCardEffect(name string) CardEffect {
 				g.GainEnergy(2)
 			}
 		}
+	case "Sentinel":
+		return MakeBlockEffect(5, 8)
 	case "Sever Soul":
 		return func(g GameState, r, target *Role, card *Card) {
 			if g != nil {
