@@ -212,13 +212,14 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 
 // NewGuardian creates the Act 1 Guardian.
 //
-// Simplified implementation notes:
+// Behavior:
 //   - Starts in Offensive Mode and cycles:
 //     Charge Up -> Fierce Bash -> Vent Steam -> Whirlwind
 //   - After taking threshold damage, immediately shifts to Defensive Mode,
 //     gains 20 Block, then cycles:
 //     Close Up -> Roll Attack -> Twin Slam -> back to Offensive Mode
 //   - Threshold starts at 30 and increases by 10 after each mode shift.
+//   - Sharp Hide deals 3 damage whenever the player attacks while Guardian is defensive.
 func NewGuardian(rng *core.Rng) *Enemy {
 	hp := uint(240 + rng.Intn(11)) // 240-250
 
@@ -272,8 +273,9 @@ func NewGuardian(rng *core.Rng) *Enemy {
 					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 5) * 4
+					return e.CalcDamage(target, 5)
 				},
+				Hits: 4,
 			},
 			{
 				Name:   "Close Up",
@@ -299,13 +301,15 @@ func NewGuardian(rng *core.Rng) *Enemy {
 					e.DealDamage(target, 8)
 					e.DealDamage(target, 8)
 					offensive = true
-					offPos = 3 // next selectNext returns Whirlwind
+					offPos = 2 // next selectNext returns Whirlwind
 					e.InnateDesc = ""
+					e.OnPlayerCardPlayed = nil
 					fmt.Printf("%v breaks out of Defensive Mode!\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 8) * 2
+					return e.CalcDamage(target, 8)
 				},
+				Hits: 2,
 			},
 		},
 	}
@@ -333,14 +337,13 @@ func NewGuardian(rng *core.Rng) *Enemy {
 			defPos = 0
 			g.currentIdx = 4 // Close Up
 			g.GainBlock(20)
-			g.InnateDesc = "Sharp Hide 3 (damages you when attacked)"
+			g.InnateDesc = "Sharp Hide 3 (damages you when you play Attack cards)"
+			g.OnPlayerCardPlayed = func(e *Enemy, cardType core.CardType) {
+				if cardType == core.TypeAttack {
+					fmt.Printf("%v's Sharp Hide lashes out for 3 damage.\n", e.Name)
+				}
+			}
 			fmt.Printf("%v shifts into Defensive Mode and gains 20 Block!\n", g.Name)
-		}
-	}
-
-	g.Role.OnAttacked = func(damage int) {
-		if !offensive && damage > 0 {
-			fmt.Printf("%v's Sharp Hide lashes out for 3 damage.\n", g.Name)
 		}
 	}
 
