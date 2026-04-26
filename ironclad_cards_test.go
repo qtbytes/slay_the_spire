@@ -666,6 +666,35 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 			g.role.WeakCount, g.role.VulnerableCount, g.role.FrailCount, g.role.EntangleCount)
 	}
 }
+
+func TestShopApplyRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Bash")
+	g.role.Deck = []*core.Card{card, mustIroncladCard(t, catalog, "Strike")}
+	g.queuedInputs = []uint{1}
+
+	g.shopApplyRelic(core.Relic{
+		Name: "Dolly's Mirror",
+		Desc: "Upon pickup, obtain an additional copy of a card in your deck.",
+	})
+
+	if !core.HasRelic(g.role.Relics, "Dolly's Mirror") {
+		t.Fatal("expected Dolly's Mirror added to relics")
+	}
+	if len(g.role.Deck) != 3 {
+		t.Fatalf("expected Dolly's Mirror to add a copied card to deck, got %d cards", len(g.role.Deck))
+	}
+	bashCount := 0
+	for _, c := range g.role.Deck {
+		if c.Name == "Bash" {
+			bashCount++
+		}
+	}
+	if bashCount != 2 {
+		t.Fatalf("expected Dolly's Mirror to duplicate Bash, found %d Bash cards", bashCount)
+	}
+}
+
 func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.role.Relics = append(g.role.Relics, core.Relic{

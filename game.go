@@ -1569,6 +1569,8 @@ func (g *Game) shopApplyRelic(relic core.Relic) {
 		g.role.MAX_HP += 7
 		g.role.HP = g.role.MAX_HP
 		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.role.MAX_HP)
+	case "Dolly's Mirror":
+		g.resolveDollysMirror()
 	}
 }
 
@@ -1602,6 +1604,26 @@ func (g *Game) resolveToolbox() {
 	g.AddCardToHand(card)
 	fmt.Printf("  Toolbox adds %s to your hand.\n", card.Name)
 	g.toolboxPending = false
+}
+
+func (g *Game) resolveDollysMirror() {
+	if len(g.role.Deck) == 0 {
+		fmt.Println("  Dolly's Mirror finds no card to copy.")
+		return
+	}
+
+	fmt.Println("  Dolly's Mirror: choose a card to duplicate:")
+	for i, c := range g.role.Deck {
+		name := c.Name
+		if c.Upgraded {
+			name += "+"
+		}
+		fmt.Printf("    %d. %s\n", i+1, name)
+	}
+	choice := g.Read(uint8(len(g.role.Deck)))
+	copyCard := g.role.Deck[choice-1].Clone()
+	g.role.AddCard(copyCard)
+	fmt.Printf("  Dolly's Mirror duplicates %s.\n", copyCard.Name)
 }
 
 func (g *Game) shopBuyRelic(relic core.Relic, price int) bool {
