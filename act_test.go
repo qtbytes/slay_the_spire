@@ -301,7 +301,7 @@ func TestActMap_RandomTraversal(t *testing.T) {
 		nextCols := append([]int(nil), current.Next...)
 
 		// Print map: current node is visited, its exits highlighted as next.
-		m.Print(visited, current.Floor+1, nextCols)
+		// m.Print(visited, current.Floor+1, nextCols)
 		t.Logf("Floor %2d col %d  type=%-8s  next=%v",
 			current.Floor+1, current.Col, current.Type, nextCols)
 
