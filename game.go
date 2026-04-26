@@ -1381,17 +1381,23 @@ func (g *Game) grantCombatRewards() {
 	}
 }
 
-// runBoss runs a placeholder Act 1 boss encounter.
-// Replace with real boss enemies (Slime Boss / Hexaghost / Guardian) later.
+// runBoss runs one of the three real Act 1 boss encounters:
+// Slime Boss, Hexaghost, or The Guardian.
 func (g *Game) runBoss() {
 	fmt.Println("\n═══ Boss Encounter ═══")
 	fmt.Println("  A massive creature blocks the path to Act 2!")
 
-	// Placeholder: Jaw Worm with significantly boosted stats.
-	boss := en.NewJawWorm(g.rng)
-	boss.Name = "Slime Boss"
-	boss.HP = 140
-	boss.MAX_HP = 140
+	var boss *en.Enemy
+	switch g.rng.Intn(3) {
+	case 0:
+		boss = en.NewSlimeBoss(g.rng)
+	case 1:
+		boss = en.NewHexaghost(g.rng)
+	default:
+		boss = en.NewGuardian(g.rng)
+	}
+
+	fmt.Printf("  Boss: %s\n", boss.Name)
 
 	g.foes = []*en.Enemy{boss}
 	g.initCombat()
