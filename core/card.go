@@ -931,7 +931,7 @@ func ResolveCardEffect(name string) CardEffect {
 					amt = 4
 				}
 				r.MAX_HP += amt
-				r.HP += amt
+				r.HP = min(r.HP+amt, r.MAX_HP)
 			}
 		}
 	case "Fiend Fire":
@@ -1002,11 +1002,14 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			totalHeal := 0
 			g.ForEachEnemy(func(e *Role) {
+				beforeHP := e.HP
 				r.DealDemage(e, uint(max(0, dmg)))
-				totalHeal += g.LastAttackUnblockedDamage()
+				unblocked := int(beforeHP - e.HP)
+				totalHeal += max(0, unblocked)
 			})
 			g.Heal(totalHeal)
 		}
 	}
 
+	return MakeNoOpEffect()
 }
