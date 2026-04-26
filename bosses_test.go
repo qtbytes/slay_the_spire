@@ -79,13 +79,13 @@ func TestHexaghostDividerUsesCurrentPlayerHP(t *testing.T) {
 	}
 }
 
-func TestHexaghostInfernoEmpowersFutureSearBurns(t *testing.T) {
+func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 	g := newBossTestGame(t)
 	boss := en.NewHexaghost(core.NewRng(1))
 
 	// Advance:
 	// Activate -> Divider -> Sear -> Tackle -> Sear -> Inflame -> Tackle -> Sear -> Inferno
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		boss.TakeTurn(g.role, g.rng)
 		g.role.StatusCards = nil
 	}
@@ -121,3 +121,80 @@ func TestHexaghostInfernoEmpowersFutureSearBurns(t *testing.T) {
 	}
 }
 
+func TestGuardianShiftsToDefensiveModeAtThreshold(t *testing.T) {
+	boss := en.NewGuardian(core.NewRng(1))
+
+	if got := boss.Intent(&core.Role{}); got != "Charge Up (Buff/Defend)" {
+		t.Fatalf("expected opening intent Charge Up, got %q", got)
+	}
+
+	beforeBlock := boss.Block
+	boss.OnLoseHP(30)
+
+	if boss.Block != beforeBlock+20 {
+		t.Fatalf("expected Guardian to gain 20 Block on mode shift, got %d -> %d", beforeBlock, boss.Block)
+	}
+	if got := boss.Intent(&core.Role{}); got != "Close Up (Buff)" {
+		t.Fatalf("expected Guardian to switch to Close Up, got %q", got)
+	}
+	if boss.InnateDesc == "" {
+		t.Fatalf("expected Guardian to gain Sharp Hide description in defensive mode")
+	}
+	if boss.OnPlayerCardPlayed == nil {
+		t.Fatalf("expected Guardian to install Sharp Hide hook in defensive mode")
+	}
+}
+
+func TestGuardianTwinSlamReturnsToOffensiveMode(t *testing.T) {
+	g := newBossTestGame(t)
+	boss := en.NewGuardian(core.NewRng(1))
+
+	// Force defensive mode.
+	boss.OnLoseHP(30)
+
+	if got := boss.Intent(g.role); got != "Close Up (Buff)" {
+		t.Fatalf("expected Close Up after defensive shift, got %q", got)
+	}
+
+	boss.TakeTurn(g.role, g.rng) // Close Up
+	if got := boss.Intent(g.role); got != "Roll Attack (Attack) — 9 dmg" {
+		t.Fatalf("expected Roll Attack next, got %q", got)
+	}
+
+	boss.TakeTurn(g.role, g.rng) // Roll Attack
+	if got := boss.Intent(g.role); got != "Twin Slam (Attack) — 8 * 2" {
+		t.Fatalf("expected Twin Slam next, got %q", got)
+	}
+
+	boss.TakeTurn(g.role, g.rng) // Twin Slam
+
+	if boss.InnateDesc != "" {
+		t.Fatalf("expected Sharp Hide to be removed after Twin Slam, got %q", boss.InnateDesc)
+	}
+	if boss.OnPlayerCardPlayed != nil {
+		t.Fatalf("expected Sharp Hide hook removed after Twin Slam")
+	}
+	if got := boss.Intent(g.role); got != "Whirlwind (Attack) — 5 * 4" {
+		t.Fatalf("expected return to offensive mode with Whirlwind next, got %q", got)
+	}
+}
+
+func TestGuardianSharpHideHookExistsOnlyInDefensiveMode(t *testing.T) {
+	boss := en.NewGuardian(core.NewRng(1))
+
+	if boss.OnPlayerCardPlayed != nil {
+		t.Fatalf("expected no Sharp Hide hook in offensive mode")
+	}
+
+	boss.OnLoseHP(30)
+	if boss.OnPlayerCardPlayed == nil {
+		t.Fatalf("expected Sharp Hide hook in defensive mode")
+	}
+
+	player := &core.Role{Name: "Ironclad", HP: 50, MAX_HP: 50}
+	before := player.HP
+	boss.OnPlayerCardPlayed(boss, core.TypeSkill)
+	if player.HP != before {
+		t.Fatalf("expected Sharp Hide hook not to trigger on Skill in current implementation")
+	}
+}
