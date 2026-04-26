@@ -16,6 +16,10 @@ import (
 const keyEndTurn = 'e'
 const keyQuit = 'q'
 const keyMap = 'm'
+const keyDeck = 'd'
+const keyDrawPile = 'p'
+const keyDiscardPile = 'i'
+const keyExhaustPile = 'x'
 
 type Game struct {
 	// you have climbed to which floor
@@ -117,6 +121,18 @@ func (g *Game) Read(limit uint8) uint {
 		case key == keyMap && g.actMap != nil:
 			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 			continue
+		case key == keyDeck:
+			g.printDeckView()
+			continue
+		case key == keyDrawPile:
+			g.printPileView("Draw Pile", g.drawPile, core.HasRelic(g.role.Relics, "Frozen Eye"))
+			continue
+		case key == keyDiscardPile:
+			g.printPileView("Discard Pile", g.discardPile, true)
+			continue
+		case key == keyExhaustPile:
+			g.printPileView("Exhaust Pile", g.exhaustPile, true)
+			continue
 		case key == keyQuit:
 			g.role.HP = 0
 			return 1 // sentinel; callers must check g.role.HP
@@ -137,6 +153,18 @@ func (g *Game) Read(limit uint8) uint {
 				switch {
 				case next == keyMap && g.actMap != nil:
 					g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+					continue
+				case next == keyDeck:
+					g.printDeckView()
+					continue
+				case next == keyDrawPile:
+					g.printPileView("Draw Pile", g.drawPile, core.HasRelic(g.role.Relics, "Frozen Eye"))
+					continue
+				case next == keyDiscardPile:
+					g.printPileView("Discard Pile", g.discardPile, true)
+					continue
+				case next == keyExhaustPile:
+					g.printPileView("Exhaust Pile", g.exhaustPile, true)
 					continue
 				case next == keyQuit:
 					g.role.HP = 0
@@ -372,6 +400,56 @@ func (g *Game) printCombatState() {
 	}
 
 	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map\n", len(g.hand))
+func (g *Game) printDeckView() {
+	fmt.Println("  [Shortcut] Showing deck.")
+	g.role.PrintDeck()
+}
+
+func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
+	fmt.Printf("  [Shortcut] Showing %s.\n", name)
+	fmt.Printf("=== %s (%d cards) ===\n", name, len(pile))
+	if len(pile) == 0 {
+		fmt.Println("  (empty)")
+		return
+	}
+
+	if name == "Draw Pile" && !ordered {
+		counts := map[core.Rarity]int{}
+		for _, c := range pile {
+			if c == nil {
+				continue
+			}
+			counts[c.Rarity]++
+		}
+		fmt.Printf("  Order hidden without Frozen Eye.\n")
+		fmt.Printf("  Common: %d\n", counts[core.RarityCommon])
+		fmt.Printf("  Uncommon: %d\n", counts[core.RarityUncommon])
+		fmt.Printf("  Rare: %d\n", counts[core.RarityRare])
+		fmt.Printf("  Basic: %d\n", counts[core.RarityBasic])
+		return
+	}
+
+	view := pile
+	if name == "Draw Pile" && ordered {
+		view = make([]*core.Card, len(pile))
+		for i := range pile {
+			view[i] = pile[len(pile)-1-i]
+		}
+	}
+
+	for i, c := range view {
+		if c == nil {
+			continue
+		}
+		name := c.Name
+		desc := c.Desc
+		cost := c.EffectiveCost()
+		if c.Upgraded {
+			name += "+"
+			desc = c.DescPlus
+		}
+		fmt.Printf("  %2d. [%d] %-20s %s\n", i+1, cost, name, desc)
+	}
 }
 
 // chooseTarget asks the player to pick one of the living enemies and
@@ -930,6 +1008,15 @@ func (g *Game) HandleUserTurn() {
 		switch {
 		case key == keyMap && g.actMap != nil:
 			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+
+		case key == keyDeck:
+			g.printDeckView()
+		case key == keyDrawPile:
+			g.printPileView("Draw Pile", g.drawPile, core.HasRelic(g.role.Relics, "Frozen Eye"))
+		case key == keyDiscardPile:
+			g.printPileView("Discard Pile", g.discardPile, true)
+		case key == keyExhaustPile:
+			g.printPileView("Exhaust Pile", g.exhaustPile, true)
 
 		case key == keyEndTurn:
 			g.endPlayerTurn()

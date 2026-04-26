@@ -35,6 +35,32 @@ func newTestGame(t *testing.T) (*Game, *CardCatalog) {
 	return g, catalog
 }
 
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("os.Pipe: %v", err)
+	}
+	os.Stdout = w
+
+	done := make(chan string, 1)
+	go func() {
+		var buf bytes.Buffer
+		_, _ = io.Copy(&buf, r)
+		done <- buf.String()
+	}()
+
+	fn()
+
+	_ = w.Close()
+	os.Stdout = old
+	out := <-done
+	_ = r.Close()
+	return out
+}
+
 func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g, _ := newTestGame(t)
 
@@ -819,6 +845,28 @@ func TestGrantCombatRewards_PrismaticShardOffersFourCards(t *testing.T) {
 
 	if len(g.role.Deck) != beforeDeck {
 		t.Fatalf("expected skipping Prismatic Shard reward to keep deck size %d, got %d", beforeDeck, len(g.role.Deck))
+	}
+}
+
+func TestPrintPileView_DrawPileHiddenWithoutFrozenEye(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.drawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Inflame"),
+		mustIroncladCard(t, catalog, "Barricade"),
+	}
+
+	out := captureStdout(t, func() {
+		g.printPileView("Draw Pile", g.drawPile, false)
+	})
+
+	if !strings.Contains(out, "Order hidden without Frozen Eye.") {
+		t.Fatalf("expected hidden draw pile message, got %q", out)
+	}
+	for _, want := range []string{"Basic: 1", "Uncommon: 1", "Rare: 1"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected draw pile summary %q to contain %q", out, want)
+		}
 	}
 }
 
