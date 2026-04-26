@@ -26,7 +26,7 @@ func NewSpikeSlimeS(rng *core.Rng) *Enemy {
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 5)
+					e.DealDamage(target, 5)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 5)
@@ -59,7 +59,7 @@ func NewAcidSlimeS(rng *core.Rng) *Enemy {
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 3)
+					e.DealDamage(target, 3)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 3)
@@ -120,7 +120,7 @@ func NewSpikeSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Flame Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 8)
+					e.DealDamage(target, 8)
 					target.StatusCards = append(target.StatusCards, core.MakeSlimed())
 					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
 				},
@@ -189,7 +189,7 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Corrosive Spit",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 7)
+					e.DealDamage(target, 7)
 					target.StatusCards = append(target.StatusCards, core.MakeSlimed())
 					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
 				},
@@ -202,7 +202,7 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 10)
+					e.DealDamage(target, 10)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 10)
@@ -265,7 +265,7 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Flame Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 16)
+					e.DealDamage(target, 16)
 					target.StatusCards = append(target.StatusCards, core.MakeSlimed(), core.MakeSlimed())
 					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
 				},
@@ -345,7 +345,7 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Corrosive Spit",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 11)
+					e.DealDamage(target, 11)
 					target.StatusCards = append(target.StatusCards, core.MakeSlimed(), core.MakeSlimed())
 					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
 				},
@@ -358,7 +358,7 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 16)
+					e.DealDamage(target, 16)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 16)

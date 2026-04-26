@@ -164,7 +164,7 @@ func MakeAttackEffect(base, plus int) CardEffect {
 		if card != nil && card.Upgraded {
 			dmg = plus
 		}
-		r.DealDemage(target, uint(dmg))
+		r.DealDamage(target, uint(dmg))
 	}
 }
 
@@ -259,7 +259,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg, vuln = 10, 3
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 			target.ApplyBuff(BuffVulnerable, vuln)
 		}
 
@@ -269,7 +269,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 8
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 			if g != nil && card != nil {
 				g.AddCardToDiscard(card.Clone())
 			}
@@ -291,7 +291,7 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Body Slam":
 		return func(g GameState, r, target *Role, card *Card) {
-			r.DealDemage(target, r.Block)
+			r.DealDamage(target, r.Block)
 		}
 	case "Clash":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -299,7 +299,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 18
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 		}
 	case "Cleave":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -309,7 +309,7 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			if g != nil {
 				g.ForEachEnemy(func(e *Role) {
-					r.DealDemage(e, uint(dmg))
+					r.DealDamage(e, uint(dmg))
 				})
 			}
 		}
@@ -319,7 +319,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg, weak = 14, 3
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 			target.ApplyBuff(BuffWeak, weak)
 		}
 	case "Flex":
@@ -348,7 +348,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 12
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 			if g == nil || len(g.CurrentDiscard()) == 0 {
 				return
 			}
@@ -364,7 +364,7 @@ func ResolveCardEffect(name string) CardEffect {
 				mult = 5
 			}
 			dmg := max(0, base+r.Strength*mult)
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 		}
 	case "Iron Wave":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -373,7 +373,7 @@ func ResolveCardEffect(name string) CardEffect {
 				v = 7
 			}
 			r.GainBlock(uint(v))
-			r.DealDemage(target, uint(max(0, v)))
+			r.DealDamage(target, uint(max(0, v)))
 		}
 	case "Perfected Strike":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -410,7 +410,7 @@ func ResolveCardEffect(name string) CardEffect {
 				}
 			}
 			dmg := 6 + count*perStrike
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 		}
 	case "Pommel Strike":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -418,7 +418,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg, draw = 10, 2
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 			if g != nil {
 				g.DrawCards(draw)
 			}
@@ -448,7 +448,7 @@ func ResolveCardEffect(name string) CardEffect {
 				if target == nil {
 					return
 				}
-				r.DealDemage(target, 3)
+				r.DealDamage(target, 3)
 			}
 		}
 	case "Thunderclap":
@@ -459,7 +459,7 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			if g != nil {
 				g.ForEachEnemy(func(e *Role) {
-					r.DealDemage(e, uint(dmg))
+					r.DealDamage(e, uint(dmg))
 					e.ApplyBuff(BuffVulnerable, 1)
 				})
 			}
@@ -489,8 +489,8 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 7
 			}
-			r.DealDemage(target, uint(dmg))
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 		}
 	case "Warcry":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -516,7 +516,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 17
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 			if g != nil {
 				g.ShuffleCardIntoDraw(MakeWound())
 			}
@@ -538,7 +538,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 22
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 		}
 	case "Bloodletting":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -597,7 +597,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 8
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 			if g != nil && target.VulnerableCount > 0 {
 				g.GainEnergy(1)
 				g.DrawCards(1)
@@ -670,7 +670,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 20
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 		}
 	case "Infernal Blade":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -729,7 +729,7 @@ func ResolveCardEffect(name string) CardEffect {
 				hits = 5
 			}
 			for range hits {
-				r.DealDemage(target, 2)
+				r.DealDamage(target, 2)
 			}
 		}
 	case "Rage":
@@ -745,7 +745,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil {
 				base += card.Misc
 			}
-			r.DealDemage(target, uint(max(0, base)))
+			r.DealDamage(target, uint(max(0, base)))
 			if card != nil {
 				if card.Upgraded {
 					card.Misc += 8
@@ -760,7 +760,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 10
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 			if g != nil {
 				g.ShuffleCardIntoDraw(MakeDaze())
 			}
@@ -778,7 +778,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil {
 				dmg += card.Misc
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 		}
 	case "Second Wind":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -820,7 +820,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 22
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 		}
 	case "Shockwave":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -851,7 +851,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				amt = 2
 			}
-			r.DealDemage(target, 13)
+			r.DealDamage(target, 13)
 			target.ApplyBuff(BuffWeak, amt)
 			target.ApplyBuff(BuffVulnerable, amt)
 		}
@@ -868,7 +868,7 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			for range hits {
 				g.ForEachEnemy(func(e *Role) {
-					r.DealDemage(e, uint(dmg))
+					r.DealDamage(e, uint(dmg))
 				})
 			}
 		}
@@ -925,7 +925,7 @@ func ResolveCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				dmg = 12
 			}
-			r.DealDemage(target, uint(dmg))
+			r.DealDamage(target, uint(dmg))
 			if g != nil && g.LastAttackWasFatal() {
 				amt := uint(3)
 				if card != nil && card.Upgraded {
@@ -949,7 +949,7 @@ func ResolveCardEffect(name string) CardEffect {
 				dmg = 10
 			}
 			for range exhausted {
-				r.DealDemage(target, uint(max(0, dmg)))
+				r.DealDamage(target, uint(max(0, dmg)))
 			}
 		}
 	case "Immolate":
@@ -960,7 +960,7 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			if g != nil {
 				g.ForEachEnemy(func(e *Role) {
-					r.DealDemage(e, uint(max(0, dmg)))
+					r.DealDamage(e, uint(max(0, dmg)))
 				})
 				g.AddCardToDiscard(MakeBurn())
 			}
@@ -1004,7 +1004,7 @@ func ResolveCardEffect(name string) CardEffect {
 			totalHeal := 0
 			g.ForEachEnemy(func(e *Role) {
 				hpBefore, blockBefore := e.HP, e.Block
-				r.DealDemage(e, uint(dmg))
+				r.DealDamage(e, uint(dmg))
 				g.RecordAttackResult(e, hpBefore, e.HP, blockBefore)
 				totalHeal += g.LastAttackUnblockedDamage()
 			})

@@ -149,7 +149,7 @@ func TestFeed_FatalRaisesMaxHP(t *testing.T) {
 	beforeHP := g.role.HP
 
 	hpBefore, blockBefore := enemy.HP, enemy.Block
-	g.role.DealDemage(&enemy.Role, 10)
+	g.role.DealDamage(&enemy.Role, 10)
 	g.RecordAttackResult(&enemy.Role, hpBefore, enemy.HP, blockBefore)
 	if !g.LastAttackWasFatal() {
 		t.Fatal("expected fatal attack bookkeeping to be true")

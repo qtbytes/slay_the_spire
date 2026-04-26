@@ -44,7 +44,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 				Name:   "Attack",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 18)
+					e.DealDamage(target, 18)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 18)

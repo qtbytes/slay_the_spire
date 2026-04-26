@@ -659,7 +659,7 @@ func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 	if target == nil {
 		return
 	}
-	g.role.DealDemage(target, uint(dmg))
+	g.role.DealDamage(target, uint(dmg))
 }
 
 // playCard plays the card at handIdx: deducts energy, resolves targeting,

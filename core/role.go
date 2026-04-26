@@ -179,9 +179,9 @@ func (r *Role) CalcDamage(target *Role, baseDmg int) int {
 	return d
 }
 
-// DealDemage applies damage from r to target, accounting for Weak (attacker),
+// DealDamage applies damage from r to target, accounting for Weak (attacker),
 // Vulnerable (target), and Block absorption.
-func (r *Role) DealDemage(target *Role, dmg uint) {
+func (r *Role) DealDamage(target *Role, dmg uint) {
 	d := r.CalcDamage(target, int(dmg))
 	fmt.Printf("%v deals %d damage.\n", r.Name, d)
 	if d > 0 && target.OnAttacked != nil {

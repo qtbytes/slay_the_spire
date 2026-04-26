@@ -24,7 +24,7 @@ func NewFatGremlin(rng *core.Rng) *Enemy {
 				Name:   "Smash",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 4)
+					e.DealDamage(target, 4)
 					target.ApplyBuff(core.BuffWeak, 1)
 					fmt.Printf("%v applies 1 Weak.\n", e.Name)
 				},
@@ -54,7 +54,7 @@ func NewSneakyGremlin(rng *core.Rng) *Enemy {
 				Name:   "Puncture",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 9)
+					e.DealDamage(target, 9)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 9)
@@ -83,7 +83,7 @@ func NewMadGremlin(rng *core.Rng) *Enemy {
 				Name:   "Scratch",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 4)
+					e.DealDamage(target, 4)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 4)
@@ -92,11 +92,11 @@ func NewMadGremlin(rng *core.Rng) *Enemy {
 		},
 		InnateDesc: "Angry (gains X Strength when hit)",
 	}
-	// Innate: Angry — gain 1 Strength each time this enemy takes HP damage.
-	e.Role.OnHit = func(hpLost int) {
+	// Innate: Angry — gain 1 Strength each time this enemy loses HP.
+	e.Role.OnLoseHP = func(hpLost int) {
 		if hpLost > 0 {
 			e.Strength += hpLost
-			fmt.Printf("%v gets Angry from being hit! (Strength: %d)\n", e.Name, e.Strength)
+			fmt.Printf("%v gets angry and gains %d Strength! (Strength: %d)\n", e.Name, hpLost, e.Strength)
 		}
 	}
 	return e
@@ -150,7 +150,7 @@ func NewGremlinWizard(rng *core.Rng) *Enemy {
 				Name:   "Ultimate Blast",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 25)
+					e.DealDamage(target, 25)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 25)
@@ -204,7 +204,7 @@ func NewShieldGremlin(rng *core.Rng) *Enemy {
 				Name:   "Shield Bash",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 6)
+					e.DealDamage(target, 6)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 6)

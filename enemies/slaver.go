@@ -48,7 +48,7 @@ func NewBlueSlaver(rng *core.Rng) *Enemy {
 				Name:   "Rake",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 7)
+					e.DealDamage(target, 7)
 					target.ApplyBuff(core.BuffWeak, 1)
 					fmt.Printf("%v rakes! (Weak 1 applied)\n", e.Name)
 				},
@@ -61,7 +61,7 @@ func NewBlueSlaver(rng *core.Rng) *Enemy {
 				Name:   "Stab",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 12)
+					e.DealDamage(target, 12)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 12)
@@ -141,7 +141,7 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Name:   "Stab",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 13)
+					e.DealDamage(target, 13)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 13)
@@ -152,7 +152,7 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Name:   "Scrape",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 8)
+					e.DealDamage(target, 8)
 					target.ApplyBuff(core.BuffVulnerable, 1)
 					fmt.Printf("%v scrapes! (Vulnerable 1 applied)\n", e.Name)
 				},

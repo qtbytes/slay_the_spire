@@ -74,7 +74,7 @@ func NewRedLouse(rng *core.Rng) *Enemy {
 				Name:   "Bite",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, uint(biteDmg))
+					e.DealDamage(target, uint(biteDmg))
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, biteDmg)
@@ -139,7 +139,7 @@ func NewGreenLouse(rng *core.Rng) *Enemy {
 				Name:   "Bite",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, uint(biteDmg))
+					e.DealDamage(target, uint(biteDmg))
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, biteDmg)

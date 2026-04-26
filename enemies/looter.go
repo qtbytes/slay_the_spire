@@ -53,7 +53,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Name:   "Lunge",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 12)
+					e.DealDamage(target, 12)
 					if target.OnGoldStolen != nil {
 						target.OnGoldStolen(15)
 					}
@@ -67,7 +67,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Name:   "Mug",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 10)
+					e.DealDamage(target, 10)
 					if target.OnGoldStolen != nil {
 						target.OnGoldStolen(15)
 					}

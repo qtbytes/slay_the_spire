@@ -61,7 +61,7 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Name:   "Chomp",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 11)
+					e.DealDamage(target, 11)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 11)
@@ -72,7 +72,7 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Name:   "Thrash",
 				Intent: IntentAttackDefend,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 7)
+					e.DealDamage(target, 7)
 					e.GainBlock(5)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {

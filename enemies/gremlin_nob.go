@@ -46,7 +46,7 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 				Name:   "Skull Bash",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 6)
+					e.DealDamage(target, 6)
 					target.ApplyBuff(core.BuffVulnerable, 2)
 					fmt.Printf("%v applies 2 Vulnerable to %v.\n", e.Name, target.Name)
 				},
@@ -59,7 +59,7 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 				Name:   "Rush",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDemage(target, 14)
+					e.DealDamage(target, 14)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 14)
