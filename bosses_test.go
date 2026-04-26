@@ -25,6 +25,34 @@ func newBossTestGame(t *testing.T) *Game {
 	return g
 }
 
+func TestSlimeBossSplitCreatesLargeSlimesWithInheritedCurrentHP(t *testing.T) {
+	rng := core.NewRng(1)
+	boss := en.NewSlimeBoss(rng)
+
+	boss.HP = 69
+	children := boss.OnSplit(boss, rng)
+	if len(children) != 2 {
+		t.Fatalf("expected 2 split children, got %d", len(children))
+	}
+
+	if children[0].Name != "Spike Slime (L)" {
+		t.Fatalf("expected first child Spike Slime (L), got %q", children[0].Name)
+	}
+	if children[1].Name != "Acid Slime (L)" {
+		t.Fatalf("expected second child Acid Slime (L), got %q", children[1].Name)
+	}
+
+	wantHP := uint(69)
+	if children[0].HP != wantHP || children[0].MAX_HP != wantHP {
+		t.Fatalf("expected first child HP/MAX_HP %d/%d, got %d/%d",
+			wantHP, wantHP, children[0].HP, children[0].MAX_HP)
+	}
+	if children[1].HP != wantHP || children[1].MAX_HP != wantHP {
+		t.Fatalf("expected second child HP/MAX_HP %d/%d, got %d/%d",
+			wantHP, wantHP, children[1].HP, children[1].MAX_HP)
+	}
+}
+
 func TestHexaghostDividerUsesCurrentPlayerHP(t *testing.T) {
 	g := newBossTestGame(t)
 	boss := en.NewHexaghost(core.NewRng(1))
