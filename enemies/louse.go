@@ -10,8 +10,8 @@ func applyCurlUp(e *Enemy, rng *core.Rng) {
 	curlUp := uint(3 + rng.Intn(5)) // 3–7
 	triggered := false
 	e.InnateDesc = fmt.Sprintf("Curl Up %d", curlUp)
-	e.OnAttacked = func(damage int) {
-		if damage <= 0 || triggered {
+	e.OnAttackSequenceLoseHP = func(amount int) {
+		if amount <= 0 || triggered || e.HP == 0 {
 			return
 		}
 		triggered = true

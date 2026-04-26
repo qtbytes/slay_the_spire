@@ -81,6 +81,7 @@ func (g *Game) initCombat() {
 	g.role.OnCardDrawn = nil
 	g.role.OnGainBlock = nil
 	g.role.OnLoseHP = nil
+	g.role.OnAttackSequenceLoseHP = nil
 	g.role.OnAttacked = nil
 
 	if core.HasRelic(g.role.Relics, "Clockwork Souvenir") {
@@ -541,8 +542,18 @@ func (g *Game) playCard(handIdx int) {
 		if card.Type == core.TypeAttack {
 			if !card.AOE && !card.Random {
 				target := g.chooseTarget()
+				if target != nil {
+					target.BeginAttackSequence()
+					defer target.EndAttackSequence()
+				}
 				card.Effect(g, g.role, target, card)
 			} else {
+				for _, foe := range g.foes {
+					if foe != nil && foe.HP > 0 {
+						foe.BeginAttackSequence()
+						defer foe.EndAttackSequence()
+					}
+				}
 				card.Effect(g, g.role, nil, card)
 			}
 		} else {
@@ -906,6 +917,7 @@ func (g *Game) grantCombatRewards() {
 	g.role.OnCardDrawn = nil
 	g.role.OnGainBlock = nil
 	g.role.OnLoseHP = nil
+	g.role.OnAttackSequenceLoseHP = nil
 	g.role.OnAttacked = nil
 	g.playedAttackThisTurn = false
 	g.playedSkillThisTurn = false

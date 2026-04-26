@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -169,13 +170,110 @@ func TestGuardianTwinSlamReturnsToOffensiveMode(t *testing.T) {
 	boss.TakeTurn(g.role, g.rng) // Twin Slam
 
 	if boss.InnateDesc != "" {
-		t.Fatalf("expected Sharp Hide to be removed after Twin Slam, got %q", boss.InnateDesc)
+		t.Fatalf("expected Guardian innate description cleared after Twin Slam, got %q", boss.InnateDesc)
 	}
 	if boss.OnPlayerCardPlayed != nil {
 		t.Fatalf("expected Sharp Hide hook removed after Twin Slam")
 	}
 	if got := boss.Intent(g.role); got != "Whirlwind (Attack) — 5 * 4" {
 		t.Fatalf("expected return to offensive mode with Whirlwind next, got %q", got)
+	}
+}
+
+func TestLouseCurlUpTriggersAfterDamageIsTaken(t *testing.T) {
+	g := newBossTestGame(t)
+	louse := en.NewGreenLouse(core.NewRng(1))
+
+	beforeHP := louse.HP
+	beforeBlock := louse.Block
+	beforeDesc := louse.InnateDesc
+
+	if !strings.Contains(beforeDesc, "Curl Up") {
+		t.Fatalf("expected louse to start with Curl Up, got %q", beforeDesc)
+	}
+
+	louse.BeginAttackSequence()
+	g.role.DealDamage(&louse.Role, 6)
+	louse.EndAttackSequence()
+
+	if louse.HP >= beforeHP {
+		t.Fatalf("expected louse to lose HP before Curl Up resolves, got HP %d -> %d", beforeHP, louse.HP)
+	}
+	if louse.HP != beforeHP-6 {
+		t.Fatalf("expected first hit to deal full 6 HP damage before Curl Up block, got HP %d -> %d", beforeHP, louse.HP)
+	}
+	if louse.Block <= beforeBlock {
+		t.Fatalf("expected Curl Up to grant block after taking damage, got block %d -> %d", beforeBlock, louse.Block)
+	}
+	if louse.InnateDesc != "" {
+		t.Fatalf("expected Curl Up description cleared after triggering, got %q", louse.InnateDesc)
+	}
+}
+
+func TestLouseCurlUpDoesNotTriggerFromRawDamage(t *testing.T) {
+	louse := en.NewGreenLouse(core.NewRng(1))
+
+	beforeHP := louse.HP
+	beforeBlock := louse.Block
+	beforeDesc := louse.InnateDesc
+
+	louse.HP -= 3
+	if louse.OnLoseHP != nil {
+		louse.OnLoseHP(3)
+	}
+
+	if louse.HP != beforeHP-3 {
+		t.Fatalf("expected raw damage to reduce HP by 3, got HP %d -> %d", beforeHP, louse.HP)
+	}
+	if louse.Block != beforeBlock {
+		t.Fatalf("expected raw damage not to trigger Curl Up block, got block %d -> %d", beforeBlock, louse.Block)
+	}
+	if louse.InnateDesc != beforeDesc {
+		t.Fatalf("expected Curl Up description unchanged after raw damage, got %q -> %q", beforeDesc, louse.InnateDesc)
+	}
+}
+
+func TestLouseCurlUpTriggersAfterMultiHitAttackSequence(t *testing.T) {
+	g := newBossTestGame(t)
+	louse := en.NewGreenLouse(core.NewRng(1))
+	louse.HP = 13
+	louse.MAX_HP = 13
+
+	louse.BeginAttackSequence()
+	g.role.DealDamage(&louse.Role, 5)
+	g.role.DealDamage(&louse.Role, 5)
+	louse.EndAttackSequence()
+
+	if louse.HP != 3 {
+		t.Fatalf("expected 5x2 attack to leave louse at 3 HP before Curl Up block matters, got %d", louse.HP)
+	}
+	if louse.Block == 0 {
+		t.Fatalf("expected Curl Up to grant block after the multi-hit attack sequence")
+	}
+	if louse.InnateDesc != "" {
+		t.Fatalf("expected Curl Up description cleared after triggering, got %q", louse.InnateDesc)
+	}
+}
+
+func TestLouseCurlUpDoesNotSaveItFromLethalMultiHitAttack(t *testing.T) {
+	g := newBossTestGame(t)
+	louse := en.NewGreenLouse(core.NewRng(1))
+	louse.HP = 13
+	louse.MAX_HP = 13
+
+	louse.BeginAttackSequence()
+	g.role.DealDamage(&louse.Role, 8)
+	g.role.DealDamage(&louse.Role, 8)
+	louse.EndAttackSequence()
+
+	if louse.HP != 0 {
+		t.Fatalf("expected 8x2 attack to kill 13 HP louse before Curl Up can help, got HP %d", louse.HP)
+	}
+	if louse.Block != 0 {
+		t.Fatalf("expected dead louse not to gain Curl Up block, got %d", louse.Block)
+	}
+	if !strings.Contains(louse.InnateDesc, "Curl Up") {
+		t.Fatalf("expected untriggered Curl Up description to remain on lethal sequence, got %q", louse.InnateDesc)
 	}
 }
 

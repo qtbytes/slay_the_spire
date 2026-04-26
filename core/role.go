@@ -68,12 +68,15 @@ type Role struct {
 	Brutality               bool // Start of turn lose 1 HP and draw 1
 	Corruption              bool // Skills cost 0 and exhaust when played
 
-	OnAttacked      func(damage int) // Called when this role is attacked, before block/HP resolution
-	OnGoldStolen    func(amount int) // Called when an enemy steals gold from this role
-	OnCardExhausted func()           // Called when a card is exhausted
-	OnCardDrawn     func(c *Card)    // Called when a card is drawn
-	OnGainBlock     func(amount uint)
-	OnLoseHP        func(amount int)
+	OnAttacked              func(damage int) // Called when this role is attacked, before block/HP resolution
+	OnGoldStolen            func(amount int) // Called when an enemy steals gold from this role
+	OnCardExhausted         func()           // Called when a card is exhausted
+	OnCardDrawn             func(c *Card)    // Called when a card is drawn
+	OnGainBlock             func(amount uint)
+	OnLoseHP                func(amount int)
+	OnAttackSequenceLoseHP  func(amount int) // Called once after an attack sequence finishes dealing HP damage
+	attackSequenceDepth     int
+	attackSequenceHPLossAcc int
 }
 
 // AddCard appends a card to the role's deck.
@@ -208,7 +211,9 @@ func (r *Role) DealDamage(target *Role, dmg uint) {
 		hpLost = int(remaining)
 		target.HP = uint(max(0, int(target.HP)-hpLost))
 		target.HPDamageTakenThisCombat += hpLost
-		if target.OnLoseHP != nil {
+		if target.attackSequenceDepth > 0 {
+			target.attackSequenceHPLossAcc += hpLost
+		} else if target.OnLoseHP != nil {
 			target.OnLoseHP(hpLost)
 		}
 	}
@@ -226,6 +231,24 @@ func (r *Role) GainBlock(block uint) {
 	if block > 0 && r.OnGainBlock != nil {
 		r.OnGainBlock(block)
 	}
+}
+
+func (r *Role) BeginAttackSequence() {
+	r.attackSequenceDepth++
+}
+
+func (r *Role) EndAttackSequence() {
+	if r.attackSequenceDepth <= 0 {
+		return
+	}
+	r.attackSequenceDepth--
+	if r.attackSequenceDepth > 0 {
+		return
+	}
+	if r.attackSequenceHPLossAcc > 0 && r.OnAttackSequenceLoseHP != nil {
+		r.OnAttackSequenceLoseHP(r.attackSequenceHPLossAcc)
+	}
+	r.attackSequenceHPLossAcc = 0
 }
 
 // ApplyBuff adds stacks of the given buff to the role itself.
