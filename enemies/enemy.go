@@ -26,10 +26,13 @@ type EnemyAction struct {
 	Name   string
 	Intent IntentType
 	Effect func(e *Enemy, target *core.Role)
-	// Damage returns the expected damage this action will deal to target,
+	// Damage returns the expected per-hit damage this action will deal to target,
 	// accounting for the enemy's current Strength/Weak and target's Vulnerable.
 	// Leave nil for non-damaging actions.
 	Damage func(e *Enemy, target *core.Role) int
+	// Hits is the number of times Damage is applied for multi-hit attacks.
+	// Zero means a single hit.
+	Hits int
 }
 
 // Enemy is a Role with a list of possible actions and a pluggable selectNext
@@ -77,6 +80,9 @@ func (e *Enemy) Intent(target *core.Role) string {
 	base := fmt.Sprintf("%v (%v)", a.Name, a.Intent)
 	if a.Damage != nil {
 		dmg := a.Damage(e, target)
+		if a.Hits > 1 {
+			return fmt.Sprintf("%v — %d * %d", base, dmg, a.Hits)
+		}
 		return fmt.Sprintf("%v — %d dmg", base, dmg)
 	}
 	return base

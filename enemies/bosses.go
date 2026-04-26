@@ -6,6 +6,14 @@ import (
 	"github.com/qtbytes/slay_the_spire/core"
 )
 
+func makeBurn(upgraded bool) *core.Card {
+	b := core.MakeBurn()
+	if upgraded {
+		b.Upgrade()
+	}
+	return b
+}
+
 // NewSlimeBoss creates the Act 1 Slime Boss.
 //
 // Simplified implementation notes:
@@ -89,17 +97,20 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 
 // NewHexaghost creates the Act 1 Hexaghost.
 //
-// Simplified implementation notes:
+// Behavior:
 //   - Always begins with Activate, then Divider.
 //   - Afterwards cycles:
 //     Sear -> Tackle -> Sear -> Inflame -> Tackle -> Sear -> Inferno
 //   - Divider damage is based on the player's current HP:
 //     H = (player current HP / 12) + 1, repeated 6 times.
+//   - Inferno upgrades all Burns currently in the player's discard pile.
+//   - Sear adds Burn+ after Inferno has been used.
 func NewHexaghost(rng *core.Rng) *Enemy {
 	hp := uint(250 + rng.Intn(15)) // 250-264
 
 	seq := []int{1, 3, 4, 3, 2, 4, 3, 5} // Divider, Sear, Tackle, Sear, Inflame, Tackle, Sear, Inferno
 	pos := 0
+	infernoUsed := false
 
 	return &Enemy{
 		Role: core.Role{
@@ -137,8 +148,9 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					h := int(target.HP)/12 + 1
-					return e.CalcDamage(target, h) * 6
+					return e.CalcDamage(target, h)
 				},
+				Hits: 6,
 			},
 			{
 				Name:   "Inflame",
@@ -154,8 +166,12 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 6)
-					target.StatusCards = append(target.StatusCards, core.MakeBurn())
-					fmt.Printf("%v sears you: adds 1 Burn to your discard.\n", e.Name)
+					target.StatusCards = append(target.StatusCards, makeBurn(infernoUsed))
+					if infernoUsed {
+						fmt.Printf("%v sears you: adds 1 Burn+ to your discard.\n", e.Name)
+					} else {
+						fmt.Printf("%v sears you: adds 1 Burn to your discard.\n", e.Name)
+					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(target, 6)
@@ -165,11 +181,13 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 10)
+					e.DealDamage(target, 5)
+					e.DealDamage(target, 5)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 10)
+					return e.CalcDamage(target, 5)
 				},
+				Hits: 2,
 			},
 			{
 				Name:   "Inferno",
@@ -179,12 +197,14 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 						e.DealDamage(target, 2)
 					}
 					target.StatusCards = append(target.StatusCards,
-						core.MakeBurn(), core.MakeBurn(), core.MakeBurn())
-					fmt.Printf("%v unleashes Inferno: adds 3 Burn to your discard.\n", e.Name)
+						makeBurn(false), makeBurn(false), makeBurn(false))
+					infernoUsed = true
+					fmt.Printf("%v unleashes Inferno: adds 3 Burn to your discard and empowers future burns.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 2) * 6
+					return e.CalcDamage(target, 2)
 				},
+				Hits: 6,
 			},
 		},
 	}
