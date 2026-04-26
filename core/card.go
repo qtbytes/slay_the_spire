@@ -529,6 +529,14 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			r.CannotDrawThisTurn = true
 		}
+	case "Blood for Blood":
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg := 18
+			if card != nil && card.Upgraded {
+				dmg = 22
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+		}
 	case "Bloodletting":
 		return func(g GameState, r, _ *Role, card *Card) {
 			if g == nil {

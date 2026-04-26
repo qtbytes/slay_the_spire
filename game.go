@@ -564,6 +564,30 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 		g.role.ApplyBuff(core.BuffStrength, g.role.Rupture)
 		fmt.Printf("  Rupture grants %d Strength.\n", g.role.Rupture)
 	}
+	for _, c := range g.hand {
+		if c.Name == "Blood for Blood" {
+			next := max(0, c.EffectiveCost()-1)
+			c.SetCombatCost(next)
+		}
+	}
+	for _, c := range g.drawPile {
+		if c.Name == "Blood for Blood" {
+			next := max(0, c.EffectiveCost()-1)
+			c.SetCombatCost(next)
+		}
+	}
+	for _, c := range g.discardPile {
+		if c.Name == "Blood for Blood" {
+			next := max(0, c.EffectiveCost()-1)
+			c.SetCombatCost(next)
+		}
+	}
+	for _, c := range g.exhaustPile {
+		if c.Name == "Blood for Blood" {
+			next := max(0, c.EffectiveCost()-1)
+			c.SetCombatCost(next)
+		}
+	}
 }
 
 func (g *Game) LastAttackWasFatal() bool {
