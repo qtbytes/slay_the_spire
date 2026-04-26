@@ -739,3 +739,32 @@ func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
 		t.Fatal("expected Toolbox to add a Colorless card to hand at combat start")
 	}
 }
+func TestPlayCard_StrangeSpoonPreventsExhaustWhenRollSucceeds(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Infernal Blade")
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Strange Spoon",
+		Desc: "Cards which Exhaust when played will instead discard 50% of the time.",
+	})
+	preventExhaust := true
+	g.strangeSpoonOverride = &preventExhaust
+	g.hand = []*core.Card{card}
+	g.energy = 3
+
+	g.playCard(0)
+
+	if len(g.exhaustPile) != 0 {
+		t.Fatalf("expected Strange Spoon to prevent exhaust, got exhaust pile size %d", len(g.exhaustPile))
+	}
+	foundInDiscard := false
+	for _, c := range g.discardPile {
+		if c.Name == "Infernal Blade" {
+			foundInDiscard = true
+			break
+		}
+	}
+	if !foundInDiscard {
+		t.Fatal("expected Strange Spoon to place Infernal Blade into discard pile")
+	}
+}
+

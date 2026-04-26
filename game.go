@@ -36,6 +36,7 @@ type Game struct {
 	playedPowerThisTurn  bool
 	toolboxPending       bool
 	queuedInputs         []uint
+	strangeSpoonOverride *bool
 
 	// per-combat card state
 	drawPile    []*core.Card
@@ -817,7 +818,20 @@ func (g *Game) playCard(handIdx int) {
 	}
 
 	if shouldExhaust {
-		g.recordExhaust(card)
+		preventExhaust := false
+		if core.HasRelic(g.role.Relics, "Strange Spoon") {
+			if g.strangeSpoonOverride != nil {
+				preventExhaust = *g.strangeSpoonOverride
+			} else {
+				preventExhaust = g.rng.Intn(2) == 0
+			}
+		}
+		if preventExhaust {
+			g.discardPile = append(g.discardPile, card)
+			fmt.Printf("  Strange Spoon prevents %v from exhausting.\n", card.Name)
+		} else {
+			g.recordExhaust(card)
+		}
 	} else {
 		g.discardPile = append(g.discardPile, card)
 	}
