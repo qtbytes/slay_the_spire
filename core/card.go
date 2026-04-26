@@ -771,6 +771,14 @@ func ResolveCardEffect(name string) CardEffect {
 				r.Rupture = 2
 			}
 		}
+	case "Searing Blow":
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg := 12
+			if card != nil {
+				dmg += card.Misc
+			}
+			r.DealDemage(target, uint(max(0, dmg)))
+		}
 	case "Second Wind":
 		return func(g GameState, r, _ *Role, card *Card) {
 			if g == nil {

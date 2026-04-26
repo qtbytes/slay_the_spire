@@ -1287,6 +1287,10 @@ func (g *Game) runRestSite() {
 		}
 		idx := int(g.Read(uint8(len(g.role.Deck)))) - 1
 		g.UpgradeDeckCard(idx)
+		if g.role.Deck[idx].Name == "Searing Blow" {
+			g.role.Deck[idx].Misc += 4
+			fmt.Printf("  Searing Blow grows stronger. (+%d damage this combat and beyond)\n", g.role.Deck[idx].Misc)
+		}
 	}
 }
 
