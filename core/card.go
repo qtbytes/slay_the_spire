@@ -396,28 +396,6 @@ func ResolveCardEffect(name string) CardEffect {
 					count++
 				}
 			}
-			if g != nil {
-				for _, c := range g.CurrentHand() {
-					if strings.Contains(c.Name, "Strike") {
-						count++
-					}
-				}
-				for _, c := range g.CurrentDiscard() {
-					if strings.Contains(c.Name, "Strike") {
-						count++
-					}
-				}
-				for _, c := range g.CurrentExhaust() {
-					if strings.Contains(c.Name, "Strike") {
-						count++
-					}
-				}
-				for _, c := range g.CurrentDrawPile() {
-					if strings.Contains(c.Name, "Strike") {
-						count++
-					}
-				}
-			}
 			dmg := 6 + count*perStrike
 			r.DealDamage(target, uint(dmg))
 		}

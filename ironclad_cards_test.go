@@ -217,6 +217,31 @@ func TestCorruption_MakesSkillsFreeAndExhaust(t *testing.T) {
 	}
 }
 
+func TestPerfectedStrike_CountsStrikeCardsOnceAcrossCombatPiles(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Perfected Strike")
+	enemy := newDummyEnemy(50)
+
+	strike1 := mustIroncladCard(t, catalog, "Strike")
+	strike2 := mustIroncladCard(t, catalog, "Strike")
+	strike3 := mustIroncladCard(t, catalog, "Strike")
+	strike4 := mustIroncladCard(t, catalog, "Strike")
+	strike5 := mustIroncladCard(t, catalog, "Strike")
+
+	g.foes = []*en.Enemy{enemy}
+	g.role.Deck = []*core.Card{strike1, strike2, strike3, strike4, strike5, card}
+	g.hand = []*core.Card{card, strike1}
+	g.drawPile = []*core.Card{strike2, strike3}
+	g.discardPile = []*core.Card{strike4}
+	g.exhaustPile = []*core.Card{strike5}
+
+	card.Effect(g, g.role, &enemy.Role, card)
+
+	if got := enemy.HP; got != 32 {
+		t.Fatalf("expected Perfected Strike to deal 18 damage with 6 Strike cards total, got enemy HP %d", got)
+	}
+}
+
 func TestFeed_FatalRaisesMaxHP(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Feed")
