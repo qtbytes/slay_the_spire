@@ -12,10 +12,6 @@ import (
 )
 
 // the floor you meet boss
-const FIRST_STAGE = 15
-const SECOND_STAGE = 30
-const THIRD_STAGE = 45
-const FINAL_STAGE = 50
 
 const keyEndTurn = 'e'
 const keyQuit = 'q'
