@@ -45,6 +45,7 @@ type Game struct {
 	lastAttackUnblockedDamage int
 	lastPlayedCard            *core.Card
 	lastCardExhausted         *core.Card
+	currentEnemyAttacker      *en.Enemy
 	attackCards               []core.CardData
 
 	// act map state
@@ -119,6 +120,7 @@ func (g *Game) initCombat() {
 	g.lastAttackUnblockedDamage = 0
 	g.lastPlayedCard = nil
 	g.lastCardExhausted = nil
+	g.currentEnemyAttacker = nil
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.role.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -162,6 +164,7 @@ func (g *Game) initCombat() {
 	g.role.OnCardDrawn = nil
 	g.role.OnGainBlock = nil
 	g.role.OnLoseHP = nil
+	g.role.OnAttacked = nil
 
 	g.installCombatHooks()
 }
@@ -213,6 +216,13 @@ func (g *Game) installCombatHooks() {
 		if g.lastPlayedCard != nil && g.role.Rupture > 0 {
 			g.role.ApplyBuff(core.BuffStrength, g.role.Rupture)
 			fmt.Printf("  Rupture grants %d Strength.\n", g.role.Rupture)
+		}
+	}
+
+	g.role.OnAttacked = func(damage int) {
+		if g.role.FlameBarrier > 0 && g.currentEnemyAttacker != nil {
+			g.currentEnemyAttacker.HP = uint(max(0, int(g.currentEnemyAttacker.HP)-g.role.FlameBarrier))
+			fmt.Printf("  Flame Barrier deals %d damage back to %s.\n", g.role.FlameBarrier, g.currentEnemyAttacker.Name)
 		}
 	}
 }
@@ -1193,11 +1203,9 @@ func (g *Game) runCombat() {
 
 		// ── Enemy turn ───────────────────────────────────────────────────
 		for _, e := range g.foes {
+			g.currentEnemyAttacker = e
 			e.TakeTurn(g.role, g.rng)
-			if g.role.FlameBarrier > 0 {
-				e.HP = uint(max(0, int(e.HP)-g.role.FlameBarrier))
-				fmt.Printf("  Flame Barrier deals %d damage back to %s.\n", g.role.FlameBarrier, e.Name)
-			}
+			g.currentEnemyAttacker = nil
 			// Drain any status cards the enemy added (e.g. Slimed, Daze).
 			for _, sc := range g.role.StatusCards {
 				g.discardPile = append(g.discardPile, sc)

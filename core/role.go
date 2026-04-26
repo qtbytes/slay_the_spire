@@ -62,6 +62,7 @@ type Role struct {
 	Corruption              bool // Skills cost 0 and exhaust when played
 
 	OnHit           func(hpLost int) // Called when this role actually loses HP from damage
+	OnAttacked      func(damage int) // Called when this role is attacked, before block/HP resolution
 	OnGoldStolen    func(amount int) // Called when an enemy steals gold from this role
 	OnCardExhausted func()           // Called when a card is exhausted
 	OnCardDrawn     func(c *Card)    // Called when a card is drawn
@@ -183,6 +184,9 @@ func (r *Role) CalcDamage(target *Role, baseDmg int) int {
 func (r *Role) DealDemage(target *Role, dmg uint) {
 	d := r.CalcDamage(target, int(dmg))
 	fmt.Printf("%v deals %d damage.\n", r.Name, d)
+	if d > 0 && target.OnAttacked != nil {
+		target.OnAttacked(d)
+	}
 	absorbed := min(target.Block, uint(d))
 	target.Block -= absorbed
 	hpLost := 0
