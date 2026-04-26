@@ -116,6 +116,10 @@ func (g *Game) initCombat() {
 	g.hand = nil
 	g.discardPile = nil
 	g.exhaustPile = nil
+	g.role.DrawPile = &g.drawPile
+	g.role.Hand = &g.hand
+	g.role.DiscardPile = &g.discardPile
+	g.role.ExhaustPile = &g.exhaustPile
 	g.lastAttackFatal = false
 	g.lastAttackUnblockedDamage = 0
 	g.lastPlayedCard = nil

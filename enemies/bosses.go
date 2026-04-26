@@ -96,7 +96,7 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 //     Sear -> Tackle -> Sear -> Inflame -> Tackle -> Sear -> Inferno
 //   - Divider damage is based on the player's current HP:
 //     H = (player current HP / 12) + 1, repeated 6 times.
-//   - Inferno upgrades all Burns currently in the player's discard pile.
+//   - Inferno adds 3 Burn to the discard and empowers future Sear burns.
 //   - Sear adds Burn+ after Inferno has been used.
 func NewHexaghost(rng *core.Rng) *Enemy {
 	hp := uint(250 + rng.Intn(15)) // 250-264
@@ -105,7 +105,14 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 	pos := 0
 	infernoUsed := false
 
-	return &Enemy{
+	upgradeBurnsInPile := func(pile *[]*core.Card) {
+		if pile == nil {
+			return
+		}
+		core.UpgradeBurns(*pile)
+	}
+
+	hg := &Enemy{
 		Role: core.Role{
 			Name:   "Hexaghost",
 			HP:     hp,
@@ -159,9 +166,13 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 6)
+					if infernoUsed {
+						upgradeBurnsInPile(target.DrawPile)
+						upgradeBurnsInPile(target.DiscardPile)
+					}
 					target.StatusCards = append(target.StatusCards, makeBurn(infernoUsed))
 					if infernoUsed {
-						fmt.Printf("%v sears you: adds 1 Burn+ to your discard.\n", e.Name)
+						fmt.Printf("%v sears you: adds 1 Burn+ to your discard and upgrades Burns in your draw/discard piles.\n", e.Name)
 					} else {
 						fmt.Printf("%v sears you: adds 1 Burn to your discard.\n", e.Name)
 					}
@@ -201,6 +212,8 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 			},
 		},
 	}
+
+	return hg
 }
 
 // NewGuardian creates the Act 1 Guardian.

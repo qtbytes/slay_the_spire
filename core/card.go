@@ -149,6 +149,15 @@ func (c *Card) Upgrade() {
 	c.Upgraded = true
 }
 
+// UpgradeBurns upgrades all Burn cards in the provided pile.
+func UpgradeBurns(pile []*Card) {
+	for _, c := range pile {
+		if c != nil && c.Name == "Burn" {
+			c.Upgrade()
+		}
+	}
+}
+
 func FindCard(cards []CardData, name string) (CardData, bool) {
 	for _, c := range cards {
 		if c.Name == name {
