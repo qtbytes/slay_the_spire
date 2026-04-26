@@ -1302,8 +1302,22 @@ func (g *Game) runRestSite() {
 		idx := int(g.Read(uint8(len(g.role.Deck)))) - 1
 		g.UpgradeDeckCard(idx)
 		if g.role.Deck[idx].Name == "Searing Blow" {
-			g.role.Deck[idx].Misc += 4
-			fmt.Printf("  Searing Blow grows stronger. (+%d damage this combat and beyond)\n", g.role.Deck[idx].Misc)
+			upgradeCount := 0
+			if g.role.Deck[idx].Upgraded {
+				upgradeCount = 1
+			}
+			if g.role.Deck[idx].Misc > 0 {
+				upgradeCount = 1
+				remaining := g.role.Deck[idx].Misc
+				step := 4
+				for remaining >= step {
+					remaining -= step
+					upgradeCount++
+					step++
+				}
+			}
+			g.role.Deck[idx].Misc += upgradeCount + 3
+			fmt.Printf("  Searing Blow grows stronger. (+%d total bonus damage)\n", g.role.Deck[idx].Misc)
 		}
 	}
 }
