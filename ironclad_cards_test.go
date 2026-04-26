@@ -848,6 +848,32 @@ func TestGrantCombatRewards_PrismaticShardOffersFourCards(t *testing.T) {
 	}
 }
 
+func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	g.role.CombustDamage = 5
+	g.role.DarkEmbrace = 1
+	g.role.Metallicize = 3
+	g.role.Juggernaut = 5
+	g.role.Barricade = true
+	g.role.Corruption = true
+
+	got := g.activePowerSummary()
+
+	for _, want := range []string{
+		"Combust 5",
+		"Dark Embrace 1",
+		"Metallicize 3",
+		"Juggernaut 5",
+		"Barricade",
+		"Corruption",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected active power summary %q to contain %q", got, want)
+		}
+	}
+}
+
 func TestPrintPileView_DrawPileHiddenWithoutFrozenEye(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.drawPile = []*core.Card{

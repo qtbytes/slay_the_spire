@@ -370,8 +370,12 @@ func (g *Game) drawCards(n int) {
 // printCombatState renders the enemies (with intents), then the hand.
 // Cards that cost more than the current energy are marked with '!'.
 func (g *Game) printCombatState() {
-	fmt.Printf("\n═══ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d ═══\n",
-		g.role, g.energy, g.maxEnergy, g.Gold, len(g.drawPile), len(g.discardPile))
+	fmt.Printf("\n═══ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
+		g.role, g.energy, g.maxEnergy, g.Gold, len(g.drawPile), len(g.discardPile), len(g.exhaustPile))
+
+	if powers := g.activePowerSummary(); powers != "" {
+		fmt.Printf("  Powers: %s\n", powers)
+	}
 
 	fmt.Println()
 	for i, e := range g.foes {
@@ -399,7 +403,59 @@ func (g *Game) printCombatState() {
 		fmt.Printf("  %s%d. [%d] %-20s %s\n", affordable, i+1, cost, name, desc)
 	}
 
-	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map\n", len(g.hand))
+	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.hand))
+}
+
+func (g *Game) activePowerSummary() string {
+	var parts []string
+	if g.role.CombustDamage > 0 {
+		parts = append(parts, fmt.Sprintf("Combust %d", g.role.CombustDamage))
+	}
+	if g.role.DarkEmbrace > 0 {
+		parts = append(parts, fmt.Sprintf("Dark Embrace %d", g.role.DarkEmbrace))
+	}
+	if g.role.Metallicize > 0 {
+		parts = append(parts, fmt.Sprintf("Metallicize %d", g.role.Metallicize))
+	}
+	if g.role.FeelNoPain > 0 {
+		parts = append(parts, fmt.Sprintf("Feel No Pain %d", g.role.FeelNoPain))
+	}
+	if g.role.FireBreathing > 0 {
+		parts = append(parts, fmt.Sprintf("Fire Breathing %d", g.role.FireBreathing))
+	}
+	if g.role.Rage > 0 {
+		parts = append(parts, fmt.Sprintf("Rage %d", g.role.Rage))
+	}
+	if g.role.Rupture > 0 {
+		parts = append(parts, fmt.Sprintf("Rupture %d", g.role.Rupture))
+	}
+	if g.role.Evolve > 0 {
+		parts = append(parts, fmt.Sprintf("Evolve %d", g.role.Evolve))
+	}
+	if g.role.Juggernaut > 0 {
+		parts = append(parts, fmt.Sprintf("Juggernaut %d", g.role.Juggernaut))
+	}
+	if g.role.DemonForm > 0 {
+		parts = append(parts, fmt.Sprintf("Demon Form %d", g.role.DemonForm))
+	}
+	if g.role.Berserk > 0 {
+		parts = append(parts, fmt.Sprintf("Berserk %d", g.role.Berserk))
+	}
+	if g.role.DoubleTapCharges > 0 {
+		parts = append(parts, fmt.Sprintf("Double Tap %d", g.role.DoubleTapCharges))
+	}
+	if g.role.Barricade {
+		parts = append(parts, "Barricade")
+	}
+	if g.role.Brutality {
+		parts = append(parts, "Brutality")
+	}
+	if g.role.Corruption {
+		parts = append(parts, "Corruption")
+	}
+	return strings.Join(parts, " │ ")
+}
+
 func (g *Game) printDeckView() {
 	fmt.Println("  [Shortcut] Showing deck.")
 	g.role.PrintDeck()
