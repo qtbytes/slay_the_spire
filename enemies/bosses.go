@@ -16,10 +16,10 @@ func makeBurn(upgraded bool) *core.Card {
 
 // NewSlimeBoss creates the Act 1 Slime Boss.
 //
-// Simplified implementation notes:
+// Behavior:
 //   - Cycles Goop Spray -> Preparing -> Slam.
 //   - When at 50% HP or below, splits into one Spike Slime (L) and one Acid Slime (L).
-//   - Split children inherit the boss's current HP, divided as evenly as possible.
+//   - Each child inherits the boss's current HP.
 func NewSlimeBoss(rng *core.Rng) *Enemy {
 	hp := uint(140 + rng.Intn(11)) // 140-150
 
@@ -74,20 +74,13 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 	sb.OnSplit = func(e *Enemy, rng *core.Rng) []*Enemy {
 		fmt.Printf("%v splits into a Spike Slime (L) and an Acid Slime (L)!\n", e.Name)
 
-		leftHP := e.HP / 2
-		rightHP := e.HP - leftHP
-		if leftHP == 0 {
-			leftHP = 1
-		}
-		if rightHP == 0 {
-			rightHP = 1
-		}
+		childHP := e.HP
 
 		spike := NewSpikeSlimeL(rng)
 		acid := NewAcidSlimeL(rng)
 
-		spike.HP, spike.MAX_HP = leftHP, leftHP
-		acid.HP, acid.MAX_HP = rightHP, rightHP
+		spike.HP, spike.MAX_HP = childHP, childHP
+		acid.HP, acid.MAX_HP = childHP, childHP
 
 		return []*Enemy{spike, acid}
 	}
