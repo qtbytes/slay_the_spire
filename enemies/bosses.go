@@ -87,3 +87,106 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 	return sb
 }
 
+// NewHexaghost creates the Act 1 Hexaghost.
+//
+// Simplified implementation notes:
+//   - Always begins with Activate, then Divider.
+//   - Afterwards cycles:
+//     Sear -> Tackle -> Sear -> Inflame -> Tackle -> Sear -> Inferno
+//   - Divider damage is based on the player's current HP:
+//     H = (player current HP / 12) + 1, repeated 6 times.
+func NewHexaghost(rng *core.Rng) *Enemy {
+	hp := uint(250 + rng.Intn(15)) // 250-264
+
+	seq := []int{1, 3, 4, 3, 2, 4, 3, 5} // Divider, Sear, Tackle, Sear, Inflame, Tackle, Sear, Inferno
+	pos := 0
+
+	return &Enemy{
+		Role: core.Role{
+			Name:   "Hexaghost",
+			HP:     hp,
+			MAX_HP: hp,
+		},
+		currentIdx: 0, // Activate
+		selectNext: func(_ *core.Rng, current int) int {
+			if current == 0 {
+				return seq[0]
+			}
+			pos++
+			if pos >= len(seq) {
+				pos = 1 // keep Divider only as the first post-activate move
+			}
+			return seq[pos]
+		},
+		actions: []EnemyAction{
+			{
+				Name:   "Activate",
+				Intent: IntentBuff,
+				Effect: func(e *Enemy, _ *core.Role) {
+					fmt.Printf("%v ignites its ghostly flames.\n", e.Name)
+				},
+			},
+			{
+				Name:   "Divider",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					h := int(target.HP)/12 + 1
+					for range 6 {
+						e.DealDamage(target, uint(h))
+					}
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					h := int(target.HP)/12 + 1
+					return e.CalcDamage(target, h) * 6
+				},
+			},
+			{
+				Name:   "Inflame",
+				Intent: IntentBuffDefend,
+				Effect: func(e *Enemy, _ *core.Role) {
+					e.ApplyBuff(core.BuffStrength, 2)
+					e.GainBlock(12)
+					fmt.Printf("%v inflames itself: gains 2 Strength and 12 Block.\n", e.Name)
+				},
+			},
+			{
+				Name:   "Sear",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDamage(target, 6)
+					target.StatusCards = append(target.StatusCards, core.MakeBurn())
+					fmt.Printf("%v sears you: adds 1 Burn to your discard.\n", e.Name)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 6)
+				},
+			},
+			{
+				Name:   "Tackle",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDamage(target, 10)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 10)
+				},
+			},
+			{
+				Name:   "Inferno",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					for range 6 {
+						e.DealDamage(target, 2)
+					}
+					target.StatusCards = append(target.StatusCards,
+						core.MakeBurn(), core.MakeBurn(), core.MakeBurn())
+					fmt.Printf("%v unleashes Inferno: adds 3 Burn to your discard.\n", e.Name)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 2) * 6
+				},
+			},
+		},
+	}
+}
+
