@@ -587,7 +587,6 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 	if amount <= 0 {
 		return
 	}
-	g.role.HPDamageTakenThisCombat += amount
 	if g.role.Rupture > 0 {
 		g.role.ApplyBuff(core.BuffStrength, g.role.Rupture)
 		fmt.Printf("  Rupture grants %d Strength.\n", g.role.Rupture)
@@ -645,11 +644,10 @@ func (g *Game) dealPlayerDamage(target *core.Role, dmg int) {
 	beforeHP := target.HP
 	beforeBlock := target.Block
 	g.role.DealDemage(target, uint(max(0, dmg)))
-	unblocked := int(beforeHP - target.HP)
-	if int(beforeBlock) < dmg {
-		unblocked = min(max(0, dmg-int(beforeBlock)), int(beforeHP))
+	g.lastAttackUnblockedDamage = max(int(beforeHP-target.HP), 0)
+	if int(beforeBlock) >= dmg {
+		g.lastAttackUnblockedDamage = 0
 	}
-	g.lastAttackUnblockedDamage = unblocked
 	g.lastAttackFatal = beforeHP > 0 && target.HP == 0
 }
 
@@ -663,6 +661,9 @@ func (g *Game) playCard(handIdx int) {
 	if g.role.Corruption && card.Type == core.TypeSkill {
 		cost = 0
 	}
+	if cost == CostX {
+		cost = g.energy
+	}
 	g.energy -= cost
 	g.RecordCardPlayed(card)
 
@@ -675,8 +676,6 @@ func (g *Game) playCard(handIdx int) {
 			if !card.AOE && !card.Random {
 				target := g.chooseTarget()
 				card.Effect(g, g.role, target, card)
-			} else if card.AOE {
-				card.Effect(g, g.role, nil, card)
 			} else {
 				card.Effect(g, g.role, nil, card)
 			}
@@ -694,15 +693,18 @@ func (g *Game) playCard(handIdx int) {
 
 	fmt.Printf("  Played %v.\n", card.Name)
 
+	shouldExhaust := card.Exhaust
 	if g.role.Corruption && card.Type == core.TypeSkill {
-		card.Exhaust = true
+		shouldExhaust = true
 	}
 
-	if card.Exhaust {
+	if shouldExhaust {
 		g.recordExhaust(card)
 	} else {
 		g.discardPile = append(g.discardPile, card)
 	}
+
+	card.ClearTempCost()
 
 	g.checkSplits()
 	g.removeDead()
@@ -722,6 +724,7 @@ func (g *Game) endPlayerTurn() {
 		if c.Ethereal {
 			g.recordExhaust(c)
 		} else {
+			c.ClearTempCost()
 			g.discardPile = append(g.discardPile, c)
 		}
 	}
