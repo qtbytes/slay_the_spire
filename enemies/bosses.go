@@ -190,3 +190,139 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 	}
 }
 
+// NewGuardian creates the Act 1 Guardian.
+//
+// Simplified implementation notes:
+//   - Starts in Offensive Mode and cycles:
+//     Charge Up -> Fierce Bash -> Vent Steam -> Whirlwind
+//   - After taking threshold damage, immediately shifts to Defensive Mode,
+//     gains 20 Block, then cycles:
+//     Close Up -> Roll Attack -> Twin Slam -> back to Offensive Mode
+//   - Threshold starts at 30 and increases by 10 after each mode shift.
+func NewGuardian(rng *core.Rng) *Enemy {
+	hp := uint(240 + rng.Intn(11)) // 240-250
+
+	offensive := true
+	threshold := 30
+	damageTakenInMode := 0
+	defPos := 0
+	offPos := 0
+
+	g := &Enemy{
+		Role: core.Role{
+			Name:   "The Guardian",
+			HP:     hp,
+			MAX_HP: hp,
+		},
+		currentIdx: 0, // Charge Up
+		actions: []EnemyAction{
+			{
+				Name:   "Charge Up",
+				Intent: IntentBuffDefend,
+				Effect: func(e *Enemy, _ *core.Role) {
+					e.GainBlock(9)
+					fmt.Printf("%v charges up and gains 9 Block.\n", e.Name)
+				},
+			},
+			{
+				Name:   "Fierce Bash",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDamage(target, 32)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 32)
+				},
+			},
+			{
+				Name:   "Vent Steam",
+				Intent: IntentDebuff,
+				Effect: func(e *Enemy, target *core.Role) {
+					target.ApplyBuff(core.BuffWeak, 2)
+					target.ApplyBuff(core.BuffVulnerable, 2)
+					fmt.Printf("%v vents steam: applies 2 Weak and 2 Vulnerable.\n", e.Name)
+				},
+			},
+			{
+				Name:   "Whirlwind",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					for range 4 {
+						e.DealDamage(target, 5)
+					}
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 5) * 4
+				},
+			},
+			{
+				Name:   "Close Up",
+				Intent: IntentBuff,
+				Effect: func(e *Enemy, _ *core.Role) {
+					fmt.Printf("%v curls into Defensive Mode. Sharp Hide is active.\n", e.Name)
+				},
+			},
+			{
+				Name:   "Roll Attack",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDamage(target, 9)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 9)
+				},
+			},
+			{
+				Name:   "Twin Slam",
+				Intent: IntentAttack,
+				Effect: func(e *Enemy, target *core.Role) {
+					e.DealDamage(target, 8)
+					e.DealDamage(target, 8)
+					offensive = true
+					offPos = 3 // next selectNext returns Whirlwind
+					e.InnateDesc = ""
+					fmt.Printf("%v breaks out of Defensive Mode!\n", e.Name)
+				},
+				Damage: func(e *Enemy, target *core.Role) int {
+					return e.CalcDamage(target, 8) * 2
+				},
+			},
+		},
+	}
+
+	g.selectNext = func(_ *core.Rng, current int) int {
+		if offensive {
+			order := []int{0, 1, 2, 3}
+			offPos = (offPos + 1) % len(order)
+			return order[offPos]
+		}
+		order := []int{4, 5, 6}
+		defPos = (defPos + 1) % len(order)
+		return order[defPos]
+	}
+
+	g.Role.OnLoseHP = func(hpLost int) {
+		if !offensive || hpLost <= 0 {
+			return
+		}
+		damageTakenInMode += hpLost
+		if damageTakenInMode >= threshold {
+			offensive = false
+			damageTakenInMode = 0
+			threshold += 10
+			defPos = 0
+			g.currentIdx = 4 // Close Up
+			g.GainBlock(20)
+			g.InnateDesc = "Sharp Hide 3 (damages you when attacked)"
+			fmt.Printf("%v shifts into Defensive Mode and gains 20 Block!\n", g.Name)
+		}
+	}
+
+	g.Role.OnAttacked = func(damage int) {
+		if !offensive && damage > 0 {
+			fmt.Printf("%v's Sharp Hide lashes out for 3 damage.\n", g.Name)
+		}
+	}
+
+	return g
+}
