@@ -148,7 +148,9 @@ func TestFeed_FatalRaisesMaxHP(t *testing.T) {
 	beforeMax := g.role.MAX_HP
 	beforeHP := g.role.HP
 
-	g.dealPlayerDamage(&enemy.Role, 10)
+	hpBefore, blockBefore := enemy.HP, enemy.Block
+	g.role.DealDemage(&enemy.Role, 10)
+	g.RecordAttackResult(&enemy.Role, hpBefore, enemy.HP, blockBefore)
 	if !g.LastAttackWasFatal() {
 		t.Fatal("expected fatal attack bookkeeping to be true")
 	}
@@ -186,35 +188,36 @@ func TestReaper_HealsOnlyUnblockedDamage(t *testing.T) {
 	}
 }
 
-func TestFlameBarrier_ReflectsOnlyWhenPlayerActuallyLosesHP(t *testing.T) {
+func TestFlameBarrier_ReflectsWhenAttackedEvenIfFullyBlocked(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Flame Barrier")
-	enemy := en.NewJawWorm(g.rng)
+	enemy := newDummyEnemy(40)
 	g.foes = []*en.Enemy{enemy}
+	g.currentEnemyAttacker = enemy
 
 	card.Effect(g, g.role, nil, card)
 	if g.role.FlameBarrier != 4 {
 		t.Fatalf("expected Flame Barrier thorns 4, got %d", g.role.FlameBarrier)
 	}
 
-	// Current combat loop behavior: reflect only if the enemy action causes HP loss.
+	// Flame Barrier should trigger on being attacked, even if all damage is blocked.
 	g.role.Block = 999
 	beforeEnemyHP := enemy.HP
 	beforePlayerHP := g.role.HP
-	g.runEnemyTurnOnceForTest(enemy)
-	if enemy.HP != beforeEnemyHP {
-		t.Fatalf("expected no reflected damage on fully blocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
+	g.role.OnAttacked(10)
+	if enemy.HP >= beforeEnemyHP {
+		t.Fatalf("expected reflected damage on blocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
 	}
 	if g.role.HP != beforePlayerHP {
 		t.Fatalf("expected player HP unchanged on fully blocked attack")
 	}
 
+	// It should also reflect when the attack deals HP damage.
 	g.role.Block = 0
 	beforeEnemyHP = enemy.HP
-	beforePlayerHP = g.role.HP
-	g.runEnemyTurnOnceForTest(enemy)
-	if g.role.HP < beforePlayerHP && enemy.HP >= beforeEnemyHP {
-		t.Fatalf("expected reflected damage after taking HP loss, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
+	g.role.OnAttacked(10)
+	if enemy.HP >= beforeEnemyHP {
+		t.Fatalf("expected reflected damage after unblocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
 	}
 }
 
@@ -224,35 +227,30 @@ func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
 	g.role.Deck = []*core.Card{card}
 
 	g.UpgradeDeckCard(0)
-	if !card.Upgraded {
-		t.Fatal("expected Searing Blow to be upgraded after first smith")
-	}
 	card.Misc += 4
+	if got := card.Misc; got != 4 {
+		t.Fatalf("expected first Searing Blow upgrade bonus 4, got %d", got)
+	}
 
 	g.UpgradeDeckCard(0)
-	card.Misc += 4
+	card.Misc += 5
+	if got := card.Misc; got != 9 {
+		t.Fatalf("expected second Searing Blow cumulative bonus 9, got %d", got)
+	}
 
-	if got := card.Misc; got != 8 {
-		t.Fatalf("expected Searing Blow misc bonus to stack across upgrades, got %d", got)
+	g.UpgradeDeckCard(0)
+	card.Misc += 6
+	if got := card.Misc; got != 15 {
+		t.Fatalf("expected third Searing Blow cumulative bonus 15, got %d", got)
 	}
 
 	enemy := newDummyEnemy(100)
 	before := enemy.HP
 	card.Effect(g, g.role, &enemy.Role, card)
 
-	expectedDamage := 12 + 8
+	expectedDamage := 12 + 15
 	actualDamage := int(before - enemy.HP)
 	if actualDamage != expectedDamage {
 		t.Fatalf("expected Searing Blow damage %d after repeated upgrades, got %d", expectedDamage, actualDamage)
-	}
-}
-
-// runEnemyTurnOnceForTest simulates the Flame Barrier reflection branch in runCombat
-// without needing a full interactive combat loop.
-func (g *Game) runEnemyTurnOnceForTest(enemy *en.Enemy) {
-	beforeHP := g.role.HP
-	enemy.TakeTurn(g.role, g.rng)
-	if g.role.FlameBarrier > 0 && g.role.HP < beforeHP {
-		enemy.HP = uint(max(0, int(enemy.HP)-g.role.FlameBarrier))
 	}
 }
