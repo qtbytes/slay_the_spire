@@ -1,0 +1,222 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/qtbytes/slay_the_spire/core"
+)
+
+// printCombatState renders the enemies (with intents), then the hand.
+// Cards that cost more than the current energy are marked with '!'.
+func (g *Game) printCombatState() {
+	fmt.Printf("\n═══ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
+		g.role, g.energy, g.maxEnergy, g.Gold, len(g.drawPile), len(g.discardPile), len(g.exhaustPile))
+
+	if powers := g.activePowerSummary(); powers != "" {
+		fmt.Printf("  Powers: %s\n", powers)
+	}
+
+	fmt.Println()
+	for i, e := range g.foes {
+		extra := ""
+		if e.InnateDesc != "" {
+			extra = fmt.Sprintf(" [%s]", e.InnateDesc)
+		}
+		if e.Name == "Gremlin Nob" && e.OnPlayerCardPlayed != nil {
+			extra = " [Anger 2 (gains 2 Str per Skill)]"
+		}
+		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, e.Intent(g.role))
+	}
+
+	fmt.Println()
+	for i, c := range g.hand {
+		name, cost, desc := c.Name, c.EffectiveCost(), c.Desc
+		if c.Upgraded {
+			name += "+"
+			desc = c.DescPlus
+		}
+		affordable := " "
+		if cost > g.energy {
+			affordable = "!"
+		}
+		fmt.Printf("  %s%d. [%d] %-20s %s\n", affordable, i+1, cost, name, desc)
+	}
+
+	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.hand))
+}
+
+func (g *Game) activePowerSummary() string {
+	var parts []string
+	if g.role.CombustDamage > 0 {
+		parts = append(parts, fmt.Sprintf("Combust %d", g.role.CombustDamage))
+	}
+	if g.role.DarkEmbrace > 0 {
+		parts = append(parts, fmt.Sprintf("Dark Embrace %d", g.role.DarkEmbrace))
+	}
+	if g.role.Metallicize > 0 {
+		parts = append(parts, fmt.Sprintf("Metallicize %d", g.role.Metallicize))
+	}
+	if g.role.FeelNoPain > 0 {
+		parts = append(parts, fmt.Sprintf("Feel No Pain %d", g.role.FeelNoPain))
+	}
+	if g.role.FireBreathing > 0 {
+		parts = append(parts, fmt.Sprintf("Fire Breathing %d", g.role.FireBreathing))
+	}
+	if g.role.Rage > 0 {
+		parts = append(parts, fmt.Sprintf("Rage %d", g.role.Rage))
+	}
+	if g.role.Rupture > 0 {
+		parts = append(parts, fmt.Sprintf("Rupture %d", g.role.Rupture))
+	}
+	if g.role.Evolve > 0 {
+		parts = append(parts, fmt.Sprintf("Evolve %d", g.role.Evolve))
+	}
+	if g.role.Juggernaut > 0 {
+		parts = append(parts, fmt.Sprintf("Juggernaut %d", g.role.Juggernaut))
+	}
+	if g.role.DemonForm > 0 {
+		parts = append(parts, fmt.Sprintf("Demon Form %d", g.role.DemonForm))
+	}
+	if g.role.Berserk > 0 {
+		parts = append(parts, fmt.Sprintf("Berserk %d", g.role.Berserk))
+	}
+	if g.role.DoubleTapCharges > 0 {
+		parts = append(parts, fmt.Sprintf("Double Tap %d", g.role.DoubleTapCharges))
+	}
+	if g.role.Barricade {
+		parts = append(parts, "Barricade")
+	}
+	if g.role.Brutality {
+		parts = append(parts, "Brutality")
+	}
+	if g.role.Corruption {
+		parts = append(parts, "Corruption")
+	}
+	return strings.Join(parts, " │ ")
+}
+
+func (g *Game) printDeckView() {
+	fmt.Println("  [Shortcut] Showing deck.")
+	g.role.PrintDeck()
+}
+
+func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
+	fmt.Printf("  [Shortcut] Showing %s.\n", name)
+	fmt.Printf("=== %s (%d cards) ===\n", name, len(pile))
+	if len(pile) == 0 {
+		fmt.Println("  (empty)")
+		return
+	}
+
+	if name == "Draw Pile" && !ordered {
+		counts := map[core.Rarity]int{}
+		for _, c := range pile {
+			if c == nil {
+				continue
+			}
+			counts[c.Rarity]++
+		}
+		fmt.Printf("  Order hidden without Frozen Eye.\n")
+		fmt.Printf("  Common: %d\n", counts[core.RarityCommon])
+		fmt.Printf("  Uncommon: %d\n", counts[core.RarityUncommon])
+		fmt.Printf("  Rare: %d\n", counts[core.RarityRare])
+		fmt.Printf("  Basic: %d\n", counts[core.RarityBasic])
+		return
+	}
+
+	view := pile
+	if name == "Draw Pile" && ordered {
+		view = make([]*core.Card, len(pile))
+		for i := range pile {
+			view[i] = pile[len(pile)-1-i]
+		}
+	}
+
+	for i, c := range view {
+		if c == nil {
+			continue
+		}
+		cardName := c.Name
+		desc := c.Desc
+		cost := c.EffectiveCost()
+		if c.Upgraded {
+			cardName += "+"
+			desc = c.DescPlus
+		}
+		fmt.Printf("  %2d. [%d] %-20s %s\n", i+1, cost, cardName, desc)
+	}
+}
+
+// chooseTarget asks the player to pick one of the living enemies and
+// returns a pointer to its embedded Role. Skipped when only one enemy remains.
+func (g *Game) chooseTarget() *core.Role {
+	if len(g.foes) == 1 {
+		return &g.foes[0].Role
+	}
+	fmt.Println("  Choose target:")
+	for i, e := range g.foes {
+		fmt.Printf("    %d. %v\n", i+1, e)
+	}
+	n := g.Read(uint8(len(g.foes)))
+	return &g.foes[n-1].Role
+}
+
+// ChooseTarget implements the card engine interface.
+func (g *Game) ChooseTarget() *core.Role {
+	return g.chooseTarget()
+}
+
+func (g *Game) chooseCardFromSlice(prompt string, cards []*core.Card, allowSkip bool) int {
+	if len(cards) == 0 {
+		return -1
+	}
+	fmt.Println("  " + prompt)
+	for i, c := range cards {
+		name := c.Name
+		desc := c.Desc
+		cost := c.EffectiveCost()
+		if c.Upgraded {
+			name += "+"
+			desc = c.DescPlus
+		}
+		fmt.Printf("    %d. [%d] %-20s %s\n", i+1, cost, name, desc)
+	}
+	limit := len(cards)
+	if allowSkip {
+		limit++
+		fmt.Printf("    %d. Skip\n", limit)
+	}
+	choice := int(g.Read(uint8(limit))) - 1
+	if allowSkip && choice == len(cards) {
+		return -1
+	}
+	return choice
+}
+
+func (g *Game) ChooseHandCard(prompt string, allowSkip bool) int {
+	return g.chooseCardFromSlice(prompt, g.hand, allowSkip)
+}
+
+func (g *Game) ChooseDiscardCard(prompt string, allowSkip bool) int {
+	return g.chooseCardFromSlice(prompt, g.discardPile, allowSkip)
+}
+
+func (g *Game) ChooseExhaustCard(prompt string, allowSkip bool) int {
+	return g.chooseCardFromSlice(prompt, g.exhaustPile, allowSkip)
+}
+
+func (g *Game) ChooseDrawPileCard(prompt string, allowSkip bool) int {
+	if core.HasRelic(g.role.Relics, "Frozen Eye") {
+		ordered := make([]*core.Card, len(g.drawPile))
+		for i := range g.drawPile {
+			ordered[i] = g.drawPile[len(g.drawPile)-1-i]
+		}
+		choice := g.chooseCardFromSlice(prompt, ordered, allowSkip)
+		if choice < 0 {
+			return -1
+		}
+		return len(g.drawPile) - 1 - choice
+	}
+	return g.chooseCardFromSlice(prompt, g.drawPile, allowSkip)
+}
