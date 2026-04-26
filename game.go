@@ -737,6 +737,9 @@ func (g *Game) playCard(handIdx int) {
 	if g.role.Corruption && card.Type == core.TypeSkill {
 		shouldExhaust = true
 	}
+	if core.HasRelic(g.role.Relics, "Medical Kit") && card.Type == core.TypeStatus {
+		shouldExhaust = true
+	}
 
 	if shouldExhaust {
 		g.recordExhaust(card)
@@ -861,7 +864,7 @@ func (g *Game) HandleUserTurn() {
 				fmt.Printf("  Need %d energy, have %d.\n", cost, g.energy)
 				continue
 			}
-			if card.Unplayable {
+			if card.Unplayable && !(core.HasRelic(g.role.Relics, "Medical Kit") && card.Type == core.TypeStatus) {
 				fmt.Printf("  %v is unplayable.\n", card.Name)
 				continue
 			}

@@ -566,3 +566,24 @@ func TestDrawCards_TheAbacusGrantsBlockOnShuffle(t *testing.T) {
 	}
 }
 
+func TestMedicalKit_AllowsPlayingStatusCardsAndExhaustsThem(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Medical Kit",
+		Desc: "Unplayable Status cards can now be played. Whenever you play a Status card, Exhaust it.",
+	})
+
+	wound := core.MakeWound()
+	g.hand = []*core.Card{wound}
+	g.energy = 3
+
+	g.playCard(0)
+
+	if len(g.hand) != 0 {
+		t.Fatalf("expected played Status card removed from hand, got %d cards left", len(g.hand))
+	}
+	if len(g.exhaustPile) != 1 || g.exhaustPile[0].Name != "Wound" {
+		t.Fatalf("expected Medical Kit to exhaust played Wound")
+	}
+}
+
