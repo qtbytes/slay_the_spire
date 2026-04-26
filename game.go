@@ -268,6 +268,10 @@ func (g *Game) drawCards(n int) {
 			g.discardPile = nil
 			core.Shuffle(g.rng, g.drawPile)
 			fmt.Println("(Reshuffled discard pile into draw pile.)")
+			if core.HasRelic(g.role.Relics, "The Abacus") {
+				g.role.GainBlock(6)
+				fmt.Println("  The Abacus grants 6 Block.")
+			}
 		}
 		top := len(g.drawPile) - 1
 		card := g.drawPile[top]

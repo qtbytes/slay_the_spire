@@ -522,3 +522,26 @@ func TestInitCombat_SlingOfCourageGrantsStrengthInEliteCombat(t *testing.T) {
 	}
 }
 
+func TestDrawCards_TheAbacusGrantsBlockOnShuffle(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "The Abacus",
+		Desc: "Whenever you shuffle your draw pile, gain 6 Block.",
+	})
+
+	g.drawPile = nil
+	g.discardPile = []*core.Card{
+		core.MakeWound(),
+		core.MakeBurn(),
+	}
+
+	g.drawCards(1)
+
+	if got := g.role.Block; got != 6 {
+		t.Fatalf("expected The Abacus to grant 6 Block on shuffle, got %d", got)
+	}
+	if len(g.hand) != 1 {
+		t.Fatalf("expected to draw 1 card after shuffle, got %d", len(g.hand))
+	}
+}
+
