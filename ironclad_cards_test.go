@@ -566,6 +566,26 @@ func TestDrawCards_TheAbacusGrantsBlockOnShuffle(t *testing.T) {
 	}
 }
 
+func TestDealDamage_HandDrillAppliesVulnerableOnBlockBreak(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Hand Drill",
+		Desc: "Whenever you break an enemy's Block, apply 2 Vulnerable.",
+	})
+
+	enemy := newDummyEnemy(40)
+	enemy.Block = 5
+
+	g.role.DealDamage(&enemy.Role, 5)
+
+	if got := enemy.VulnerableCount; got != 2 {
+		t.Fatalf("expected Hand Drill to apply 2 Vulnerable after breaking Block, got %d", got)
+	}
+	if got := enemy.Block; got != 0 {
+		t.Fatalf("expected enemy Block to be broken to 0, got %d", got)
+	}
+}
+
 func TestMedicalKit_AllowsPlayingStatusCardsAndExhaustsThem(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.role.Relics = append(g.role.Relics, core.Relic{

@@ -196,8 +196,13 @@ func (r *Role) DealDamage(target *Role, dmg uint) {
 	if d > 0 && target.OnAttacked != nil {
 		target.OnAttacked(d)
 	}
+	blockBefore := target.Block
 	absorbed := min(target.Block, uint(d))
 	target.Block -= absorbed
+	if HasRelic(r.Relics, "Hand Drill") && blockBefore > 0 && target.Block == 0 && target.HP > 0 {
+		target.ApplyBuff(BuffVulnerable, 2)
+		fmt.Printf("  Hand Drill applies 2 Vulnerable to %s.\n", target.Name)
+	}
 	hpLost := 0
 	if remaining := uint(d) - absorbed; remaining > 0 {
 		hpLost = int(remaining)
