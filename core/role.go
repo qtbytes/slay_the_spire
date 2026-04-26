@@ -16,6 +16,7 @@ const (
 	BuffStrength   BuffType = "Strength"
 	BuffDexterity  BuffType = "Dexterity"
 	BuffEntangle   BuffType = "Entangle"
+	BuffArtifact   BuffType = "Artifact"
 )
 
 type Role struct {
@@ -34,6 +35,7 @@ type Role struct {
 	VulnerableCount uint
 	Ritual          uint // At end of turn, gain Ritual Strength
 	EntangleCount   uint // Cannot play Attack cards (permanent for combat)
+	ArtifactCount   uint // Negates the next debuff application
 
 	Relics      []Relic
 	Pool        *CardPool
@@ -139,6 +141,9 @@ func (r Role) String() string {
 	if r.EntangleCount > 0 {
 		parts = append(parts, "Entangled")
 	}
+	if r.ArtifactCount > 0 {
+		parts = append(parts, fmt.Sprintf("Artifact %d", r.ArtifactCount))
+	}
 	if r.CannotDrawThisTurn {
 		parts = append(parts, "No Draw")
 	}
@@ -221,6 +226,14 @@ func (r *Role) GainBlock(block uint) {
 // ApplyBuff adds stacks of the given buff to the role itself.
 // stacks may be negative to reduce a buff (clamped at 0 for unsigned fields).
 func (r *Role) ApplyBuff(buff BuffType, stacks int) {
+	if stacks > 0 && r.ArtifactCount > 0 {
+		switch buff {
+		case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle:
+			r.ArtifactCount--
+			return
+		}
+	}
+
 	switch buff {
 	case BuffVulnerable:
 		r.VulnerableCount = uint(max(0, int(r.VulnerableCount)+stacks))
@@ -238,5 +251,7 @@ func (r *Role) ApplyBuff(buff BuffType, stacks int) {
 		if stacks > 0 {
 			r.EntangleCount = 1 // permanent for combat, not ticked each turn
 		}
+	case BuffArtifact:
+		r.ArtifactCount = uint(max(0, int(r.ArtifactCount)+stacks))
 	}
 }

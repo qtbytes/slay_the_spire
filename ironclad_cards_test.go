@@ -486,3 +486,39 @@ func TestShopBuyRelic_LeesWaffleAppliesPickupEffect(t *testing.T) {
 		t.Fatalf("expected gold reduced by relic price to 849, got %d", got)
 	}
 }
+func TestInitCombat_ClockworkSouvenirGrantsArtifact(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Clockwork Souvenir",
+		Desc: "Start each combat with 1 Artifact.",
+	})
+
+	g.initCombat()
+
+	if got := g.role.ArtifactCount; got != 1 {
+		t.Fatalf("expected Clockwork Souvenir to grant 1 Artifact, got %d", got)
+	}
+}
+
+func TestInitCombat_SlingOfCourageGrantsStrengthInEliteCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Sling of Courage",
+		Desc: "Start each Elite combat with 2 Strength.",
+	})
+
+	g.lastCombatWasElite = true
+	g.initCombat()
+
+	if got := g.role.Strength; got != 2 {
+		t.Fatalf("expected Sling of Courage to grant 2 Strength in elite combat, got %d", got)
+	}
+
+	g.lastCombatWasElite = false
+	g.initCombat()
+
+	if got := g.role.Strength; got != 0 {
+		t.Fatalf("expected Sling of Courage to grant no Strength in normal combat, got %d", got)
+	}
+}
+

@@ -153,6 +153,7 @@ func (g *Game) initCombat() {
 	g.role.VulnerableCount = 0
 	g.role.Ritual = 0
 	g.role.EntangleCount = 0
+	g.role.ArtifactCount = 0
 	g.role.Strength = 0
 	g.role.Dexterity = 0
 	g.role.Focus = 0
@@ -182,6 +183,13 @@ func (g *Game) initCombat() {
 	g.role.OnGainBlock = nil
 	g.role.OnLoseHP = nil
 	g.role.OnAttacked = nil
+
+	if core.HasRelic(g.role.Relics, "Clockwork Souvenir") {
+		g.role.ApplyBuff(core.BuffArtifact, 1)
+	}
+	if core.HasRelic(g.role.Relics, "Sling of Courage") && g.lastCombatWasElite {
+		g.role.ApplyBuff(core.BuffStrength, 2)
+	}
 
 	g.installCombatHooks()
 }
@@ -1669,6 +1677,7 @@ func (g *Game) grantCombatRewards() {
 	g.role.VulnerableCount = 0
 	g.role.Ritual = 0
 	g.role.EntangleCount = 0
+	g.role.ArtifactCount = 0
 	g.role.Strength = 0
 	g.role.Dexterity = 0
 	g.role.Focus = 0
