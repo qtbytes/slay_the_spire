@@ -486,6 +486,27 @@ func TestShopBuyRelic_LeesWaffleAppliesPickupEffect(t *testing.T) {
 		t.Fatalf("expected gold reduced by relic price to 849, got %d", got)
 	}
 }
+
+func TestShopPriceWithVariance_MembershipCardHalvesBasePrice(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	base := 150
+	withoutMembership := g.shopPriceWithVariance(base, 0)
+	if withoutMembership != 150 {
+		t.Fatalf("expected base price without Membership Card to stay 150, got %d", withoutMembership)
+	}
+
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Membership Card",
+		Desc: "50% discount on all products!",
+	})
+
+	withMembership := g.shopPriceWithVariance(base, 0)
+	if withMembership != 75 {
+		t.Fatalf("expected Membership Card to halve base price to 75, got %d", withMembership)
+	}
+}
+
 func TestInitCombat_ClockworkSouvenirGrantsArtifact(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.role.Relics = append(g.role.Relics, core.Relic{

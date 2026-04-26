@@ -1394,6 +1394,9 @@ func (g *Game) shopPriceWithVariance(base int, percent int) int {
 	if base <= 0 {
 		return 0
 	}
+	if core.HasRelic(g.role.Relics, "Membership Card") {
+		base /= 2
+	}
 	span := base * percent / 100
 	if span <= 0 {
 		return base
