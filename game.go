@@ -38,6 +38,8 @@ type Game struct {
 	playedAttackThisTurn bool
 	playedSkillThisTurn  bool
 	playedPowerThisTurn  bool
+	toolboxPending       bool
+	queuedInputs         []uint
 
 	// per-combat card state
 	drawPile    []*core.Card
@@ -101,6 +103,16 @@ func (g *Game) ReadKey() byte {
 //   - 'm' shows the act map (if available)
 //   - 'q' sets player HP to 0 (quit signal) and returns 1
 func (g *Game) Read(limit uint8) uint {
+	if len(g.queuedInputs) > 0 {
+		choice := g.queuedInputs[0]
+		g.queuedInputs = g.queuedInputs[1:]
+		if choice >= 1 && choice <= uint(limit) {
+			return choice
+		}
+		fmt.Fprintf(os.Stderr, "(queued choice %d out of range 1–%d)\n", choice, limit)
+		return 1
+	}
+
 	for {
 		key := g.ReadKey()
 		switch {
@@ -133,6 +145,7 @@ func (g *Game) initCombat() {
 	g.playedAttackThisTurn = false
 	g.playedSkillThisTurn = false
 	g.playedPowerThisTurn = false
+	g.toolboxPending = core.HasRelic(g.role.Relics, "Toolbox")
 	g.lastAttackFatal = false
 	g.lastAttackUnblockedDamage = 0
 	g.lastPlayedCard = nil
@@ -200,6 +213,10 @@ func (g *Game) initCombat() {
 	}
 
 	g.installCombatHooks()
+
+	if g.toolboxPending {
+		g.resolveToolbox()
+	}
 }
 
 // installCombatHooks wires player-side combat hooks used by Ironclad cards.
@@ -1564,6 +1581,27 @@ func (g *Game) shopBuyCard(card core.CardData, price int) bool {
 	g.role.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", card.Name, price, g.Gold)
 	return true
+}
+
+func (g *Game) resolveToolbox() {
+	if g.catalog == nil || len(g.catalog.Colorless) == 0 {
+		return
+	}
+
+	offers := g.shopGenerateCardOffers(g.catalog.Colorless, 3, true)
+	if len(offers) == 0 {
+		return
+	}
+
+	fmt.Println("  Toolbox offers a Colorless card:")
+	for i, offer := range offers {
+		fmt.Printf("    %d. %s [%d] %s\n", i+1, offer.card.Name, offer.card.Cost, offer.card.Desc)
+	}
+	choice := g.Read(uint8(len(offers)))
+	card := core.NewCard(offers[choice-1].card, core.ResolveCardEffect(offers[choice-1].card.Name))
+	g.AddCardToHand(card)
+	fmt.Printf("  Toolbox adds %s to your hand.\n", card.Name)
+	g.toolboxPending = false
 }
 
 func (g *Game) shopBuyRelic(relic core.Relic, price int) bool {

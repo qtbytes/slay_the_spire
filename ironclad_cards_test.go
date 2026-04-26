@@ -666,3 +666,29 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 			g.role.WeakCount, g.role.VulnerableCount, g.role.FrailCount, g.role.EntangleCount)
 	}
 }
+func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.role.Relics = append(g.role.Relics, core.Relic{
+		Name: "Toolbox",
+		Desc: "At the start of each combat, choose 1 of 3 random Colorless cards and add the chosen card into your hand.",
+	})
+	g.queuedInputs = []uint{1}
+
+	g.initCombat()
+
+	foundColorless := false
+	for _, c := range g.hand {
+		for _, colorless := range g.catalog.Colorless {
+			if c.Name == colorless.Name {
+				foundColorless = true
+				break
+			}
+		}
+		if foundColorless {
+			break
+		}
+	}
+	if !foundColorless {
+		t.Fatal("expected Toolbox to add a Colorless card to hand at combat start")
+	}
+}
