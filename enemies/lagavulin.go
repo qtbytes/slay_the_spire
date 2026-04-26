@@ -88,7 +88,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 	}
 
 	// Innate: if Lagavulin loses HP while asleep, wake it immediately.
-	e.Role.OnHit = func(hpLost int) {
+	e.Role.OnLoseHP = func(hpLost int) {
 		if !awake && hpLost > 0 {
 			awake = true
 			wakePos = 0

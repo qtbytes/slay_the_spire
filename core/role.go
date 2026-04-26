@@ -61,7 +61,6 @@ type Role struct {
 	Brutality               bool // Start of turn lose 1 HP and draw 1
 	Corruption              bool // Skills cost 0 and exhaust when played
 
-	OnHit           func(hpLost int) // Called when this role actually loses HP from damage
 	OnAttacked      func(damage int) // Called when this role is attacked, before block/HP resolution
 	OnGoldStolen    func(amount int) // Called when an enemy steals gold from this role
 	OnCardExhausted func()           // Called when a card is exhausted
@@ -197,9 +196,6 @@ func (r *Role) DealDamage(target *Role, dmg uint) {
 		if target.OnLoseHP != nil {
 			target.OnLoseHP(hpLost)
 		}
-	}
-	if hpLost > 0 && target.OnHit != nil {
-		target.OnHit(hpLost)
 	}
 }
 
