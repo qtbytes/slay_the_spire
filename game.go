@@ -625,6 +625,16 @@ func (g *Game) LastAttackUnblockedDamage() int {
 	return g.lastAttackUnblockedDamage
 }
 
+func (g *Game) RecordAttackResult(target *core.Role, hpBefore, hpAfter, blockBefore uint) {
+	if target == nil {
+		g.lastAttackFatal = false
+		g.lastAttackUnblockedDamage = 0
+		return
+	}
+	g.lastAttackUnblockedDamage = max(int(hpBefore-hpAfter), 0)
+	g.lastAttackFatal = hpBefore > 0 && hpAfter == 0
+}
+
 func (g *Game) RandomAttackCard() *core.Card {
 	if len(g.attackCards) == 0 {
 		return nil
@@ -637,18 +647,9 @@ func (g *Game) RandomAttackCard() *core.Card {
 
 func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 	if target == nil {
-		g.lastAttackFatal = false
-		g.lastAttackUnblockedDamage = 0
 		return
 	}
-	beforeHP := target.HP
-	beforeBlock := target.Block
-	g.role.DealDemage(target, uint(max(0, dmg)))
-	g.lastAttackUnblockedDamage = max(int(beforeHP-target.HP), 0)
-	if int(beforeBlock) >= dmg {
-		g.lastAttackUnblockedDamage = 0
-	}
-	g.lastAttackFatal = beforeHP > 0 && target.HP == 0
+	g.role.DealDemage(target, uint(dmg))
 }
 
 // playCard plays the card at handIdx: deducts energy, resolves targeting,

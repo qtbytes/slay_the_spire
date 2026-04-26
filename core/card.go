@@ -67,6 +67,7 @@ type GameState interface {
 	RecordCardPlayed(card *Card)
 	RecordCardExhausted(card *Card)
 	RecordLoseHPFromCard(amount int)
+	RecordAttackResult(target *Role, hpBefore, hpAfter, blockBefore uint)
 	LastAttackWasFatal() bool
 	LastAttackUnblockedDamage() int
 
@@ -1002,10 +1003,10 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			totalHeal := 0
 			g.ForEachEnemy(func(e *Role) {
-				beforeHP := e.HP
-				r.DealDemage(e, uint(max(0, dmg)))
-				unblocked := int(beforeHP - e.HP)
-				totalHeal += max(0, unblocked)
+				hpBefore, blockBefore := e.HP, e.Block
+				r.DealDemage(e, uint(dmg))
+				g.RecordAttackResult(e, hpBefore, e.HP, blockBefore)
+				totalHeal += g.LastAttackUnblockedDamage()
 			})
 			g.Heal(totalHeal)
 		}
