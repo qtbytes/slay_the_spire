@@ -570,6 +570,38 @@ func NewBigFishEvent() Act1EventDef {
 	}
 }
 
+type GainSpecificRelic struct {
+	relic core.Relic
+}
+
+func (r GainSpecificRelic) String() string {
+	return fmt.Sprintf("Obtain %s.", r.relic.Name)
+}
+
+func (r GainSpecificRelic) Apply(g *Game) {
+	if g == nil || g.player == nil || r.relic.Name == "" {
+		return
+	}
+	g.player.Relics = append(g.player.Relics, r.relic)
+	fmt.Printf("  You obtain %s.\n", r.relic.Name)
+}
+
+type GainSpecificCard struct {
+	card core.CardData
+}
+
+func (c GainSpecificCard) String() string {
+	return fmt.Sprintf("Obtain %s.", c.card.Name)
+}
+
+func (c GainSpecificCard) Apply(g *Game) {
+	if g == nil || g.player == nil || c.card.Name == "" {
+		return
+	}
+	g.player.AddCard(core.NewCard(c.card, core.ResolveCardEffect(c.card.Name)))
+	fmt.Printf("  Added %s to your deck.\n", c.card.Name)
+}
+
 type DraftCardReward struct {
 	count  int
 	source CardRewardSource
@@ -966,6 +998,52 @@ func NewPleadingVagrantEvent() Act1EventDef {
 				Actions: []EventAction{
 					GainRandomRelic{},
 					AddCurse{name: "Shame"},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
+func NewGoldenIdolEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Golden Idol",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Outrun",
+				Description: "Obtain Golden Idol. Become Cursed: Injury.",
+				Actions: []EventAction{
+					GainSpecificRelic{relic: core.Relic{
+						Name: "Golden Idol",
+						Desc: "Enemies drop 25% more Gold.",
+					}},
+					AddCurse{name: "Injury"},
+				},
+			},
+			{
+				Label:       "Smash",
+				Description: "Obtain Golden Idol. Lose 25% of your Max HP.",
+				Actions: []EventAction{
+					GainSpecificRelic{relic: core.Relic{
+						Name: "Golden Idol",
+						Desc: "Enemies drop 25% more Gold.",
+					}},
+					LoseHP{percent: 25},
+				},
+			},
+			{
+				Label:       "Hide",
+				Description: "Obtain Golden Idol. Lose 8% of your Max HP.",
+				Actions: []EventAction{
+					GainSpecificRelic{relic: core.Relic{
+						Name: "Golden Idol",
+						Desc: "Enemies drop 25% more Gold.",
+					}},
+					LoseHP{percent: 8},
 				},
 			},
 			{

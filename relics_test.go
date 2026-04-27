@@ -172,6 +172,69 @@ func TestPleadingVagrantRobAddsRelicAndShame(t *testing.T) {
 	}
 }
 
+func TestGoldenIdolOutrunAddsRelicAndInjury(t *testing.T) {
+	g, catalog := newTestGame(t)
+	beforeDeck := len(g.player.Deck)
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewGoldenIdolEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Golden Idol Outrun to add one relic, got %d -> %d", beforeRelics, got)
+	}
+	if got := g.player.Relics[len(g.player.Relics)-1].Name; got != "Golden Idol" {
+		t.Fatalf("expected Golden Idol relic, got %q", got)
+	}
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Golden Idol Outrun to add Injury, got deck size %d -> %d", beforeDeck, got)
+	}
+	want := mustCurseCard(t, catalog, "Injury").Name
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
+		t.Fatalf("expected Golden Idol Outrun to add %q, got %q", want, got)
+	}
+}
+
+func TestGoldenIdolSmashAddsRelicAndLosesQuarterHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewGoldenIdolEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 60 {
+		t.Fatalf("expected Golden Idol Smash to reduce HP to 60, got %d", got)
+	}
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Golden Idol Smash to add one relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+func TestGoldenIdolHideAddsRelicAndLosesEightPercentHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewGoldenIdolEvent().Choices[2]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 74 {
+		t.Fatalf("expected Golden Idol Hide to reduce HP to 74, got %d", got)
+	}
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Golden Idol Hide to add one relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog
