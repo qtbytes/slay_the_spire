@@ -566,6 +566,24 @@ func (c ConditionalCurse) Apply(g *Game) {
 	}
 }
 
+type ConditionalGold struct {
+	chancePercent int
+	amount        int
+}
+
+func (c ConditionalGold) String() string {
+	return fmt.Sprintf("%d%% chance to gain %d gold.", c.chancePercent, c.amount)
+}
+
+func (c ConditionalGold) Apply(g *Game) {
+	if g == nil || g.rng == nil || c.amount <= 0 || c.chancePercent <= 0 {
+		return
+	}
+	if g.rng.Intn(100) < c.chancePercent {
+		GainGold{amount: c.amount}.Apply(g)
+	}
+}
+
 func NewBigFishEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "Big Fish",
@@ -1103,6 +1121,37 @@ func NewMausoleumEvent() Act1EventDef {
 			{
 				Label:       "Leave",
 				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
+func NewJoustEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "The Joust",
+		CanShow: minGold(50),
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Bet on Murderer",
+				Description: "Lose 50 gold. 70% chance to gain 100 gold.",
+				Actions: []EventAction{
+					LoseGold{amount: 50},
+					ConditionalGold{
+						chancePercent: 70,
+						amount:        100,
+					},
+				},
+			},
+			{
+				Label:       "Bet on Owner",
+				Description: "Lose 50 gold. 30% chance to gain 250 gold.",
+				Actions: []EventAction{
+					LoseGold{amount: 50},
+					ConditionalGold{
+						chancePercent: 30,
+						amount:        250,
+					},
+				},
 			},
 		},
 	}

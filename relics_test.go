@@ -323,6 +323,34 @@ func TestMausoleumOpenCoffinCurseIsOptional(t *testing.T) {
 	}
 }
 
+func TestJoustBetOnMurdererCostsGoldAndMayReward(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 120
+
+	choice := NewJoustEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if g.Gold != 70 && g.Gold != 170 {
+		t.Fatalf("expected Joust Murderer result gold to be 70 or 170, got %d", g.Gold)
+	}
+}
+
+func TestJoustBetOnOwnerCostsGoldAndMayReward(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 120
+
+	choice := NewJoustEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if g.Gold != 70 && g.Gold != 320 {
+		t.Fatalf("expected Joust Owner result gold to be 70 or 320, got %d", g.Gold)
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog
