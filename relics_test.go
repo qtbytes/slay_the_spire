@@ -235,6 +235,42 @@ func TestGoldenIdolHideAddsRelicAndLosesEightPercentHP(t *testing.T) {
 	}
 }
 
+func TestNestSmashAndGrabGainsGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+
+	choice := NewNestEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 198 {
+		t.Fatalf("expected The Nest Smash and Grab to raise gold to 198, got %d", got)
+	}
+}
+
+func TestNestStayInLineLosesHPAndAddsRitualDagger(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewNestEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 74 {
+		t.Fatalf("expected The Nest Stay in Line to reduce HP to 74, got %d", got)
+	}
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected The Nest Stay in Line to add Ritual Dagger, got deck size %d -> %d", beforeDeck, got)
+	}
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != "Ritual Dagger" {
+		t.Fatalf("expected The Nest Stay in Line to add Ritual Dagger, got %q", got)
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog

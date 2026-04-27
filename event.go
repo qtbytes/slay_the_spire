@@ -1054,6 +1054,36 @@ func NewGoldenIdolEvent() Act1EventDef {
 	}
 }
 
+func NewNestEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "The Nest",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Smash and Grab",
+				Description: "Gain 99 gold.",
+				Actions:     []EventAction{GainGold{amount: 99}},
+			},
+			{
+				Label:       "Stay in Line",
+				Description: "Lose 6 HP. Obtain Ritual Dagger.",
+				Actions: []EventAction{
+					LoseHP{amount: 6},
+					GainSpecificCard{card: core.CardData{
+						Name:     "Ritual Dagger",
+						Type:     core.TypeAttack,
+						Rarity:   core.RarityRare,
+						Cost:     1,
+						CostPlus: 1,
+						Desc:     "Deal 15 damage. If this kills an enemy then permanently increase this card's damage by 3.",
+						DescPlus: "Deal 15 damage. If this kills an enemy then permanently increase this card's damage by 5.",
+					}},
+				},
+			},
+		},
+	}
+}
+
 func NewWomanInBlueEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "The Woman in Blue",
@@ -1137,5 +1167,10 @@ func EasyAct1Events() []Act1EventDef {
 		NewLabEvent(),
 		NewWomanInBlueEvent(),
 		NewWeMeetAgainEvent(),
+		NewLibraryEvent(),
+		NewWingStatueEvent(),
+		NewPleadingVagrantEvent(),
+		NewGoldenIdolEvent(),
+		NewNestEvent(),
 	}
 }
