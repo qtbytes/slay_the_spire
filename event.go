@@ -234,6 +234,21 @@ func (r GainRandomRelic) Apply(g *Game) {
 	fmt.Printf("  You obtain %s.\n", relic.Name)
 }
 
+type GainRandomFaceRelic struct{}
+
+func (r GainRandomFaceRelic) String() string {
+	return "Obtain a random face relic."
+}
+
+func (r GainRandomFaceRelic) Apply(g *Game) {
+	if g == nil {
+		return
+	}
+	relic := g.randomFaceRelic()
+	g.player.Relics = append(g.player.Relics, relic)
+	fmt.Printf("  You obtain %s.\n", relic.Name)
+}
+
 type RemoveChosenDeckCard struct{}
 
 func (r RemoveChosenDeckCard) String() string {
@@ -609,6 +624,34 @@ func NewWorldOfGoopEvent() Act1EventDef {
 				Label:       "Leave It",
 				Description: "Lose random gold.",
 				Actions:     []EventAction{LoseRandomGold{min: 20, max: 50}},
+			},
+		},
+	}
+}
+
+func NewFaceTraderEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Face Trader",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Touch",
+				Description: "Lose 10% of your Max HP. Gain 75 gold.",
+				Actions: []EventAction{
+					LoseHP{percent: 10},
+					GainGold{amount: 75},
+				},
+			},
+			{
+				Label:       "Trade",
+				Description: "Obtain a random face relic.",
+				Actions: []EventAction{
+					GainRandomFaceRelic{},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
 			},
 		},
 	}

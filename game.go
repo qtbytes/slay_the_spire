@@ -26,6 +26,17 @@ func (g *Game) randomShopRelic() (core.Relic, bool) {
 	return available[g.rng.Intn(len(available))], true
 }
 
+func (g *Game) randomFaceRelic() core.Relic {
+	faces := []core.Relic{
+		{Name: "Cultist Headpiece", Desc: "You feel more talkative."},
+		{Name: "Face of Cleric", Desc: "The face smiles benevolently."},
+		{Name: "Gremlin Visage", Desc: "Start each combat with 1 Weak."},
+		{Name: "N'Loth's Hungry Face", Desc: "The face looks hungry."},
+		{Name: "Ssserpent Head", Desc: "Whenever you enter a ? room, gain 50 Gold."},
+	}
+	return faces[g.rng.Intn(len(faces))]
+}
+
 func (g *Game) availableAct1Events() []Act1EventDef {
 	all := EasyAct1Events()
 	available := make([]Act1EventDef, 0, len(all))

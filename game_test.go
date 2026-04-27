@@ -548,3 +548,49 @@ func TestOldBeggarEventRequiresAtLeast75Gold(t *testing.T) {
 		t.Fatal("expected Old Beggar to be available at 75 gold")
 	}
 }
+
+func TestFaceTraderTouchLosesHPAndGainsGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+
+	choice := NewFaceTraderEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 174 {
+		t.Fatalf("expected Face Trader Touch to raise gold to 174, got %d", got)
+	}
+	if got := g.player.HP; got != 72 {
+		t.Fatalf("expected Face Trader Touch to reduce HP to 72, got %d", got)
+	}
+}
+
+func TestFaceTraderTradeAddsOneFaceRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewFaceTraderEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Face Trader Trade to add one relic, got %d -> %d", beforeRelics, got)
+	}
+
+	gotName := g.player.Relics[len(g.player.Relics)-1].Name
+	valid := map[string]bool{
+		"Cultist Headpiece":    true,
+		"Face of Cleric":       true,
+		"Gremlin Visage":       true,
+		"N'Loth's Hungry Face": true,
+		"Ssserpent Head":       true,
+	}
+	if !valid[gotName] {
+		t.Fatalf("expected Face Trader Trade to grant a face relic, got %q", gotName)
+	}
+}
+
