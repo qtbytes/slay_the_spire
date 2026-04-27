@@ -1035,6 +1035,22 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Swift Strike":
 		return MakeAttackEffect(7, 10)
+	case "Trip":
+		return func(g GameState, r, target *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			if card != nil && card.Upgraded {
+				g.ForEachEnemy(func(e *Role) {
+					e.ApplyBuff(BuffVulnerable, 2)
+				})
+				return
+			}
+			if target == nil {
+				return
+			}
+			target.ApplyBuff(BuffVulnerable, 2)
+		}
 	case "Master of Strategy":
 		return func(g GameState, r, _ *Role, card *Card) {
 			if g == nil {

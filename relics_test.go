@@ -84,6 +84,32 @@ func TestPanicButton_SetsNoBlockFromCardsTurns(t *testing.T) {
 	}
 }
 
+func TestTripPlus_AppliesVulnerableToAllEnemies(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Trip",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityCommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Apply 2 Vulnerable.",
+		DescPlus: "Apply 2 Vulnerable to ALL enemies.",
+	}, core.ResolveCardEffect("Trip"))
+	card.Upgrade()
+	e1 := newDummyEnemy(20)
+	e2 := newDummyEnemy(20)
+	g.foes = []*en.Enemy{e1, e2}
+
+	card.Effect(g, g.player, &e1.Role, card)
+
+	if got := e1.VulnerableCount; got != 2 {
+		t.Fatalf("expected upgraded Trip to apply 2 Vulnerable to first enemy, got %d", got)
+	}
+	if got := e2.VulnerableCount; got != 2 {
+		t.Fatalf("expected upgraded Trip to apply 2 Vulnerable to second enemy, got %d", got)
+	}
+}
+
 func TestGremlinVisage_AppliesWeakAtCombatStart(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
