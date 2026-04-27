@@ -93,6 +93,43 @@ func TestLibrarySleepHealsOneThirdMaxHP(t *testing.T) {
 	}
 }
 
+func TestWingStatuePrayRemovesCardAndLosesHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{1}
+
+	choice := NewWingStatueEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 73 {
+		t.Fatalf("expected Wing Statue Pray to reduce HP to 73, got %d", got)
+	}
+	if got := len(g.player.Deck); got != 1 {
+		t.Fatalf("expected Wing Statue Pray to remove one card, got deck size %d", got)
+	}
+	if got := g.player.Deck[0].Name; got != "Strike" {
+		t.Fatalf("expected Wing Statue Pray to remove Bash and leave Strike, got %q", got)
+	}
+}
+
+func TestWingStatueDestroyGainsGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+
+	choice := NewWingStatueEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 164 {
+		t.Fatalf("expected Wing Statue Destroy to raise gold to 164, got %d", got)
+	}
 }
 
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {

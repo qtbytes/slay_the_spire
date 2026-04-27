@@ -921,6 +921,32 @@ func NewLibraryEvent() Act1EventDef {
 	}
 }
 
+func NewWingStatueEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Wing Statue",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Pray",
+				Description: "Remove a card from your deck. Lose 7 HP.",
+				Actions: []EventAction{
+					RemoveChosenDeckCard{},
+					LoseHP{amount: 7},
+				},
+			},
+			{
+				Label:       "Destroy",
+				Description: "Gain 65 gold.",
+				Actions:     []EventAction{GainGold{amount: 65}},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
 func NewWomanInBlueEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "The Woman in Blue",
