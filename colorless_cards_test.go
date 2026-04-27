@@ -344,3 +344,34 @@ func TestJackOfAllTrades_AddsRandomColorlessCardsToHand(t *testing.T) {
 	}
 }
 
+func TestPurity_ExhaustsChosenCardsFromHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Purity",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityUncommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Exhaust up to 3 cards in your hand. Exhaust.",
+		DescPlus: "Exhaust up to 5 cards in your hand. Exhaust.",
+		Exhaust:  true,
+	}, core.ResolveCardEffect("Purity"))
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Hand = []*core.Card{strike, defend, bash}
+	g.queuedInputs = []uint{1, 2, 3}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Purity to exhaust 2 chosen cards, got hand size %d", got)
+	}
+	if got := len(g.player.ExhaustPile); got != 2 {
+		t.Fatalf("expected Purity to move 2 cards to exhaust pile, got %d", got)
+	}
+	if got := g.player.Hand[0].Name; got != "Bash" {
+		t.Fatalf("expected Bash to remain in hand, got %q", got)
+	}
+}
+

@@ -1204,7 +1204,20 @@ func ResolveCardEffect(name string) CardEffect {
 			r.GainBlock(uint(block))
 			r.NoBlockFromCardsTurns = 2
 		}
+	case "Purity":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil || len(g.CurrentHand()) == 0 {
+				return
+			}
+			limit := 3
+			if card != nil && card.Upgraded {
+				limit = 5
+			}
 			selected := g.ChooseCardsFromHand("Choose cards to Exhaust.", min(limit, len(g.CurrentHand())))
+			for i := len(selected) - 1; i >= 0; i-- {
+				g.ExhaustHandCard(selected[i])
+			}
+		}
 	case "Swift Strike":
 		return MakeAttackEffect(7, 10)
 	case "Trip":
