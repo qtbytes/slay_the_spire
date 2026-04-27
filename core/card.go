@@ -976,6 +976,25 @@ func ResolveCardEffect(name string) CardEffect {
 				r.DealDamage(e, uint(dmg))
 			})
 		}
+	case "Enlightenment":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			for _, c := range g.CurrentHand() {
+				if c == nil || c.Unplayable {
+					continue
+				}
+				cost := c.EffectiveCost()
+				if cost > 1 {
+					if card != nil && card.Upgraded {
+						c.SetCombatCost(1)
+					} else {
+						c.SetTempCost(1)
+					}
+				}
+			}
+		}
 	case "Finesse":
 		return func(g GameState, r, _ *Role, card *Card) {
 			r.GainBlock(2)

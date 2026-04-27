@@ -7,6 +7,60 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func TestEnlightenment_ReducesOnlyCostsAboveOneThisTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Enlightenment",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityCommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Reduce the cost of cards in your hand to 1 this turn.",
+		DescPlus: "Reduce the cost of cards in your hand to 1 this combat.",
+	}, core.ResolveCardEffect("Enlightenment"))
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	g.player.Hand = []*core.Card{strike, bash, whirlwind}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := strike.EffectiveCost(); got != 1 {
+		t.Fatalf("expected 1-cost Strike to remain 1, got %d", got)
+	}
+	if got := bash.EffectiveCost(); got != 1 {
+		t.Fatalf("expected 2-cost Bash to be reduced to 1, got %d", got)
+	}
+	if got := whirlwind.EffectiveCost(); got != CostX {
+		t.Fatalf("expected X-cost Whirlwind to remain X, got %d", got)
+	}
+}
+
+func TestEnlightenmentPlus_ReducesCostsForCombat(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Enlightenment",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityCommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Reduce the cost of cards in your hand to 1 this turn.",
+		DescPlus: "Reduce the cost of cards in your hand to 1 this combat.",
+	}, core.ResolveCardEffect("Enlightenment"))
+	card.Upgrade()
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Hand = []*core.Card{bash}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := bash.EffectiveCost(); got != 1 {
+		t.Fatalf("expected Enlightenment+ to reduce Bash to cost 1 for combat, got %d", got)
+	}
+	if bash.TempCost != nil {
+		t.Fatal("expected Enlightenment+ to use combat cost reduction, not temporary cost")
+	}
+}
+
 func TestGremlinVisage_AppliesWeakAtCombatStart(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
