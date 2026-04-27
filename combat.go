@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
 	en "github.com/qtbytes/slay_the_spire/enemies"
@@ -807,6 +808,8 @@ func (g *Game) runCombat() {
 			g.role.StatusCards = nil
 		}
 
+		g.removeDead()
+
 		// Tick enemy status durations at end of their turn.
 		for _, e := range g.foes {
 			if e.WeakCount > 0 {
@@ -818,9 +821,14 @@ func (g *Game) runCombat() {
 			if e.FrailCount > 0 {
 				e.FrailCount--
 			}
+			if e.Block > 0 {
+				if e.Name == "Lagavulin" && strings.Contains(e.InnateDesc, "Metallicize 8 (while asleep)") {
+					continue
+				}
+				e.Block = 0
+			}
 		}
 
-		g.removeDead()
 		if g.role.HP <= 0 {
 			return
 		}
