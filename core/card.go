@@ -990,6 +990,23 @@ func ResolveCardEffect(name string) CardEffect {
 				g.DrawCards(1)
 			}
 		}
+	case "Good Instincts":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.GainBlock(6)
+			if card != nil && card.Upgraded {
+				r.GainBlock(9)
+			}
+		}
+	case "Panacea":
+		return func(g GameState, r, _ *Role, card *Card) {
+			amt := 1
+			if card != nil && card.Upgraded {
+				amt = 2
+			}
+			r.ApplyBuff(BuffArtifact, amt)
+		}
+	case "Swift Strike":
+		return MakeAttackEffect(7, 10)
 	case "Sever Soul":
 		return func(g GameState, r, target *Role, card *Card) {
 			if g != nil {
