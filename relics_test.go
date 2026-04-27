@@ -1051,3 +1051,21 @@ func TestChooseDrawPileCard_FrozenEyeUsesTopOfDrawPileOrder(t *testing.T) {
 		t.Fatalf("expected Frozen Eye selection to map top-of-draw-pile choice to underlying index 2, got %d", idx)
 	}
 }
+
+func TestFaceRelics_HaveExpectedPassiveEffects(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Cultist Headpiece", Desc: "You feel more talkative."},
+		core.Relic{Name: "Face of Cleric", Desc: "The face smiles benevolently."},
+		core.Relic{Name: "Ssserpent Head", Desc: "Whenever you enter a ? room, gain 50 Gold."},
+	)
+
+	g.initCombat()
+
+	if got := g.player.WeakCount; got != 0 {
+		t.Fatalf("expected face relics not to apply Weak, got %d", got)
+	}
+	if got := g.Gold; got != 0 {
+		t.Fatalf("expected face relics not to change gold during combat init, got %d", got)
+	}
+}

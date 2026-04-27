@@ -374,4 +374,3 @@ func TestPurity_ExhaustsChosenCardsFromHand(t *testing.T) {
 		t.Fatalf("expected Bash to remain in hand, got %q", got)
 	}
 }
-
