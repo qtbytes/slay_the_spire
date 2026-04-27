@@ -384,6 +384,32 @@ func TestDivineFountainDrinkRemovesAllCurses(t *testing.T) {
 	}
 }
 
+func TestDuplicatorPrayDuplicatesChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{1}
+
+	choice := NewDuplicatorEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Deck); got != 3 {
+		t.Fatalf("expected Duplicator to add one copied card, got deck size %d", got)
+	}
+	bashCount := 0
+	for _, c := range g.player.Deck {
+		if c.Name == "Bash" {
+			bashCount++
+		}
+	}
+	if bashCount != 2 {
+		t.Fatalf("expected Duplicator to duplicate Bash, found %d Bash cards", bashCount)
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog

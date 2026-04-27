@@ -609,6 +609,25 @@ func (r RemoveAllCurses) Apply(g *Game) {
 	}
 }
 
+type DuplicateChosenDeckCard struct{}
+
+func (d DuplicateChosenDeckCard) String() string {
+	return "Duplicate a card in your deck."
+}
+
+func (d DuplicateChosenDeckCard) Apply(g *Game) {
+	if g == nil || g.player == nil || len(g.player.Deck) == 0 {
+		return
+	}
+	idx := g.chooseDeckCard("  Choose a card to duplicate:", false, false)
+	if idx < 0 || idx >= len(g.player.Deck) {
+		return
+	}
+	copyCard := g.player.Deck[idx].Clone()
+	g.player.AddCard(copyCard)
+	fmt.Printf("  Duplicated %s.\n", copyCard.Name)
+}
+
 func NewBigFishEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "Big Fish",
@@ -1201,6 +1220,24 @@ func NewDivineFountainEvent() Act1EventDef {
 				Label:       "Drink",
 				Description: "Remove all Curses from your deck.",
 				Actions:     []EventAction{RemoveAllCurses{}},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
+func NewDuplicatorEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Duplicator",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Pray",
+				Description: "Duplicate a card in your deck.",
+				Actions:     []EventAction{DuplicateChosenDeckCard{}},
 			},
 			{
 				Label:       "Leave",
