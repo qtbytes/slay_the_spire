@@ -384,3 +384,46 @@ func TestLivingWallGrowUpgradesChosenCard(t *testing.T) {
 	}
 }
 
+func TestClericHealCostsGoldAndHeals(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+	g.player.HP = 20
+	g.player.MAX_HP = 80
+
+	choice := NewClericEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 64 {
+		t.Fatalf("expected Cleric Heal to reduce gold to 64, got %d", got)
+	}
+	if got := g.player.HP; got != 40 {
+		t.Fatalf("expected Cleric Heal to heal to 40 HP, got %d", got)
+	}
+}
+
+func TestClericPurifyCostsGoldAndRemovesCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.Gold = 99
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{1}
+
+	choice := NewClericEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 49 {
+		t.Fatalf("expected Cleric Purify to reduce gold to 49, got %d", got)
+	}
+	if got := len(g.player.Deck); got != 1 {
+		t.Fatalf("expected Cleric Purify to remove one card, got deck size %d", got)
+	}
+	if got := g.player.Deck[0].Name; got != "Strike" {
+		t.Fatalf("expected Cleric Purify to remove Bash and leave Strike, got %q", got)
+	}
+}
+

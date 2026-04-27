@@ -482,6 +482,34 @@ func NewLivingWallEvent() Act1EventDef {
 	}
 }
 
+func NewClericEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "The Cleric",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Heal",
+				Description: "Pay 35 gold. Heal 25% of your Max HP.",
+				Actions: []EventAction{
+					LoseGold{amount: 35},
+					Heal{percent: 25},
+				},
+			},
+			{
+				Label:       "Purify",
+				Description: "Pay 50 gold. Remove a card from your deck.",
+				Actions: []EventAction{
+					LoseGold{amount: 50},
+					RemoveChosenDeckCard{},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
 func EasyAct1Events() []Act1EventDef {
 	return []Act1EventDef{
 		NewBigFishEvent(),
