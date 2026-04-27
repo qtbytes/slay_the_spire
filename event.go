@@ -107,3 +107,45 @@ func (n NeowsBlessing) String() string {
 func (n NeowsBlessing) apply(r *core.Role) {
 	r.Relics = append(r.Relics, core.NewNeowsLament())
 }
+type Act1EventChoice struct {
+	Label       string
+	Description string
+	Buff        Buff
+	Debuff      Debuff
+}
+
+func (c Act1EventChoice) String() string {
+	parts := make([]string, 0, 2)
+	if c.Description != "" {
+		parts = append(parts, c.Description)
+	}
+	if c.Buff != nil {
+		parts = append(parts, c.Buff.String())
+	}
+	if c.Debuff != nil {
+		parts = append(parts, c.Debuff.String())
+	}
+	return strings.Join(parts, " ")
+}
+
+type Act1EventDef struct {
+	Name    string
+	Choices []Act1EventChoice
+}
+
+func NewPurifierEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "Purifier",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Pray",
+				Description: "Remove a card from your deck.",
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+

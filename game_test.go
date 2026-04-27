@@ -138,3 +138,16 @@ func TestRemoveDead_LooterRefundsStolenGoldOnDeath(t *testing.T) {
 		t.Fatalf("expected looter stolen gold tracker reset to 0, got %d", looter.GoldStolen)
 	}
 }
+func TestPurifierDefinitionHasRemoveChoice(t *testing.T) {
+	event := NewPurifierEvent()
+	if event.Name != "Purifier" {
+		t.Fatalf("expected Purifier event name, got %q", event.Name)
+	}
+	if len(event.Choices) != 2 {
+		t.Fatalf("expected Purifier to have 2 choices, got %d", len(event.Choices))
+	}
+	if got := event.Choices[0].Label; got != "Pray" {
+		t.Fatalf("expected first Purifier choice to be Pray, got %q", got)
+	}
+}
+

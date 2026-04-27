@@ -8,6 +8,97 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func (g *Game) randomAct1Event() Act1EventDef {
+	events := EasyAct1Events()
+	if len(events) == 0 {
+		return Act1EventDef{}
+	}
+	return events[g.rng.Intn(len(events))]
+}
+
+func (g *Game) removeDeckCardAt(idx int) bool {
+	if idx < 0 || idx >= len(g.player.Deck) {
+		return false
+	}
+	removed := g.player.Deck[idx]
+	g.player.Deck = append(g.player.Deck[:idx], g.player.Deck[idx+1:]...)
+	fmt.Printf("  Removed %s from your deck.\n", removed.Name)
+	return true
+}
+
+func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable bool) int {
+	if len(g.player.Deck) == 0 {
+		return -1
+	}
+
+	options := make([]int, 0, len(g.player.Deck))
+	fmt.Println(prompt)
+	for i, c := range g.player.Deck {
+		if requireUpgradeable && c.Upgraded {
+			continue
+		}
+		options = append(options, i)
+		name := c.Name
+		desc := c.Desc
+		cost := c.EffectiveCost()
+		if c.Upgraded {
+			name += "+"
+			desc = c.DescPlus
+		}
+		fmt.Printf("    %d. [%d] %-20s %s\n", len(options), cost, name, desc)
+	}
+
+	if len(options) == 0 {
+		return -1
+	}
+
+	limit := len(options)
+	if allowSkip {
+		limit++
+		fmt.Printf("    %d. Skip\n", limit)
+	}
+
+	choice := int(g.Read(uint8(limit))) - 1
+	if allowSkip && choice == len(options) {
+		return -1
+	}
+	return options[choice]
+}
+
+func (g *Game) runAct1Event() {
+	event := g.randomAct1Event()
+	if len(event.Choices) == 0 {
+		fmt.Println("  You encounter a mysterious shrine. (Events not yet implemented)")
+		return
+	}
+
+	fmt.Printf("  Event: %s\n", event.Name)
+	for i, choice := range event.Choices {
+		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, choice.String())
+	}
+
+	choiceIdx := int(g.Read(uint8(len(event.Choices)))) - 1
+	choice := event.Choices[choiceIdx]
+
+	switch event.Name {
+	case "Purifier":
+		if choice.Label == "Pray" {
+			idx := g.chooseDeckCard("  Choose a card to remove:", false, false)
+			if idx >= 0 {
+				g.removeDeckCardAt(idx)
+			}
+		}
+		return
+	}
+
+	if choice.Buff != nil {
+		choice.Buff.apply(g.player)
+	}
+	if choice.Debuff != nil {
+		choice.Debuff.apply(g.player)
+	}
+}
+
 // the floor you meet boss
 
 type Game struct {
@@ -187,7 +278,7 @@ func (g *Game) enterRoom(node *MapNode) {
 	case RoomTreasure:
 		g.runTreasure()
 	case RoomEvent:
-		fmt.Println("  You encounter a mysterious shrine. (Events not yet implemented)")
+		g.runAct1Event()
 	}
 }
 
