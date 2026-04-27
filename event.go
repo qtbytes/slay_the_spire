@@ -598,5 +598,10 @@ func EasyAct1Events() []Act1EventDef {
 		NewPurifierEvent(),
 		NewTransmogrifierEvent(),
 		NewUpgradeShrineEvent(),
+		NewLivingWallEvent(),
+		NewClericEvent(),
+		NewOldBeggarEvent(),
+		NewShiningLightEvent(),
+		NewWorldOfGoopEvent(),
 	}
 }
