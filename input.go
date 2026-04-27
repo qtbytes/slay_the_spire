@@ -51,13 +51,13 @@ func (g *Game) handleGlobalKey(key byte) bool {
 		g.printDeckView()
 		return true
 	case key == keyDrawPile:
-		g.printPileView("Draw Pile", g.drawPile, core.HasRelic(g.role.Relics, "Frozen Eye"))
+		g.printPileView("Draw Pile", g.role.DrawPile, core.HasRelic(g.role.Relics, "Frozen Eye"))
 		return true
 	case key == keyDiscardPile:
-		g.printPileView("Discard Pile", g.discardPile, true)
+		g.printPileView("Discard Pile", g.role.DiscardPile, true)
 		return true
 	case key == keyExhaustPile:
-		g.printPileView("Exhaust Pile", g.exhaustPile, true)
+		g.printPileView("Exhaust Pile", g.role.ExhaustPile, true)
 		return true
 	default:
 		return false

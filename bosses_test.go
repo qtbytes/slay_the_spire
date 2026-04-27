@@ -88,7 +88,7 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 	// Activate -> Divider -> Sear -> Tackle -> Sear -> Inflame -> Tackle -> Sear -> Inferno
 	for range 8 {
 		boss.TakeTurn(g.role, g.rng)
-		g.role.StatusCards = nil
+		g.role.DiscardPile = nil
 	}
 
 	if got := boss.Intent(g.role); got != "Inferno (Attack) — 4 * 6" {
@@ -96,10 +96,10 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 	}
 
 	boss.TakeTurn(g.role, g.rng) // Inferno
-	if len(g.role.StatusCards) != 3 {
-		t.Fatalf("expected Inferno to add 3 Burns, got %d", len(g.role.StatusCards))
+	if len(g.role.DiscardPile) != 3 {
+		t.Fatalf("expected Inferno to add 3 Burns to discard pile, got %d", len(g.role.DiscardPile))
 	}
-	for i, c := range g.role.StatusCards {
+	for i, c := range g.role.DiscardPile {
 		if c.Name != "Burn" {
 			t.Fatalf("expected Burn at index %d, got %q", i, c.Name)
 		}
@@ -107,17 +107,17 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 			t.Fatalf("expected Inferno-added Burn to be unupgraded at index %d", i)
 		}
 	}
-	g.role.StatusCards = nil
+	g.role.DiscardPile = nil
 
 	if got := boss.Intent(g.role); got != "Sear (Attack) — 8 dmg" {
 		t.Fatalf("expected next intent Sear with Strength scaling, got %q", got)
 	}
 
 	boss.TakeTurn(g.role, g.rng) // Sear after Inferno
-	if len(g.role.StatusCards) != 1 {
-		t.Fatalf("expected Sear to add 1 Burn, got %d", len(g.role.StatusCards))
+	if len(g.role.DiscardPile) != 1 {
+		t.Fatalf("expected Sear to add 1 Burn to discard pile, got %d", len(g.role.DiscardPile))
 	}
-	if !g.role.StatusCards[0].Upgraded {
+	if !g.role.DiscardPile[0].Upgraded {
 		t.Fatalf("expected Sear after Inferno to add Burn+")
 	}
 }

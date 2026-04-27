@@ -46,7 +46,7 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 				Name:   "Goop Spray",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.StatusCards = append(target.StatusCards,
+					target.DiscardPile = append(target.DiscardPile,
 						core.MakeSlimed(), core.MakeSlimed(), core.MakeSlimed())
 					fmt.Printf("%v sprays goop: adds 3 Slimed to your discard.\n", e.Name)
 				},
@@ -105,11 +105,8 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 	pos := 0
 	infernoUsed := false
 
-	upgradeBurnsInPile := func(pile *[]*core.Card) {
-		if pile == nil {
-			return
-		}
-		core.UpgradeBurns(*pile)
+	upgradeBurnsInPile := func(pile []*core.Card) {
+		core.UpgradeBurns(pile)
 	}
 
 	hg := &Enemy{
@@ -166,7 +163,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 6)
-					target.StatusCards = append(target.StatusCards, makeBurn(infernoUsed))
+					target.DiscardPile = append(target.DiscardPile, makeBurn(infernoUsed))
 					if infernoUsed {
 						fmt.Printf("%v sears you: adds 1 Burn+ to your discard.\n", e.Name)
 					} else {
@@ -198,7 +195,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 					}
 					upgradeBurnsInPile(target.DrawPile)
 					upgradeBurnsInPile(target.DiscardPile)
-					target.StatusCards = append(target.StatusCards,
+					target.DiscardPile = append(target.DiscardPile,
 						makeBurn(false), makeBurn(false), makeBurn(false))
 					infernoUsed = true
 					fmt.Printf("%v unleashes Inferno: upgrades Burns in your draw/discard piles, adds 3 Burn to your discard, and empowers future burns.\n", e.Name)

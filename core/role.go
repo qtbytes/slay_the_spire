@@ -37,15 +37,14 @@ type Role struct {
 	EntangleCount   uint // Cannot play Attack cards (permanent for combat)
 	ArtifactCount   uint // Negates the next debuff application
 
-	Relics      []Relic
-	Pool        *CardPool
-	Deck        []*Card
-	StatusCards []*Card // Status cards added to player discard by enemy effects
+	Relics []Relic
+	Pool   *CardPool
+	Deck   []*Card
 
-	DrawPile    *[]*Card
-	Hand        *[]*Card
-	DiscardPile *[]*Card
-	ExhaustPile *[]*Card
+	DrawPile    []*Card
+	Hand        []*Card
+	DiscardPile []*Card
+	ExhaustPile []*Card
 
 	TempStrengthLoss        int  // Strength to lose at end of turn (e.g. Flex)
 	CannotDrawThisTurn      bool // Battle Trance

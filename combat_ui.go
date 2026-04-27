@@ -12,7 +12,7 @@ import (
 // Cards that cost more than the current energy are marked with '!'.
 func (g *Game) printCombatState() {
 	fmt.Printf("\n═══ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
-		g.role, g.energy, g.maxEnergy, g.Gold, len(g.drawPile), len(g.discardPile), len(g.exhaustPile))
+		g.role, g.energy, g.maxEnergy, g.Gold, len(g.role.DrawPile), len(g.role.DiscardPile), len(g.role.ExhaustPile))
 
 	if powers := g.activePowerSummary(); powers != "" {
 		fmt.Printf("  Powers: %s\n", powers)
@@ -31,7 +31,7 @@ func (g *Game) printCombatState() {
 	}
 
 	fmt.Println()
-	for i, c := range g.hand {
+	for i, c := range g.role.Hand {
 		name, cost, desc := c.Name, c.EffectiveCost(), c.Desc
 		if c.Upgraded {
 			name += "+"
@@ -44,7 +44,7 @@ func (g *Game) printCombatState() {
 		fmt.Printf("  %s%d. [%d] %-20s %s\n", affordable, i+1, cost, name, desc)
 	}
 
-	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.hand))
+	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.role.Hand))
 }
 
 func (g *Game) activePowerSummary() string {
@@ -214,28 +214,28 @@ func (g *Game) chooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 }
 
 func (g *Game) ChooseHandCard(prompt string, allowSkip bool) int {
-	return g.chooseCardFromSlice(prompt, g.hand, allowSkip)
+	return g.chooseCardFromSlice(prompt, g.role.Hand, allowSkip)
 }
 
 func (g *Game) ChooseDiscardCard(prompt string, allowSkip bool) int {
-	return g.chooseCardFromSlice(prompt, g.discardPile, allowSkip)
+	return g.chooseCardFromSlice(prompt, g.role.DiscardPile, allowSkip)
 }
 
 func (g *Game) ChooseExhaustCard(prompt string, allowSkip bool) int {
-	return g.chooseCardFromSlice(prompt, g.exhaustPile, allowSkip)
+	return g.chooseCardFromSlice(prompt, g.role.ExhaustPile, allowSkip)
 }
 
 func (g *Game) ChooseDrawPileCard(prompt string, allowSkip bool) int {
 	if core.HasRelic(g.role.Relics, "Frozen Eye") {
-		ordered := make([]*core.Card, len(g.drawPile))
-		for i := range g.drawPile {
-			ordered[i] = g.drawPile[len(g.drawPile)-1-i]
+		ordered := make([]*core.Card, len(g.role.DrawPile))
+		for i := range g.role.DrawPile {
+			ordered[i] = g.role.DrawPile[len(g.role.DrawPile)-1-i]
 		}
 		choice := g.chooseCardFromSlice(prompt, ordered, allowSkip)
 		if choice < 0 {
 			return -1
 		}
-		return len(g.drawPile) - 1 - choice
+		return len(g.role.DrawPile) - 1 - choice
 	}
-	return g.chooseCardFromSlice(prompt, g.drawPile, allowSkip)
+	return g.chooseCardFromSlice(prompt, g.role.DrawPile, allowSkip)
 }

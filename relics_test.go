@@ -194,8 +194,8 @@ func TestDrawCards_TheAbacusGrantsBlockOnShuffle(t *testing.T) {
 		Desc: "Whenever you shuffle your draw pile, gain 6 Block.",
 	})
 
-	g.drawPile = nil
-	g.discardPile = []*core.Card{
+	g.role.DrawPile = nil
+	g.role.DiscardPile = []*core.Card{
 		core.MakeWound(),
 		core.MakeBurn(),
 	}
@@ -205,8 +205,8 @@ func TestDrawCards_TheAbacusGrantsBlockOnShuffle(t *testing.T) {
 	if got := g.role.Block; got != 6 {
 		t.Fatalf("expected The Abacus to grant 6 Block on shuffle, got %d", got)
 	}
-	if len(g.hand) != 1 {
-		t.Fatalf("expected to draw 1 card after shuffle, got %d", len(g.hand))
+	if len(g.role.Hand) != 1 {
+		t.Fatalf("expected to draw 1 card after shuffle, got %d", len(g.role.Hand))
 	}
 }
 
@@ -238,15 +238,15 @@ func TestMedicalKit_AllowsPlayingStatusCardsAndExhaustsThem(t *testing.T) {
 	})
 
 	wound := core.MakeWound()
-	g.hand = []*core.Card{wound}
+	g.role.Hand = []*core.Card{wound}
 	g.energy = 3
 
 	g.playCard(0)
 
-	if len(g.hand) != 0 {
-		t.Fatalf("expected played Status card removed from hand, got %d cards left", len(g.hand))
+	if len(g.role.Hand) != 0 {
+		t.Fatalf("expected played Status card removed from hand, got %d cards left", len(g.role.Hand))
 	}
-	if len(g.exhaustPile) != 1 || g.exhaustPile[0].Name != "Wound" {
+	if len(g.role.ExhaustPile) != 1 || g.role.ExhaustPile[0].Name != "Wound" {
 		t.Fatalf("expected Medical Kit to exhaust played Wound")
 	}
 }
@@ -300,7 +300,7 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 		},
 		Effect: core.MakeNoOpEffect(),
 	}
-	g.hand = []*core.Card{skill}
+	g.role.Hand = []*core.Card{skill}
 	g.energy = 3
 
 	g.playCard(0)
@@ -368,7 +368,7 @@ func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
 	g.initCombat()
 
 	foundColorless := false
-	for _, c := range g.hand {
+	for _, c := range g.role.Hand {
 		for _, colorless := range g.catalog.Colorless {
 			if c.Name == colorless.Name {
 				foundColorless = true
@@ -421,16 +421,16 @@ func TestPlayCard_StrangeSpoonPreventsExhaustWhenRollSucceeds(t *testing.T) {
 	})
 	preventExhaust := true
 	g.strangeSpoonOverride = &preventExhaust
-	g.hand = []*core.Card{card}
+	g.role.Hand = []*core.Card{card}
 	g.energy = 3
 
 	g.playCard(0)
 
-	if len(g.exhaustPile) != 0 {
-		t.Fatalf("expected Strange Spoon to prevent exhaust, got exhaust pile size %d", len(g.exhaustPile))
+	if len(g.role.ExhaustPile) != 0 {
+		t.Fatalf("expected Strange Spoon to prevent exhaust, got exhaust pile size %d", len(g.role.ExhaustPile))
 	}
 	foundInDiscard := false
-	for _, c := range g.discardPile {
+	for _, c := range g.role.DiscardPile {
 		if c.Name == "Infernal Blade" {
 			foundInDiscard = true
 			break
@@ -466,7 +466,7 @@ func TestChooseDrawPileCard_FrozenEyeUsesTopOfDrawPileOrder(t *testing.T) {
 	strike := mustIroncladCard(t, catalog, "Strike")
 	bash := mustIroncladCard(t, catalog, "Bash")
 	defend := mustIroncladCard(t, catalog, "Defend")
-	g.drawPile = []*core.Card{strike, bash, defend}
+	g.role.DrawPile = []*core.Card{strike, bash, defend}
 	g.queuedInputs = []uint{1}
 
 	idx := g.ChooseDrawPileCard("Choose a draw pile card:", false)

@@ -32,12 +32,8 @@ type Game struct {
 	strangeSpoonOverride *bool
 
 	// per-combat card state
-	drawPile    []*core.Card
-	hand        []*core.Card
-	discardPile []*core.Card
-	exhaustPile []*core.Card
-	energy      int
-	maxEnergy   int
+	energy    int
+	maxEnergy int
 
 	// combat bookkeeping
 	lastAttackFatal           bool

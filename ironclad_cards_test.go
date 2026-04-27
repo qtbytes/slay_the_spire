@@ -127,19 +127,19 @@ func TestInfernalBlade_AddsZeroCostAttackToHand(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Infernal Blade")
 
-	if len(g.hand) != 0 {
-		t.Fatalf("expected empty hand, got %d cards", len(g.hand))
+	if len(g.role.Hand) != 0 {
+		t.Fatalf("expected empty hand, got %d cards", len(g.role.Hand))
 	}
 
 	card.Effect(g, g.role, nil, card)
 
-	if len(g.hand) != 1 {
-		t.Fatalf("expected 1 generated attack in hand, got %d", len(g.hand))
+	if len(g.role.Hand) != 1 {
+		t.Fatalf("expected 1 generated attack in hand, got %d", len(g.role.Hand))
 	}
-	if g.hand[0].Type != core.TypeAttack {
-		t.Fatalf("expected generated card to be Attack, got %s", g.hand[0].Type)
+	if g.role.Hand[0].Type != core.TypeAttack {
+		t.Fatalf("expected generated card to be Attack, got %s", g.role.Hand[0].Type)
 	}
-	if got := g.hand[0].EffectiveCost(); got != 0 {
+	if got := g.role.Hand[0].EffectiveCost(); got != 0 {
 		t.Fatalf("expected generated attack to cost 0 this turn, got %d", got)
 	}
 }
@@ -147,7 +147,7 @@ func TestInfernalBlade_AddsZeroCostAttackToHand(t *testing.T) {
 func TestBloodForBlood_DynamicCostReductionOnHPLoss(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Blood for Blood")
-	g.hand = []*core.Card{card}
+	g.role.Hand = []*core.Card{card}
 
 	if got := card.EffectiveCost(); got != 4 {
 		t.Fatalf("expected initial Blood for Blood cost 4, got %d", got)
@@ -173,7 +173,7 @@ func TestBloodForBlood_DynamicCostReductionOnHPLoss(t *testing.T) {
 func TestSentinel_GrantsEnergyWhenExhausted(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Sentinel")
-	g.hand = []*core.Card{card}
+	g.role.Hand = []*core.Card{card}
 	g.energy = 0
 
 	exhausted := g.ExhaustHandCard(0)
@@ -189,7 +189,7 @@ func TestSentinelPlus_GrantsThreeEnergyWhenExhausted(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Sentinel")
 	card.Upgrade()
-	g.hand = []*core.Card{card}
+	g.role.Hand = []*core.Card{card}
 	g.energy = 0
 
 	exhausted := g.ExhaustHandCard(0)
@@ -204,7 +204,7 @@ func TestSentinelPlus_GrantsThreeEnergyWhenExhausted(t *testing.T) {
 func TestCorruption_MakesSkillsFreeAndExhaust(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Shrug It Off")
-	g.hand = []*core.Card{card}
+	g.role.Hand = []*core.Card{card}
 	g.energy = 3
 	g.role.Corruption = true
 
@@ -213,7 +213,7 @@ func TestCorruption_MakesSkillsFreeAndExhaust(t *testing.T) {
 	if got := g.energy; got != 3 {
 		t.Fatalf("expected Corruption to make skill cost 0, got energy %d", got)
 	}
-	if len(g.exhaustPile) != 1 || g.exhaustPile[0].Name != "Shrug It Off" {
+	if len(g.role.ExhaustPile) != 1 || g.role.ExhaustPile[0].Name != "Shrug It Off" {
 		t.Fatalf("expected Shrug It Off to be exhausted under Corruption")
 	}
 }
@@ -231,10 +231,10 @@ func TestPerfectedStrike_CountsStrikeCardsOnceAcrossCombatPiles(t *testing.T) {
 
 	g.foes = []*en.Enemy{enemy}
 	g.role.Deck = []*core.Card{strike1, strike2, strike3, strike4, strike5, card}
-	g.hand = []*core.Card{card, strike1}
-	g.drawPile = []*core.Card{strike2, strike3}
-	g.discardPile = []*core.Card{strike4}
-	g.exhaustPile = []*core.Card{strike5}
+	g.role.Hand = []*core.Card{card, strike1}
+	g.role.DrawPile = []*core.Card{strike2, strike3}
+	g.role.DiscardPile = []*core.Card{strike4}
+	g.role.ExhaustPile = []*core.Card{strike5}
 
 	card.Effect(g, g.role, &enemy.Role, card)
 

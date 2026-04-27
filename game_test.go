@@ -74,36 +74,40 @@ func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
 
 func TestPrintPileView_DrawPileHiddenWithoutFrozenEye(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.drawPile = []*core.Card{
+	g.role.DrawPile = []*core.Card{
 		mustIroncladCard(t, catalog, "Strike"),
 		mustIroncladCard(t, catalog, "Inflame"),
 		mustIroncladCard(t, catalog, "Barricade"),
 	}
 
 	out := captureStdout(t, func() {
-		g.printPileView("Draw Pile", g.drawPile, false)
+		g.printPileView("Draw Pile", g.role.DrawPile, false)
 	})
 
-	if !strings.Contains(out, "Order hidden without Frozen Eye.") {
+	if !strings.Contains(out, "Order hidden without Frozen Eye. Showing cards sorted by rarity.") {
 		t.Fatalf("expected hidden draw pile message, got %q", out)
 	}
-	for _, want := range []string{"Basic: 1", "Uncommon: 1", "Rare: 1"} {
+	for _, want := range []string{
+		"1. [3] Barricade",
+		"2. [1] Inflame",
+		"3. [1] Strike",
+	} {
 		if !strings.Contains(out, want) {
-			t.Fatalf("expected draw pile summary %q to contain %q", out, want)
+			t.Fatalf("expected draw pile listing %q to contain %q", out, want)
 		}
 	}
 }
 
 func TestPrintPileView_DrawPileOrderedWithFrozenEye(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.drawPile = []*core.Card{
+	g.role.DrawPile = []*core.Card{
 		mustIroncladCard(t, catalog, "Strike"),
 		mustIroncladCard(t, catalog, "Bash"),
 		mustIroncladCard(t, catalog, "Defend"),
 	}
 
 	out := captureStdout(t, func() {
-		g.printPileView("Draw Pile", g.drawPile, true)
+		g.printPileView("Draw Pile", g.role.DrawPile, true)
 	})
 
 	if !strings.Contains(out, "1. [1] Defend") {

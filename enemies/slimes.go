@@ -121,7 +121,7 @@ func NewSpikeSlimeM(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 8)
-					target.StatusCards = append(target.StatusCards, core.MakeSlimed())
+					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed())
 					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
@@ -190,7 +190,7 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 7)
-					target.StatusCards = append(target.StatusCards, core.MakeSlimed())
+					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed())
 					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
@@ -266,7 +266,7 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 16)
-					target.StatusCards = append(target.StatusCards, core.MakeSlimed(), core.MakeSlimed())
+					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed(), core.MakeSlimed())
 					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
@@ -346,7 +346,7 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 11)
-					target.StatusCards = append(target.StatusCards, core.MakeSlimed(), core.MakeSlimed())
+					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed(), core.MakeSlimed())
 					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {

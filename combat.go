@@ -11,16 +11,12 @@ import (
 // initCombat copies the deck into a freshly shuffled draw pile and
 // resets all per-fight card state. Call once at the start of each combat.
 func (g *Game) initCombat() {
-	g.drawPile = make([]*core.Card, len(g.role.Deck))
-	copy(g.drawPile, g.role.Deck)
-	core.Shuffle(g.rng, g.drawPile)
-	g.hand = nil
-	g.discardPile = nil
-	g.exhaustPile = nil
-	g.role.DrawPile = &g.drawPile
-	g.role.Hand = &g.hand
-	g.role.DiscardPile = &g.discardPile
-	g.role.ExhaustPile = &g.exhaustPile
+	g.role.DrawPile = make([]*core.Card, len(g.role.Deck))
+	copy(g.role.DrawPile, g.role.Deck)
+	core.Shuffle(g.rng, g.role.DrawPile)
+	g.role.Hand = nil
+	g.role.DiscardPile = nil
+	g.role.ExhaustPile = nil
 	g.playedAttackThisTurn = false
 	g.playedSkillThisTurn = false
 	g.playedPowerThisTurn = false
@@ -165,23 +161,23 @@ func (g *Game) drawCards(n int) {
 		return
 	}
 	for range n {
-		if len(g.drawPile) == 0 {
-			if len(g.discardPile) == 0 {
+		if len(g.role.DrawPile) == 0 {
+			if len(g.role.DiscardPile) == 0 {
 				return // truly out of cards
 			}
-			g.drawPile = g.discardPile
-			g.discardPile = nil
-			core.Shuffle(g.rng, g.drawPile)
+			g.role.DrawPile = g.role.DiscardPile
+			g.role.DiscardPile = nil
+			core.Shuffle(g.rng, g.role.DrawPile)
 			fmt.Println("(Reshuffled discard pile into draw pile.)")
 			if core.HasRelic(g.role.Relics, "The Abacus") {
 				g.role.GainBlock(6)
 				fmt.Println("  The Abacus grants 6 Block.")
 			}
 		}
-		top := len(g.drawPile) - 1
-		card := g.drawPile[top]
-		g.hand = append(g.hand, card)
-		g.drawPile = g.drawPile[:top]
+		top := len(g.role.DrawPile) - 1
+		card := g.role.DrawPile[top]
+		g.role.Hand = append(g.role.Hand, card)
+		g.role.DrawPile = g.role.DrawPile[:top]
 		if g.role.OnCardDrawn != nil {
 			g.role.OnCardDrawn(card)
 		}
@@ -226,7 +222,7 @@ func (g *Game) AddCardToHand(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.hand = append(g.hand, card)
+	g.role.Hand = append(g.role.Hand, card)
 	fmt.Printf("  %s added to your hand.\n", card.Name)
 }
 
@@ -234,7 +230,7 @@ func (g *Game) AddCardToDiscard(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.discardPile = append(g.discardPile, card)
+	g.role.DiscardPile = append(g.role.DiscardPile, card)
 	fmt.Printf("  %s added to your discard pile.\n", card.Name)
 }
 
@@ -242,7 +238,7 @@ func (g *Game) AddCardToDrawTop(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.drawPile = append(g.drawPile, card)
+	g.role.DrawPile = append(g.role.DrawPile, card)
 	fmt.Printf("  %s placed on top of your draw pile.\n", card.Name)
 }
 
@@ -250,8 +246,8 @@ func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.drawPile = append(g.drawPile, card)
-	core.Shuffle(g.rng, g.drawPile)
+	g.role.DrawPile = append(g.role.DrawPile, card)
+	core.Shuffle(g.rng, g.role.DrawPile)
 	fmt.Printf("  %s shuffled into your draw pile.\n", card.Name)
 }
 
@@ -259,80 +255,80 @@ func (g *Game) recordExhaust(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.exhaustPile = append(g.exhaustPile, card)
+	g.role.ExhaustPile = append(g.role.ExhaustPile, card)
 	g.RecordCardExhausted(card)
 	fmt.Printf("  (%v exhausted.)\n", card.Name)
 }
 
 func (g *Game) ExhaustHandCard(idx int) *core.Card {
-	if idx < 0 || idx >= len(g.hand) {
+	if idx < 0 || idx >= len(g.role.Hand) {
 		return nil
 	}
-	card := g.hand[idx]
-	g.hand = append(g.hand[:idx], g.hand[idx+1:]...)
+	card := g.role.Hand[idx]
+	g.role.Hand = append(g.role.Hand[:idx], g.role.Hand[idx+1:]...)
 	g.recordExhaust(card)
 	return card
 }
 
 func (g *Game) ExhaustRandomHandCard() *core.Card {
-	if len(g.hand) == 0 {
+	if len(g.role.Hand) == 0 {
 		return nil
 	}
-	idx := g.rng.Intn(len(g.hand))
+	idx := g.rng.Intn(len(g.role.Hand))
 	return g.ExhaustHandCard(idx)
 }
 
 func (g *Game) MoveDiscardToDrawTop(idx int) *core.Card {
-	if idx < 0 || idx >= len(g.discardPile) {
+	if idx < 0 || idx >= len(g.role.DiscardPile) {
 		return nil
 	}
-	card := g.discardPile[idx]
-	g.discardPile = append(g.discardPile[:idx], g.discardPile[idx+1:]...)
+	card := g.role.DiscardPile[idx]
+	g.role.DiscardPile = append(g.role.DiscardPile[:idx], g.role.DiscardPile[idx+1:]...)
 	g.AddCardToDrawTop(card)
 	return card
 }
 
 func (g *Game) MoveHandToDrawTop(idx int) *core.Card {
-	if idx < 0 || idx >= len(g.hand) {
+	if idx < 0 || idx >= len(g.role.Hand) {
 		return nil
 	}
-	card := g.hand[idx]
-	g.hand = append(g.hand[:idx], g.hand[idx+1:]...)
+	card := g.role.Hand[idx]
+	g.role.Hand = append(g.role.Hand[:idx], g.role.Hand[idx+1:]...)
 	g.AddCardToDrawTop(card)
 	return card
 }
 
 func (g *Game) MoveExhaustToHand(idx int) *core.Card {
-	if idx < 0 || idx >= len(g.exhaustPile) {
+	if idx < 0 || idx >= len(g.role.ExhaustPile) {
 		return nil
 	}
-	card := g.exhaustPile[idx]
-	g.exhaustPile = append(g.exhaustPile[:idx], g.exhaustPile[idx+1:]...)
+	card := g.role.ExhaustPile[idx]
+	g.role.ExhaustPile = append(g.role.ExhaustPile[:idx], g.role.ExhaustPile[idx+1:]...)
 	g.AddCardToHand(card)
 	return card
 }
 
 func (g *Game) MoveDrawTopToHand() *core.Card {
-	if len(g.drawPile) == 0 {
+	if len(g.role.DrawPile) == 0 {
 		return nil
 	}
-	top := len(g.drawPile) - 1
-	card := g.drawPile[top]
-	g.drawPile = g.drawPile[:top]
+	top := len(g.role.DrawPile) - 1
+	card := g.role.DrawPile[top]
+	g.role.DrawPile = g.role.DrawPile[:top]
 	g.AddCardToHand(card)
 	return card
 }
 
 func (g *Game) UpgradeHandCard(idx int) {
-	if idx < 0 || idx >= len(g.hand) {
+	if idx < 0 || idx >= len(g.role.Hand) {
 		return
 	}
-	g.hand[idx].Upgrade()
-	fmt.Printf("  Upgraded %s.\n", g.hand[idx].Name)
+	g.role.Hand[idx].Upgrade()
+	fmt.Printf("  Upgraded %s.\n", g.role.Hand[idx].Name)
 }
 
 func (g *Game) UpgradeAllHandCards() {
-	for _, c := range g.hand {
+	for _, c := range g.role.Hand {
 		c.Upgrade()
 	}
 	fmt.Println("  Upgraded all cards in hand.")
@@ -396,19 +392,19 @@ func (g *Game) SetCurrentEnergy(n int) {
 }
 
 func (g *Game) CurrentHand() []*core.Card {
-	return g.hand
+	return g.role.Hand
 }
 
 func (g *Game) CurrentDiscard() []*core.Card {
-	return g.discardPile
+	return g.role.DiscardPile
 }
 
 func (g *Game) CurrentExhaust() []*core.Card {
-	return g.exhaustPile
+	return g.role.ExhaustPile
 }
 
 func (g *Game) CurrentDrawPile() []*core.Card {
-	return g.drawPile
+	return g.role.DrawPile
 }
 
 func (g *Game) RecordCardPlayed(card *core.Card) {
@@ -438,25 +434,25 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 		g.role.ApplyBuff(core.BuffStrength, g.role.Rupture)
 		fmt.Printf("  Rupture grants %d Strength.\n", g.role.Rupture)
 	}
-	for _, c := range g.hand {
+	for _, c := range g.role.Hand {
 		if c.Name == "Blood for Blood" {
 			next := max(0, c.EffectiveCost()-1)
 			c.SetCombatCost(next)
 		}
 	}
-	for _, c := range g.drawPile {
+	for _, c := range g.role.DrawPile {
 		if c.Name == "Blood for Blood" {
 			next := max(0, c.EffectiveCost()-1)
 			c.SetCombatCost(next)
 		}
 	}
-	for _, c := range g.discardPile {
+	for _, c := range g.role.DiscardPile {
 		if c.Name == "Blood for Blood" {
 			next := max(0, c.EffectiveCost()-1)
 			c.SetCombatCost(next)
 		}
 	}
-	for _, c := range g.exhaustPile {
+	for _, c := range g.role.ExhaustPile {
 		if c.Name == "Blood for Blood" {
 			next := max(0, c.EffectiveCost()-1)
 			c.SetCombatCost(next)
@@ -502,8 +498,8 @@ func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 // playCard plays the card at handIdx: deducts energy, resolves targeting,
 // runs the card effect, then moves the card to the discard or exhaust pile.
 func (g *Game) playCard(handIdx int) {
-	card := g.hand[handIdx]
-	g.hand = append(g.hand[:handIdx], g.hand[handIdx+1:]...)
+	card := g.role.Hand[handIdx]
+	g.role.Hand = append(g.role.Hand[:handIdx], g.role.Hand[handIdx+1:]...)
 
 	cost := card.EffectiveCost()
 	if g.role.Corruption && card.Type == core.TypeSkill {
@@ -589,13 +585,13 @@ func (g *Game) playCard(handIdx int) {
 			}
 		}
 		if preventExhaust {
-			g.discardPile = append(g.discardPile, card)
+			g.role.DiscardPile = append(g.role.DiscardPile, card)
 			fmt.Printf("  Strange Spoon prevents %v from exhausting.\n", card.Name)
 		} else {
 			g.recordExhaust(card)
 		}
 	} else {
-		g.discardPile = append(g.discardPile, card)
+		g.role.DiscardPile = append(g.role.DiscardPile, card)
 	}
 
 	card.ClearTempCost()
@@ -607,7 +603,7 @@ func (g *Game) playCard(handIdx int) {
 // endPlayerTurn discards the remaining hand (Ethereal cards are exhausted instead)
 // and decrements all status-effect durations by one.
 func (g *Game) endPlayerTurn() {
-	for _, c := range g.hand {
+	for _, c := range g.role.Hand {
 		if c.Name == "Burn" {
 			burnDmg := 2
 			if c.Upgraded {
@@ -619,10 +615,10 @@ func (g *Game) endPlayerTurn() {
 			g.recordExhaust(c)
 		} else {
 			c.ClearTempCost()
-			g.discardPile = append(g.discardPile, c)
+			g.role.DiscardPile = append(g.role.DiscardPile, c)
 		}
 	}
-	g.hand = nil
+	g.role.Hand = nil
 
 	if g.role.TempStrengthLoss > 0 {
 		g.role.ApplyBuff(core.BuffStrength, -g.role.TempStrengthLoss)
@@ -696,11 +692,11 @@ func (g *Game) HandleUserTurn() {
 		case key == keyDeck:
 			g.printDeckView()
 		case key == keyDrawPile:
-			g.printPileView("Draw Pile", g.drawPile, core.HasRelic(g.role.Relics, "Frozen Eye"))
+			g.printPileView("Draw Pile", g.role.DrawPile, core.HasRelic(g.role.Relics, "Frozen Eye"))
 		case key == keyDiscardPile:
-			g.printPileView("Discard Pile", g.discardPile, true)
+			g.printPileView("Discard Pile", g.role.DiscardPile, true)
 		case key == keyExhaustPile:
-			g.printPileView("Exhaust Pile", g.exhaustPile, true)
+			g.printPileView("Exhaust Pile", g.role.ExhaustPile, true)
 
 		case key == keyEndTurn:
 			g.endPlayerTurn()
@@ -710,11 +706,11 @@ func (g *Game) HandleUserTurn() {
 			return
 		case key >= '1' && key <= '9':
 			idx := int(key - '1')
-			if idx >= len(g.hand) {
+			if idx >= len(g.role.Hand) {
 				fmt.Println("  No card at that position.")
 				continue
 			}
-			card := g.hand[idx]
+			card := g.role.Hand[idx]
 			cost := card.EffectiveCost()
 			if g.role.Corruption && card.Type == core.TypeSkill {
 				cost = 0
@@ -733,7 +729,7 @@ func (g *Game) HandleUserTurn() {
 			}
 			if card.Name == "Clash" {
 				ok := true
-				for i, hc := range g.hand {
+				for i, hc := range g.role.Hand {
 					if i == idx {
 						continue
 					}
@@ -800,12 +796,6 @@ func (g *Game) runCombat() {
 			g.currentEnemyAttacker = e
 			e.TakeTurn(g.role, g.rng)
 			g.currentEnemyAttacker = nil
-			// Drain any status cards the enemy added (e.g. Slimed, Daze).
-			for _, sc := range g.role.StatusCards {
-				g.discardPile = append(g.discardPile, sc)
-				fmt.Printf("  %v added to your discard pile.\n", sc.Name)
-			}
-			g.role.StatusCards = nil
 		}
 
 		g.removeDead()

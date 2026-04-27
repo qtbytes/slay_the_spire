@@ -49,7 +49,7 @@ func NewSentry(rng *core.Rng, startWithBolt bool) *Enemy {
 				Name:   "Bolt",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.StatusCards = append(target.StatusCards, core.MakeDaze(), core.MakeDaze())
+					target.DiscardPile = append(target.DiscardPile, core.MakeDaze(), core.MakeDaze())
 					fmt.Printf("%v fires a Bolt! (2 Daze added to your discard)\n", e.Name)
 				},
 			},
