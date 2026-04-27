@@ -1056,25 +1056,23 @@ func ResolveCardEffect(name string) CardEffect {
 			if g == nil {
 				return
 			}
-			for _, c := range g.CurrentHand() {
-				if c != nil {
-					c.Upgrade()
+			upgradeIfPlayable := func(c *Card) {
+				if c == nil || c.Type == TypeStatus {
+					return
 				}
+				c.Upgrade()
+			}
+			for _, c := range g.CurrentHand() {
+				upgradeIfPlayable(c)
 			}
 			for _, c := range g.CurrentDrawPile() {
-				if c != nil {
-					c.Upgrade()
-				}
+				upgradeIfPlayable(c)
 			}
 			for _, c := range g.CurrentDiscard() {
-				if c != nil {
-					c.Upgrade()
-				}
+				upgradeIfPlayable(c)
 			}
 			for _, c := range g.CurrentExhaust() {
-				if c != nil {
-					c.Upgrade()
-				}
+				upgradeIfPlayable(c)
 			}
 		}
 	case "Master of Strategy":
