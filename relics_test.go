@@ -289,6 +289,40 @@ func TestRitualDaggerNonFatalDoesNotIncreaseMisc(t *testing.T) {
 	}
 }
 
+func TestMausoleumOpenCoffinAddsRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewMausoleumEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Mausoleum to add one relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+func TestMausoleumOpenCoffinCurseIsOptional(t *testing.T) {
+	g, catalog := newTestGame(t)
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewMausoleumEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Deck); got != beforeDeck && got != beforeDeck+1 {
+		t.Fatalf("expected Mausoleum to add either 0 or 1 curse card, got deck size %d -> %d", beforeDeck, got)
+	}
+	if len(g.player.Deck) == beforeDeck+1 {
+		want := mustCurseCard(t, catalog, "Writhe").Name
+		if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
+			t.Fatalf("expected Mausoleum curse to be %q, got %q", want, got)
+		}
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog

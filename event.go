@@ -548,6 +548,24 @@ func (g GainRandomGold) Apply(game *Game) {
 	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, game.Gold)
 }
 
+type ConditionalCurse struct {
+	chancePercent int
+	curseName     string
+}
+
+func (c ConditionalCurse) String() string {
+	return fmt.Sprintf("%d%% chance to become Cursed: %s.", c.chancePercent, c.curseName)
+}
+
+func (c ConditionalCurse) Apply(g *Game) {
+	if g == nil || g.rng == nil || c.curseName == "" || c.chancePercent <= 0 {
+		return
+	}
+	if g.rng.Intn(100) < c.chancePercent {
+		AddCurse{name: c.curseName}.Apply(g)
+	}
+}
+
 func NewBigFishEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "Big Fish",
@@ -1061,6 +1079,30 @@ func NewNestEvent() Act1EventDef {
 						Exhaust:  true,
 					}},
 				},
+			},
+		},
+	}
+}
+
+func NewMausoleumEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "The Mausoleum",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Open Coffin",
+				Description: "50% chance to become Cursed: Writhe. Obtain a random relic.",
+				Actions: []EventAction{
+					ConditionalCurse{
+						chancePercent: 50,
+						curseName:     "Writhe",
+					},
+					GainRandomRelic{},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
 			},
 		},
 	}

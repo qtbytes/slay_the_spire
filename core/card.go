@@ -183,6 +183,22 @@ func MakeRitualDagger() *Card {
 	}
 }
 
+func MakeWrithe() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Writhe",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       -2,
+			CostPlus:   -2,
+			Desc:       "Innate. Unplayable.",
+			DescPlus:   "Innate. Unplayable.",
+			Unplayable: true,
+		},
+		Effect: MakeNoOpEffect(),
+	}
+}
+
 func MakeAttackEffect(base, plus int) CardEffect {
 	return func(g GameState, r, target *Role, card *Card) {
 		dmg := base
