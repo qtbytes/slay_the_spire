@@ -151,3 +151,16 @@ func TestPurifierDefinitionHasRemoveChoice(t *testing.T) {
 	}
 }
 
+func TestTransmogrifierDefinitionHasTransformChoice(t *testing.T) {
+	event := NewTransmogrifierEvent()
+	if event.Name != "Transmogrifier" {
+		t.Fatalf("expected Transmogrifier event name, got %q", event.Name)
+	}
+	if len(event.Choices) != 2 {
+		t.Fatalf("expected Transmogrifier to have 2 choices, got %d", len(event.Choices))
+	}
+	if got := event.Choices[0].Label; got != "Pray" {
+		t.Fatalf("expected first Transmogrifier choice to be Pray, got %q", got)
+	}
+}
+

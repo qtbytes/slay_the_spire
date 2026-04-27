@@ -26,6 +26,44 @@ func (g *Game) removeDeckCardAt(idx int) bool {
 	return true
 }
 
+func (g *Game) randomTransformTarget(excludeName string) (*core.Card, bool) {
+	if g.catalog == nil || g.player == nil || g.player.Pool == nil {
+		return nil, false
+	}
+
+	pool := make([]core.CardData, 0, len(g.player.Pool.Common)+len(g.player.Pool.Uncommon)+len(g.player.Pool.Rare))
+	pool = append(pool, g.player.Pool.Common...)
+	pool = append(pool, g.player.Pool.Uncommon...)
+	pool = append(pool, g.player.Pool.Rare...)
+
+	candidates := make([]core.CardData, 0, len(pool))
+	for _, data := range pool {
+		if data.Name != excludeName {
+			candidates = append(candidates, data)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil, false
+	}
+
+	data := candidates[g.rng.Intn(len(candidates))]
+	return core.NewCard(data, core.ResolveCardEffect(data.Name)), true
+}
+
+func (g *Game) transformDeckCard(idx int) bool {
+	if idx < 0 || idx >= len(g.player.Deck) {
+		return false
+	}
+	oldCard := g.player.Deck[idx]
+	newCard, ok := g.randomTransformTarget(oldCard.Name)
+	if !ok {
+		return false
+	}
+	g.player.Deck[idx] = newCard
+	fmt.Printf("  Transformed %s into %s.\n", oldCard.Name, newCard.Name)
+	return true
+}
+
 func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable bool) int {
 	if len(g.player.Deck) == 0 {
 		return -1
@@ -86,6 +124,14 @@ func (g *Game) runAct1Event() {
 			idx := g.chooseDeckCard("  Choose a card to remove:", false, false)
 			if idx >= 0 {
 				g.removeDeckCardAt(idx)
+			}
+		}
+		return
+	case "Transmogrifier":
+		if choice.Label == "Pray" {
+			idx := g.chooseDeckCard("  Choose a card to transform:", false, false)
+			if idx >= 0 {
+				g.transformDeckCard(idx)
 			}
 		}
 		return

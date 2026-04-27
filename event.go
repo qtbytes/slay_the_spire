@@ -149,3 +149,19 @@ func NewPurifierEvent() Act1EventDef {
 	}
 }
 
+func NewTransmogrifierEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "Transmogrifier",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Pray",
+				Description: "Transform a card in your deck.",
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
