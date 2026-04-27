@@ -646,6 +646,110 @@ func TestWomanInBlueBuyThreePotionsCosts40GoldAndAddsThreePotions(t *testing.T) 
 	}
 }
 
+func TestWeMeetAgainGivePotionRemovesPotionAndAddsRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{
+		{Name: "Attack Potion"},
+		{Name: "Block Potion"},
+	}
+	beforeRelics := len(g.player.Relics)
+	g.queuedInputs = []uint{2}
+
+	choice := NewWeMeetAgainEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.CurrentPotions()); got != 1 {
+		t.Fatalf("expected Give Potion to remove one potion, got %d", got)
+	}
+	if got := g.CurrentPotions()[0].Name; got != "Attack Potion" {
+		t.Fatalf("expected Give Potion to remove the chosen Block Potion, got remaining %q", got)
+	}
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Give Potion to add one relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+func TestWeMeetAgainGiveGoldLosesGoldWithinRangeAndAddsRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 120
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewWeMeetAgainEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	lost := 120 - g.Gold
+	if lost < 50 || lost > 120 {
+		t.Fatalf("expected Give Gold to lose 50-120 gold, lost %d", lost)
+	}
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Give Gold to add one relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+func TestWeMeetAgainGiveCardRemovesOnlyValidCardAndAddsRelic(t *testing.T) {
+	g, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+	inflame := mustIroncladCard(t, catalog, "Inflame")
+	regret := mustCurseCard(t, catalog, "Regret")
+	g.player.Deck = []*core.Card{strike, inflame, regret}
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewWeMeetAgainEvent().Choices[2]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Deck); got != 2 {
+		t.Fatalf("expected Give Card to remove one card, got deck size %d", got)
+	}
+	if !slices.ContainsFunc(g.player.Deck, func(c *core.Card) bool { return c.Name == "Strike" }) {
+		t.Fatal("expected Give Card not to remove Basic Strike")
+	}
+	if !slices.ContainsFunc(g.player.Deck, func(c *core.Card) bool { return c.Name == "Regret" }) {
+		t.Fatal("expected Give Card not to remove Curse Regret")
+	}
+	if slices.ContainsFunc(g.player.Deck, func(c *core.Card) bool { return c.Name == "Inflame" }) {
+		t.Fatal("expected Give Card to remove the only valid non-Basic non-Curse card")
+	}
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Give Card to add one relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+func TestWeMeetAgainAttackDoesNothing(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.Gold = 99
+	g.player.Potions = []core.Potion{{Name: "Attack Potion"}}
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Deck = []*core.Card{bash}
+	beforeRelics := len(g.player.Relics)
+	beforeGold := g.Gold
+	beforePotions := len(g.player.Potions)
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewWeMeetAgainEvent().Choices[3]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if g.Gold != beforeGold {
+		t.Fatalf("expected Attack to leave gold unchanged at %d, got %d", beforeGold, g.Gold)
+	}
+	if len(g.player.Potions) != beforePotions {
+		t.Fatalf("expected Attack to leave potions unchanged at %d, got %d", beforePotions, len(g.player.Potions))
+	}
+	if len(g.player.Deck) != beforeDeck {
+		t.Fatalf("expected Attack to leave deck size unchanged at %d, got %d", beforeDeck, len(g.player.Deck))
+	}
+	if len(g.player.Relics) != beforeRelics {
+		t.Fatalf("expected Attack to leave relic count unchanged at %d, got %d", beforeRelics, len(g.player.Relics))
+	}
+}
+
 func TestClericEventRequiresAtLeast35Gold(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.Gold = 34

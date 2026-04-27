@@ -253,13 +253,52 @@ func (g *Game) runAct1Event() {
 		return
 	}
 
+	choices := event.Choices
+	if event.Name == "We Meet Again" {
+		filtered := make([]Act1EventChoice, 0, len(event.Choices))
+		for _, choice := range event.Choices {
+			switch choice.Label {
+			case "Give Potion":
+				if len(g.CurrentPotions()) > 0 {
+					filtered = append(filtered, choice)
+				}
+			case "Give Gold":
+				if g.Gold >= 50 {
+					filtered = append(filtered, choice)
+				}
+			case "Give Card":
+				hasValidCard := false
+				for _, c := range g.player.Deck {
+					if c.Rarity != core.RarityBasic && c.Type != core.TypeCurse {
+						hasValidCard = true
+						break
+					}
+				}
+				if hasValidCard {
+					filtered = append(filtered, choice)
+				}
+			default:
+				filtered = append(filtered, choice)
+			}
+		}
+		choices = filtered
+	}
+
+	if len(choices) == 0 {
+		fmt.Println("  Nothing here seems available right now.")
+		return
+	}
+
 	fmt.Printf("  Event: %s\n", event.Name)
-	for i, choice := range event.Choices {
+	if len(g.CurrentPotions()) > 0 {
+		fmt.Printf("  Potions: %d/3\n", len(g.CurrentPotions()))
+	}
+	for i, choice := range choices {
 		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, choice.String())
 	}
 
-	choiceIdx := int(g.Read(uint8(len(event.Choices)))) - 1
-	choice := event.Choices[choiceIdx]
+	choiceIdx := int(g.Read(uint8(len(choices)))) - 1
+	choice := choices[choiceIdx]
 	for _, action := range choice.Actions {
 		if action != nil {
 			action.Apply(g)

@@ -59,7 +59,10 @@ func (a AddMaxHP) amountFor(player *core.Role) uint {
 }
 
 func (a AddMaxHP) String() string {
-	return fmt.Sprintf("Max HP +%v.", a.amountFor(nil))
+	if a.amount != 0 {
+		return fmt.Sprintf("Max HP +%v.", a.amount)
+	}
+	return "Increase Max HP based on character."
 }
 
 func (a AddMaxHP) Apply(g *Game) {
@@ -241,7 +244,7 @@ func (r GainRandomFaceRelic) String() string {
 }
 
 func (r GainRandomFaceRelic) Apply(g *Game) {
-	if g == nil {
+	if g == nil || g.player == nil {
 		return
 	}
 	relic := g.randomFaceRelic()
@@ -306,6 +309,83 @@ func (b BuyPotionChoices) Apply(g *Game) {
 		g.AddPotion(remaining[idx])
 		remaining = append(remaining[:idx], remaining[idx+1:]...)
 	}
+}
+
+type RemoveChosenPotion struct{}
+
+func (r RemoveChosenPotion) String() string {
+	return "Lose a chosen potion."
+}
+
+func (r RemoveChosenPotion) Apply(g *Game) {
+	if g == nil {
+		return
+	}
+	idx := g.choosePotionFromInventory("  Choose a potion to give away:", false)
+	if idx >= 0 {
+		g.RemovePotionAt(idx)
+	}
+}
+
+type GainRandomRelicFromMeeting struct{}
+
+func (r GainRandomRelicFromMeeting) String() string {
+	return "Obtain a random relic."
+}
+
+func (r GainRandomRelicFromMeeting) Apply(g *Game) {
+	if g == nil {
+		return
+	}
+	relic, ok := g.randomShopRelic()
+	if !ok {
+		return
+	}
+	g.shopApplyRelic(relic)
+	fmt.Printf("  You obtain %s.\n", relic.Name)
+}
+
+type LoseRandomMeetingGold struct{}
+
+func (l LoseRandomMeetingGold) String() string {
+	return "Lose random gold between 50 and min(150, your Gold)."
+}
+
+func (l LoseRandomMeetingGold) Apply(g *Game) {
+	if g == nil || g.Gold < 50 {
+		return
+	}
+	maxLoss := min(150, g.Gold)
+	amount := 50
+	if maxLoss > 50 {
+		amount += g.rng.Intn(maxLoss - 50 + 1)
+	}
+	g.Gold -= amount
+	fmt.Printf("  Lost %d gold. (Gold: %d)\n", amount, g.Gold)
+}
+
+type RemoveRandomMeetingCard struct{}
+
+func (r RemoveRandomMeetingCard) String() string {
+	return "Remove a random non-Basic, non-Curse card from your deck."
+}
+
+func (r RemoveRandomMeetingCard) Apply(g *Game) {
+	if g == nil || g.player == nil {
+		return
+	}
+	candidates := make([]int, 0, len(g.player.Deck))
+	for i, c := range g.player.Deck {
+		if c.Rarity == core.RarityBasic || c.Type == core.TypeCurse {
+			continue
+		}
+		candidates = append(candidates, i)
+	}
+	if len(candidates) == 0 {
+		return
+	}
+	idx := candidates[g.rng.Intn(len(candidates))]
+	g.removeDeckCardAt(idx)
 }
 
 type RemoveChosenDeckCard struct{}
@@ -442,6 +522,22 @@ func minGold(required int) EventPrereq {
 		return g != nil && g.Gold >= required
 	}
 }
+
+// func hasPotion(g *Game) bool {
+// 	return g != nil && g.player != nil && len(g.player.Potions) > 0
+// }
+
+// func hasMeetingCard(g *Game) bool {
+// 	if g == nil || g.player == nil {
+// 		return false
+// 	}
+// 	for _, c := range g.player.Deck {
+// 		if c.Rarity != core.RarityBasic && c.Type != core.TypeCurse {
+// 			return true
+// 		}
+// 	}
+// 	return false
+// }
 
 func NewBigFishEvent() Act1EventDef {
 	return Act1EventDef{
@@ -787,12 +883,38 @@ func NewWomanInBlueEvent() Act1EventDef {
 	}
 }
 
+func NewWeMeetAgainEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "We Meet Again",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Give Potion",
+				Description: "Lose a chosen potion. Obtain a random relic.",
 				Actions: []EventAction{
-					AppendRelic{relic: core.Relic{
-						Name: "Lab Sample",
-						Desc: "Placeholder relic reward from the Lab event.",
-					}},
+					RemoveChosenPotion{},
+					GainRandomRelicFromMeeting{},
 				},
+			},
+			{
+				Label:       "Give Gold",
+				Description: "Lose random gold. Obtain a random relic.",
+				Actions: []EventAction{
+					LoseRandomMeetingGold{},
+					GainRandomRelicFromMeeting{},
+				},
+			},
+			{
+				Label:       "Give Card",
+				Description: "Remove a random non-Basic, non-Curse card. Obtain a random relic.",
+				Actions: []EventAction{
+					RemoveRandomMeetingCard{},
+					GainRandomRelicFromMeeting{},
+				},
+			},
+			{
+				Label:       "Attack",
+				Description: "Nothing happens.",
 			},
 		},
 	}
@@ -814,5 +936,7 @@ func EasyAct1Events() []Act1EventDef {
 		NewFaceTraderEvent(),
 		NewOminousForgeEvent(),
 		NewLabEvent(),
+		NewWomanInBlueEvent(),
+		NewWeMeetAgainEvent(),
 	}
 }
