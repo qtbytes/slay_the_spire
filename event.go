@@ -657,6 +657,35 @@ func NewFaceTraderEvent() Act1EventDef {
 	}
 }
 
+func NewOminousForgeEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Ominous Forge",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Forge",
+				Description: "Upgrade a card in your deck.",
+				Actions:     []EventAction{UpgradeChosenDeckCard{}},
+			},
+			{
+				Label:       "Rummage",
+				Description: "Become Cursed: Pain. Obtain Warped Tongs.",
+				Actions: []EventAction{
+					AddCurse{name: "Pain"},
+					AppendRelic{relic: core.Relic{
+						Name: "Warped Tongs",
+						Desc: "At the start of your turn, Upgrade a random card in your hand for the rest of combat.",
+					}},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
 func EasyAct1Events() []Act1EventDef {
 	return []Act1EventDef{
 		NewBigFishEvent(),

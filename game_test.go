@@ -594,3 +594,49 @@ func TestFaceTraderTradeAddsOneFaceRelic(t *testing.T) {
 	}
 }
 
+func TestOminousForgeRummageAddsPainAndWarpedTongs(t *testing.T) {
+	g, catalog := newTestGame(t)
+	beforeDeck := len(g.player.Deck)
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewOminousForgeEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Ominous Forge Rummage to add Pain, got deck size %d -> %d", beforeDeck, got)
+	}
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Ominous Forge Rummage to add Warped Tongs, got relic count %d -> %d", beforeRelics, got)
+	}
+
+	wantCurse := mustCurseCard(t, catalog, "Pain").Name
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != wantCurse {
+		t.Fatalf("expected Ominous Forge Rummage to add %q, got %q", wantCurse, got)
+	}
+	if got := g.player.Relics[len(g.player.Relics)-1].Name; got != "Warped Tongs" {
+		t.Fatalf("expected Ominous Forge Rummage to add Warped Tongs, got %q", got)
+	}
+}
+
+func TestOminousForgeForgeUpgradesChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{2}
+
+	choice := NewOminousForgeEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if g.player.Deck[0].Upgraded {
+		t.Fatal("expected Ominous Forge Forge to leave unchosen Bash unupgraded")
+	}
+	if !g.player.Deck[1].Upgraded {
+		t.Fatal("expected Ominous Forge Forge to upgrade chosen Strike")
+	}
+}
+
