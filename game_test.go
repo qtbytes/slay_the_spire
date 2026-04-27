@@ -479,3 +479,36 @@ func TestShiningLightEnterUpgradesTwoCardsAndLosesHP(t *testing.T) {
 	}
 }
 
+func TestWorldOfGoopGatherGoldAddsGoldAndLosesHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+
+	choice := NewWorldOfGoopEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 174 {
+		t.Fatalf("expected World of Goop Gather Gold to raise gold to 174, got %d", got)
+	}
+	if got := g.player.HP; got != 69 {
+		t.Fatalf("expected World of Goop Gather Gold to reduce HP to 69, got %d", got)
+	}
+}
+
+func TestWorldOfGoopLeaveItLosesGoldWithinRange(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+
+	choice := NewWorldOfGoopEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	lost := 99 - g.Gold
+	if lost < 20 || lost > 50 {
+		t.Fatalf("expected World of Goop Leave It to lose 20-50 gold, lost %d", lost)
+	}
+}

@@ -309,8 +309,27 @@ func (u UpgradeRandomDeckCards) Apply(g *Game) {
 		upgradeable = append(upgradeable[:pick], upgradeable[pick+1:]...)
 	}
 }
+
+type LoseRandomGold struct {
+	min int
+	max int
+}
+
+func (l LoseRandomGold) String() string {
+	return fmt.Sprintf("Lose random gold (%d-%d).", l.min, l.max)
+}
+
+func (l LoseRandomGold) Apply(g *Game) {
+	if g == nil || l.max < l.min {
 		return
 	}
+	amount := l.min
+	if l.max > l.min {
+		amount += g.rng.Intn(l.max - l.min + 1)
+	}
+	amount = min(amount, g.Gold)
+	g.Gold -= amount
+	fmt.Printf("  Lost %d gold. (Gold: %d)\n", amount, g.Gold)
 }
 
 type Act1EventChoice struct {
@@ -545,6 +564,27 @@ func NewShiningLightEvent() Act1EventDef {
 			{
 				Label:       "Leave",
 				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
+func NewWorldOfGoopEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "World of Goop",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Gather Gold",
+				Description: "Gain 75 gold. Lose 11 HP.",
+				Actions: []EventAction{
+					GainGold{amount: 75},
+					LoseHP{amount: 11},
+				},
+			},
+			{
+				Label:       "Leave It",
+				Description: "Lose random gold.",
+				Actions:     []EventAction{LoseRandomGold{min: 20, max: 50}},
 			},
 		},
 	}
