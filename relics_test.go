@@ -152,7 +152,7 @@ func TestGremlinVisage_AppliesWeakAtCombatStart(t *testing.T) {
 	}
 }
 
-func TestGrantCombatRewards_GoldenIdolAddsBonusGold(t *testing.T) {
+func TestGrantCombatRewards_GoldenIdolAddsBonusToRewardGoldOnly(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = nil
 	g.player.Relics = append(g.player.Relics, core.Relic{
@@ -164,8 +164,8 @@ func TestGrantCombatRewards_GoldenIdolAddsBonusGold(t *testing.T) {
 
 	g.grantCombatRewards()
 
-	if got := g.Gold; got != 136 {
-		t.Fatalf("expected Golden Idol to raise gold to 136, got %d", got)
+	if got := g.Gold; got != 113 {
+		t.Fatalf("expected Golden Idol to raise gold to 113 from a seeded 11-gold reward plus 2 bonus, got %d", got)
 	}
 }
 

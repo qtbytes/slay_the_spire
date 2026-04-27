@@ -894,13 +894,6 @@ func (g *Game) grantCombatRewards() {
 		g.player.HP = min(g.player.HP+6, g.player.MAX_HP)
 		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
 	}
-	if core.HasRelic(g.player.Relics, "Golden Idol") {
-		bonus := g.Gold / 4
-		if bonus > 0 {
-			g.Gold += bonus
-			fmt.Printf("  Golden Idol grants %d bonus gold. (Gold: %d)\n", bonus, g.Gold)
-		}
-	}
 
 	g.player.Block = 0
 	g.player.FrailCount = 0
@@ -948,6 +941,11 @@ func (g *Game) grantCombatRewards() {
 		goldMin, goldMax = 25, 35
 	}
 	gold := goldMin + g.rng.Intn(goldMax-goldMin+1)
+	if core.HasRelic(g.player.Relics, "Golden Idol") {
+		bonus := gold / 4
+		gold += bonus
+		fmt.Printf("  Golden Idol grants %d bonus gold.\n", bonus)
+	}
 	g.Gold += gold
 	fmt.Printf("  You gain %d gold. (Gold: %d)\n", gold, g.Gold)
 
