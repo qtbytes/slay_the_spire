@@ -472,9 +472,15 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
 func (g *Game) enterRoom(node *MapNode) {
 	roomType := node.Type
 	if roomType == RoomEvent {
-		resolved := g.eventRamp.Resolve(g.rng)
-		fmt.Printf("  The unknown room reveals: %s!\n", resolved)
-		roomType = resolved
+		if core.HasRelic(g.player.Relics, "Ssserpent Head") {
+			g.Gold += 50
+			fmt.Printf("  Ssserpent Head grants 50 Gold. (Gold: %d)\n", g.Gold)
+		}
+		if g.eventRamp != nil {
+			resolved := g.eventRamp.Resolve(g.rng)
+			fmt.Printf("  The unknown room reveals: %s!\n", resolved)
+			roomType = resolved
+		}
 	}
 
 	switch roomType {

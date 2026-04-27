@@ -44,6 +44,21 @@ func TestForethought_PutsChosenCardOnBottomOfDrawPileAtZeroCombatCost(t *testing
 	}
 }
 
+func TestSsserpentHead_GrantsGoldWhenEnteringUnknownRoom(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Ssserpent Head",
+		Desc: "Whenever you enter a ? room, gain 50 Gold.",
+	})
+	g.Gold = 99
+	g.queuedInputs = []uint{2}
+	g.enterRoom(&MapNode{Type: RoomEvent})
+
+	if got := g.Gold; got != 149 {
+		t.Fatalf("expected Ssserpent Head to grant 50 gold on entering ? room, got %d", got)
+	}
+}
+
 func TestGremlinVisage_AppliesWeakAtCombatStart(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
