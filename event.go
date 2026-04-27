@@ -249,6 +249,29 @@ func (r GainRandomFaceRelic) Apply(g *Game) {
 	fmt.Printf("  You obtain %s.\n", relic.Name)
 }
 
+type GainRandomPotions struct {
+	count int
+}
+
+func (p GainRandomPotions) String() string {
+	return fmt.Sprintf("Obtain %d random potions.", p.count)
+}
+
+func (p GainRandomPotions) Apply(g *Game) {
+	if g == nil || p.count <= 0 {
+		return
+	}
+	for range p.count {
+		potion := g.randomPotion()
+		if potion.Name == "" {
+			return
+		}
+		if !g.AddPotion(potion) {
+			return
+		}
+	}
+}
+
 type RemoveChosenDeckCard struct{}
 
 func (r RemoveChosenDeckCard) String() string {
@@ -692,8 +715,14 @@ func NewLabEvent() Act1EventDef {
 		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
-				Label:       "Search",
-				Description: "Obtain a placeholder relic reward.",
+				Label:       "Find Some Potions!",
+				Description: "Obtain 3 random potions.",
+				Actions:     []EventAction{GainRandomPotions{count: 3}},
+			},
+		},
+	}
+}
+
 				Actions: []EventAction{
 					AppendRelic{relic: core.Relic{
 						Name: "Lab Sample",

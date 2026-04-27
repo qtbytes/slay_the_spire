@@ -556,6 +556,24 @@ func TestRemovePotionAt_RemovesChosenPotion(t *testing.T) {
 	}
 }
 
+func TestLabFindSomePotionsAddsThreePotions(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	choice := NewLabEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.CurrentPotions()); got != 3 {
+		t.Fatalf("expected Lab to add 3 potions, got %d", got)
+	}
+	for _, potion := range g.CurrentPotions() {
+		if potion.Name == "" {
+			t.Fatal("expected Lab to add only named potions")
+		}
+	}
+}
+
 func TestClericEventRequiresAtLeast35Gold(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.Gold = 34
@@ -680,22 +698,5 @@ func TestOminousForgeForgeUpgradesChosenCard(t *testing.T) {
 	}
 	if !g.player.Deck[1].Upgraded {
 		t.Fatal("expected Ominous Forge Forge to upgrade chosen Strike")
-	}
-}
-
-func TestLabSearchAddsPlaceholderRelic(t *testing.T) {
-	g, _ := newTestGame(t)
-	beforeRelics := len(g.player.Relics)
-
-	choice := NewLabEvent().Choices[0]
-	for _, action := range choice.Actions {
-		action.Apply(g)
-	}
-
-	if got := len(g.player.Relics); got != beforeRelics+1 {
-		t.Fatalf("expected Lab Search to add one relic, got %d -> %d", beforeRelics, got)
-	}
-	if got := g.player.Relics[len(g.player.Relics)-1].Name; got != "Lab Sample" {
-		t.Fatalf("expected Lab Search to add Lab Sample, got %q", got)
 	}
 }
