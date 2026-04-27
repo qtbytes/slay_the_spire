@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -510,6 +511,48 @@ func TestWorldOfGoopLeaveItLosesGoldWithinRange(t *testing.T) {
 	lost := 99 - g.Gold
 	if lost < 20 || lost > 50 {
 		t.Fatalf("expected World of Goop Leave It to lose 20-50 gold, lost %d", lost)
+	}
+}
+
+func TestAddPotion_AddsPotionUntilInventoryFull(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	if !g.AddPotion(core.Potion{Name: "Attack Potion"}) {
+		t.Fatal("expected first potion to be added")
+	}
+	if !g.AddPotion(core.Potion{Name: "Block Potion"}) {
+		t.Fatal("expected second potion to be added")
+	}
+	if !g.AddPotion(core.Potion{Name: "Blood Potion"}) {
+		t.Fatal("expected third potion to be added")
+	}
+	if g.AddPotion(core.Potion{Name: "Energy Potion"}) {
+		t.Fatal("expected fourth potion to be rejected when inventory is full")
+	}
+	if got := len(g.CurrentPotions()); got != 3 {
+		t.Fatalf("expected potion inventory size 3, got %d", got)
+	}
+}
+
+func TestRemovePotionAt_RemovesChosenPotion(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{
+		{Name: "Attack Potion"},
+		{Name: "Block Potion"},
+		{Name: "Blood Potion"},
+	}
+
+	if !g.RemovePotionAt(1) {
+		t.Fatal("expected potion removal to succeed")
+	}
+	if got := len(g.CurrentPotions()); got != 2 {
+		t.Fatalf("expected potion inventory size 2 after removal, got %d", got)
+	}
+	if got := g.CurrentPotions()[0].Name; got != "Attack Potion" {
+		t.Fatalf("expected first potion to remain Attack Potion, got %q", got)
+	}
+	if got := g.CurrentPotions()[1].Name; got != "Blood Potion" {
+		t.Fatalf("expected third potion to shift into second slot, got %q", got)
 	}
 }
 

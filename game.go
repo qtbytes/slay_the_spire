@@ -8,6 +8,109 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func (g *Game) CurrentPotions() []core.Potion {
+	if g == nil || g.player == nil {
+		return nil
+	}
+	return g.player.Potions
+}
+
+func (g *Game) AddPotion(potion core.Potion) bool {
+	if g == nil || g.player == nil || potion.Name == "" {
+		return false
+	}
+	if len(g.player.Potions) >= 3 {
+		fmt.Printf("  Potion belt is full. Could not obtain %s.\n", potion.Name)
+		return false
+	}
+	g.player.Potions = append(g.player.Potions, potion)
+	fmt.Printf("  Obtained potion: %s.\n", potion.Name)
+	return true
+}
+
+func (g *Game) RemovePotionAt(idx int) bool {
+	if g == nil || g.player == nil {
+		return false
+	}
+	next, ok := core.RemovePotionAt(g.player.Potions, idx)
+	if !ok {
+		return false
+	}
+	removed := g.player.Potions[idx]
+	g.player.Potions = next
+	fmt.Printf("  Removed potion: %s.\n", removed.Name)
+	return true
+}
+
+func (g *Game) randomPotion() core.Potion {
+	if g == nil || g.rng == nil {
+		return core.Potion{}
+	}
+	return core.RandomPotion(g.rng)
+}
+
+func (g *Game) randomPotionOffers(count int) []core.Potion {
+	if g == nil || g.rng == nil || count <= 0 {
+		return nil
+	}
+	pool := core.BasicPotionPool()
+	if len(pool) == 0 {
+		return nil
+	}
+
+	offers := make([]core.Potion, 0, count)
+	used := make(map[string]bool, count)
+	for len(offers) < count && len(used) < len(pool) {
+		potion := pool[g.rng.Intn(len(pool))]
+		if used[potion.Name] {
+			continue
+		}
+		used[potion.Name] = true
+		offers = append(offers, potion)
+	}
+	return offers
+}
+
+func (g *Game) choosePotionOffer(prompt string, offers []core.Potion, allowSkip bool) int {
+	if len(offers) == 0 {
+		return -1
+	}
+	fmt.Println(prompt)
+	for i, potion := range offers {
+		fmt.Printf("    %d. %s\n", i+1, potion)
+	}
+	limit := len(offers)
+	if allowSkip {
+		limit++
+		fmt.Printf("    %d. Skip\n", limit)
+	}
+	choice := int(g.Read(uint8(limit))) - 1
+	if allowSkip && choice == len(offers) {
+		return -1
+	}
+	return choice
+}
+
+func (g *Game) choosePotionFromInventory(prompt string, allowSkip bool) int {
+	if g == nil || g.player == nil || len(g.player.Potions) == 0 {
+		return -1
+	}
+	fmt.Println(prompt)
+	for i, potion := range g.player.Potions {
+		fmt.Printf("    %d. %s\n", i+1, potion)
+	}
+	limit := len(g.player.Potions)
+	if allowSkip {
+		limit++
+		fmt.Printf("    %d. Skip\n", limit)
+	}
+	choice := int(g.Read(uint8(limit))) - 1
+	if allowSkip && choice == len(g.player.Potions) {
+		return -1
+	}
+	return choice
+}
+
 func (g *Game) randomShopRelic() (core.Relic, bool) {
 	pool := g.shopRelicPool()
 	if len(pool) == 0 {
