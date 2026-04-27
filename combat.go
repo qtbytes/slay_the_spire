@@ -488,6 +488,13 @@ func (g *Game) RandomAttackCard() *core.Card {
 	return card
 }
 
+func (g *Game) RandomIndex(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	return g.rng.Intn(n)
+}
+
 func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 	if target == nil {
 		return

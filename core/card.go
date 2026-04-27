@@ -72,6 +72,7 @@ type GameState interface {
 	LastAttackUnblockedDamage() int
 
 	RandomAttackCard() *Card
+	RandomIndex(n int) int
 }
 
 // CardEffect is game-aware so cards can manipulate piles, energy, hooks, and combat state.
@@ -924,7 +925,8 @@ func ResolveCardEffect(name string) CardEffect {
 			if len(candidates) == 0 {
 				return
 			}
-			target := candidates[0]
+
+			target := candidates[g.RandomIndex(len(candidates))]
 			target.SetCombatCost(0)
 		}
 	case "Sever Soul":

@@ -479,6 +479,30 @@ func TestWindingHallsRetraceYourStepsLosesFivePercentHP(t *testing.T) {
 	}
 }
 
+func TestMadnessSetsOneRandomOtherHandCardCostToZero(t *testing.T) {
+	g, catalog := newTestGame(t)
+	madness := core.MakeMadness()
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Hand = []*core.Card{madness, strike, bash}
+
+	madness.Effect(g, g.player, nil, madness)
+
+	zeroed := 0
+	if strike.EffectiveCost() == 0 {
+		zeroed++
+	}
+	if bash.EffectiveCost() == 0 {
+		zeroed++
+	}
+	if zeroed != 1 {
+		t.Fatalf("expected Madness to set exactly one other hand card cost to 0, got %d", zeroed)
+	}
+	if madness.EffectiveCost() == 0 {
+		t.Fatal("expected Madness not to target itself")
+	}
+}
+
 func TestWomanInBlueLeaveLosesFivePercentHP(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.HP = 80
