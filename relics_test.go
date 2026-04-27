@@ -488,6 +488,29 @@ func TestWomanInBlueLeaveLosesFivePercentHP(t *testing.T) {
 	}
 }
 
+func TestScrapOozeLeaveDoesNothing(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+	g.Gold = 99
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewScrapOozeEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 80 {
+		t.Fatalf("expected Scrap Ooze Leave to keep HP at 80, got %d", got)
+	}
+	if got := g.Gold; got != 99 {
+		t.Fatalf("expected Scrap Ooze Leave to keep gold at 99, got %d", got)
+	}
+	if got := len(g.player.Relics); got != beforeRelics {
+		t.Fatalf("expected Scrap Ooze Leave to keep relic count at %d, got %d", beforeRelics, got)
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog

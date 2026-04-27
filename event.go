@@ -315,6 +315,64 @@ func (b BuyPotionChoices) Apply(g *Game) {
 	}
 }
 
+type ScrapOozeSearch struct {
+	startChancePercent int
+	startDamage        int
+	chanceStep         int
+	damageStep         int
+}
+
+func (s ScrapOozeSearch) String() string {
+	return "Repeatedly lose HP for increasing relic odds until you stop or find a relic."
+}
+
+func (s ScrapOozeSearch) Apply(g *Game) {
+	if g == nil || g.player == nil || g.rng == nil {
+		return
+	}
+
+	chance := s.startChancePercent
+	damage := s.startDamage
+	if chance <= 0 {
+		chance = 25
+	}
+	if damage <= 0 {
+		damage = 3
+	}
+	chanceStep := s.chanceStep
+	if chanceStep <= 0 {
+		chanceStep = 10
+	}
+	damageStep := s.damageStep
+	if damageStep <= 0 {
+		damageStep = 1
+	}
+
+	for {
+		fmt.Printf("  Reach inside? %d%% chance for a relic. Take %d HP damage.\n", chance, damage)
+		fmt.Println("    1. Reach Inside")
+		fmt.Println("    2. Leave")
+		choice := g.Read(2)
+		if choice == 2 {
+			fmt.Println("  You leave the Scrap Ooze alone.")
+			return
+		}
+
+		LoseHP{amount: uint(damage)}.Apply(g)
+		if g.player.HP == 0 {
+			return
+		}
+
+		if g.rng.Intn(100) < chance {
+			GainRandomRelic{}.Apply(g)
+			return
+		}
+
+		chance += chanceStep
+		damage += damageStep
+	}
+}
+
 type WomanInBlueLeave struct{}
 
 func (w WomanInBlueLeave) String() string {
@@ -1156,6 +1214,31 @@ func NewNestEvent() Act1EventDef {
 	}
 }
 
+func NewScrapOozeEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Scrap Ooze",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Reach Inside",
+				Description: "Repeatedly lose HP for increasing relic odds until you stop or find a relic.",
+				Actions: []EventAction{
+					ScrapOozeSearch{
+						startChancePercent: 25,
+						startDamage:        3,
+						chanceStep:         10,
+						damageStep:         1,
+					},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
 func NewMausoleumEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "The Mausoleum",
@@ -1394,6 +1477,7 @@ func EasyAct1Events() []Act1EventDef {
 		NewPleadingVagrantEvent(),
 		NewGoldenIdolEvent(),
 		NewNestEvent(),
+		NewScrapOozeEvent(),
 		NewMausoleumEvent(),
 		NewJoustEvent(),
 		NewDivineFountainEvent(),
