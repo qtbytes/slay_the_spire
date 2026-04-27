@@ -251,3 +251,36 @@ func TestDiscovery_AddsChosenRandomCardToHandAtZeroCost(t *testing.T) {
 	}
 }
 
+func TestForethought_PutsChosenCardOnTopOfDrawPileAtZeroCombatCost(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Forethought",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityUncommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Put a card from your hand to the bottom of your draw pile. It costs 0 until played.",
+		DescPlus: "Put any number of cards from your hand to the bottom of your draw pile. They cost 0 until played.",
+	}, core.ResolveCardEffect("Forethought"))
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Hand = []*core.Card{strike, bash}
+	g.player.DrawPile = nil
+	g.queuedInputs = []uint{2}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Forethought to leave one card in hand, got %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Forethought to move one card to draw pile, got %d", got)
+	}
+	if got := g.player.DrawPile[len(g.player.DrawPile)-1].Name; got != "Bash" {
+		t.Fatalf("expected Forethought to move Bash to draw pile, got %q", got)
+	}
+	if got := bash.EffectiveCost(); got != 0 {
+		t.Fatalf("expected Forethought to set Bash cost to 0 until played, got %d", got)
+	}
+}
+

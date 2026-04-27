@@ -78,6 +78,7 @@ type GameState interface {
 
 	RandomColorlessCard() *Card
 	RandomColorlessCards(n int) []*Card
+	ChooseCardsFromHand(prompt string, max int) []int
 }
 
 // CardEffect is game-aware so cards can manipulate piles, energy, hooks, and combat state.
@@ -1079,6 +1080,35 @@ func ResolveCardEffect(name string) CardEffect {
 				r.DealDamage(e, uint(dmg))
 			})
 		}
+	case "Forethought":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil || len(g.CurrentHand()) == 0 {
+				return
+			}
+			apply := func(idx int) {
+				hand := g.CurrentHand()
+				if idx < 0 || idx >= len(hand) {
+					return
+				}
+				target := hand[idx]
+				if target == nil {
+					return
+				}
+				target.SetCombatCost(0)
+				g.MoveHandToDrawTop(idx)
+			}
+			if card != nil && card.Upgraded {
+				selected := g.ChooseCardsFromHand("Choose any number of cards to put on the bottom of your draw pile. They cost 0 until played.", len(g.CurrentHand()))
+				for i := len(selected) - 1; i >= 0; i-- {
+					apply(selected[i])
+				}
+				return
+			}
+			idx := g.ChooseHandCard("Choose a card to put on the bottom of your draw pile. It costs 0 until played.", true)
+			if idx >= 0 {
+				apply(idx)
+			}
+		}
 	case "Enlightenment":
 		return func(g GameState, r, _ *Role, card *Card) {
 			if g == nil {
@@ -1141,6 +1171,7 @@ func ResolveCardEffect(name string) CardEffect {
 			r.GainBlock(uint(block))
 			r.NoBlockFromCardsTurns = 2
 		}
+			selected := g.ChooseCardsFromHand("Choose cards to Exhaust.", min(limit, len(g.CurrentHand())))
 	case "Swift Strike":
 		return MakeAttackEffect(7, 10)
 	case "Trip":

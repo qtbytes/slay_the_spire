@@ -213,6 +213,41 @@ func (g *Game) ChooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 	return choice
 }
 
+func (g *Game) ChooseCardsFromHand(prompt string, max int) []int {
+	if max <= 0 || len(g.player.Hand) == 0 {
+		return nil
+	}
+
+	selected := make([]int, 0, min(max, len(g.player.Hand)))
+	chosen := make(map[int]bool)
+
+	for len(selected) < max && len(chosen) < len(g.player.Hand) {
+		remaining := make([]*core.Card, 0, len(g.player.Hand)-len(chosen))
+		indexMap := make([]int, 0, len(g.player.Hand)-len(chosen))
+		for i, c := range g.player.Hand {
+			if chosen[i] {
+				continue
+			}
+			remaining = append(remaining, c)
+			indexMap = append(indexMap, i)
+		}
+		if len(remaining) == 0 {
+			break
+		}
+
+		choice := g.ChooseCardFromSlice(prompt, remaining, true)
+		if choice < 0 {
+			break
+		}
+
+		idx := indexMap[choice]
+		chosen[idx] = true
+		selected = append(selected, idx)
+	}
+
+	return selected
+}
+
 func (g *Game) ChooseHandCard(prompt string, allowSkip bool) int {
 	return g.ChooseCardFromSlice(prompt, g.player.Hand, allowSkip)
 }
