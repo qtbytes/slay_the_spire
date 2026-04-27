@@ -510,6 +510,26 @@ func NewClericEvent() Act1EventDef {
 	}
 }
 
+func NewOldBeggarEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "Old Beggar",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Offer Gold",
+				Description: "Pay 75 gold. Remove a card from your deck.",
+				Actions: []EventAction{
+					LoseGold{amount: 75},
+					RemoveChosenDeckCard{},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
 func EasyAct1Events() []Act1EventDef {
 	return []Act1EventDef{
 		NewBigFishEvent(),

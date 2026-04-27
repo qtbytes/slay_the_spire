@@ -427,3 +427,27 @@ func TestClericPurifyCostsGoldAndRemovesCard(t *testing.T) {
 	}
 }
 
+func TestOldBeggarOfferGoldCostsGoldAndRemovesCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.Gold = 99
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{2}
+
+	choice := NewOldBeggarEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 24 {
+		t.Fatalf("expected Old Beggar Offer Gold to reduce gold to 24, got %d", got)
+	}
+	if got := len(g.player.Deck); got != 1 {
+		t.Fatalf("expected Old Beggar Offer Gold to remove one card, got deck size %d", got)
+	}
+	if got := g.player.Deck[0].Name; got != "Bash" {
+		t.Fatalf("expected Old Beggar Offer Gold to remove Strike and leave Bash, got %q", got)
+	}
+}
+
