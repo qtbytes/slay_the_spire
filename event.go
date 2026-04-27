@@ -308,3 +308,13 @@ func NewUpgradeShrineEvent() Act1EventDef {
 	}
 }
 
+func EasyAct1Events() []Act1EventDef {
+	return []Act1EventDef{
+		NewBigFishEvent(),
+		NewGoldenShrineEvent(),
+		NewSsssserpentEvent(),
+		NewPurifierEvent(),
+		NewTransmogrifierEvent(),
+		NewUpgradeShrineEvent(),
+	}
+}
