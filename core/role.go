@@ -220,18 +220,29 @@ func (r *Role) DealDamage(target *Role, dmg uint) {
 	}
 }
 
+func (r *Role) GainRawBlock(block uint) {
+	if block == 0 {
+		return
+	}
+	r.Block += block
+	if r.OnGainBlock != nil {
+		r.OnGainBlock(block)
+	}
+}
+
 func (r *Role) GainBlock(block uint) {
+	if r.NoBlockFromCardsTurns > 0 {
+		return
+	}
 	b := int(block) + r.Dexterity
 	if b <= 0 {
 		return
 	}
+	block = uint(b)
 	if r.FrailCount > 0 {
 		block = uint(float64(block) * 0.75)
 	}
-	r.Block += block
-	if block > 0 && r.OnGainBlock != nil {
-		r.OnGainBlock(block)
-	}
+	r.GainRawBlock(block)
 }
 
 func (r *Role) BeginAttackSequence() {

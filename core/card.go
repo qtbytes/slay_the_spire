@@ -1068,7 +1068,9 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Finesse":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.GainBlock(2)
+			if r != nil {
+				r.GainBlock(2)
+			}
 			if g != nil {
 				g.DrawCards(1)
 			}
@@ -1082,9 +1084,12 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Good Instincts":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.GainBlock(6)
+			block := 6
 			if card != nil && card.Upgraded {
-				r.GainBlock(9)
+				block = 9
+			}
+			if r != nil {
+				r.GainBlock(uint(block))
 			}
 		}
 	case "Panacea":
