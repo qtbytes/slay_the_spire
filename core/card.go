@@ -1024,6 +1024,15 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			r.ApplyBuff(BuffArtifact, amt)
 		}
+	case "Panic Button":
+		return func(g GameState, r, _ *Role, card *Card) {
+			block := 30
+			if card != nil && card.Upgraded {
+				block = 40
+			}
+			r.GainBlock(uint(block))
+			r.NoBlockFromCardsTurns = 2
+		}
 	case "Swift Strike":
 		return MakeAttackEffect(7, 10)
 	case "Master of Strategy":

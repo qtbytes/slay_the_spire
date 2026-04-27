@@ -61,6 +61,29 @@ func TestEnlightenmentPlus_ReducesCostsForCombat(t *testing.T) {
 	}
 }
 
+func TestPanicButton_SetsNoBlockFromCardsTurns(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Panic Button",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityCommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Gain 30 Block. You cannot gain Block from cards for 2 turns. Exhaust.",
+		DescPlus: "Gain 40 Block. You cannot gain Block from cards for 2 turns. Exhaust.",
+		Exhaust:  true,
+	}, core.ResolveCardEffect("Panic Button"))
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := g.player.Block; got != 30 {
+		t.Fatalf("expected Panic Button to grant 30 Block, got %d", got)
+	}
+	if got := g.player.NoBlockFromCardsTurns; got != 2 {
+		t.Fatalf("expected Panic Button to set no-block-from-cards turns to 2, got %d", got)
+	}
+}
+
 func TestGremlinVisage_AppliesWeakAtCombatStart(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

@@ -73,6 +73,7 @@ func (g *Game) initCombat() {
 	g.player.Barricade = false
 	g.player.Brutality = false
 	g.player.Corruption = false
+	g.player.NoBlockFromCardsTurns = 0
 
 	g.player.OnCardExhausted = nil
 	g.player.OnCardDrawn = nil
@@ -675,6 +676,9 @@ func (g *Game) HandleUserTurn() {
 	if !g.player.Barricade {
 		g.player.Block = 0
 	}
+	if g.player.NoBlockFromCardsTurns > 0 {
+		g.player.NoBlockFromCardsTurns--
+	}
 	g.energy = g.maxEnergy
 	if g.player.Berserk > 0 {
 		g.energy += g.player.Berserk
@@ -928,6 +932,7 @@ func (g *Game) grantCombatRewards() {
 	g.player.Barricade = false
 	g.player.Brutality = false
 	g.player.Corruption = false
+	g.player.NoBlockFromCardsTurns = 0
 	g.player.OnCardExhausted = nil
 	g.player.OnCardDrawn = nil
 	g.player.OnGainBlock = nil

@@ -67,6 +67,7 @@ type Role struct {
 	Barricade               bool // Block is not removed at start of turn
 	Brutality               bool // Start of turn lose 1 HP and draw 1
 	Corruption              bool // Skills cost 0 and exhaust when played
+	NoBlockFromCardsTurns   int  // Cannot gain Block from cards for N turns
 
 	OnAttacked              func(damage int) // Called when this role is attacked, before block/HP resolution
 	OnGoldStolen            func(amount int) // Called when an enemy steals gold from this role
