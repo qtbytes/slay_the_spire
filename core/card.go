@@ -199,6 +199,38 @@ func MakeMadness() *Card {
 	}
 }
 
+func MakeInjury() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Injury",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       -2,
+			CostPlus:   -2,
+			Desc:       "Unplayable.",
+			DescPlus:   "Unplayable.",
+			Unplayable: true,
+		},
+		Effect: MakeNoOpEffect(),
+	}
+}
+
+func MakeShame() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Shame",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       -2,
+			CostPlus:   -2,
+			Desc:       "Unplayable. At the end of your turn, gain 1 Frail.",
+			DescPlus:   "Unplayable. At the end of your turn, gain 1 Frail.",
+			Unplayable: true,
+		},
+		Effect: MakeNoOpEffect(),
+	}
+}
+
 func MakeWrithe() *Card {
 	return &Card{
 		CardData: CardData{
@@ -209,6 +241,22 @@ func MakeWrithe() *Card {
 			CostPlus:   -2,
 			Desc:       "Innate. Unplayable.",
 			DescPlus:   "Innate. Unplayable.",
+			Unplayable: true,
+		},
+		Effect: MakeNoOpEffect(),
+	}
+}
+
+func MakeDecay() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Decay",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       -2,
+			CostPlus:   -2,
+			Desc:       "Unplayable. At the end of your turn, lose 2 HP.",
+			DescPlus:   "Unplayable. At the end of your turn, lose 2 HP.",
 			Unplayable: true,
 		},
 		Effect: MakeNoOpEffect(),
