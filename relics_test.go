@@ -75,7 +75,7 @@ func TestShopGenerateCardOffers_UniqueAndRequestedCount(t *testing.T) {
 
 func TestShopGenerateRelicOffer_SkipsOwnedRelics(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.role.Relics = append(g.role.Relics,
+	g.player.Relics = append(g.player.Relics,
 		core.Relic{Name: "Chemical X"},
 		core.Relic{Name: "Clockwork Souvenir"},
 		core.Relic{Name: "Dolly's Mirror"},
@@ -107,8 +107,8 @@ func TestShopGenerateRelicOffer_SkipsOwnedRelics(t *testing.T) {
 func TestShopBuyRelic_LeesWaffleAppliesPickupEffect(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.Gold = 999
-	g.role.HP = 12
-	g.role.MAX_HP = 80
+	g.player.HP = 12
+	g.player.MAX_HP = 80
 
 	ok := g.shopBuyRelic(core.Relic{
 		Name: "Lee's Waffle",
@@ -117,13 +117,13 @@ func TestShopBuyRelic_LeesWaffleAppliesPickupEffect(t *testing.T) {
 	if !ok {
 		t.Fatal("expected Lee's Waffle purchase to succeed")
 	}
-	if !core.HasRelic(g.role.Relics, "Lee's Waffle") {
+	if !core.HasRelic(g.player.Relics, "Lee's Waffle") {
 		t.Fatal("expected Lee's Waffle added to relics")
 	}
-	if got := g.role.MAX_HP; got != 87 {
+	if got := g.player.MAX_HP; got != 87 {
 		t.Fatalf("expected Lee's Waffle to raise max HP to 87, got %d", got)
 	}
-	if got := g.role.HP; got != 87 {
+	if got := g.player.HP; got != 87 {
 		t.Fatalf("expected Lee's Waffle to fully heal to 87, got %d", got)
 	}
 	if got := g.Gold; got != 849 {
@@ -140,7 +140,7 @@ func TestShopPriceWithVariance_MembershipCardHalvesBasePrice(t *testing.T) {
 		t.Fatalf("expected base price without Membership Card to stay 150, got %d", withoutMembership)
 	}
 
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Membership Card",
 		Desc: "50% discount on all products!",
 	})
@@ -153,21 +153,21 @@ func TestShopPriceWithVariance_MembershipCardHalvesBasePrice(t *testing.T) {
 
 func TestInitCombat_ClockworkSouvenirGrantsArtifact(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Clockwork Souvenir",
 		Desc: "Start each combat with 1 Artifact.",
 	})
 
 	g.initCombat()
 
-	if got := g.role.ArtifactCount; got != 1 {
+	if got := g.player.ArtifactCount; got != 1 {
 		t.Fatalf("expected Clockwork Souvenir to grant 1 Artifact, got %d", got)
 	}
 }
 
 func TestInitCombat_SlingOfCourageGrantsStrengthInEliteCombat(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Sling of Courage",
 		Desc: "Start each Elite combat with 2 Strength.",
 	})
@@ -175,44 +175,44 @@ func TestInitCombat_SlingOfCourageGrantsStrengthInEliteCombat(t *testing.T) {
 	g.lastCombatWasElite = true
 	g.initCombat()
 
-	if got := g.role.Strength; got != 2 {
+	if got := g.player.Strength; got != 2 {
 		t.Fatalf("expected Sling of Courage to grant 2 Strength in elite combat, got %d", got)
 	}
 
 	g.lastCombatWasElite = false
 	g.initCombat()
 
-	if got := g.role.Strength; got != 0 {
+	if got := g.player.Strength; got != 0 {
 		t.Fatalf("expected Sling of Courage to grant no Strength in normal combat, got %d", got)
 	}
 }
 
 func TestDrawCards_TheAbacusGrantsBlockOnShuffle(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "The Abacus",
 		Desc: "Whenever you shuffle your draw pile, gain 6 Block.",
 	})
 
-	g.role.DrawPile = nil
-	g.role.DiscardPile = []*core.Card{
+	g.player.DrawPile = nil
+	g.player.DiscardPile = []*core.Card{
 		core.MakeWound(),
 		core.MakeBurn(),
 	}
 
 	g.drawCards(1)
 
-	if got := g.role.Block; got != 6 {
+	if got := g.player.Block; got != 6 {
 		t.Fatalf("expected The Abacus to grant 6 Block on shuffle, got %d", got)
 	}
-	if len(g.role.Hand) != 1 {
-		t.Fatalf("expected to draw 1 card after shuffle, got %d", len(g.role.Hand))
+	if len(g.player.Hand) != 1 {
+		t.Fatalf("expected to draw 1 card after shuffle, got %d", len(g.player.Hand))
 	}
 }
 
 func TestDealDamage_HandDrillAppliesVulnerableOnBlockBreak(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Hand Drill",
 		Desc: "Whenever you break an enemy's Block, apply 2 Vulnerable.",
 	})
@@ -220,7 +220,7 @@ func TestDealDamage_HandDrillAppliesVulnerableOnBlockBreak(t *testing.T) {
 	enemy := newDummyEnemy(40)
 	enemy.Block = 5
 
-	g.role.DealDamage(&enemy.Role, 5)
+	g.player.DealDamage(&enemy.Role, 5)
 
 	if got := enemy.VulnerableCount; got != 2 {
 		t.Fatalf("expected Hand Drill to apply 2 Vulnerable after breaking Block, got %d", got)
@@ -232,21 +232,21 @@ func TestDealDamage_HandDrillAppliesVulnerableOnBlockBreak(t *testing.T) {
 
 func TestMedicalKit_AllowsPlayingStatusCardsAndExhaustsThem(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Medical Kit",
 		Desc: "Unplayable Status cards can now be played. Whenever you play a Status card, Exhaust it.",
 	})
 
 	wound := core.MakeWound()
-	g.role.Hand = []*core.Card{wound}
+	g.player.Hand = []*core.Card{wound}
 	g.energy = 3
 
 	g.playCard(0)
 
-	if len(g.role.Hand) != 0 {
-		t.Fatalf("expected played Status card removed from hand, got %d cards left", len(g.role.Hand))
+	if len(g.player.Hand) != 0 {
+		t.Fatalf("expected played Status card removed from hand, got %d cards left", len(g.player.Hand))
 	}
-	if len(g.role.ExhaustPile) != 1 || g.role.ExhaustPile[0].Name != "Wound" {
+	if len(g.player.ExhaustPile) != 1 || g.player.ExhaustPile[0].Name != "Wound" {
 		t.Fatalf("expected Medical Kit to exhaust played Wound")
 	}
 }
@@ -256,14 +256,14 @@ func TestWhirlwind_ChemicalXAddsTwoExtraHits(t *testing.T) {
 	card := mustIroncladCard(t, catalog, "Whirlwind")
 	enemy := newDummyEnemy(100)
 
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Chemical X",
 		Desc: "The effects of your cost X cards are increased by 2.",
 	})
 	g.foes = []*en.Enemy{enemy}
 	g.energy = 3
 
-	card.Effect(g, g.role, nil, card)
+	card.Effect(g, g.player, nil, card)
 
 	if got := enemy.HP; got != 75 {
 		t.Fatalf("expected Chemical X Whirlwind to deal 25 total damage from 5 hits, got enemy HP %d", got)
@@ -275,15 +275,15 @@ func TestWhirlwind_ChemicalXAddsTwoExtraHits(t *testing.T) {
 
 func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Orange Pellets",
 		Desc: "Whenever you play a Power, Attack, and Skill in the same turn, remove all of your debuffs.",
 	})
 
-	g.role.WeakCount = 2
-	g.role.VulnerableCount = 3
-	g.role.FrailCount = 1
-	g.role.EntangleCount = 1
+	g.player.WeakCount = 2
+	g.player.VulnerableCount = 3
+	g.player.FrailCount = 1
+	g.player.EntangleCount = 1
 
 	g.playedPowerThisTurn = true
 	g.playedAttackThisTurn = true
@@ -300,21 +300,21 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 		},
 		Effect: core.MakeNoOpEffect(),
 	}
-	g.role.Hand = []*core.Card{skill}
+	g.player.Hand = []*core.Card{skill}
 	g.energy = 3
 
 	g.playCard(0)
 
-	if g.role.WeakCount != 0 || g.role.VulnerableCount != 0 || g.role.FrailCount != 0 || g.role.EntangleCount != 0 {
+	if g.player.WeakCount != 0 || g.player.VulnerableCount != 0 || g.player.FrailCount != 0 || g.player.EntangleCount != 0 {
 		t.Fatalf("expected Orange Pellets to clear debuffs, got weak=%d vulnerable=%d frail=%d entangle=%d",
-			g.role.WeakCount, g.role.VulnerableCount, g.role.FrailCount, g.role.EntangleCount)
+			g.player.WeakCount, g.player.VulnerableCount, g.player.FrailCount, g.player.EntangleCount)
 	}
 }
 
 func TestShopApplyRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Bash")
-	g.role.Deck = []*core.Card{card, mustIroncladCard(t, catalog, "Strike")}
+	g.player.Deck = []*core.Card{card, mustIroncladCard(t, catalog, "Strike")}
 	g.queuedInputs = []uint{1}
 
 	g.shopApplyRelic(core.Relic{
@@ -322,14 +322,14 @@ func TestShopApplyRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
 		Desc: "Upon pickup, obtain an additional copy of a card in your deck.",
 	})
 
-	if !core.HasRelic(g.role.Relics, "Dolly's Mirror") {
+	if !core.HasRelic(g.player.Relics, "Dolly's Mirror") {
 		t.Fatal("expected Dolly's Mirror added to relics")
 	}
-	if len(g.role.Deck) != 3 {
-		t.Fatalf("expected Dolly's Mirror to add a copied card to deck, got %d cards", len(g.role.Deck))
+	if len(g.player.Deck) != 3 {
+		t.Fatalf("expected Dolly's Mirror to add a copied card to deck, got %d cards", len(g.player.Deck))
 	}
 	bashCount := 0
-	for _, c := range g.role.Deck {
+	for _, c := range g.player.Deck {
 		if c.Name == "Bash" {
 			bashCount++
 		}
@@ -341,7 +341,7 @@ func TestShopApplyRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
 
 func TestShopApplyRelic_OrreryAddsFiveCardsToDeck(t *testing.T) {
 	g, _ := newTestGame(t)
-	before := len(g.role.Deck)
+	before := len(g.player.Deck)
 	g.queuedInputs = []uint{1, 1, 1, 1, 1}
 
 	g.shopApplyRelic(core.Relic{
@@ -349,17 +349,17 @@ func TestShopApplyRelic_OrreryAddsFiveCardsToDeck(t *testing.T) {
 		Desc: "Upon pickup, choose and add 5 cards to your deck.",
 	})
 
-	if !core.HasRelic(g.role.Relics, "Orrery") {
+	if !core.HasRelic(g.player.Relics, "Orrery") {
 		t.Fatal("expected Orrery added to relics")
 	}
-	if got := len(g.role.Deck); got != before+5 {
+	if got := len(g.player.Deck); got != before+5 {
 		t.Fatalf("expected Orrery to add 5 cards to deck, got deck size %d -> %d", before, got)
 	}
 }
 
 func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Toolbox",
 		Desc: "At the start of each combat, choose 1 of 3 random Colorless cards and add the chosen card into your hand.",
 	})
@@ -368,7 +368,7 @@ func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
 	g.initCombat()
 
 	foundColorless := false
-	for _, c := range g.role.Hand {
+	for _, c := range g.player.Hand {
 		for _, colorless := range g.catalog.Colorless {
 			if c.Name == colorless.Name {
 				foundColorless = true
@@ -415,22 +415,22 @@ func TestToolboxGenerateOffers_ReturnsUniqueColorlessCards(t *testing.T) {
 func TestPlayCard_StrangeSpoonPreventsExhaustWhenRollSucceeds(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Infernal Blade")
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Strange Spoon",
 		Desc: "Cards which Exhaust when played will instead discard 50% of the time.",
 	})
 	preventExhaust := true
 	g.strangeSpoonOverride = &preventExhaust
-	g.role.Hand = []*core.Card{card}
+	g.player.Hand = []*core.Card{card}
 	g.energy = 3
 
 	g.playCard(0)
 
-	if len(g.role.ExhaustPile) != 0 {
-		t.Fatalf("expected Strange Spoon to prevent exhaust, got exhaust pile size %d", len(g.role.ExhaustPile))
+	if len(g.player.ExhaustPile) != 0 {
+		t.Fatalf("expected Strange Spoon to prevent exhaust, got exhaust pile size %d", len(g.player.ExhaustPile))
 	}
 	foundInDiscard := false
-	for _, c := range g.role.DiscardPile {
+	for _, c := range g.player.DiscardPile {
 		if c.Name == "Infernal Blade" {
 			foundInDiscard = true
 			break
@@ -443,30 +443,30 @@ func TestPlayCard_StrangeSpoonPreventsExhaustWhenRollSucceeds(t *testing.T) {
 
 func TestGrantCombatRewards_PrismaticShardOffersFourCards(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Prismatic Shard",
 		Desc: "Combat reward screens now contain Colorless cards and cards from other colors.",
 	})
 	g.queuedInputs = []uint{4}
 
-	beforeDeck := len(g.role.Deck)
+	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
 
-	if len(g.role.Deck) != beforeDeck {
-		t.Fatalf("expected skipping Prismatic Shard reward to keep deck size %d, got %d", beforeDeck, len(g.role.Deck))
+	if len(g.player.Deck) != beforeDeck {
+		t.Fatalf("expected skipping Prismatic Shard reward to keep deck size %d, got %d", beforeDeck, len(g.player.Deck))
 	}
 }
 
 func TestChooseDrawPileCard_FrozenEyeUsesTopOfDrawPileOrder(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.role.Relics = append(g.role.Relics, core.Relic{
+	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Frozen Eye",
 		Desc: "When viewing your Draw Pile, the cards are now shown in order.",
 	})
 	strike := mustIroncladCard(t, catalog, "Strike")
 	bash := mustIroncladCard(t, catalog, "Bash")
 	defend := mustIroncladCard(t, catalog, "Defend")
-	g.role.DrawPile = []*core.Card{strike, bash, defend}
+	g.player.DrawPile = []*core.Card{strike, bash, defend}
 	g.queuedInputs = []uint{1}
 
 	idx := g.ChooseDrawPileCard("Choose a draw pile card:", false)

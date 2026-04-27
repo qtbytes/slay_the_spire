@@ -12,7 +12,7 @@ import (
 // Cards that cost more than the current energy are marked with '!'.
 func (g *Game) printCombatState() {
 	fmt.Printf("\n═══ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
-		g.role, g.energy, g.maxEnergy, g.Gold, len(g.role.DrawPile), len(g.role.DiscardPile), len(g.role.ExhaustPile))
+		g.player, g.energy, g.maxEnergy, g.Gold, len(g.player.DrawPile), len(g.player.DiscardPile), len(g.player.ExhaustPile))
 
 	if powers := g.activePowerSummary(); powers != "" {
 		fmt.Printf("  Powers: %s\n", powers)
@@ -27,11 +27,11 @@ func (g *Game) printCombatState() {
 		if e.Name == "Gremlin Nob" && e.OnPlayerCardPlayed != nil {
 			extra = " [Anger 2 (gains 2 Str per Skill)]"
 		}
-		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, e.Intent(g.role))
+		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, e.Intent(g.player))
 	}
 
 	fmt.Println()
-	for i, c := range g.role.Hand {
+	for i, c := range g.player.Hand {
 		name, cost, desc := c.Name, c.EffectiveCost(), c.Desc
 		if c.Upgraded {
 			name += "+"
@@ -44,54 +44,54 @@ func (g *Game) printCombatState() {
 		fmt.Printf("  %s%d. [%d] %-20s %s\n", affordable, i+1, cost, name, desc)
 	}
 
-	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.role.Hand))
+	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
 }
 
 func (g *Game) activePowerSummary() string {
 	var parts []string
-	if g.role.CombustDamage > 0 {
-		parts = append(parts, fmt.Sprintf("Combust %d", g.role.CombustDamage))
+	if g.player.CombustDamage > 0 {
+		parts = append(parts, fmt.Sprintf("Combust %d", g.player.CombustDamage))
 	}
-	if g.role.DarkEmbrace > 0 {
-		parts = append(parts, fmt.Sprintf("Dark Embrace %d", g.role.DarkEmbrace))
+	if g.player.DarkEmbrace > 0 {
+		parts = append(parts, fmt.Sprintf("Dark Embrace %d", g.player.DarkEmbrace))
 	}
-	if g.role.Metallicize > 0 {
-		parts = append(parts, fmt.Sprintf("Metallicize %d", g.role.Metallicize))
+	if g.player.Metallicize > 0 {
+		parts = append(parts, fmt.Sprintf("Metallicize %d", g.player.Metallicize))
 	}
-	if g.role.FeelNoPain > 0 {
-		parts = append(parts, fmt.Sprintf("Feel No Pain %d", g.role.FeelNoPain))
+	if g.player.FeelNoPain > 0 {
+		parts = append(parts, fmt.Sprintf("Feel No Pain %d", g.player.FeelNoPain))
 	}
-	if g.role.FireBreathing > 0 {
-		parts = append(parts, fmt.Sprintf("Fire Breathing %d", g.role.FireBreathing))
+	if g.player.FireBreathing > 0 {
+		parts = append(parts, fmt.Sprintf("Fire Breathing %d", g.player.FireBreathing))
 	}
-	if g.role.Rage > 0 {
-		parts = append(parts, fmt.Sprintf("Rage %d", g.role.Rage))
+	if g.player.Rage > 0 {
+		parts = append(parts, fmt.Sprintf("Rage %d", g.player.Rage))
 	}
-	if g.role.Rupture > 0 {
-		parts = append(parts, fmt.Sprintf("Rupture %d", g.role.Rupture))
+	if g.player.Rupture > 0 {
+		parts = append(parts, fmt.Sprintf("Rupture %d", g.player.Rupture))
 	}
-	if g.role.Evolve > 0 {
-		parts = append(parts, fmt.Sprintf("Evolve %d", g.role.Evolve))
+	if g.player.Evolve > 0 {
+		parts = append(parts, fmt.Sprintf("Evolve %d", g.player.Evolve))
 	}
-	if g.role.Juggernaut > 0 {
-		parts = append(parts, fmt.Sprintf("Juggernaut %d", g.role.Juggernaut))
+	if g.player.Juggernaut > 0 {
+		parts = append(parts, fmt.Sprintf("Juggernaut %d", g.player.Juggernaut))
 	}
-	if g.role.DemonForm > 0 {
-		parts = append(parts, fmt.Sprintf("Demon Form %d", g.role.DemonForm))
+	if g.player.DemonForm > 0 {
+		parts = append(parts, fmt.Sprintf("Demon Form %d", g.player.DemonForm))
 	}
-	if g.role.Berserk > 0 {
-		parts = append(parts, fmt.Sprintf("Berserk %d", g.role.Berserk))
+	if g.player.Berserk > 0 {
+		parts = append(parts, fmt.Sprintf("Berserk %d", g.player.Berserk))
 	}
-	if g.role.DoubleTapCharges > 0 {
-		parts = append(parts, fmt.Sprintf("Double Tap %d", g.role.DoubleTapCharges))
+	if g.player.DoubleTapCharges > 0 {
+		parts = append(parts, fmt.Sprintf("Double Tap %d", g.player.DoubleTapCharges))
 	}
-	if g.role.Barricade {
+	if g.player.Barricade {
 		parts = append(parts, "Barricade")
 	}
-	if g.role.Brutality {
+	if g.player.Brutality {
 		parts = append(parts, "Brutality")
 	}
-	if g.role.Corruption {
+	if g.player.Corruption {
 		parts = append(parts, "Corruption")
 	}
 	return strings.Join(parts, " │ ")
@@ -99,7 +99,7 @@ func (g *Game) activePowerSummary() string {
 
 func (g *Game) printDeckView() {
 	fmt.Println("  [Shortcut] Showing deck.")
-	g.role.PrintDeck()
+	g.player.PrintDeck()
 }
 
 func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
@@ -214,28 +214,28 @@ func (g *Game) chooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 }
 
 func (g *Game) ChooseHandCard(prompt string, allowSkip bool) int {
-	return g.chooseCardFromSlice(prompt, g.role.Hand, allowSkip)
+	return g.chooseCardFromSlice(prompt, g.player.Hand, allowSkip)
 }
 
 func (g *Game) ChooseDiscardCard(prompt string, allowSkip bool) int {
-	return g.chooseCardFromSlice(prompt, g.role.DiscardPile, allowSkip)
+	return g.chooseCardFromSlice(prompt, g.player.DiscardPile, allowSkip)
 }
 
 func (g *Game) ChooseExhaustCard(prompt string, allowSkip bool) int {
-	return g.chooseCardFromSlice(prompt, g.role.ExhaustPile, allowSkip)
+	return g.chooseCardFromSlice(prompt, g.player.ExhaustPile, allowSkip)
 }
 
 func (g *Game) ChooseDrawPileCard(prompt string, allowSkip bool) int {
-	if core.HasRelic(g.role.Relics, "Frozen Eye") {
-		ordered := make([]*core.Card, len(g.role.DrawPile))
-		for i := range g.role.DrawPile {
-			ordered[i] = g.role.DrawPile[len(g.role.DrawPile)-1-i]
+	if core.HasRelic(g.player.Relics, "Frozen Eye") {
+		ordered := make([]*core.Card, len(g.player.DrawPile))
+		for i := range g.player.DrawPile {
+			ordered[i] = g.player.DrawPile[len(g.player.DrawPile)-1-i]
 		}
 		choice := g.chooseCardFromSlice(prompt, ordered, allowSkip)
 		if choice < 0 {
 			return -1
 		}
-		return len(g.role.DrawPile) - 1 - choice
+		return len(g.player.DrawPile) - 1 - choice
 	}
-	return g.chooseCardFromSlice(prompt, g.role.DrawPile, allowSkip)
+	return g.chooseCardFromSlice(prompt, g.player.DrawPile, allowSkip)
 }

@@ -40,7 +40,7 @@ func (g *Game) shopPriceWithVariance(base int, percent int) int {
 	if base <= 0 {
 		return 0
 	}
-	if core.HasRelic(g.role.Relics, "Membership Card") {
+	if core.HasRelic(g.player.Relics, "Membership Card") {
 		base /= 2
 	}
 	span := base * percent / 100
@@ -59,7 +59,7 @@ func (g *Game) shopRelicPrice() int {
 }
 
 func (g *Game) shopRemovalCost() int {
-	if core.HasRelic(g.role.Relics, "Smiling Mask") {
+	if core.HasRelic(g.player.Relics, "Smiling Mask") {
 		return 50
 	}
 	if g.shopRemoveCost <= 0 {
@@ -69,13 +69,13 @@ func (g *Game) shopRemovalCost() int {
 }
 
 func (g *Game) shopCardPool() []core.CardData {
-	if g.role == nil || g.role.Pool == nil {
+	if g.player == nil || g.player.Pool == nil {
 		return nil
 	}
-	pool := make([]core.CardData, 0, len(g.role.Pool.Common)+len(g.role.Pool.Uncommon)+len(g.role.Pool.Rare))
-	pool = append(pool, g.role.Pool.Common...)
-	pool = append(pool, g.role.Pool.Uncommon...)
-	pool = append(pool, g.role.Pool.Rare...)
+	pool := make([]core.CardData, 0, len(g.player.Pool.Common)+len(g.player.Pool.Uncommon)+len(g.player.Pool.Rare))
+	pool = append(pool, g.player.Pool.Common...)
+	pool = append(pool, g.player.Pool.Uncommon...)
+	pool = append(pool, g.player.Pool.Rare...)
 	return pool
 }
 
@@ -146,7 +146,7 @@ func (g *Game) shopGenerateRelicOffer() (shopRelicOffer, bool) {
 	}
 	available := make([]core.Relic, 0, len(pool))
 	for _, relic := range pool {
-		if !core.HasRelic(g.role.Relics, relic.Name) {
+		if !core.HasRelic(g.player.Relics, relic.Name) {
 			available = append(available, relic)
 		}
 	}
@@ -158,12 +158,12 @@ func (g *Game) shopGenerateRelicOffer() (shopRelicOffer, bool) {
 }
 
 func (g *Game) shopApplyRelic(relic core.Relic) {
-	g.role.Relics = append(g.role.Relics, relic)
+	g.player.Relics = append(g.player.Relics, relic)
 	switch relic.Name {
 	case "Lee's Waffle":
-		g.role.MAX_HP += 7
-		g.role.HP = g.role.MAX_HP
-		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.role.MAX_HP)
+		g.player.MAX_HP += 7
+		g.player.HP = g.player.MAX_HP
+		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.player.MAX_HP)
 	case "Dolly's Mirror":
 		g.resolveDollysMirror()
 	case "Orrery":
@@ -177,7 +177,7 @@ func (g *Game) shopBuyCard(card core.CardData, price int) bool {
 		return false
 	}
 	g.Gold -= price
-	g.role.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+	g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", card.Name, price, g.Gold)
 	return true
 }
@@ -222,33 +222,33 @@ func (g *Game) resolveToolbox() {
 }
 
 func (g *Game) resolveDollysMirror() {
-	if len(g.role.Deck) == 0 {
+	if len(g.player.Deck) == 0 {
 		fmt.Println("  Dolly's Mirror finds no card to copy.")
 		return
 	}
 
 	fmt.Println("  Dolly's Mirror: choose a card to duplicate:")
-	for i, c := range g.role.Deck {
+	for i, c := range g.player.Deck {
 		name := c.Name
 		if c.Upgraded {
 			name += "+"
 		}
 		fmt.Printf("    %d. %s\n", i+1, name)
 	}
-	choice := g.Read(uint8(len(g.role.Deck)))
-	copyCard := g.role.Deck[choice-1].Clone()
-	g.role.AddCard(copyCard)
+	choice := g.Read(uint8(len(g.player.Deck)))
+	copyCard := g.player.Deck[choice-1].Clone()
+	g.player.AddCard(copyCard)
 	fmt.Printf("  Dolly's Mirror duplicates %s.\n", copyCard.Name)
 }
 
 func (g *Game) resolveOrrery() {
-	if g.role == nil || g.role.Pool == nil {
+	if g.player == nil || g.player.Pool == nil {
 		return
 	}
 
 	fmt.Println("  Orrery reveals 5 cards to add to your deck:")
 	for range 5 {
-		rewards := g.role.GenCardReward(g.rng, 3)
+		rewards := g.player.GenCardReward(g.rng, 3)
 		if len(rewards) == 0 {
 			return
 		}
@@ -257,7 +257,7 @@ func (g *Game) resolveOrrery() {
 		}
 		choice := g.Read(uint8(len(rewards)))
 		card := rewards[choice-1]
-		g.role.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+		g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 		fmt.Printf("  Orrery adds %s to your deck.\n", card.Name)
 	}
 }
@@ -274,7 +274,7 @@ func (g *Game) shopBuyRelic(relic core.Relic, price int) bool {
 }
 
 func (g *Game) shopRemoveCard() bool {
-	if len(g.role.Deck) == 0 {
+	if len(g.player.Deck) == 0 {
 		fmt.Println("  You have no cards to remove.")
 		return false
 	}
@@ -285,18 +285,18 @@ func (g *Game) shopRemoveCard() bool {
 	}
 
 	fmt.Printf("\n  Remove a card for %d gold:\n", cost)
-	for i, c := range g.role.Deck {
+	for i, c := range g.player.Deck {
 		name := c.Name
 		if c.Upgraded {
 			name += "+"
 		}
 		fmt.Printf("    %d. %s\n", i+1, name)
 	}
-	choice := g.Read(uint8(len(g.role.Deck)))
-	removed := g.role.Deck[choice-1]
-	g.role.Deck = append(g.role.Deck[:choice-1], g.role.Deck[choice:]...)
+	choice := g.Read(uint8(len(g.player.Deck)))
+	removed := g.player.Deck[choice-1]
+	g.player.Deck = append(g.player.Deck[:choice-1], g.player.Deck[choice:]...)
 	g.Gold -= cost
-	if core.HasRelic(g.role.Relics, "Smiling Mask") {
+	if core.HasRelic(g.player.Relics, "Smiling Mask") {
 		g.shopRemoveCost = 50
 	} else {
 		if g.shopRemoveCost <= 0 {
@@ -311,7 +311,7 @@ func (g *Game) shopRemoveCard() bool {
 // runShop runs a minimal merchant with cards, colorless cards, one relic, and card removal.
 func (g *Game) runShop() {
 	fmt.Println("\n  ── Shop ──")
-	fmt.Printf("  %v │ Gold %d\n", g.role, g.Gold)
+	fmt.Printf("  %v │ Gold %d\n", g.player, g.Gold)
 
 	if g.catalog == nil {
 		fmt.Println("  The merchant shrugs. (No catalog loaded.)")

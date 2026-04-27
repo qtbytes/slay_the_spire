@@ -30,7 +30,7 @@ func newTestGame(t *testing.T) (*Game, *CardCatalog) {
 		maxEnergy: 3,
 	}
 	ic := NewIronclad(catalog)
-	g.role = &ic.Role
+	g.player = &ic.Role
 	g.initCombat()
 	return g, catalog
 }
@@ -38,77 +38,77 @@ func newTestGame(t *testing.T) (*Game, *CardCatalog) {
 func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g, _ := newTestGame(t)
 
-	g.role.Block = 9
-	g.role.FrailCount = 2
-	g.role.WeakCount = 3
-	g.role.VulnerableCount = 4
-	g.role.Ritual = 5
-	g.role.EntangleCount = 1
-	g.role.Strength = 7
-	g.role.Dexterity = 2
-	g.role.Focus = 3
-	g.role.TempStrengthLoss = 2
-	g.role.CannotDrawThisTurn = true
-	g.role.HPDamageTakenThisCombat = 11
-	g.role.ArmamentsAllThisCombat = true
-	g.role.DarkEmbrace = 1
-	g.role.CombustDamage = 5
-	g.role.Metallicize = 4
-	g.role.FeelNoPain = 3
-	g.role.FireBreathing = 6
-	g.role.FlameBarrier = 4
-	g.role.Rage = 3
-	g.role.Rupture = 2
-	g.role.Evolve = 1
-	g.role.Juggernaut = 7
-	g.role.DemonForm = 2
-	g.role.Berserk = 1
-	g.role.DoubleTapCharges = 1
-	g.role.Barricade = true
-	g.role.Brutality = true
-	g.role.Corruption = true
-	g.role.OnCardExhausted = func() {}
-	g.role.OnCardDrawn = func(*core.Card) {}
-	g.role.OnGainBlock = func(uint) {}
-	g.role.OnLoseHP = func(int) {}
-	g.role.OnAttacked = func(int) {}
+	g.player.Block = 9
+	g.player.FrailCount = 2
+	g.player.WeakCount = 3
+	g.player.VulnerableCount = 4
+	g.player.Ritual = 5
+	g.player.EntangleCount = 1
+	g.player.Strength = 7
+	g.player.Dexterity = 2
+	g.player.Focus = 3
+	g.player.TempStrengthLoss = 2
+	g.player.CannotDrawThisTurn = true
+	g.player.HPDamageTakenThisCombat = 11
+	g.player.ArmamentsAllThisCombat = true
+	g.player.DarkEmbrace = 1
+	g.player.CombustDamage = 5
+	g.player.Metallicize = 4
+	g.player.FeelNoPain = 3
+	g.player.FireBreathing = 6
+	g.player.FlameBarrier = 4
+	g.player.Rage = 3
+	g.player.Rupture = 2
+	g.player.Evolve = 1
+	g.player.Juggernaut = 7
+	g.player.DemonForm = 2
+	g.player.Berserk = 1
+	g.player.DoubleTapCharges = 1
+	g.player.Barricade = true
+	g.player.Brutality = true
+	g.player.Corruption = true
+	g.player.OnCardExhausted = func() {}
+	g.player.OnCardDrawn = func(*core.Card) {}
+	g.player.OnGainBlock = func(uint) {}
+	g.player.OnLoseHP = func(int) {}
+	g.player.OnAttacked = func(int) {}
 
 	g.initCombat()
 
-	if g.role.Block != 0 {
-		t.Fatalf("expected Block reset to 0, got %d", g.role.Block)
+	if g.player.Block != 0 {
+		t.Fatalf("expected Block reset to 0, got %d", g.player.Block)
 	}
-	if g.role.FrailCount != 0 || g.role.WeakCount != 0 || g.role.VulnerableCount != 0 {
-		t.Fatalf("expected Frail/Weak/Vulnerable reset, got frail=%d weak=%d vulnerable=%d", g.role.FrailCount, g.role.WeakCount, g.role.VulnerableCount)
+	if g.player.FrailCount != 0 || g.player.WeakCount != 0 || g.player.VulnerableCount != 0 {
+		t.Fatalf("expected Frail/Weak/Vulnerable reset, got frail=%d weak=%d vulnerable=%d", g.player.FrailCount, g.player.WeakCount, g.player.VulnerableCount)
 	}
-	if g.role.Ritual != 0 || g.role.EntangleCount != 0 {
-		t.Fatalf("expected Ritual/Entangle reset, got ritual=%d entangle=%d", g.role.Ritual, g.role.EntangleCount)
+	if g.player.Ritual != 0 || g.player.EntangleCount != 0 {
+		t.Fatalf("expected Ritual/Entangle reset, got ritual=%d entangle=%d", g.player.Ritual, g.player.EntangleCount)
 	}
-	if g.role.Strength != 0 || g.role.Dexterity != 0 || g.role.Focus != 0 {
-		t.Fatalf("expected Strength/Dexterity/Focus reset, got str=%d dex=%d focus=%d", g.role.Strength, g.role.Dexterity, g.role.Focus)
+	if g.player.Strength != 0 || g.player.Dexterity != 0 || g.player.Focus != 0 {
+		t.Fatalf("expected Strength/Dexterity/Focus reset, got str=%d dex=%d focus=%d", g.player.Strength, g.player.Dexterity, g.player.Focus)
 	}
-	if g.role.TempStrengthLoss != 0 || g.role.CannotDrawThisTurn {
-		t.Fatalf("expected temp combat state reset, got tempStrengthLoss=%d cannotDraw=%v", g.role.TempStrengthLoss, g.role.CannotDrawThisTurn)
+	if g.player.TempStrengthLoss != 0 || g.player.CannotDrawThisTurn {
+		t.Fatalf("expected temp combat state reset, got tempStrengthLoss=%d cannotDraw=%v", g.player.TempStrengthLoss, g.player.CannotDrawThisTurn)
 	}
-	if g.role.HPDamageTakenThisCombat != 0 || g.role.ArmamentsAllThisCombat {
-		t.Fatalf("expected combat bookkeeping reset, got hpTaken=%d armamentsAll=%v", g.role.HPDamageTakenThisCombat, g.role.ArmamentsAllThisCombat)
+	if g.player.HPDamageTakenThisCombat != 0 || g.player.ArmamentsAllThisCombat {
+		t.Fatalf("expected combat bookkeeping reset, got hpTaken=%d armamentsAll=%v", g.player.HPDamageTakenThisCombat, g.player.ArmamentsAllThisCombat)
 	}
-	if g.role.DarkEmbrace != 0 || g.role.CombustDamage != 0 || g.role.Metallicize != 0 {
-		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.role.DarkEmbrace, g.role.CombustDamage, g.role.Metallicize)
+	if g.player.DarkEmbrace != 0 || g.player.CombustDamage != 0 || g.player.Metallicize != 0 {
+		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.player.DarkEmbrace, g.player.CombustDamage, g.player.Metallicize)
 	}
-	if g.role.FeelNoPain != 0 || g.role.FireBreathing != 0 || g.role.FlameBarrier != 0 {
-		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.role.FeelNoPain, g.role.FireBreathing, g.role.FlameBarrier)
+	if g.player.FeelNoPain != 0 || g.player.FireBreathing != 0 || g.player.FlameBarrier != 0 {
+		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.player.FeelNoPain, g.player.FireBreathing, g.player.FlameBarrier)
 	}
-	if g.role.Rage != 0 || g.role.Rupture != 0 || g.role.Evolve != 0 || g.role.Juggernaut != 0 {
-		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.role.Rage, g.role.Rupture, g.role.Evolve, g.role.Juggernaut)
+	if g.player.Rage != 0 || g.player.Rupture != 0 || g.player.Evolve != 0 || g.player.Juggernaut != 0 {
+		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.player.Rage, g.player.Rupture, g.player.Evolve, g.player.Juggernaut)
 	}
-	if g.role.DemonForm != 0 || g.role.Berserk != 0 || g.role.DoubleTapCharges != 0 {
-		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.role.DemonForm, g.role.Berserk, g.role.DoubleTapCharges)
+	if g.player.DemonForm != 0 || g.player.Berserk != 0 || g.player.DoubleTapCharges != 0 {
+		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.player.DemonForm, g.player.Berserk, g.player.DoubleTapCharges)
 	}
-	if g.role.Barricade || g.role.Brutality || g.role.Corruption {
-		t.Fatalf("expected stance booleans reset, got barricade=%v brutality=%v corruption=%v", g.role.Barricade, g.role.Brutality, g.role.Corruption)
+	if g.player.Barricade || g.player.Brutality || g.player.Corruption {
+		t.Fatalf("expected stance booleans reset, got barricade=%v brutality=%v corruption=%v", g.player.Barricade, g.player.Brutality, g.player.Corruption)
 	}
-	if g.role.OnCardExhausted == nil || g.role.OnCardDrawn == nil || g.role.OnGainBlock == nil || g.role.OnLoseHP == nil || g.role.OnAttacked == nil {
+	if g.player.OnCardExhausted == nil || g.player.OnCardDrawn == nil || g.player.OnGainBlock == nil || g.player.OnLoseHP == nil || g.player.OnAttacked == nil {
 		t.Fatalf("expected combat hooks reinstalled after initCombat")
 	}
 }
@@ -127,19 +127,19 @@ func TestInfernalBlade_AddsZeroCostAttackToHand(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Infernal Blade")
 
-	if len(g.role.Hand) != 0 {
-		t.Fatalf("expected empty hand, got %d cards", len(g.role.Hand))
+	if len(g.player.Hand) != 0 {
+		t.Fatalf("expected empty hand, got %d cards", len(g.player.Hand))
 	}
 
-	card.Effect(g, g.role, nil, card)
+	card.Effect(g, g.player, nil, card)
 
-	if len(g.role.Hand) != 1 {
-		t.Fatalf("expected 1 generated attack in hand, got %d", len(g.role.Hand))
+	if len(g.player.Hand) != 1 {
+		t.Fatalf("expected 1 generated attack in hand, got %d", len(g.player.Hand))
 	}
-	if g.role.Hand[0].Type != core.TypeAttack {
-		t.Fatalf("expected generated card to be Attack, got %s", g.role.Hand[0].Type)
+	if g.player.Hand[0].Type != core.TypeAttack {
+		t.Fatalf("expected generated card to be Attack, got %s", g.player.Hand[0].Type)
 	}
-	if got := g.role.Hand[0].EffectiveCost(); got != 0 {
+	if got := g.player.Hand[0].EffectiveCost(); got != 0 {
 		t.Fatalf("expected generated attack to cost 0 this turn, got %d", got)
 	}
 }
@@ -147,7 +147,7 @@ func TestInfernalBlade_AddsZeroCostAttackToHand(t *testing.T) {
 func TestBloodForBlood_DynamicCostReductionOnHPLoss(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Blood for Blood")
-	g.role.Hand = []*core.Card{card}
+	g.player.Hand = []*core.Card{card}
 
 	if got := card.EffectiveCost(); got != 4 {
 		t.Fatalf("expected initial Blood for Blood cost 4, got %d", got)
@@ -173,7 +173,7 @@ func TestBloodForBlood_DynamicCostReductionOnHPLoss(t *testing.T) {
 func TestSentinel_GrantsEnergyWhenExhausted(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Sentinel")
-	g.role.Hand = []*core.Card{card}
+	g.player.Hand = []*core.Card{card}
 	g.energy = 0
 
 	exhausted := g.ExhaustHandCard(0)
@@ -189,7 +189,7 @@ func TestSentinelPlus_GrantsThreeEnergyWhenExhausted(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Sentinel")
 	card.Upgrade()
-	g.role.Hand = []*core.Card{card}
+	g.player.Hand = []*core.Card{card}
 	g.energy = 0
 
 	exhausted := g.ExhaustHandCard(0)
@@ -204,16 +204,16 @@ func TestSentinelPlus_GrantsThreeEnergyWhenExhausted(t *testing.T) {
 func TestCorruption_MakesSkillsFreeAndExhaust(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Shrug It Off")
-	g.role.Hand = []*core.Card{card}
+	g.player.Hand = []*core.Card{card}
 	g.energy = 3
-	g.role.Corruption = true
+	g.player.Corruption = true
 
 	g.playCard(0)
 
 	if got := g.energy; got != 3 {
 		t.Fatalf("expected Corruption to make skill cost 0, got energy %d", got)
 	}
-	if len(g.role.ExhaustPile) != 1 || g.role.ExhaustPile[0].Name != "Shrug It Off" {
+	if len(g.player.ExhaustPile) != 1 || g.player.ExhaustPile[0].Name != "Shrug It Off" {
 		t.Fatalf("expected Shrug It Off to be exhausted under Corruption")
 	}
 }
@@ -230,13 +230,13 @@ func TestPerfectedStrike_CountsStrikeCardsOnceAcrossCombatPiles(t *testing.T) {
 	strike5 := mustIroncladCard(t, catalog, "Strike")
 
 	g.foes = []*en.Enemy{enemy}
-	g.role.Deck = []*core.Card{strike1, strike2, strike3, strike4, strike5, card}
-	g.role.Hand = []*core.Card{card, strike1}
-	g.role.DrawPile = []*core.Card{strike2, strike3}
-	g.role.DiscardPile = []*core.Card{strike4}
-	g.role.ExhaustPile = []*core.Card{strike5}
+	g.player.Deck = []*core.Card{strike1, strike2, strike3, strike4, strike5, card}
+	g.player.Hand = []*core.Card{card, strike1}
+	g.player.DrawPile = []*core.Card{strike2, strike3}
+	g.player.DiscardPile = []*core.Card{strike4}
+	g.player.ExhaustPile = []*core.Card{strike5}
 
-	card.Effect(g, g.role, &enemy.Role, card)
+	card.Effect(g, g.player, &enemy.Role, card)
 
 	if got := enemy.HP; got != 32 {
 		t.Fatalf("expected Perfected Strike to deal 18 damage with 6 Strike cards total, got enemy HP %d", got)
@@ -249,11 +249,11 @@ func TestFeed_FatalRaisesMaxHP(t *testing.T) {
 	enemy := newDummyEnemy(10)
 
 	g.foes = []*en.Enemy{enemy}
-	beforeMax := g.role.MAX_HP
-	beforeHP := g.role.HP
+	beforeMax := g.player.MAX_HP
+	beforeHP := g.player.HP
 
 	hpBefore, blockBefore := enemy.HP, enemy.Block
-	g.role.DealDamage(&enemy.Role, 10)
+	g.player.DealDamage(&enemy.Role, 10)
 	g.RecordAttackResult(&enemy.Role, hpBefore, enemy.HP, blockBefore)
 	if !g.LastAttackWasFatal() {
 		t.Fatal("expected fatal attack bookkeeping to be true")
@@ -261,13 +261,13 @@ func TestFeed_FatalRaisesMaxHP(t *testing.T) {
 
 	enemy = newDummyEnemy(10)
 	g.foes = []*en.Enemy{enemy}
-	card.Effect(g, g.role, &enemy.Role, card)
+	card.Effect(g, g.player, &enemy.Role, card)
 
-	if g.role.MAX_HP != beforeMax+3 {
-		t.Fatalf("expected Feed to raise max HP by 3, got %d -> %d", beforeMax, g.role.MAX_HP)
+	if g.player.MAX_HP != beforeMax+3 {
+		t.Fatalf("expected Feed to raise max HP by 3, got %d -> %d", beforeMax, g.player.MAX_HP)
 	}
-	if g.role.HP != beforeHP+3 {
-		t.Fatalf("expected Feed to heal current HP by 3 max-hp gain, got %d -> %d", beforeHP, g.role.HP)
+	if g.player.HP != beforeHP+3 {
+		t.Fatalf("expected Feed to heal current HP by 3 max-hp gain, got %d -> %d", beforeHP, g.player.HP)
 	}
 }
 
@@ -280,14 +280,14 @@ func TestReaper_HealsOnlyUnblockedDamage(t *testing.T) {
 	e2.Block = 10
 	g.foes = []*en.Enemy{e1, e2}
 
-	g.role.HP = 40
-	g.role.MAX_HP = 80
+	g.player.HP = 40
+	g.player.MAX_HP = 80
 
-	card.Effect(g, g.role, nil, card)
+	card.Effect(g, g.player, nil, card)
 
 	// Reaper deals 4 to all enemies:
 	// e1 takes 4 HP loss, e2 takes 0 HP loss because block absorbs it.
-	if got := g.role.HP; got != 44 {
+	if got := g.player.HP; got != 44 {
 		t.Fatalf("expected Reaper to heal 4 HP from unblocked damage only, got HP %d", got)
 	}
 }
@@ -299,27 +299,27 @@ func TestFlameBarrier_ReflectsWhenAttackedEvenIfFullyBlocked(t *testing.T) {
 	g.foes = []*en.Enemy{enemy}
 	g.currentEnemyAttacker = enemy
 
-	card.Effect(g, g.role, nil, card)
-	if g.role.FlameBarrier != 4 {
-		t.Fatalf("expected Flame Barrier thorns 4, got %d", g.role.FlameBarrier)
+	card.Effect(g, g.player, nil, card)
+	if g.player.FlameBarrier != 4 {
+		t.Fatalf("expected Flame Barrier thorns 4, got %d", g.player.FlameBarrier)
 	}
 
 	// Flame Barrier should trigger on being attacked, even if all damage is blocked.
-	g.role.Block = 999
+	g.player.Block = 999
 	beforeEnemyHP := enemy.HP
-	beforePlayerHP := g.role.HP
-	g.role.OnAttacked(10)
+	beforePlayerHP := g.player.HP
+	g.player.OnAttacked(10)
 	if enemy.HP >= beforeEnemyHP {
 		t.Fatalf("expected reflected damage on blocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
 	}
-	if g.role.HP != beforePlayerHP {
+	if g.player.HP != beforePlayerHP {
 		t.Fatalf("expected player HP unchanged on fully blocked attack")
 	}
 
 	// It should also reflect when the attack deals HP damage.
-	g.role.Block = 0
+	g.player.Block = 0
 	beforeEnemyHP = enemy.HP
-	g.role.OnAttacked(10)
+	g.player.OnAttacked(10)
 	if enemy.HP >= beforeEnemyHP {
 		t.Fatalf("expected reflected damage after unblocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
 	}
@@ -328,7 +328,7 @@ func TestFlameBarrier_ReflectsWhenAttackedEvenIfFullyBlocked(t *testing.T) {
 func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Searing Blow")
-	g.role.Deck = []*core.Card{card}
+	g.player.Deck = []*core.Card{card}
 
 	g.UpgradeDeckCard(0)
 	card.Misc += 4
@@ -354,7 +354,7 @@ func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
 	baseDamage := 12
 	expectedDamage := baseDamage + card.Misc
 	hpBefore, blockBefore := enemy.HP, enemy.Block
-	g.role.DealDamage(&enemy.Role, uint(expectedDamage))
+	g.player.DealDamage(&enemy.Role, uint(expectedDamage))
 	g.RecordAttackResult(&enemy.Role, hpBefore, enemy.HP, blockBefore)
 
 	actualDamage := int(hpBefore - enemy.HP)

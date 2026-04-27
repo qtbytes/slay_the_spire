@@ -21,7 +21,7 @@ func newBossTestGame(t *testing.T) *Game {
 		maxEnergy: 3,
 	}
 	ic := NewIronclad(catalog)
-	g.role = &ic.Role
+	g.player = &ic.Role
 	g.initCombat()
 	return g
 }
@@ -58,22 +58,22 @@ func TestHexaghostDividerUsesCurrentPlayerHP(t *testing.T) {
 	g := newBossTestGame(t)
 	boss := en.NewHexaghost(core.NewRng(1))
 
-	g.role.HP = 60
-	before := g.role.HP
+	g.player.HP = 60
+	before := g.player.HP
 
-	divider := boss.Intent(g.role)
+	divider := boss.Intent(g.player)
 	if divider != "Activate (Buff)" {
 		t.Fatalf("expected opening intent Activate, got %q", divider)
 	}
 
-	boss.TakeTurn(g.role, g.rng) // Activate
-	intent := boss.Intent(g.role)
+	boss.TakeTurn(g.player, g.rng) // Activate
+	intent := boss.Intent(g.player)
 	if intent != "Divider (Attack) — 6 * 6" {
 		t.Fatalf("expected Divider intent '6 * 6', got %q", intent)
 	}
 
-	boss.TakeTurn(g.role, g.rng) // Divider
-	gotLoss := int(before - g.role.HP)
+	boss.TakeTurn(g.player, g.rng) // Divider
+	gotLoss := int(before - g.player.HP)
 	wantLoss := 6 * 6
 	if gotLoss != wantLoss {
 		t.Fatalf("expected Divider to deal %d total damage, got %d", wantLoss, gotLoss)
@@ -87,19 +87,19 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 	// Advance:
 	// Activate -> Divider -> Sear -> Tackle -> Sear -> Inflame -> Tackle -> Sear -> Inferno
 	for range 8 {
-		boss.TakeTurn(g.role, g.rng)
-		g.role.DiscardPile = nil
+		boss.TakeTurn(g.player, g.rng)
+		g.player.DiscardPile = nil
 	}
 
-	if got := boss.Intent(g.role); got != "Inferno (Attack) — 4 * 6" {
+	if got := boss.Intent(g.player); got != "Inferno (Attack) — 4 * 6" {
 		t.Fatalf("expected Inferno intent, got %q", got)
 	}
 
-	boss.TakeTurn(g.role, g.rng) // Inferno
-	if len(g.role.DiscardPile) != 3 {
-		t.Fatalf("expected Inferno to add 3 Burns to discard pile, got %d", len(g.role.DiscardPile))
+	boss.TakeTurn(g.player, g.rng) // Inferno
+	if len(g.player.DiscardPile) != 3 {
+		t.Fatalf("expected Inferno to add 3 Burns to discard pile, got %d", len(g.player.DiscardPile))
 	}
-	for i, c := range g.role.DiscardPile {
+	for i, c := range g.player.DiscardPile {
 		if c.Name != "Burn" {
 			t.Fatalf("expected Burn at index %d, got %q", i, c.Name)
 		}
@@ -107,17 +107,17 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 			t.Fatalf("expected Inferno-added Burn to be unupgraded at index %d", i)
 		}
 	}
-	g.role.DiscardPile = nil
+	g.player.DiscardPile = nil
 
-	if got := boss.Intent(g.role); got != "Sear (Attack) — 8 dmg" {
+	if got := boss.Intent(g.player); got != "Sear (Attack) — 8 dmg" {
 		t.Fatalf("expected next intent Sear with Strength scaling, got %q", got)
 	}
 
-	boss.TakeTurn(g.role, g.rng) // Sear after Inferno
-	if len(g.role.DiscardPile) != 1 {
-		t.Fatalf("expected Sear to add 1 Burn to discard pile, got %d", len(g.role.DiscardPile))
+	boss.TakeTurn(g.player, g.rng) // Sear after Inferno
+	if len(g.player.DiscardPile) != 1 {
+		t.Fatalf("expected Sear to add 1 Burn to discard pile, got %d", len(g.player.DiscardPile))
 	}
-	if !g.role.DiscardPile[0].Upgraded {
+	if !g.player.DiscardPile[0].Upgraded {
 		t.Fatalf("expected Sear after Inferno to add Burn+")
 	}
 }
@@ -153,21 +153,21 @@ func TestGuardianTwinSlamReturnsToOffensiveMode(t *testing.T) {
 	// Force defensive mode.
 	boss.OnLoseHP(30)
 
-	if got := boss.Intent(g.role); got != "Close Up (Buff)" {
+	if got := boss.Intent(g.player); got != "Close Up (Buff)" {
 		t.Fatalf("expected Close Up after defensive shift, got %q", got)
 	}
 
-	boss.TakeTurn(g.role, g.rng) // Close Up
-	if got := boss.Intent(g.role); got != "Roll Attack (Attack) — 9 dmg" {
+	boss.TakeTurn(g.player, g.rng) // Close Up
+	if got := boss.Intent(g.player); got != "Roll Attack (Attack) — 9 dmg" {
 		t.Fatalf("expected Roll Attack next, got %q", got)
 	}
 
-	boss.TakeTurn(g.role, g.rng) // Roll Attack
-	if got := boss.Intent(g.role); got != "Twin Slam (Attack) — 8 * 2" {
+	boss.TakeTurn(g.player, g.rng) // Roll Attack
+	if got := boss.Intent(g.player); got != "Twin Slam (Attack) — 8 * 2" {
 		t.Fatalf("expected Twin Slam next, got %q", got)
 	}
 
-	boss.TakeTurn(g.role, g.rng) // Twin Slam
+	boss.TakeTurn(g.player, g.rng) // Twin Slam
 
 	if boss.InnateDesc != "" {
 		t.Fatalf("expected Guardian innate description cleared after Twin Slam, got %q", boss.InnateDesc)
@@ -175,7 +175,7 @@ func TestGuardianTwinSlamReturnsToOffensiveMode(t *testing.T) {
 	if boss.OnPlayerCardPlayed != nil {
 		t.Fatalf("expected Sharp Hide hook removed after Twin Slam")
 	}
-	if got := boss.Intent(g.role); got != "Whirlwind (Attack) — 5 * 4" {
+	if got := boss.Intent(g.player); got != "Whirlwind (Attack) — 5 * 4" {
 		t.Fatalf("expected return to offensive mode with Whirlwind next, got %q", got)
 	}
 }
@@ -193,7 +193,7 @@ func TestLouseCurlUpTriggersAfterDamageIsTaken(t *testing.T) {
 	}
 
 	louse.BeginAttackSequence()
-	g.role.DealDamage(&louse.Role, 6)
+	g.player.DealDamage(&louse.Role, 6)
 	louse.EndAttackSequence()
 
 	if louse.HP >= beforeHP {
@@ -240,8 +240,8 @@ func TestLouseCurlUpTriggersAfterMultiHitAttackSequence(t *testing.T) {
 	louse.MAX_HP = 13
 
 	louse.BeginAttackSequence()
-	g.role.DealDamage(&louse.Role, 5)
-	g.role.DealDamage(&louse.Role, 5)
+	g.player.DealDamage(&louse.Role, 5)
+	g.player.DealDamage(&louse.Role, 5)
 	louse.EndAttackSequence()
 
 	if louse.HP != 3 {
@@ -262,8 +262,8 @@ func TestLouseCurlUpDoesNotSaveItFromLethalMultiHitAttack(t *testing.T) {
 	louse.MAX_HP = 13
 
 	louse.BeginAttackSequence()
-	g.role.DealDamage(&louse.Role, 8)
-	g.role.DealDamage(&louse.Role, 8)
+	g.player.DealDamage(&louse.Role, 8)
+	g.player.DealDamage(&louse.Role, 8)
 	louse.EndAttackSequence()
 
 	if louse.HP != 0 {

@@ -51,13 +51,13 @@ func (g *Game) handleGlobalKey(key byte) bool {
 		g.printDeckView()
 		return true
 	case key == keyDrawPile:
-		g.printPileView("Draw Pile", g.role.DrawPile, core.HasRelic(g.role.Relics, "Frozen Eye"))
+		g.printPileView("Draw Pile", g.player.DrawPile, core.HasRelic(g.player.Relics, "Frozen Eye"))
 		return true
 	case key == keyDiscardPile:
-		g.printPileView("Discard Pile", g.role.DiscardPile, true)
+		g.printPileView("Discard Pile", g.player.DiscardPile, true)
 		return true
 	case key == keyExhaustPile:
-		g.printPileView("Exhaust Pile", g.role.ExhaustPile, true)
+		g.printPileView("Exhaust Pile", g.player.ExhaustPile, true)
 		return true
 	default:
 		return false
@@ -90,8 +90,8 @@ func (g *Game) Read(limit uint8) uint {
 		case g.handleGlobalKey(key):
 			continue
 		case key == keyQuit:
-			g.role.HP = 0
-			return 1 // sentinel; callers must check g.role.HP
+			g.player.HP = 0
+			return 1 // sentinel; callers must check g.player.HP
 		case key < '0' || key > '9':
 			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 			continue
@@ -110,7 +110,7 @@ func (g *Game) Read(limit uint8) uint {
 				case g.handleGlobalKey(next):
 					continue
 				case next == keyQuit:
-					g.role.HP = 0
+					g.player.HP = 0
 					return 1
 				case next >= '0' && next <= '9':
 					candidate := choice*10 + uint(next-'0')

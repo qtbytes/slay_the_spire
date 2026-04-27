@@ -14,8 +14,8 @@ type Game struct {
 	// you have climbed to which floor
 	floor uint8
 	// you can choose from 4 roles
-	role *core.Role
-	foes []*en.Enemy
+	player *core.Role
+	foes   []*en.Enemy
 	// whether successfully meet the first boss (start event depends on it)
 	successd bool
 	// seeded rng shared across all game systems (card rewards, enemies, events, etc.)
@@ -64,8 +64,8 @@ type Game struct {
 func (g *Game) select_role() {
 	fmt.Println("Select a role:\n  1. Ironclad  2. Silent  3. Defect  4. Watcher")
 	roleID := g.Read(4)
-	g.role.New(roleID)
-	fmt.Printf("You selected %v\n", g.role)
+	g.player.New(roleID)
+	fmt.Printf("You selected %v\n", g.player)
 }
 
 // https://slay-the-spire.fandom.com/wiki/Neow
@@ -73,14 +73,14 @@ func (g *Game) start_event() {
 	fmt.Println("Select a start option:")
 	var startEvent []Event
 	if !g.successd {
-		startEvent = append(startEvent, Event{Buff: AddMaxHP{id: g.role.ID}})
+		startEvent = append(startEvent, Event{Buff: AddMaxHP{id: g.player.ID}})
 		startEvent = append(startEvent, Event{Buff: NeowsBlessing{}})
 	}
 	for i, event := range startEvent {
 		fmt.Printf("  %d. %v\n", i+1, event)
 	}
 	option := g.Read(uint8(len(startEvent))) - 1
-	startEvent[option].Apply(g.role)
+	startEvent[option].Apply(g.player)
 }
 
 // ─── Act navigation ───────────────────────────────────────────────────────────
@@ -89,7 +89,7 @@ func (g *Game) start_event() {
 func (g *Game) runAct1() {
 	fmt.Println("\n═══ Act 1: The Exordium ═══")
 	g.Gold = 99 // starting gold
-	if core.HasRelic(g.role.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
+	if core.HasRelic(g.player.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
 		g.neowsLamentCharges = 3
 	}
 
@@ -104,7 +104,7 @@ func (g *Game) runAct1() {
 	g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 
 	current := g.chooseNextRoom(0, startCols)
-	if g.role.HP <= 0 {
+	if g.player.HP <= 0 {
 		return
 	}
 
@@ -122,7 +122,7 @@ func (g *Game) runAct1() {
 		fmt.Printf("  ── Floor %d: %s ──\n", g.floor, current.Type)
 		g.enterRoom(current)
 
-		if g.role.HP <= 0 {
+		if g.player.HP <= 0 {
 			fmt.Println("\nYou have been defeated.")
 			return
 		}
@@ -130,7 +130,7 @@ func (g *Game) runAct1() {
 		// After the last playable floor, fight the boss.
 		if current.Floor+1 >= g.actMap.Floors {
 			g.runBoss()
-			if g.role.HP <= 0 {
+			if g.player.HP <= 0 {
 				fmt.Println("\nYou have been defeated.")
 			} else {
 				fmt.Println("\nAct 1 complete!")
@@ -141,7 +141,7 @@ func (g *Game) runAct1() {
 		// Show updated map then let the player explicitly choose next room.
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		current = g.chooseNextRoom(current.Floor+1, nextCols)
-		if g.role.HP <= 0 {
+		if g.player.HP <= 0 {
 			return
 		}
 	}
@@ -215,7 +215,7 @@ func (g *Game) runMonsterRoom(elite bool) {
 			g.neowsLamentCharges, map[bool]string{true: "", false: "s"}[g.neowsLamentCharges == 1])
 		g.neowsLamentCharges--
 		if g.neowsLamentCharges == 0 {
-			g.role.Relics = core.RemoveRelic(g.role.Relics, "Neow's Lament")
+			g.player.Relics = core.RemoveRelic(g.player.Relics, "Neow's Lament")
 			fmt.Println("  Neow's Lament fades.")
 		}
 	}
@@ -371,19 +371,19 @@ func (g *Game) runRestSite() {
 	choice := g.Read(2)
 	switch choice {
 	case 1:
-		heal := g.role.MAX_HP * 30 / 100
+		heal := g.player.MAX_HP * 30 / 100
 		if heal == 0 {
 			heal = 1
 		}
-		g.role.HP = min(g.role.HP+heal, g.role.MAX_HP)
-		fmt.Printf("  You rest and recover. %v\n", g.role)
+		g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
+		fmt.Printf("  You rest and recover. %v\n", g.player)
 	case 2:
-		if len(g.role.Deck) == 0 {
+		if len(g.player.Deck) == 0 {
 			fmt.Println("  No cards to upgrade.")
 			return
 		}
 		fmt.Println("  Choose a card to upgrade:")
-		for i, c := range g.role.Deck {
+		for i, c := range g.player.Deck {
 			name := c.Name
 			desc := c.Desc
 			cost := c.EffectiveCost()
@@ -393,16 +393,16 @@ func (g *Game) runRestSite() {
 			}
 			fmt.Printf("    %d. [%d] %-20s %s\n", i+1, cost, name, desc)
 		}
-		idx := int(g.Read(uint8(len(g.role.Deck)))) - 1
+		idx := int(g.Read(uint8(len(g.player.Deck)))) - 1
 		g.UpgradeDeckCard(idx)
-		if g.role.Deck[idx].Name == "Searing Blow" {
+		if g.player.Deck[idx].Name == "Searing Blow" {
 			upgradeCount := 0
-			if g.role.Deck[idx].Upgraded {
+			if g.player.Deck[idx].Upgraded {
 				upgradeCount = 1
 			}
-			if g.role.Deck[idx].Misc > 0 {
+			if g.player.Deck[idx].Misc > 0 {
 				upgradeCount = 1
-				remaining := g.role.Deck[idx].Misc
+				remaining := g.player.Deck[idx].Misc
 				step := 4
 				for remaining >= step {
 					remaining -= step
@@ -410,8 +410,8 @@ func (g *Game) runRestSite() {
 					step++
 				}
 			}
-			g.role.Deck[idx].Misc += upgradeCount + 3
-			fmt.Printf("  Searing Blow grows stronger. (+%d total bonus damage)\n", g.role.Deck[idx].Misc)
+			g.player.Deck[idx].Misc += upgradeCount + 3
+			fmt.Printf("  Searing Blow grows stronger. (+%d total bonus damage)\n", g.player.Deck[idx].Misc)
 		}
 	}
 }

@@ -49,12 +49,12 @@ func TestRead_QueuedInputsSupportsMultiDigitChoices(t *testing.T) {
 func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
 	g, _ := newTestGame(t)
 
-	g.role.CombustDamage = 5
-	g.role.DarkEmbrace = 1
-	g.role.Metallicize = 3
-	g.role.Juggernaut = 5
-	g.role.Barricade = true
-	g.role.Corruption = true
+	g.player.CombustDamage = 5
+	g.player.DarkEmbrace = 1
+	g.player.Metallicize = 3
+	g.player.Juggernaut = 5
+	g.player.Barricade = true
+	g.player.Corruption = true
 
 	got := g.activePowerSummary()
 
@@ -74,14 +74,14 @@ func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
 
 func TestPrintPileView_DrawPileHiddenWithoutFrozenEye(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.role.DrawPile = []*core.Card{
+	g.player.DrawPile = []*core.Card{
 		mustIroncladCard(t, catalog, "Strike"),
 		mustIroncladCard(t, catalog, "Inflame"),
 		mustIroncladCard(t, catalog, "Barricade"),
 	}
 
 	out := captureStdout(t, func() {
-		g.printPileView("Draw Pile", g.role.DrawPile, false)
+		g.printPileView("Draw Pile", g.player.DrawPile, false)
 	})
 
 	if !strings.Contains(out, "Order hidden without Frozen Eye. Showing cards sorted by rarity.") {
@@ -100,14 +100,14 @@ func TestPrintPileView_DrawPileHiddenWithoutFrozenEye(t *testing.T) {
 
 func TestPrintPileView_DrawPileOrderedWithFrozenEye(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.role.DrawPile = []*core.Card{
+	g.player.DrawPile = []*core.Card{
 		mustIroncladCard(t, catalog, "Strike"),
 		mustIroncladCard(t, catalog, "Bash"),
 		mustIroncladCard(t, catalog, "Defend"),
 	}
 
 	out := captureStdout(t, func() {
-		g.printPileView("Draw Pile", g.role.DrawPile, true)
+		g.printPileView("Draw Pile", g.player.DrawPile, true)
 	})
 
 	if !strings.Contains(out, "1. [1] Defend") {

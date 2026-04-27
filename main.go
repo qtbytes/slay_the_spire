@@ -27,7 +27,7 @@ func main() {
 	}
 
 	ic := NewIronclad(catalog)
-	g.role = &ic.Role
+	g.player = &ic.Role
 
 	g.select_role()
 	g.start_event()

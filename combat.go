@@ -11,81 +11,81 @@ import (
 // initCombat copies the deck into a freshly shuffled draw pile and
 // resets all per-fight card state. Call once at the start of each combat.
 func (g *Game) initCombat() {
-	g.role.DrawPile = make([]*core.Card, len(g.role.Deck))
-	copy(g.role.DrawPile, g.role.Deck)
-	core.Shuffle(g.rng, g.role.DrawPile)
-	g.role.Hand = nil
-	g.role.DiscardPile = nil
-	g.role.ExhaustPile = nil
+	g.player.DrawPile = make([]*core.Card, len(g.player.Deck))
+	copy(g.player.DrawPile, g.player.Deck)
+	core.Shuffle(g.rng, g.player.DrawPile)
+	g.player.Hand = nil
+	g.player.DiscardPile = nil
+	g.player.ExhaustPile = nil
 	g.playedAttackThisTurn = false
 	g.playedSkillThisTurn = false
 	g.playedPowerThisTurn = false
-	g.toolboxPending = core.HasRelic(g.role.Relics, "Toolbox")
+	g.toolboxPending = core.HasRelic(g.player.Relics, "Toolbox")
 	g.lastAttackFatal = false
 	g.lastAttackUnblockedDamage = 0
 	g.lastPlayedCard = nil
 	g.lastCardExhausted = nil
 	g.currentEnemyAttacker = nil
 	g.attackCards = g.attackCards[:0]
-	for _, c := range g.role.Pool.Common {
+	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
 			g.attackCards = append(g.attackCards, c)
 		}
 	}
-	for _, c := range g.role.Pool.Uncommon {
+	for _, c := range g.player.Pool.Uncommon {
 		if c.Type == core.TypeAttack {
 			g.attackCards = append(g.attackCards, c)
 		}
 	}
-	for _, c := range g.role.Pool.Rare {
+	for _, c := range g.player.Pool.Rare {
 		if c.Type == core.TypeAttack {
 			g.attackCards = append(g.attackCards, c)
 		}
 	}
 
-	g.role.Block = 0
-	g.role.FrailCount = 0
-	g.role.WeakCount = 0
-	g.role.VulnerableCount = 0
-	g.role.Ritual = 0
-	g.role.EntangleCount = 0
-	g.role.ArtifactCount = 0
-	g.role.Strength = 0
-	g.role.Dexterity = 0
-	g.role.Focus = 0
-	g.role.TempStrengthLoss = 0
-	g.role.CannotDrawThisTurn = false
-	g.role.HPDamageTakenThisCombat = 0
-	g.role.ArmamentsAllThisCombat = false
-	g.role.DarkEmbrace = 0
-	g.role.CombustDamage = 0
-	g.role.Metallicize = 0
-	g.role.FeelNoPain = 0
-	g.role.FireBreathing = 0
-	g.role.FlameBarrier = 0
-	g.role.Rage = 0
-	g.role.Rupture = 0
-	g.role.Evolve = 0
-	g.role.Juggernaut = 0
-	g.role.DemonForm = 0
-	g.role.Berserk = 0
-	g.role.DoubleTapCharges = 0
-	g.role.Barricade = false
-	g.role.Brutality = false
-	g.role.Corruption = false
+	g.player.Block = 0
+	g.player.FrailCount = 0
+	g.player.WeakCount = 0
+	g.player.VulnerableCount = 0
+	g.player.Ritual = 0
+	g.player.EntangleCount = 0
+	g.player.ArtifactCount = 0
+	g.player.Strength = 0
+	g.player.Dexterity = 0
+	g.player.Focus = 0
+	g.player.TempStrengthLoss = 0
+	g.player.CannotDrawThisTurn = false
+	g.player.HPDamageTakenThisCombat = 0
+	g.player.ArmamentsAllThisCombat = false
+	g.player.DarkEmbrace = 0
+	g.player.CombustDamage = 0
+	g.player.Metallicize = 0
+	g.player.FeelNoPain = 0
+	g.player.FireBreathing = 0
+	g.player.FlameBarrier = 0
+	g.player.Rage = 0
+	g.player.Rupture = 0
+	g.player.Evolve = 0
+	g.player.Juggernaut = 0
+	g.player.DemonForm = 0
+	g.player.Berserk = 0
+	g.player.DoubleTapCharges = 0
+	g.player.Barricade = false
+	g.player.Brutality = false
+	g.player.Corruption = false
 
-	g.role.OnCardExhausted = nil
-	g.role.OnCardDrawn = nil
-	g.role.OnGainBlock = nil
-	g.role.OnLoseHP = nil
-	g.role.OnAttackSequenceLoseHP = nil
-	g.role.OnAttacked = nil
+	g.player.OnCardExhausted = nil
+	g.player.OnCardDrawn = nil
+	g.player.OnGainBlock = nil
+	g.player.OnLoseHP = nil
+	g.player.OnAttackSequenceLoseHP = nil
+	g.player.OnAttacked = nil
 
-	if core.HasRelic(g.role.Relics, "Clockwork Souvenir") {
-		g.role.ApplyBuff(core.BuffArtifact, 1)
+	if core.HasRelic(g.player.Relics, "Clockwork Souvenir") {
+		g.player.ApplyBuff(core.BuffArtifact, 1)
 	}
-	if core.HasRelic(g.role.Relics, "Sling of Courage") && g.lastCombatWasElite {
-		g.role.ApplyBuff(core.BuffStrength, 2)
+	if core.HasRelic(g.player.Relics, "Sling of Courage") && g.lastCombatWasElite {
+		g.player.ApplyBuff(core.BuffStrength, 2)
 	}
 
 	g.installCombatHooks()
@@ -97,58 +97,58 @@ func (g *Game) initCombat() {
 
 // installCombatHooks wires player-side combat hooks used by Ironclad cards.
 func (g *Game) installCombatHooks() {
-	g.role.OnCardExhausted = func() {
-		if g.role.FeelNoPain > 0 {
-			g.role.GainBlock(uint(g.role.FeelNoPain))
-			fmt.Printf("  Feel No Pain grants %d Block.\n", g.role.FeelNoPain)
+	g.player.OnCardExhausted = func() {
+		if g.player.FeelNoPain > 0 {
+			g.player.GainBlock(uint(g.player.FeelNoPain))
+			fmt.Printf("  Feel No Pain grants %d Block.\n", g.player.FeelNoPain)
 		}
-		if g.role.DarkEmbrace > 0 {
-			g.drawCards(g.role.DarkEmbrace)
-			fmt.Printf("  Dark Embrace draws %d card(s).\n", g.role.DarkEmbrace)
+		if g.player.DarkEmbrace > 0 {
+			g.drawCards(g.player.DarkEmbrace)
+			fmt.Printf("  Dark Embrace draws %d card(s).\n", g.player.DarkEmbrace)
 		}
 	}
 
-	g.role.OnCardDrawn = func(c *core.Card) {
+	g.player.OnCardDrawn = func(c *core.Card) {
 		if c == nil {
 			return
 		}
-		if c.Type == core.TypeStatus && g.role.Evolve > 0 {
-			g.drawCards(g.role.Evolve)
-			fmt.Printf("  Evolve draws %d card(s).\n", g.role.Evolve)
+		if c.Type == core.TypeStatus && g.player.Evolve > 0 {
+			g.drawCards(g.player.Evolve)
+			fmt.Printf("  Evolve draws %d card(s).\n", g.player.Evolve)
 		}
-		if (c.Type == core.TypeStatus || c.Type == core.TypeCurse) && g.role.FireBreathing > 0 {
+		if (c.Type == core.TypeStatus || c.Type == core.TypeCurse) && g.player.FireBreathing > 0 {
 			for _, foe := range g.foes {
-				g.dealRawDamageToEnemy(&foe.Role, g.role.FireBreathing)
+				g.dealRawDamageToEnemy(&foe.Role, g.player.FireBreathing)
 			}
-			fmt.Printf("  Fire Breathing deals %d damage to all enemies.\n", g.role.FireBreathing)
+			fmt.Printf("  Fire Breathing deals %d damage to all enemies.\n", g.player.FireBreathing)
 			g.checkSplits()
 			g.removeDead()
 		}
 	}
 
-	g.role.OnGainBlock = func(amount uint) {
-		if g.role.Juggernaut > 0 {
+	g.player.OnGainBlock = func(amount uint) {
+		if g.player.Juggernaut > 0 {
 			target := g.RandomEnemy()
 			if target != nil {
-				g.dealRawDamageToEnemy(target, g.role.Juggernaut)
-				fmt.Printf("  Juggernaut deals %d damage.\n", g.role.Juggernaut)
+				g.dealRawDamageToEnemy(target, g.player.Juggernaut)
+				fmt.Printf("  Juggernaut deals %d damage.\n", g.player.Juggernaut)
 				g.checkSplits()
 				g.removeDead()
 			}
 		}
 	}
 
-	g.role.OnLoseHP = func(amount int) {
-		if g.lastPlayedCard != nil && g.role.Rupture > 0 {
-			g.role.ApplyBuff(core.BuffStrength, g.role.Rupture)
-			fmt.Printf("  Rupture grants %d Strength.\n", g.role.Rupture)
+	g.player.OnLoseHP = func(amount int) {
+		if g.lastPlayedCard != nil && g.player.Rupture > 0 {
+			g.player.ApplyBuff(core.BuffStrength, g.player.Rupture)
+			fmt.Printf("  Rupture grants %d Strength.\n", g.player.Rupture)
 		}
 	}
 
-	g.role.OnAttacked = func(damage int) {
-		if g.role.FlameBarrier > 0 && g.currentEnemyAttacker != nil {
-			g.currentEnemyAttacker.HP = uint(max(0, int(g.currentEnemyAttacker.HP)-g.role.FlameBarrier))
-			fmt.Printf("  Flame Barrier deals %d damage back to %s.\n", g.role.FlameBarrier, g.currentEnemyAttacker.Name)
+	g.player.OnAttacked = func(damage int) {
+		if g.player.FlameBarrier > 0 && g.currentEnemyAttacker != nil {
+			g.currentEnemyAttacker.HP = uint(max(0, int(g.currentEnemyAttacker.HP)-g.player.FlameBarrier))
+			fmt.Printf("  Flame Barrier deals %d damage back to %s.\n", g.player.FlameBarrier, g.currentEnemyAttacker.Name)
 		}
 	}
 }
@@ -156,30 +156,30 @@ func (g *Game) installCombatHooks() {
 // drawCards draws up to n cards from the draw pile into the hand.
 // When the draw pile is empty it reshuffles the discard pile into it first.
 func (g *Game) drawCards(n int) {
-	if g.role.CannotDrawThisTurn {
+	if g.player.CannotDrawThisTurn {
 		fmt.Println("  You cannot draw additional cards this turn.")
 		return
 	}
 	for range n {
-		if len(g.role.DrawPile) == 0 {
-			if len(g.role.DiscardPile) == 0 {
+		if len(g.player.DrawPile) == 0 {
+			if len(g.player.DiscardPile) == 0 {
 				return // truly out of cards
 			}
-			g.role.DrawPile = g.role.DiscardPile
-			g.role.DiscardPile = nil
-			core.Shuffle(g.rng, g.role.DrawPile)
+			g.player.DrawPile = g.player.DiscardPile
+			g.player.DiscardPile = nil
+			core.Shuffle(g.rng, g.player.DrawPile)
 			fmt.Println("(Reshuffled discard pile into draw pile.)")
-			if core.HasRelic(g.role.Relics, "The Abacus") {
-				g.role.GainBlock(6)
+			if core.HasRelic(g.player.Relics, "The Abacus") {
+				g.player.GainBlock(6)
 				fmt.Println("  The Abacus grants 6 Block.")
 			}
 		}
-		top := len(g.role.DrawPile) - 1
-		card := g.role.DrawPile[top]
-		g.role.Hand = append(g.role.Hand, card)
-		g.role.DrawPile = g.role.DrawPile[:top]
-		if g.role.OnCardDrawn != nil {
-			g.role.OnCardDrawn(card)
+		top := len(g.player.DrawPile) - 1
+		card := g.player.DrawPile[top]
+		g.player.Hand = append(g.player.Hand, card)
+		g.player.DrawPile = g.player.DrawPile[:top]
+		if g.player.OnCardDrawn != nil {
+			g.player.OnCardDrawn(card)
 		}
 	}
 }
@@ -197,15 +197,15 @@ func (g *Game) LoseHP(amount int) {
 	if amount <= 0 {
 		return
 	}
-	old := g.role.HP
-	g.role.HP = uint(max(0, int(g.role.HP)-amount))
-	lost := int(old - g.role.HP)
+	old := g.player.HP
+	g.player.HP = uint(max(0, int(g.player.HP)-amount))
+	lost := int(old - g.player.HP)
 	if lost > 0 {
-		g.role.HPDamageTakenThisCombat += lost
-		if g.role.OnLoseHP != nil {
-			g.role.OnLoseHP(lost)
+		g.player.HPDamageTakenThisCombat += lost
+		if g.player.OnLoseHP != nil {
+			g.player.OnLoseHP(lost)
 		}
-		fmt.Printf("  You lose %d HP. (%d/%d)\n", lost, g.role.HP, g.role.MAX_HP)
+		fmt.Printf("  You lose %d HP. (%d/%d)\n", lost, g.player.HP, g.player.MAX_HP)
 	}
 }
 
@@ -213,16 +213,16 @@ func (g *Game) Heal(amount int) {
 	if amount <= 0 {
 		return
 	}
-	old := g.role.HP
-	g.role.HP = min(g.role.HP+uint(amount), g.role.MAX_HP)
-	fmt.Printf("  Healed %d HP. (%d/%d)\n", g.role.HP-old, g.role.HP, g.role.MAX_HP)
+	old := g.player.HP
+	g.player.HP = min(g.player.HP+uint(amount), g.player.MAX_HP)
+	fmt.Printf("  Healed %d HP. (%d/%d)\n", g.player.HP-old, g.player.HP, g.player.MAX_HP)
 }
 
 func (g *Game) AddCardToHand(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.role.Hand = append(g.role.Hand, card)
+	g.player.Hand = append(g.player.Hand, card)
 	fmt.Printf("  %s added to your hand.\n", card.Name)
 }
 
@@ -230,7 +230,7 @@ func (g *Game) AddCardToDiscard(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.role.DiscardPile = append(g.role.DiscardPile, card)
+	g.player.DiscardPile = append(g.player.DiscardPile, card)
 	fmt.Printf("  %s added to your discard pile.\n", card.Name)
 }
 
@@ -238,7 +238,7 @@ func (g *Game) AddCardToDrawTop(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.role.DrawPile = append(g.role.DrawPile, card)
+	g.player.DrawPile = append(g.player.DrawPile, card)
 	fmt.Printf("  %s placed on top of your draw pile.\n", card.Name)
 }
 
@@ -246,8 +246,8 @@ func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.role.DrawPile = append(g.role.DrawPile, card)
-	core.Shuffle(g.rng, g.role.DrawPile)
+	g.player.DrawPile = append(g.player.DrawPile, card)
+	core.Shuffle(g.rng, g.player.DrawPile)
 	fmt.Printf("  %s shuffled into your draw pile.\n", card.Name)
 }
 
@@ -255,91 +255,91 @@ func (g *Game) recordExhaust(card *core.Card) {
 	if card == nil {
 		return
 	}
-	g.role.ExhaustPile = append(g.role.ExhaustPile, card)
+	g.player.ExhaustPile = append(g.player.ExhaustPile, card)
 	g.RecordCardExhausted(card)
 	fmt.Printf("  (%v exhausted.)\n", card.Name)
 }
 
 func (g *Game) ExhaustHandCard(idx int) *core.Card {
-	if idx < 0 || idx >= len(g.role.Hand) {
+	if idx < 0 || idx >= len(g.player.Hand) {
 		return nil
 	}
-	card := g.role.Hand[idx]
-	g.role.Hand = append(g.role.Hand[:idx], g.role.Hand[idx+1:]...)
+	card := g.player.Hand[idx]
+	g.player.Hand = append(g.player.Hand[:idx], g.player.Hand[idx+1:]...)
 	g.recordExhaust(card)
 	return card
 }
 
 func (g *Game) ExhaustRandomHandCard() *core.Card {
-	if len(g.role.Hand) == 0 {
+	if len(g.player.Hand) == 0 {
 		return nil
 	}
-	idx := g.rng.Intn(len(g.role.Hand))
+	idx := g.rng.Intn(len(g.player.Hand))
 	return g.ExhaustHandCard(idx)
 }
 
 func (g *Game) MoveDiscardToDrawTop(idx int) *core.Card {
-	if idx < 0 || idx >= len(g.role.DiscardPile) {
+	if idx < 0 || idx >= len(g.player.DiscardPile) {
 		return nil
 	}
-	card := g.role.DiscardPile[idx]
-	g.role.DiscardPile = append(g.role.DiscardPile[:idx], g.role.DiscardPile[idx+1:]...)
+	card := g.player.DiscardPile[idx]
+	g.player.DiscardPile = append(g.player.DiscardPile[:idx], g.player.DiscardPile[idx+1:]...)
 	g.AddCardToDrawTop(card)
 	return card
 }
 
 func (g *Game) MoveHandToDrawTop(idx int) *core.Card {
-	if idx < 0 || idx >= len(g.role.Hand) {
+	if idx < 0 || idx >= len(g.player.Hand) {
 		return nil
 	}
-	card := g.role.Hand[idx]
-	g.role.Hand = append(g.role.Hand[:idx], g.role.Hand[idx+1:]...)
+	card := g.player.Hand[idx]
+	g.player.Hand = append(g.player.Hand[:idx], g.player.Hand[idx+1:]...)
 	g.AddCardToDrawTop(card)
 	return card
 }
 
 func (g *Game) MoveExhaustToHand(idx int) *core.Card {
-	if idx < 0 || idx >= len(g.role.ExhaustPile) {
+	if idx < 0 || idx >= len(g.player.ExhaustPile) {
 		return nil
 	}
-	card := g.role.ExhaustPile[idx]
-	g.role.ExhaustPile = append(g.role.ExhaustPile[:idx], g.role.ExhaustPile[idx+1:]...)
+	card := g.player.ExhaustPile[idx]
+	g.player.ExhaustPile = append(g.player.ExhaustPile[:idx], g.player.ExhaustPile[idx+1:]...)
 	g.AddCardToHand(card)
 	return card
 }
 
 func (g *Game) MoveDrawTopToHand() *core.Card {
-	if len(g.role.DrawPile) == 0 {
+	if len(g.player.DrawPile) == 0 {
 		return nil
 	}
-	top := len(g.role.DrawPile) - 1
-	card := g.role.DrawPile[top]
-	g.role.DrawPile = g.role.DrawPile[:top]
+	top := len(g.player.DrawPile) - 1
+	card := g.player.DrawPile[top]
+	g.player.DrawPile = g.player.DrawPile[:top]
 	g.AddCardToHand(card)
 	return card
 }
 
 func (g *Game) UpgradeHandCard(idx int) {
-	if idx < 0 || idx >= len(g.role.Hand) {
+	if idx < 0 || idx >= len(g.player.Hand) {
 		return
 	}
-	g.role.Hand[idx].Upgrade()
-	fmt.Printf("  Upgraded %s.\n", g.role.Hand[idx].Name)
+	g.player.Hand[idx].Upgrade()
+	fmt.Printf("  Upgraded %s.\n", g.player.Hand[idx].Name)
 }
 
 func (g *Game) UpgradeAllHandCards() {
-	for _, c := range g.role.Hand {
+	for _, c := range g.player.Hand {
 		c.Upgrade()
 	}
 	fmt.Println("  Upgraded all cards in hand.")
 }
 
 func (g *Game) UpgradeDeckCard(idx int) {
-	if idx < 0 || idx >= len(g.role.Deck) {
+	if idx < 0 || idx >= len(g.player.Deck) {
 		return
 	}
-	g.role.Deck[idx].Upgrade()
-	fmt.Printf("  Upgraded %s in your deck.\n", g.role.Deck[idx].Name)
+	g.player.Deck[idx].Upgrade()
+	fmt.Printf("  Upgraded %s in your deck.\n", g.player.Deck[idx].Name)
 }
 
 func (g *Game) ForEachEnemy(fn func(*core.Role)) {
@@ -376,7 +376,7 @@ func (g *Game) EnemyCount() int {
 func (g *Game) EnemyIntendsToAttack(target *core.Role) bool {
 	for _, foe := range g.foes {
 		if &foe.Role == target {
-			intent := foe.Intent(g.role)
+			intent := foe.Intent(g.player)
 			return len(intent) >= 6 && intent[len(intent)-3:] == "dmg"
 		}
 	}
@@ -392,19 +392,19 @@ func (g *Game) SetCurrentEnergy(n int) {
 }
 
 func (g *Game) CurrentHand() []*core.Card {
-	return g.role.Hand
+	return g.player.Hand
 }
 
 func (g *Game) CurrentDiscard() []*core.Card {
-	return g.role.DiscardPile
+	return g.player.DiscardPile
 }
 
 func (g *Game) CurrentExhaust() []*core.Card {
-	return g.role.ExhaustPile
+	return g.player.ExhaustPile
 }
 
 func (g *Game) CurrentDrawPile() []*core.Card {
-	return g.role.DrawPile
+	return g.player.DrawPile
 }
 
 func (g *Game) RecordCardPlayed(card *core.Card) {
@@ -421,8 +421,8 @@ func (g *Game) RecordCardExhausted(card *core.Card) {
 		g.GainEnergy(energy)
 		fmt.Printf("  Sentinel grants %d Energy.\n", energy)
 	}
-	if g.role.OnCardExhausted != nil {
-		g.role.OnCardExhausted()
+	if g.player.OnCardExhausted != nil {
+		g.player.OnCardExhausted()
 	}
 }
 
@@ -430,29 +430,29 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 	if amount <= 0 {
 		return
 	}
-	if g.role.Rupture > 0 {
-		g.role.ApplyBuff(core.BuffStrength, g.role.Rupture)
-		fmt.Printf("  Rupture grants %d Strength.\n", g.role.Rupture)
+	if g.player.Rupture > 0 {
+		g.player.ApplyBuff(core.BuffStrength, g.player.Rupture)
+		fmt.Printf("  Rupture grants %d Strength.\n", g.player.Rupture)
 	}
-	for _, c := range g.role.Hand {
+	for _, c := range g.player.Hand {
 		if c.Name == "Blood for Blood" {
 			next := max(0, c.EffectiveCost()-1)
 			c.SetCombatCost(next)
 		}
 	}
-	for _, c := range g.role.DrawPile {
+	for _, c := range g.player.DrawPile {
 		if c.Name == "Blood for Blood" {
 			next := max(0, c.EffectiveCost()-1)
 			c.SetCombatCost(next)
 		}
 	}
-	for _, c := range g.role.DiscardPile {
+	for _, c := range g.player.DiscardPile {
 		if c.Name == "Blood for Blood" {
 			next := max(0, c.EffectiveCost()-1)
 			c.SetCombatCost(next)
 		}
 	}
-	for _, c := range g.role.ExhaustPile {
+	for _, c := range g.player.ExhaustPile {
 		if c.Name == "Blood for Blood" {
 			next := max(0, c.EffectiveCost()-1)
 			c.SetCombatCost(next)
@@ -492,17 +492,17 @@ func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 	if target == nil {
 		return
 	}
-	g.role.DealDamage(target, uint(dmg))
+	g.player.DealDamage(target, uint(dmg))
 }
 
 // playCard plays the card at handIdx: deducts energy, resolves targeting,
 // runs the card effect, then moves the card to the discard or exhaust pile.
 func (g *Game) playCard(handIdx int) {
-	card := g.role.Hand[handIdx]
-	g.role.Hand = append(g.role.Hand[:handIdx], g.role.Hand[handIdx+1:]...)
+	card := g.player.Hand[handIdx]
+	g.player.Hand = append(g.player.Hand[:handIdx], g.player.Hand[handIdx+1:]...)
 
 	cost := card.EffectiveCost()
-	if g.role.Corruption && card.Type == core.TypeSkill {
+	if g.player.Corruption && card.Type == core.TypeSkill {
 		cost = 0
 	}
 	if cost == CostX {
@@ -514,8 +514,8 @@ func (g *Game) playCard(handIdx int) {
 	switch card.Type {
 	case core.TypeAttack:
 		g.playedAttackThisTurn = true
-		if g.role.Rage > 0 {
-			g.role.GainBlock(uint(g.role.Rage))
+		if g.player.Rage > 0 {
+			g.player.GainBlock(uint(g.player.Rage))
 		}
 	case core.TypeSkill:
 		g.playedSkillThisTurn = true
@@ -523,12 +523,12 @@ func (g *Game) playCard(handIdx int) {
 		g.playedPowerThisTurn = true
 	}
 
-	if core.HasRelic(g.role.Relics, "Orange Pellets") &&
+	if core.HasRelic(g.player.Relics, "Orange Pellets") &&
 		g.playedAttackThisTurn && g.playedSkillThisTurn && g.playedPowerThisTurn {
-		g.role.FrailCount = 0
-		g.role.WeakCount = 0
-		g.role.VulnerableCount = 0
-		g.role.EntangleCount = 0
+		g.player.FrailCount = 0
+		g.player.WeakCount = 0
+		g.player.VulnerableCount = 0
+		g.player.EntangleCount = 0
 		fmt.Println("  Orange Pellets removes your debuffs.")
 		g.playedAttackThisTurn = false
 		g.playedSkillThisTurn = false
@@ -543,7 +543,7 @@ func (g *Game) playCard(handIdx int) {
 					target.BeginAttackSequence()
 					defer target.EndAttackSequence()
 				}
-				card.Effect(g, g.role, target, card)
+				card.Effect(g, g.player, target, card)
 			} else {
 				for _, foe := range g.foes {
 					if foe != nil && foe.HP > 0 {
@@ -551,16 +551,16 @@ func (g *Game) playCard(handIdx int) {
 						defer foe.EndAttackSequence()
 					}
 				}
-				card.Effect(g, g.role, nil, card)
+				card.Effect(g, g.player, nil, card)
 			}
 		} else {
-			card.Effect(g, g.role, nil, card)
+			card.Effect(g, g.player, nil, card)
 		}
 	}
 
 	resolve()
-	if card.Type == core.TypeAttack && g.role.DoubleTapCharges > 0 {
-		g.role.DoubleTapCharges--
+	if card.Type == core.TypeAttack && g.player.DoubleTapCharges > 0 {
+		g.player.DoubleTapCharges--
 		fmt.Printf("  Double Tap replays %v.\n", card.Name)
 		resolve()
 	}
@@ -568,16 +568,16 @@ func (g *Game) playCard(handIdx int) {
 	fmt.Printf("  Played %v.\n", card.Name)
 
 	shouldExhaust := card.Exhaust
-	if g.role.Corruption && card.Type == core.TypeSkill {
+	if g.player.Corruption && card.Type == core.TypeSkill {
 		shouldExhaust = true
 	}
-	if core.HasRelic(g.role.Relics, "Medical Kit") && card.Type == core.TypeStatus {
+	if core.HasRelic(g.player.Relics, "Medical Kit") && card.Type == core.TypeStatus {
 		shouldExhaust = true
 	}
 
 	if shouldExhaust {
 		preventExhaust := false
-		if core.HasRelic(g.role.Relics, "Strange Spoon") {
+		if core.HasRelic(g.player.Relics, "Strange Spoon") {
 			if g.strangeSpoonOverride != nil {
 				preventExhaust = *g.strangeSpoonOverride
 			} else {
@@ -585,13 +585,13 @@ func (g *Game) playCard(handIdx int) {
 			}
 		}
 		if preventExhaust {
-			g.role.DiscardPile = append(g.role.DiscardPile, card)
+			g.player.DiscardPile = append(g.player.DiscardPile, card)
 			fmt.Printf("  Strange Spoon prevents %v from exhausting.\n", card.Name)
 		} else {
 			g.recordExhaust(card)
 		}
 	} else {
-		g.role.DiscardPile = append(g.role.DiscardPile, card)
+		g.player.DiscardPile = append(g.player.DiscardPile, card)
 	}
 
 	card.ClearTempCost()
@@ -603,7 +603,7 @@ func (g *Game) playCard(handIdx int) {
 // endPlayerTurn discards the remaining hand (Ethereal cards are exhausted instead)
 // and decrements all status-effect durations by one.
 func (g *Game) endPlayerTurn() {
-	for _, c := range g.role.Hand {
+	for _, c := range g.player.Hand {
 		if c.Name == "Burn" {
 			burnDmg := 2
 			if c.Upgraded {
@@ -615,41 +615,41 @@ func (g *Game) endPlayerTurn() {
 			g.recordExhaust(c)
 		} else {
 			c.ClearTempCost()
-			g.role.DiscardPile = append(g.role.DiscardPile, c)
+			g.player.DiscardPile = append(g.player.DiscardPile, c)
 		}
 	}
-	g.role.Hand = nil
+	g.player.Hand = nil
 
-	if g.role.TempStrengthLoss > 0 {
-		g.role.ApplyBuff(core.BuffStrength, -g.role.TempStrengthLoss)
-		g.role.TempStrengthLoss = 0
+	if g.player.TempStrengthLoss > 0 {
+		g.player.ApplyBuff(core.BuffStrength, -g.player.TempStrengthLoss)
+		g.player.TempStrengthLoss = 0
 	}
-	g.role.CannotDrawThisTurn = false
-	g.role.Rage = 0
-	g.role.FlameBarrier = 0
+	g.player.CannotDrawThisTurn = false
+	g.player.Rage = 0
+	g.player.FlameBarrier = 0
 
-	if g.role.CombustDamage > 0 {
+	if g.player.CombustDamage > 0 {
 		g.LoseHP(1)
 		for _, foe := range g.foes {
-			g.dealRawDamageToEnemy(&foe.Role, g.role.CombustDamage)
+			g.dealRawDamageToEnemy(&foe.Role, g.player.CombustDamage)
 		}
-		fmt.Printf("  Combust deals %d damage to all enemies.\n", g.role.CombustDamage)
+		fmt.Printf("  Combust deals %d damage to all enemies.\n", g.player.CombustDamage)
 		g.checkSplits()
 		g.removeDead()
 	}
-	if g.role.Metallicize > 0 {
-		g.role.GainBlock(uint(g.role.Metallicize))
-		fmt.Printf("  Metallicize grants %d Block.\n", g.role.Metallicize)
+	if g.player.Metallicize > 0 {
+		g.player.GainBlock(uint(g.player.Metallicize))
+		fmt.Printf("  Metallicize grants %d Block.\n", g.player.Metallicize)
 	}
 
-	if g.role.WeakCount > 0 {
-		g.role.WeakCount--
+	if g.player.WeakCount > 0 {
+		g.player.WeakCount--
 	}
-	if g.role.VulnerableCount > 0 {
-		g.role.VulnerableCount--
+	if g.player.VulnerableCount > 0 {
+		g.player.VulnerableCount--
 	}
-	if g.role.FrailCount > 0 {
-		g.role.FrailCount--
+	if g.player.FrailCount > 0 {
+		g.player.FrailCount--
 	}
 }
 
@@ -662,17 +662,17 @@ func (g *Game) HandleUserTurn() {
 	g.playedAttackThisTurn = false
 	g.playedSkillThisTurn = false
 	g.playedPowerThisTurn = false
-	if !g.role.Barricade {
-		g.role.Block = 0
+	if !g.player.Barricade {
+		g.player.Block = 0
 	}
 	g.energy = g.maxEnergy
-	if g.role.Berserk > 0 {
-		g.energy += g.role.Berserk
+	if g.player.Berserk > 0 {
+		g.energy += g.player.Berserk
 	}
-	if g.role.DemonForm > 0 {
-		g.role.ApplyBuff(core.BuffStrength, g.role.DemonForm)
+	if g.player.DemonForm > 0 {
+		g.player.ApplyBuff(core.BuffStrength, g.player.DemonForm)
 	}
-	if g.role.Brutality {
+	if g.player.Brutality {
 		g.LoseHP(1)
 		g.drawCards(1)
 	}
@@ -692,27 +692,27 @@ func (g *Game) HandleUserTurn() {
 		case key == keyDeck:
 			g.printDeckView()
 		case key == keyDrawPile:
-			g.printPileView("Draw Pile", g.role.DrawPile, core.HasRelic(g.role.Relics, "Frozen Eye"))
+			g.printPileView("Draw Pile", g.player.DrawPile, core.HasRelic(g.player.Relics, "Frozen Eye"))
 		case key == keyDiscardPile:
-			g.printPileView("Discard Pile", g.role.DiscardPile, true)
+			g.printPileView("Discard Pile", g.player.DiscardPile, true)
 		case key == keyExhaustPile:
-			g.printPileView("Exhaust Pile", g.role.ExhaustPile, true)
+			g.printPileView("Exhaust Pile", g.player.ExhaustPile, true)
 
 		case key == keyEndTurn:
 			g.endPlayerTurn()
 			return
 		case key == keyQuit:
-			g.role.HP = 0
+			g.player.HP = 0
 			return
 		case key >= '1' && key <= '9':
 			idx := int(key - '1')
-			if idx >= len(g.role.Hand) {
+			if idx >= len(g.player.Hand) {
 				fmt.Println("  No card at that position.")
 				continue
 			}
-			card := g.role.Hand[idx]
+			card := g.player.Hand[idx]
 			cost := card.EffectiveCost()
-			if g.role.Corruption && card.Type == core.TypeSkill {
+			if g.player.Corruption && card.Type == core.TypeSkill {
 				cost = 0
 			}
 			if cost == CostX && g.energy <= 0 {
@@ -723,13 +723,13 @@ func (g *Game) HandleUserTurn() {
 				fmt.Printf("  Need %d energy, have %d.\n", cost, g.energy)
 				continue
 			}
-			if card.Unplayable && !(core.HasRelic(g.role.Relics, "Medical Kit") && card.Type == core.TypeStatus) {
+			if card.Unplayable && !(core.HasRelic(g.player.Relics, "Medical Kit") && card.Type == core.TypeStatus) {
 				fmt.Printf("  %v is unplayable.\n", card.Name)
 				continue
 			}
 			if card.Name == "Clash" {
 				ok := true
-				for i, hc := range g.role.Hand {
+				for i, hc := range g.player.Hand {
 					if i == idx {
 						continue
 					}
@@ -743,7 +743,7 @@ func (g *Game) HandleUserTurn() {
 					continue
 				}
 			}
-			if card.Type == core.TypeAttack && g.role.EntangleCount > 0 {
+			if card.Type == core.TypeAttack && g.player.EntangleCount > 0 {
 				fmt.Println("  You are Entangled! Cannot play Attack cards.")
 				continue
 			}
@@ -766,19 +766,19 @@ func (g *Game) HandleUserTurn() {
 // Returns when the player or all enemies are dead.
 func (g *Game) runCombat() {
 	// Wire the gold-steal callback so Looter's Thievery deducts from g.Gold.
-	g.role.OnGoldStolen = func(amount int) {
+	g.player.OnGoldStolen = func(amount int) {
 		if amount > g.Gold {
 			amount = g.Gold
 		}
 		g.Gold -= amount
 		fmt.Printf("  An enemy steals %d gold! (Gold remaining: %d)\n", amount, g.Gold)
 	}
-	defer func() { g.role.OnGoldStolen = nil }()
+	defer func() { g.player.OnGoldStolen = nil }()
 
 	for {
 		// ── Player turn ──────────────────────────────────────────────────
 		g.HandleUserTurn()
-		if g.role.HP <= 0 {
+		if g.player.HP <= 0 {
 			return
 		}
 
@@ -794,7 +794,7 @@ func (g *Game) runCombat() {
 		// ── Enemy turn ───────────────────────────────────────────────────
 		for _, e := range g.foes {
 			g.currentEnemyAttacker = e
-			e.TakeTurn(g.role, g.rng)
+			e.TakeTurn(g.player, g.rng)
 			g.currentEnemyAttacker = nil
 		}
 
@@ -819,7 +819,7 @@ func (g *Game) runCombat() {
 			}
 		}
 
-		if g.role.HP <= 0 {
+		if g.player.HP <= 0 {
 			return
 		}
 	}
@@ -838,7 +838,7 @@ func (g *Game) removeDead() {
 				e.GoldStolen = 0
 			}
 			if e.OnDeath != nil {
-				e.OnDeath(e, g.role)
+				e.OnDeath(e, g.player)
 			}
 		} else {
 			alive = append(alive, e)
@@ -875,48 +875,48 @@ func (g *Game) checkSplits() {
 
 // grantCombatRewards gives post-combat healing from relics, gold, and a card reward.
 func (g *Game) grantCombatRewards() {
-	if core.HasRelic(g.role.Relics, "Burning Blood") {
-		oldHP := g.role.HP
-		g.role.HP = min(g.role.HP+6, g.role.MAX_HP)
-		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.role.HP-oldHP, g.role.HP, g.role.MAX_HP)
+	if core.HasRelic(g.player.Relics, "Burning Blood") {
+		oldHP := g.player.HP
+		g.player.HP = min(g.player.HP+6, g.player.MAX_HP)
+		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.player.HP-oldHP, g.player.HP, g.player.MAX_HP)
 	}
 
-	g.role.Block = 0
-	g.role.FrailCount = 0
-	g.role.WeakCount = 0
-	g.role.VulnerableCount = 0
-	g.role.Ritual = 0
-	g.role.EntangleCount = 0
-	g.role.ArtifactCount = 0
-	g.role.Strength = 0
-	g.role.Dexterity = 0
-	g.role.Focus = 0
-	g.role.TempStrengthLoss = 0
-	g.role.CannotDrawThisTurn = false
-	g.role.HPDamageTakenThisCombat = 0
-	g.role.ArmamentsAllThisCombat = false
-	g.role.DarkEmbrace = 0
-	g.role.CombustDamage = 0
-	g.role.Metallicize = 0
-	g.role.FeelNoPain = 0
-	g.role.FireBreathing = 0
-	g.role.FlameBarrier = 0
-	g.role.Rage = 0
-	g.role.Rupture = 0
-	g.role.Evolve = 0
-	g.role.Juggernaut = 0
-	g.role.DemonForm = 0
-	g.role.Berserk = 0
-	g.role.DoubleTapCharges = 0
-	g.role.Barricade = false
-	g.role.Brutality = false
-	g.role.Corruption = false
-	g.role.OnCardExhausted = nil
-	g.role.OnCardDrawn = nil
-	g.role.OnGainBlock = nil
-	g.role.OnLoseHP = nil
-	g.role.OnAttackSequenceLoseHP = nil
-	g.role.OnAttacked = nil
+	g.player.Block = 0
+	g.player.FrailCount = 0
+	g.player.WeakCount = 0
+	g.player.VulnerableCount = 0
+	g.player.Ritual = 0
+	g.player.EntangleCount = 0
+	g.player.ArtifactCount = 0
+	g.player.Strength = 0
+	g.player.Dexterity = 0
+	g.player.Focus = 0
+	g.player.TempStrengthLoss = 0
+	g.player.CannotDrawThisTurn = false
+	g.player.HPDamageTakenThisCombat = 0
+	g.player.ArmamentsAllThisCombat = false
+	g.player.DarkEmbrace = 0
+	g.player.CombustDamage = 0
+	g.player.Metallicize = 0
+	g.player.FeelNoPain = 0
+	g.player.FireBreathing = 0
+	g.player.FlameBarrier = 0
+	g.player.Rage = 0
+	g.player.Rupture = 0
+	g.player.Evolve = 0
+	g.player.Juggernaut = 0
+	g.player.DemonForm = 0
+	g.player.Berserk = 0
+	g.player.DoubleTapCharges = 0
+	g.player.Barricade = false
+	g.player.Brutality = false
+	g.player.Corruption = false
+	g.player.OnCardExhausted = nil
+	g.player.OnCardDrawn = nil
+	g.player.OnGainBlock = nil
+	g.player.OnLoseHP = nil
+	g.player.OnAttackSequenceLoseHP = nil
+	g.player.OnAttacked = nil
 	g.playedAttackThisTurn = false
 	g.playedSkillThisTurn = false
 	g.playedPowerThisTurn = false
@@ -932,7 +932,7 @@ func (g *Game) grantCombatRewards() {
 	rewardCount := 3
 
 	var rewards []core.CardData
-	if core.HasRelic(g.role.Relics, "Prismatic Shard") && g.catalog != nil {
+	if core.HasRelic(g.player.Relics, "Prismatic Shard") && g.catalog != nil {
 		pool := make([]core.CardData, 0, len(g.catalog.Colorless)+len(g.catalog.Ironclad)+len(g.catalog.Silent)+len(g.catalog.Defect)+len(g.catalog.Watcher))
 		pool = append(pool, g.catalog.Colorless...)
 		pool = append(pool, g.catalog.Ironclad...)
@@ -950,7 +950,7 @@ func (g *Game) grantCombatRewards() {
 			rewards = append(rewards, card)
 		}
 	} else {
-		rewards = g.role.GenCardReward(g.rng, rewardCount)
+		rewards = g.player.GenCardReward(g.rng, rewardCount)
 	}
 
 	if len(rewards) == 0 {
@@ -966,7 +966,7 @@ func (g *Game) grantCombatRewards() {
 	choice := g.Read(uint8(len(rewards) + 1))
 	if choice >= 1 && choice <= uint(len(rewards)) {
 		card := rewards[choice-1]
-		g.role.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+		g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 		fmt.Printf("  Added %s to your deck.\n", card.Name)
 	} else {
 		fmt.Println("  Skipped card reward.")
