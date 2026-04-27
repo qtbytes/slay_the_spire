@@ -584,6 +584,31 @@ func (c ConditionalGold) Apply(g *Game) {
 	}
 }
 
+type RemoveAllCurses struct{}
+
+func (r RemoveAllCurses) String() string {
+	return "Remove all Curses from your deck."
+}
+
+func (r RemoveAllCurses) Apply(g *Game) {
+	if g == nil || g.player == nil {
+		return
+	}
+	next := g.player.Deck[:0]
+	removed := 0
+	for _, c := range g.player.Deck {
+		if c.Type == core.TypeCurse {
+			removed++
+			continue
+		}
+		next = append(next, c)
+	}
+	g.player.Deck = next
+	if removed > 0 {
+		fmt.Printf("  Removed %d curse card(s) from your deck.\n", removed)
+	}
+}
+
 func NewBigFishEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "Big Fish",
@@ -1152,6 +1177,34 @@ func NewJoustEvent() Act1EventDef {
 						amount:        250,
 					},
 				},
+			},
+		},
+	}
+}
+
+func NewDivineFountainEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "The Divine Fountain",
+		CanShow: func(g *Game) bool {
+			if g == nil || g.player == nil {
+				return false
+			}
+			for _, c := range g.player.Deck {
+				if c.Type == core.TypeCurse {
+					return true
+				}
+			}
+			return false
+		},
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Drink",
+				Description: "Remove all Curses from your deck.",
+				Actions:     []EventAction{RemoveAllCurses{}},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
 			},
 		},
 	}

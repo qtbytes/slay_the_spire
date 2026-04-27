@@ -351,6 +351,39 @@ func TestJoustBetOnOwnerCostsGoldAndMayReward(t *testing.T) {
 	}
 }
 
+func TestDivineFountainRequiresCurse(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	event := NewDivineFountainEvent()
+	if event.CanShow == nil {
+		t.Fatal("expected Divine Fountain to define a prerequisite")
+	}
+	if event.CanShow(g) {
+		t.Fatal("expected Divine Fountain to be unavailable without curses")
+	}
+
+	g.player.Deck = append(g.player.Deck, core.MakeDecay())
+	if !event.CanShow(g) {
+		t.Fatal("expected Divine Fountain to be available with a curse in deck")
+	}
+}
+
+func TestDivineFountainDrinkRemovesAllCurses(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Deck = append(g.player.Deck, core.MakeDecay(), core.MakeWrithe())
+
+	choice := NewDivineFountainEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	for _, c := range g.player.Deck {
+		if c.Type == core.TypeCurse {
+			t.Fatalf("expected Divine Fountain to remove all curses, found %q", c.Name)
+		}
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog
