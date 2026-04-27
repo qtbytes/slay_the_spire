@@ -7,6 +7,37 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func TestDeepBreath_ShufflesHandAndDiscardIntoDrawAndDrawsOne(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Deep Breath",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityUncommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Shuffle your hand into your draw pile. Then shuffle your discard pile into your draw pile. Draw 1 card.",
+		DescPlus: "Shuffle your hand into your draw pile. Then shuffle your discard pile into your draw pile. Draw 2 cards.",
+	}, core.ResolveCardEffect("Deep Breath"))
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Hand = []*core.Card{strike}
+	g.player.DiscardPile = []*core.Card{bash, defend}
+	g.player.DrawPile = nil
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.DiscardPile); got != 0 {
+		t.Fatalf("expected Deep Breath to empty discard pile, got discard size %d", got)
+	}
+	if got := len(g.player.Hand); got != 2 {
+		t.Fatalf("expected Deep Breath to draw 1 card into hand, got hand size %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Deep Breath to leave 2 cards in draw pile after drawing, got %d", got)
+	}
+}
+
 func TestApotheosis_UpgradesAllCombatPiles(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := core.NewCard(core.CardData{

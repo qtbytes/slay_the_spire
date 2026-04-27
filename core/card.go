@@ -39,6 +39,8 @@ type GameState interface {
 	AddCardToDiscard(card *Card)
 	AddCardToDrawTop(card *Card)
 	ShuffleCardIntoDraw(card *Card)
+	MoveDiscardToDraw()
+	ShuffleDraw()
 
 	ExhaustHandCard(idx int) *Card
 	ExhaustRandomHandCard() *Card
@@ -283,7 +285,6 @@ func MakeBlockEffect(base, plus int) CardEffect {
 		r.GainBlock(uint(block))
 	}
 }
-
 
 func removeDrawPileCard(g GameState, idx int) *Card {
 	if g == nil {
@@ -1019,6 +1020,19 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			target.ApplyBuff(BuffStrength, amt)
 			target.TempStrengthLoss -= amt
+		}
+	case "Deep Breath":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			g.MoveDiscardToDraw()
+			g.ShuffleDraw()
+			draw := 1
+			if card != nil && card.Upgraded {
+				draw = 2
+			}
+			g.DrawCards(draw)
 		}
 	case "Dramatic Entrance":
 		return func(g GameState, r, _ *Role, card *Card) {
