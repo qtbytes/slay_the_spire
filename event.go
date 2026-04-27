@@ -107,6 +107,59 @@ func (n NeowsBlessing) String() string {
 func (n NeowsBlessing) apply(r *core.Role) {
 	r.Relics = append(r.Relics, core.NewNeowsLament())
 }
+type Heal struct {
+	amount  uint
+	percent uint
+}
+
+func (h Heal) value(r *core.Role) uint {
+	if r == nil {
+		return h.amount
+	}
+	if h.percent > 0 {
+		return max(uint(1), r.MAX_HP*h.percent/100)
+	}
+	return h.amount
+}
+
+func (h Heal) String() string {
+	if h.percent > 0 {
+		return fmt.Sprintf("Heal %d%% Max HP.", h.percent)
+	}
+	return fmt.Sprintf("Heal %d HP.", h.amount)
+}
+
+func (h Heal) apply(r *core.Role) {
+	if r == nil {
+		return
+	}
+	amount := h.value(r)
+	r.HP = min(r.HP+amount, r.MAX_HP)
+	fmt.Println(r)
+}
+
+type AddCurse struct {
+	name string
+}
+
+func (a AddCurse) String() string {
+	return fmt.Sprintf("Become Cursed: %s.", a.name)
+}
+
+func (a AddCurse) apply(r *core.Role) {
+	if r == nil || a.name == "" {
+		return
+	}
+	card := core.NewCard(core.CardData{
+		Name:       a.name,
+		Type:       core.TypeCurse,
+		Cost:       CostUnplayable,
+		CostPlus:   CostUnplayable,
+		Unplayable: true,
+	}, core.ResolveCardEffect(a.name))
+	r.AddCard(card)
+}
+
 type Act1EventChoice struct {
 	Label       string
 	Description string
@@ -131,6 +184,29 @@ func (c Act1EventChoice) String() string {
 type Act1EventDef struct {
 	Name    string
 	Choices []Act1EventChoice
+}
+
+func NewBigFishEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "Big Fish",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Banana",
+				Description: "Heal 1/3 of your Max HP.",
+				Buff:        Heal{percent: 33},
+			},
+			{
+				Label:       "Donut",
+				Description: "Gain 5 Max HP.",
+				Buff:        AddMaxHP{amount: 5},
+			},
+			{
+				Label:       "Box",
+				Description: "Become Cursed: Regret. Obtain a random relic.",
+				Debuff:      AddCurse{name: "Regret"},
+			},
+		},
+	}
 }
 
 func NewPurifierEvent() Act1EventDef {

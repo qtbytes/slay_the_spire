@@ -8,6 +8,24 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func (g *Game) randomShopRelic() (core.Relic, bool) {
+	pool := g.shopRelicPool()
+	if len(pool) == 0 {
+		return core.Relic{}, false
+	}
+
+	available := make([]core.Relic, 0, len(pool))
+	for _, relic := range pool {
+		if !core.HasRelic(g.player.Relics, relic.Name) {
+			available = append(available, relic)
+		}
+	}
+	if len(available) == 0 {
+		return core.Relic{}, false
+	}
+	return available[g.rng.Intn(len(available))], true
+}
+
 func (g *Game) randomAct1Event() Act1EventDef {
 	events := EasyAct1Events()
 	if len(events) == 0 {
@@ -143,6 +161,18 @@ func (g *Game) runAct1Event() {
 			}
 		}
 		return
+	case "Big Fish":
+		if choice.Label == "Box" {
+			if choice.Debuff != nil {
+				choice.Debuff.apply(g.player)
+			}
+			relic, ok := g.randomShopRelic()
+			if ok {
+				g.shopApplyRelic(relic)
+				fmt.Printf("  You obtain %s.\n", relic.Name)
+			}
+			return
+		}
 	}
 
 	if choice.Buff != nil {

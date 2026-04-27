@@ -11,6 +11,15 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func mustCurseCard(t *testing.T, catalog *CardCatalog, name string) *core.Card {
+	t.Helper()
+	data, ok := core.FindCard(catalog.Curses, name)
+	if !ok {
+		t.Fatalf("missing curse card %q", name)
+	}
+	return core.NewCard(data, core.ResolveCardEffect(name))
+}
+
 func captureStdout(t *testing.T, fn func()) string {
 	t.Helper()
 
@@ -138,6 +147,52 @@ func TestRemoveDead_LooterRefundsStolenGoldOnDeath(t *testing.T) {
 		t.Fatalf("expected looter stolen gold tracker reset to 0, got %d", looter.GoldStolen)
 	}
 }
+
+func TestBigFishBananaHealsOneThirdMaxHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.MAX_HP = 90
+
+	choice := NewBigFishEvent().Choices[0]
+	choice.Buff.apply(g.player)
+
+	if got := g.player.HP; got != 49 {
+		t.Fatalf("expected Big Fish Banana to heal to 49 HP, got %d", got)
+	}
+}
+
+func TestBigFishDonutAddsMaxHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 40
+	g.player.MAX_HP = 80
+
+	choice := NewBigFishEvent().Choices[1]
+	choice.Buff.apply(g.player)
+
+	if got := g.player.MAX_HP; got != 85 {
+		t.Fatalf("expected Big Fish Donut to raise max HP to 85, got %d", got)
+	}
+	if got := g.player.HP; got != 45 {
+		t.Fatalf("expected Big Fish Donut to also heal current HP by 5 to 45, got %d", got)
+	}
+}
+
+func TestBigFishBoxAddsRegret(t *testing.T) {
+	g, catalog := newTestGame(t)
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewBigFishEvent().Choices[2]
+	choice.Debuff.apply(g.player)
+
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Big Fish Box to add Regret to deck, got deck size %d -> %d", beforeDeck, got)
+	}
+	want := mustCurseCard(t, catalog, "Regret").Name
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
+		t.Fatalf("expected Big Fish Box to add %q, got %q", want, got)
+	}
+}
+
 func TestPurifierDefinitionHasRemoveChoice(t *testing.T) {
 	event := NewPurifierEvent()
 	if event.Name != "Purifier" {
