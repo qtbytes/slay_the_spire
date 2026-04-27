@@ -110,6 +110,34 @@ func TestTripPlus_AppliesVulnerableToAllEnemies(t *testing.T) {
 	}
 }
 
+func TestApotheosis_UpgradesAllCombatPiles(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Apotheosis",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityRare,
+		Cost:     2,
+		CostPlus: 1,
+		Desc:     "Upgrade ALL your cards for the rest of combat. Exhaust.",
+		DescPlus: "Upgrade ALL your cards for the rest of combat. Exhaust.",
+		Exhaust:  true,
+	}, core.ResolveCardEffect("Apotheosis"))
+	handCard := mustIroncladCard(t, catalog, "Strike")
+	drawCard := mustIroncladCard(t, catalog, "Bash")
+	discardCard := mustIroncladCard(t, catalog, "Defend")
+	exhaustCard := mustIroncladCard(t, catalog, "Clash")
+	g.player.Hand = []*core.Card{handCard}
+	g.player.DrawPile = []*core.Card{drawCard}
+	g.player.DiscardPile = []*core.Card{discardCard}
+	g.player.ExhaustPile = []*core.Card{exhaustCard}
+
+	card.Effect(g, g.player, nil, card)
+
+	if !handCard.Upgraded || !drawCard.Upgraded || !discardCard.Upgraded || !exhaustCard.Upgraded {
+		t.Fatal("expected Apotheosis to upgrade cards in all combat piles")
+	}
+}
+
 func TestGremlinVisage_AppliesWeakAtCombatStart(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

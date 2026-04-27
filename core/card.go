@@ -1051,6 +1051,32 @@ func ResolveCardEffect(name string) CardEffect {
 			}
 			target.ApplyBuff(BuffVulnerable, 2)
 		}
+	case "Apotheosis":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			for _, c := range g.CurrentHand() {
+				if c != nil {
+					c.Upgrade()
+				}
+			}
+			for _, c := range g.CurrentDrawPile() {
+				if c != nil {
+					c.Upgrade()
+				}
+			}
+			for _, c := range g.CurrentDiscard() {
+				if c != nil {
+					c.Upgrade()
+				}
+			}
+			for _, c := range g.CurrentExhaust() {
+				if c != nil {
+					c.Upgrade()
+				}
+			}
+		}
 	case "Master of Strategy":
 		return func(g GameState, r, _ *Role, card *Card) {
 			if g == nil {
