@@ -257,6 +257,38 @@ func TestNestStayInLineLosesHPAndAddsRitualDagger(t *testing.T) {
 	}
 }
 
+func TestRitualDaggerFatalIncreasesMiscByThree(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.MakeRitualDagger()
+	enemy := newDummyEnemy(15)
+	g.foes = []*en.Enemy{enemy}
+
+	card.Effect(g, g.player, &enemy.Role, card)
+
+	if got := enemy.HP; got != 0 {
+		t.Fatalf("expected Ritual Dagger to kill 15 HP enemy, got HP %d", got)
+	}
+	if got := card.Misc; got != 3 {
+		t.Fatalf("expected Ritual Dagger to gain 3 permanent damage on fatal, got %d", got)
+	}
+}
+
+func TestRitualDaggerNonFatalDoesNotIncreaseMisc(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.MakeRitualDagger()
+	enemy := newDummyEnemy(20)
+	g.foes = []*en.Enemy{enemy}
+
+	card.Effect(g, g.player, &enemy.Role, card)
+
+	if got := enemy.HP; got != 5 {
+		t.Fatalf("expected Ritual Dagger to leave 20 HP enemy at 5 HP, got %d", got)
+	}
+	if got := card.Misc; got != 0 {
+		t.Fatalf("expected Ritual Dagger not to gain permanent damage on non-fatal hit, got %d", got)
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog

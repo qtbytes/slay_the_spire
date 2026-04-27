@@ -167,6 +167,22 @@ func FindCard(cards []CardData, name string) (CardData, bool) {
 	return CardData{}, false
 }
 
+func MakeRitualDagger() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:     "Ritual Dagger",
+			Type:     TypeAttack,
+			Rarity:   RarityRare,
+			Cost:     1,
+			CostPlus: 1,
+			Desc:     "Deal 15 damage. If Fatal, permanently increase this card's damage by 3. Exhaust.",
+			DescPlus: "Deal 15 damage. If Fatal, permanently increase this card's damage by 5. Exhaust.",
+			Exhaust:  true,
+		},
+		Effect: ResolveCardEffect("Ritual Dagger"),
+	}
+}
+
 func MakeAttackEffect(base, plus int) CardEffect {
 	return func(g GameState, r, target *Role, card *Card) {
 		dmg := base
@@ -794,6 +810,26 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Sentinel":
 		return MakeBlockEffect(5, 8)
+	case "Ritual Dagger":
+		return func(g GameState, r, target *Role, card *Card) {
+			dmg := 15
+			if card != nil {
+				dmg += card.Misc
+			}
+			hpBefore := target.HP
+			blockBefore := target.Block
+			r.DealDamage(target, uint(dmg))
+			if g != nil {
+				g.RecordAttackResult(target, hpBefore, target.HP, blockBefore)
+			}
+			if g != nil && g.LastAttackWasFatal() && card != nil {
+				if card.Upgraded {
+					card.Misc += 5
+				} else {
+					card.Misc += 3
+				}
+			}
+		}
 	case "Sever Soul":
 		return func(g GameState, r, target *Role, card *Card) {
 			if g != nil {
