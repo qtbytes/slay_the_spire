@@ -245,6 +245,14 @@ func (g *Game) AddCardToDrawTop(card *core.Card) {
 	fmt.Printf("  %s placed on top of your draw pile.\n", card.Name)
 }
 
+func (g *Game) AddCardToDrawBottom(card *core.Card) {
+	if card == nil {
+		return
+	}
+	g.player.DrawPile = append([]*core.Card{card}, g.player.DrawPile...)
+	fmt.Printf("  %s placed on bottom of your draw pile.\n", card.Name)
+}
+
 func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
 	if card == nil {
 		return
@@ -308,6 +316,16 @@ func (g *Game) MoveHandToDrawTop(idx int) *core.Card {
 	card := g.player.Hand[idx]
 	g.player.Hand = append(g.player.Hand[:idx], g.player.Hand[idx+1:]...)
 	g.AddCardToDrawTop(card)
+	return card
+}
+
+func (g *Game) MoveHandToDrawBottom(idx int) *core.Card {
+	if idx < 0 || idx >= len(g.player.Hand) {
+		return nil
+	}
+	card := g.player.Hand[idx]
+	g.player.Hand = append(g.player.Hand[:idx], g.player.Hand[idx+1:]...)
+	g.AddCardToDrawBottom(card)
 	return card
 }
 

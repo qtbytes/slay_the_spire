@@ -38,6 +38,7 @@ type GameState interface {
 	AddCardToHand(card *Card)
 	AddCardToDiscard(card *Card)
 	AddCardToDrawTop(card *Card)
+	AddCardToDrawBottom(card *Card)
 	ShuffleCardIntoDraw(card *Card)
 	MoveDiscardToDraw()
 	ShuffleDraw()
@@ -46,6 +47,7 @@ type GameState interface {
 	ExhaustRandomHandCard() *Card
 	MoveDiscardToDrawTop(idx int) *Card
 	MoveHandToDrawTop(idx int) *Card
+	MoveHandToDrawBottom(idx int) *Card
 	MoveExhaustToHand(idx int) *Card
 	MoveDrawTopToHand() *Card
 
@@ -1155,7 +1157,7 @@ func ResolveCardEffect(name string) CardEffect {
 					return
 				}
 				target.SetCombatCost(0)
-				g.MoveHandToDrawTop(idx)
+				g.MoveHandToDrawBottom(idx)
 			}
 			if card != nil && card.Upgraded {
 				selected := g.ChooseCardsFromHand("Choose any number of cards to put on the bottom of your draw pile. They cost 0 until played.", len(g.CurrentHand()))
