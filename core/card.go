@@ -963,6 +963,33 @@ func ResolveCardEffect(name string) CardEffect {
 			target.ApplyBuff(BuffStrength, amt)
 			target.TempStrengthLoss -= amt
 		}
+	case "Dramatic Entrance":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			dmg := 8
+			if card != nil && card.Upgraded {
+				dmg = 12
+			}
+			g.ForEachEnemy(func(e *Role) {
+				r.DealDamage(e, uint(dmg))
+			})
+		}
+	case "Finesse":
+		return func(g GameState, r, _ *Role, card *Card) {
+			r.GainBlock(2)
+			if g != nil {
+				g.DrawCards(1)
+			}
+		}
+	case "Flash of Steel":
+		return func(g GameState, r, target *Role, card *Card) {
+			r.DealDamage(target, 3)
+			if g != nil {
+				g.DrawCards(1)
+			}
+		}
 	case "Sever Soul":
 		return func(g GameState, r, target *Role, card *Card) {
 			if g != nil {
