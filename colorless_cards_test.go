@@ -38,6 +38,109 @@ func TestDeepBreath_ShufflesHandAndDiscardIntoDrawAndDrawsOne(t *testing.T) {
 	}
 }
 
+func TestEnlightenment_ReducesOnlyCostsAboveOneThisTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Enlightenment",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityCommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Reduce the cost of cards in your hand to 1 this turn.",
+		DescPlus: "Reduce the cost of cards in your hand to 1 this combat.",
+	}, core.ResolveCardEffect("Enlightenment"))
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	g.player.Hand = []*core.Card{strike, bash, whirlwind}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := strike.EffectiveCost(); got != 1 {
+		t.Fatalf("expected 1-cost Strike to remain 1, got %d", got)
+	}
+	if got := bash.EffectiveCost(); got != 1 {
+		t.Fatalf("expected 2-cost Bash to be reduced to 1, got %d", got)
+	}
+	if got := whirlwind.EffectiveCost(); got != CostX {
+		t.Fatalf("expected X-cost Whirlwind to remain X, got %d", got)
+	}
+}
+
+func TestEnlightenmentPlus_ReducesCostsForCombat(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Enlightenment",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityCommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Reduce the cost of cards in your hand to 1 this turn.",
+		DescPlus: "Reduce the cost of cards in your hand to 1 this combat.",
+	}, core.ResolveCardEffect("Enlightenment"))
+	card.Upgrade()
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Hand = []*core.Card{bash}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := bash.EffectiveCost(); got != 1 {
+		t.Fatalf("expected Enlightenment+ to reduce Bash to cost 1 for combat, got %d", got)
+	}
+	if bash.TempCost != nil {
+		t.Fatal("expected Enlightenment+ to use combat cost reduction, not temporary cost")
+	}
+}
+
+func TestPanicButton_SetsNoBlockFromCardsTurns(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Panic Button",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityUncommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Gain 30 Block. You cannot gain Block from cards for 2 turns. Exhaust.",
+		DescPlus: "",
+		Exhaust:  true,
+	}, core.ResolveCardEffect("Panic Button"))
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := g.player.Block; got != 30 {
+		t.Fatalf("expected Panic Button to grant 30 Block, got %d", got)
+	}
+	if got := g.player.NoBlockFromCardsTurns; got != 2 {
+		t.Fatalf("expected Panic Button to set no-block-from-cards turns to 2, got %d", got)
+	}
+}
+
+func TestTripPlus_AppliesVulnerableToAllEnemies(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Trip",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityCommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Apply 2 Vulnerable.",
+		DescPlus: "Apply 2 Vulnerable to ALL enemies.",
+	}, core.ResolveCardEffect("Trip"))
+	card.Upgrade()
+	e1 := newDummyEnemy(20)
+	e2 := newDummyEnemy(20)
+	g.foes = []*en.Enemy{e1, e2}
+
+	card.Effect(g, g.player, &e1.Role, card)
+
+	if got := e1.VulnerableCount; got != 2 {
+		t.Fatalf("expected upgraded Trip to apply 2 Vulnerable to first enemy, got %d", got)
+	}
+	if got := e2.VulnerableCount; got != 2 {
+		t.Fatalf("expected upgraded Trip to apply 2 Vulnerable to second enemy, got %d", got)
+	}
+}
+
 func TestApotheosis_UpgradesAllCombatPiles(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := core.NewCard(core.CardData{
