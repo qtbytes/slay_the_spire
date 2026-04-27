@@ -640,3 +640,19 @@ func TestOminousForgeForgeUpgradesChosenCard(t *testing.T) {
 	}
 }
 
+func TestLabSearchAddsPlaceholderRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewLabEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Lab Search to add one relic, got %d -> %d", beforeRelics, got)
+	}
+	if got := g.player.Relics[len(g.player.Relics)-1].Name; got != "Lab Sample" {
+		t.Fatalf("expected Lab Search to add Lab Sample, got %q", got)
+	}
+}

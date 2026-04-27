@@ -686,6 +686,25 @@ func NewOminousForgeEvent() Act1EventDef {
 	}
 }
 
+func NewLabEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Lab",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Search",
+				Description: "Obtain a placeholder relic reward.",
+				Actions: []EventAction{
+					AppendRelic{relic: core.Relic{
+						Name: "Lab Sample",
+						Desc: "Placeholder relic reward from the Lab event.",
+					}},
+				},
+			},
+		},
+	}
+}
+
 func EasyAct1Events() []Act1EventDef {
 	return []Act1EventDef{
 		NewBigFishEvent(),
@@ -699,5 +718,8 @@ func EasyAct1Events() []Act1EventDef {
 		NewOldBeggarEvent(),
 		NewShiningLightEvent(),
 		NewWorldOfGoopEvent(),
+		NewFaceTraderEvent(),
+		NewOminousForgeEvent(),
+		NewLabEvent(),
 	}
 }
