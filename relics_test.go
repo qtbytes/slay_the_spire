@@ -118,7 +118,7 @@ func TestWingStatuePrayRemovesCardAndLosesHP(t *testing.T) {
 	}
 }
 
-func TestWingStatueDestroyGainsGold(t *testing.T) {
+func TestWingStatueDestroyGainsGoldInRange(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.Gold = 99
 
@@ -127,8 +127,9 @@ func TestWingStatueDestroyGainsGold(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 164 {
-		t.Fatalf("expected Wing Statue Destroy to raise gold to 164, got %d", got)
+	gained := g.Gold - 99
+	if gained < 50 || gained > 80 {
+		t.Fatalf("expected Wing Statue Destroy to gain 50-80 gold, gained %d", gained)
 	}
 }
 

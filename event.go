@@ -527,21 +527,26 @@ func minGold(required int) EventPrereq {
 	}
 }
 
-// func hasPotion(g *Game) bool {
-// 	return g != nil && g.player != nil && len(g.player.Potions) > 0
-// }
+type GainRandomGold struct {
+	min int
+	max int
+}
 
-// func hasMeetingCard(g *Game) bool {
-// 	if g == nil || g.player == nil {
-// 		return false
-// 	}
-// 	for _, c := range g.player.Deck {
-// 		if c.Rarity != core.RarityBasic && c.Type != core.TypeCurse {
-// 			return true
-// 		}
-// 	}
-// 	return false
-// }
+func (g GainRandomGold) String() string {
+	return fmt.Sprintf("Gain random gold (%d-%d).", g.min, g.max)
+}
+
+func (g GainRandomGold) Apply(game *Game) {
+	if game == nil || g.max < g.min {
+		return
+	}
+	amount := g.min
+	if g.max > g.min {
+		amount += game.rng.Intn(g.max - g.min + 1)
+	}
+	game.Gold += amount
+	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, game.Gold)
+}
 
 func NewBigFishEvent() Act1EventDef {
 	return Act1EventDef{
@@ -968,8 +973,8 @@ func NewWingStatueEvent() Act1EventDef {
 			},
 			{
 				Label:       "Destroy",
-				Description: "Gain 65 gold.",
-				Actions:     []EventAction{GainGold{amount: 65}},
+				Description: "Gain random gold between 50 and 80.",
+				Actions:     []EventAction{GainRandomGold{min: 50, max: 80}},
 			},
 			{
 				Label:       "Leave",
