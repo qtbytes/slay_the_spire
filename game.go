@@ -173,6 +173,19 @@ func (g *Game) runAct1Event() {
 			}
 			return
 		}
+	case "Golden Shrine", "The Ssssserpent":
+		if choice.Buff != nil {
+			if gold, ok := choice.Buff.(GainGold); ok {
+				g.Gold += gold.amount
+				fmt.Printf("  Gained %d gold. (Gold: %d)\n", gold.amount, g.Gold)
+			} else {
+				choice.Buff.apply(g.player)
+			}
+		}
+		if choice.Debuff != nil {
+			choice.Debuff.apply(g.player)
+		}
+		return
 	}
 
 	if choice.Buff != nil {

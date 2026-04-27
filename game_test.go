@@ -193,6 +193,40 @@ func TestBigFishBoxAddsRegret(t *testing.T) {
 	}
 }
 
+func TestGoldenShrinePrayChoiceGainsGold(t *testing.T) {
+	choice := NewGoldenShrineEvent().Choices[0]
+	gold, ok := choice.Buff.(GainGold)
+	if !ok {
+		t.Fatal("expected Golden Shrine Pray choice to grant gold")
+	}
+	if gold.amount != 100 {
+		t.Fatalf("expected Golden Shrine Pray to grant 100 gold, got %d", gold.amount)
+	}
+}
+
+func TestGoldenShrineDesecrateAddsRegretAndGold(t *testing.T) {
+	g, catalog := newTestGame(t)
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewGoldenShrineEvent().Choices[1]
+	gold, ok := choice.Buff.(GainGold)
+	if !ok {
+		t.Fatal("expected Golden Shrine Desecrate choice to grant gold")
+	}
+	if gold.amount != 275 {
+		t.Fatalf("expected Golden Shrine Desecrate to grant 275 gold, got %d", gold.amount)
+	}
+	choice.Debuff.apply(g.player)
+
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Golden Shrine Desecrate to add Regret, got deck size %d -> %d", beforeDeck, got)
+	}
+	want := mustCurseCard(t, catalog, "Regret").Name
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
+		t.Fatalf("expected Golden Shrine Desecrate to add %q, got %q", want, got)
+	}
+}
+
 func TestPurifierDefinitionHasRemoveChoice(t *testing.T) {
 	event := NewPurifierEvent()
 	if event.Name != "Purifier" {

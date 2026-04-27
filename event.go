@@ -138,6 +138,16 @@ func (h Heal) apply(r *core.Role) {
 	fmt.Println(r)
 }
 
+type GainGold struct {
+	amount int
+}
+
+func (g GainGold) String() string {
+	return fmt.Sprintf("Gain %d gold.", g.amount)
+}
+
+func (g GainGold) apply(r *core.Role) {}
+
 type AddCurse struct {
 	name string
 }
@@ -204,6 +214,29 @@ func NewBigFishEvent() Act1EventDef {
 				Label:       "Box",
 				Description: "Become Cursed: Regret. Obtain a random relic.",
 				Debuff:      AddCurse{name: "Regret"},
+			},
+		},
+	}
+}
+
+func NewGoldenShrineEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "Golden Shrine",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Pray",
+				Description: "Gain 100 gold.",
+				Buff:        GainGold{amount: 100},
+			},
+			{
+				Label:       "Desecrate",
+				Description: "Gain 275 gold. Become Cursed: Regret.",
+				Buff:        GainGold{amount: 275},
+				Debuff:      AddCurse{name: "Regret"},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
 			},
 		},
 	}
