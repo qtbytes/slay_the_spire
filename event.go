@@ -351,14 +351,28 @@ func (c Act1EventChoice) String() string {
 	return strings.Join(parts, " ")
 }
 
+type EventPrereq func(*Game) bool
+
 type Act1EventDef struct {
 	Name    string
 	Choices []Act1EventChoice
+	CanShow EventPrereq
+}
+
+func alwaysAvailable(*Game) bool {
+	return true
+}
+
+func minGold(required int) EventPrereq {
+	return func(g *Game) bool {
+		return g != nil && g.Gold >= required
+	}
 }
 
 func NewBigFishEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "Big Fish",
+		Name:    "Big Fish",
+		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Banana",
@@ -384,7 +398,8 @@ func NewBigFishEvent() Act1EventDef {
 
 func NewGoldenShrineEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "Golden Shrine",
+		Name:    "Golden Shrine",
+		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Pray",
@@ -409,7 +424,8 @@ func NewGoldenShrineEvent() Act1EventDef {
 
 func NewSsssserpentEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "The Ssssserpent",
+		Name:    "The Ssssserpent",
+		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Agree",
@@ -429,7 +445,8 @@ func NewSsssserpentEvent() Act1EventDef {
 
 func NewPurifierEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "Purifier",
+		Name:    "Purifier",
+		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Pray",
@@ -446,7 +463,8 @@ func NewPurifierEvent() Act1EventDef {
 
 func NewTransmogrifierEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "Transmogrifier",
+		Name:    "Transmogrifier",
+		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Pray",
@@ -463,7 +481,8 @@ func NewTransmogrifierEvent() Act1EventDef {
 
 func NewUpgradeShrineEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "Upgrade Shrine",
+		Name:    "Upgrade Shrine",
+		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Pray",
@@ -480,7 +499,8 @@ func NewUpgradeShrineEvent() Act1EventDef {
 
 func NewLivingWallEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "Living Wall",
+		Name:    "Living Wall",
+		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Forget",
@@ -503,7 +523,8 @@ func NewLivingWallEvent() Act1EventDef {
 
 func NewClericEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "The Cleric",
+		Name:    "The Cleric",
+		CanShow: minGold(35),
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Heal",
@@ -531,7 +552,8 @@ func NewClericEvent() Act1EventDef {
 
 func NewOldBeggarEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "Old Beggar",
+		Name:    "Old Beggar",
+		CanShow: minGold(75),
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Offer Gold",
@@ -551,7 +573,8 @@ func NewOldBeggarEvent() Act1EventDef {
 
 func NewShiningLightEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "Shining Light",
+		Name:    "Shining Light",
+		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Enter",
@@ -571,7 +594,8 @@ func NewShiningLightEvent() Act1EventDef {
 
 func NewWorldOfGoopEvent() Act1EventDef {
 	return Act1EventDef{
-		Name: "World of Goop",
+		Name:    "World of Goop",
+		CanShow: alwaysAvailable,
 		Choices: []Act1EventChoice{
 			{
 				Label:       "Gather Gold",

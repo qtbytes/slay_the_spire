@@ -512,3 +512,39 @@ func TestWorldOfGoopLeaveItLosesGoldWithinRange(t *testing.T) {
 		t.Fatalf("expected World of Goop Leave It to lose 20-50 gold, lost %d", lost)
 	}
 }
+
+func TestClericEventRequiresAtLeast35Gold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 34
+
+	event := NewClericEvent()
+	if event.CanShow == nil {
+		t.Fatal("expected The Cleric to define a prerequisite")
+	}
+	if event.CanShow(g) {
+		t.Fatal("expected The Cleric to be unavailable below 35 gold")
+	}
+
+	g.Gold = 35
+	if !event.CanShow(g) {
+		t.Fatal("expected The Cleric to be available at 35 gold")
+	}
+}
+
+func TestOldBeggarEventRequiresAtLeast75Gold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 74
+
+	event := NewOldBeggarEvent()
+	if event.CanShow == nil {
+		t.Fatal("expected Old Beggar to define a prerequisite")
+	}
+	if event.CanShow(g) {
+		t.Fatal("expected Old Beggar to be unavailable below 75 gold")
+	}
+
+	g.Gold = 75
+	if !event.CanShow(g) {
+		t.Fatal("expected Old Beggar to be available at 75 gold")
+	}
+}

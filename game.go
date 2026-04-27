@@ -26,8 +26,19 @@ func (g *Game) randomShopRelic() (core.Relic, bool) {
 	return available[g.rng.Intn(len(available))], true
 }
 
+func (g *Game) availableAct1Events() []Act1EventDef {
+	all := EasyAct1Events()
+	available := make([]Act1EventDef, 0, len(all))
+	for _, event := range all {
+		if event.CanShow == nil || event.CanShow(g) {
+			available = append(available, event)
+		}
+	}
+	return available
+}
+
 func (g *Game) randomAct1Event() Act1EventDef {
-	events := EasyAct1Events()
+	events := g.availableAct1Events()
 	if len(events) == 0 {
 		return Act1EventDef{}
 	}
