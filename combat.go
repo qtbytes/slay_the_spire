@@ -508,6 +508,29 @@ func (g *Game) RandomIndex(n int) int {
 	return g.rng.Intn(n)
 }
 
+func (g *Game) RandomColorlessCard() *core.Card {
+	if g.catalog == nil || len(g.catalog.Colorless) == 0 {
+		return nil
+	}
+	data := g.catalog.Colorless[g.rng.Intn(len(g.catalog.Colorless))]
+	return core.NewCard(data, core.ResolveCardEffect(data.Name))
+}
+
+func (g *Game) RandomColorlessCards(n int) []*core.Card {
+	if n <= 0 || g.catalog == nil || len(g.catalog.Colorless) == 0 {
+		return nil
+	}
+
+	cards := make([]*core.Card, 0, n)
+	for range n {
+		card := g.RandomColorlessCard()
+		if card != nil {
+			cards = append(cards, card)
+		}
+	}
+	return cards
+}
+
 func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 	if target == nil {
 		return

@@ -75,6 +75,9 @@ type GameState interface {
 
 	RandomAttackCard() *Card
 	RandomIndex(n int) int
+
+	RandomColorlessCard() *Card
+	RandomColorlessCards(n int) []*Card
 }
 
 // CardEffect is game-aware so cards can manipulate piles, energy, hooks, and combat state.
@@ -1033,6 +1036,35 @@ func ResolveCardEffect(name string) CardEffect {
 				draw = 2
 			}
 			g.DrawCards(draw)
+		}
+	case "Discovery":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			offers := g.RandomColorlessCards(3)
+			if len(offers) == 0 {
+				return
+			}
+			choice := -1
+			switch state := g.(type) {
+			case interface {
+				ChooseCardFromSlice(string, []*Card, bool) int
+			}:
+				choice = state.ChooseCardFromSlice("Choose 1 of 3 random cards to add into your hand:", offers, true)
+			}
+			if choice < 0 || choice >= len(offers) {
+				return
+			}
+			selected := offers[choice]
+			if selected == nil {
+				return
+			}
+			selected.SetTempCost(0)
+			if card != nil && card.Upgraded {
+				selected.Upgrade()
+			}
+			g.AddCardToHand(selected)
 		}
 	case "Dramatic Entrance":
 		return func(g GameState, r, _ *Role, card *Card) {

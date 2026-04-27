@@ -226,3 +226,28 @@ func TestSecretWeapon_MovesAttackFromDrawPileToHand(t *testing.T) {
 		t.Fatalf("expected Secret Weapon to move Attack Strike to hand, got %q", got)
 	}
 }
+
+func TestDiscovery_AddsChosenRandomCardToHandAtZeroCost(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Discovery",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityUncommon,
+		Cost:     1,
+		CostPlus: 0,
+		Desc:     "Choose 1 of 3 random cards to add into your hand. It costs 0 this turn. Exhaust.",
+		DescPlus: "Choose 1 of 3 random cards to add into your hand. It costs 0 this turn.",
+		Exhaust:  true,
+	}, core.ResolveCardEffect("Discovery"))
+	g.queuedInputs = []uint{1}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Discovery to add one card to hand, got %d", got)
+	}
+	if got := g.player.Hand[0].EffectiveCost(); got != 0 {
+		t.Fatalf("expected Discovery card to cost 0 this turn, got %d", got)
+	}
+}
+
