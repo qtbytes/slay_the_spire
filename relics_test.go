@@ -132,6 +132,46 @@ func TestWingStatueDestroyGainsGold(t *testing.T) {
 	}
 }
 
+func TestPleadingVagrantOfferGoldGainsRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 120
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewPleadingVagrantEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 35 {
+		t.Fatalf("expected Pleading Vagrant Offer Gold to reduce gold to 35, got %d", got)
+	}
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Pleading Vagrant Offer Gold to add one relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+func TestPleadingVagrantRobAddsRelicAndShame(t *testing.T) {
+	g, catalog := newTestGame(t)
+	beforeDeck := len(g.player.Deck)
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewPleadingVagrantEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Pleading Vagrant Rob to add one relic, got %d -> %d", beforeRelics, got)
+	}
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Pleading Vagrant Rob to add Shame, got deck size %d -> %d", beforeDeck, got)
+	}
+	want := mustCurseCard(t, catalog, "Shame").Name
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
+		t.Fatalf("expected Pleading Vagrant Rob to add %q, got %q", want, got)
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog

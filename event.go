@@ -947,6 +947,35 @@ func NewWingStatueEvent() Act1EventDef {
 	}
 }
 
+func NewPleadingVagrantEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Pleading Vagrant",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Offer Gold",
+				Description: "Lose 85 gold. Obtain a random relic.",
+				Actions: []EventAction{
+					LoseGold{amount: 85},
+					GainRandomRelic{},
+				},
+			},
+			{
+				Label:       "Rob",
+				Description: "Obtain a random relic. Become Cursed: Shame.",
+				Actions: []EventAction{
+					GainRandomRelic{},
+					AddCurse{name: "Shame"},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
 func NewWomanInBlueEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "The Woman in Blue",
