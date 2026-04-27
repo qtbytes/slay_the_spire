@@ -1109,6 +1109,22 @@ func ResolveCardEffect(name string) CardEffect {
 				apply(idx)
 			}
 		}
+	case "Impatience":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			for _, c := range g.CurrentHand() {
+				if c != nil && c.Type == TypeAttack {
+					return
+				}
+			}
+			draw := 2
+			if card != nil && card.Upgraded {
+				draw = 3
+			}
+			g.DrawCards(draw)
+		}
 	case "Enlightenment":
 		return func(g GameState, r, _ *Role, card *Card) {
 			if g == nil {

@@ -284,3 +284,36 @@ func TestForethought_PutsChosenCardOnTopOfDrawPileAtZeroCombatCost(t *testing.T)
 	}
 }
 
+func TestImpatience_DrawsOnlyWhenNoAttacksInHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Impatience",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityUncommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "If you have no Attacks in your hand, draw 2 cards.",
+		DescPlus: "If you have no Attacks in your hand, draw 3 cards.",
+	}, core.ResolveCardEffect("Impatience"))
+	defend := mustIroncladCard(t, catalog, "Defend")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Hand = []*core.Card{defend}
+	g.player.DrawPile = []*core.Card{bash, strike}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected Impatience to draw 2 cards when no Attacks are in hand, got hand size %d", got)
+	}
+
+	g.player.Hand = []*core.Card{strike}
+	g.player.DrawPile = []*core.Card{bash, defend}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Impatience not to draw when an Attack is in hand, got hand size %d", got)
+	}
+}
+
