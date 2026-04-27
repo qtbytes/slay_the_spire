@@ -7,6 +7,10 @@ import (
 	"github.com/qtbytes/slay_the_spire/core"
 )
 
+type CardRewardSource interface {
+	GenCardReward(rng *core.Rng, n int) []core.CardData
+}
+
 type EventAction interface {
 	String() string
 	Apply(g *Game)
@@ -566,6 +570,44 @@ func NewBigFishEvent() Act1EventDef {
 	}
 }
 
+type DraftCardReward struct {
+	count  int
+	source CardRewardSource
+	prompt string
+}
+
+func (d DraftCardReward) String() string {
+	return fmt.Sprintf("Choose 1 of %d cards to add to your deck.", d.count)
+}
+
+func (d DraftCardReward) Apply(g *Game) {
+	if g == nil || g.player == nil || g.rng == nil || d.count <= 0 {
+		return
+	}
+
+	source := d.source
+	if source == nil {
+		source = g.player
+	}
+	rewards := source.GenCardReward(g.rng, d.count)
+	if len(rewards) == 0 {
+		return
+	}
+
+	prompt := d.prompt
+	if prompt == "" {
+		prompt = "  Choose a card to add to your deck:"
+	}
+	fmt.Println(prompt)
+	for i, card := range rewards {
+		fmt.Printf("    %d. %s [%d] %s\n", i+1, card.Name, card.Cost, card.Desc)
+	}
+	choice := g.Read(uint8(len(rewards)))
+	card := rewards[choice-1]
+	g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+	fmt.Printf("  Added %s to your deck.\n", card.Name)
+}
+
 func NewGoldenShrineEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "Golden Shrine",
@@ -850,6 +892,30 @@ func NewLabEvent() Act1EventDef {
 				Label:       "Find Some Potions!",
 				Description: "Obtain 3 random potions.",
 				Actions:     []EventAction{GainRandomPotions{count: 3}},
+			},
+		},
+	}
+}
+
+func NewLibraryEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "The Library",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Read",
+				Description: "Choose 1 of 20 cards to add to your deck.",
+				Actions: []EventAction{
+					DraftCardReward{
+						count:  20,
+						prompt: "  The Library offers many cards:",
+					},
+				},
+			},
+			{
+				Label:       "Sleep",
+				Description: "Heal 33% of your Max HP.",
+				Actions:     []EventAction{Heal{percent: 33}},
 			},
 		},
 	}

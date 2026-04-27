@@ -78,8 +78,21 @@ func TestShopBuyPotion_FailsWhenPotionInventoryFull(t *testing.T) {
 	}
 }
 
+func TestLibrarySleepHealsOneThirdMaxHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.MAX_HP = 90
+
+	choice := NewLibraryEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 49 {
+		t.Fatalf("expected The Library Sleep to heal to 49 HP, got %d", got)
 	}
 }
+
 }
 
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
