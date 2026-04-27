@@ -255,6 +255,12 @@ func TestNestStayInLineLosesHPAndAddsRitualDagger(t *testing.T) {
 	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != "Ritual Dagger" {
 		t.Fatalf("expected The Nest Stay in Line to add Ritual Dagger, got %q", got)
 	}
+	if got := g.player.Deck[len(g.player.Deck)-1].EffectiveCost(); got != 1 {
+		t.Fatalf("expected Ritual Dagger to cost 1, got %d", got)
+	}
+	if !g.player.Deck[len(g.player.Deck)-1].Exhaust {
+		t.Fatal("expected Ritual Dagger from The Nest to exhaust")
+	}
 }
 
 func TestRitualDaggerFatalIncreasesMiscByThree(t *testing.T) {
