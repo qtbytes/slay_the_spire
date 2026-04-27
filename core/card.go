@@ -284,6 +284,63 @@ func MakeBlockEffect(base, plus int) CardEffect {
 	}
 }
 
+
+func removeDrawPileCard(g GameState, idx int) *Card {
+	if g == nil {
+		return nil
+	}
+	draw := g.CurrentDrawPile()
+	if idx < 0 || idx >= len(draw) {
+		return nil
+	}
+	card := draw[idx]
+	copy(draw[idx:], draw[idx+1:])
+	draw[len(draw)-1] = nil
+	draw = draw[:len(draw)-1]
+	switch state := g.(type) {
+	case interface{ SetDrawPile([]*Card) }:
+		state.SetDrawPile(draw)
+	}
+	return card
+}
+
+func chooseDrawPileCardByType(g GameState, prompt string, allowSkip bool, want CardType) *Card {
+	if g == nil || len(g.CurrentDrawPile()) == 0 {
+		return nil
+	}
+	candidates := make([]*Card, 0, len(g.CurrentDrawPile()))
+	indexes := make([]int, 0, len(g.CurrentDrawPile()))
+	for i := range g.CurrentDrawPile() {
+		c := g.CurrentDrawPile()[i]
+		if c != nil && c.Type == want {
+			candidates = append(candidates, c)
+			indexes = append(indexes, i)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	choice := -1
+	switch state := g.(type) {
+	case interface {
+		ChooseCardFromSlice(string, []*Card, bool) int
+	}:
+		choice = state.ChooseCardFromSlice(prompt, candidates, allowSkip)
+	default:
+		choice = g.ChooseDrawPileCard(prompt, allowSkip)
+		for i, idx := range indexes {
+			if idx == choice {
+				choice = i
+				break
+			}
+		}
+	}
+	if choice < 0 || choice >= len(indexes) {
+		return nil
+	}
+	return removeDrawPileCard(g, indexes[choice])
+}
+
 func MakeSlimed() *Card {
 	return &Card{
 		CardData: CardData{
@@ -1085,6 +1142,22 @@ func ResolveCardEffect(name string) CardEffect {
 				draw = 4
 			}
 			g.DrawCards(draw)
+		}
+	case "Secret Technique":
+		return func(g GameState, r, _ *Role, card *Card) {
+			selected := chooseDrawPileCardByType(g, "Choose a Skill from your draw pile:", true, TypeSkill)
+			if selected == nil {
+				return
+			}
+			g.AddCardToHand(selected)
+		}
+	case "Secret Weapon":
+		return func(g GameState, r, _ *Role, card *Card) {
+			selected := chooseDrawPileCardByType(g, "Choose an Attack from your draw pile:", true, TypeAttack)
+			if selected == nil {
+				return
+			}
+			g.AddCardToHand(selected)
 		}
 	case "Sever Soul":
 		return func(g GameState, r, target *Role, card *Card) {

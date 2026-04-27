@@ -359,6 +359,10 @@ type Game struct {
 	neowsLamentCharges int
 }
 
+func (g *Game) SetDrawPile(cards []*core.Card) {
+	g.player.DrawPile = cards
+}
+
 func (g *Game) select_role() {
 	fmt.Println("Select a role:\n  1. Ironclad  2. Silent  3. Defect  4. Watcher")
 	roleID := g.Read(4)

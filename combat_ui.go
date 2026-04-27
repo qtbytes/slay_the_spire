@@ -186,7 +186,7 @@ func (g *Game) ChooseTarget() *core.Role {
 	return g.chooseTarget()
 }
 
-func (g *Game) chooseCardFromSlice(prompt string, cards []*core.Card, allowSkip bool) int {
+func (g *Game) ChooseCardFromSlice(prompt string, cards []*core.Card, allowSkip bool) int {
 	if len(cards) == 0 {
 		return -1
 	}
@@ -214,15 +214,15 @@ func (g *Game) chooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 }
 
 func (g *Game) ChooseHandCard(prompt string, allowSkip bool) int {
-	return g.chooseCardFromSlice(prompt, g.player.Hand, allowSkip)
+	return g.ChooseCardFromSlice(prompt, g.player.Hand, allowSkip)
 }
 
 func (g *Game) ChooseDiscardCard(prompt string, allowSkip bool) int {
-	return g.chooseCardFromSlice(prompt, g.player.DiscardPile, allowSkip)
+	return g.ChooseCardFromSlice(prompt, g.player.DiscardPile, allowSkip)
 }
 
 func (g *Game) ChooseExhaustCard(prompt string, allowSkip bool) int {
-	return g.chooseCardFromSlice(prompt, g.player.ExhaustPile, allowSkip)
+	return g.ChooseCardFromSlice(prompt, g.player.ExhaustPile, allowSkip)
 }
 
 func (g *Game) ChooseDrawPileCard(prompt string, allowSkip bool) int {
@@ -231,11 +231,11 @@ func (g *Game) ChooseDrawPileCard(prompt string, allowSkip bool) int {
 		for i := range g.player.DrawPile {
 			ordered[i] = g.player.DrawPile[len(g.player.DrawPile)-1-i]
 		}
-		choice := g.chooseCardFromSlice(prompt, ordered, allowSkip)
+		choice := g.ChooseCardFromSlice(prompt, ordered, allowSkip)
 		if choice < 0 {
 			return -1
 		}
 		return len(g.player.DrawPile) - 1 - choice
 	}
-	return g.chooseCardFromSlice(prompt, g.player.DrawPile, allowSkip)
+	return g.ChooseCardFromSlice(prompt, g.player.DrawPile, allowSkip)
 }
