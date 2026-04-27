@@ -1007,6 +1007,17 @@ func ResolveCardEffect(name string) CardEffect {
 		}
 	case "Swift Strike":
 		return MakeAttackEffect(7, 10)
+	case "Master of Strategy":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			draw := 3
+			if card != nil && card.Upgraded {
+				draw = 4
+			}
+			g.DrawCards(draw)
+		}
 	case "Sever Soul":
 		return func(g GameState, r, target *Role, card *Card) {
 			if g != nil {
