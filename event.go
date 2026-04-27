@@ -530,6 +530,26 @@ func NewOldBeggarEvent() Act1EventDef {
 	}
 }
 
+func NewShiningLightEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "Shining Light",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Enter",
+				Description: "Upgrade 2 random cards. Lose 20% of your Max HP.",
+				Actions: []EventAction{
+					UpgradeRandomDeckCards{count: 2},
+					LoseHP{percent: 20},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
 func EasyAct1Events() []Act1EventDef {
 	return []Act1EventDef{
 		NewBigFishEvent(),

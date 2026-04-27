@@ -451,3 +451,31 @@ func TestOldBeggarOfferGoldCostsGoldAndRemovesCard(t *testing.T) {
 	}
 }
 
+func TestShiningLightEnterUpgradesTwoCardsAndLosesHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Deck = []*core.Card{bash, strike, defend}
+
+	choice := NewShiningLightEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	upgraded := 0
+	for _, c := range g.player.Deck {
+		if c.Upgraded {
+			upgraded++
+		}
+	}
+	if upgraded != 2 {
+		t.Fatalf("expected Shining Light to upgrade 2 cards, got %d", upgraded)
+	}
+	if got := g.player.HP; got != 64 {
+		t.Fatalf("expected Shining Light to reduce HP to 64, got %d", got)
+	}
+}
+
