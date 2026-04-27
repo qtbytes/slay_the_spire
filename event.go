@@ -242,6 +242,24 @@ func NewGoldenShrineEvent() Act1EventDef {
 	}
 }
 
+func NewSsssserpentEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "The Ssssserpent",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Agree",
+				Description: "Gain 175 gold. Become Cursed: Doubt.",
+				Buff:        GainGold{amount: 175},
+				Debuff:      AddCurse{name: "Doubt"},
+			},
+			{
+				Label:       "Disagree",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
 func NewPurifierEvent() Act1EventDef {
 	return Act1EventDef{
 		Name: "Purifier",

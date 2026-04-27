@@ -227,6 +227,29 @@ func TestGoldenShrineDesecrateAddsRegretAndGold(t *testing.T) {
 	}
 }
 
+func TestSsssserpentAgreeAddsDoubtAndGold(t *testing.T) {
+	g, catalog := newTestGame(t)
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewSsssserpentEvent().Choices[0]
+	gold, ok := choice.Buff.(GainGold)
+	if !ok {
+		t.Fatal("expected The Ssssserpent Agree choice to grant gold")
+	}
+	if gold.amount != 175 {
+		t.Fatalf("expected The Ssssserpent Agree to grant 175 gold, got %d", gold.amount)
+	}
+	choice.Debuff.apply(g.player)
+
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected The Ssssserpent Agree to add Doubt, got deck size %d -> %d", beforeDeck, got)
+	}
+	want := mustCurseCard(t, catalog, "Doubt").Name
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
+		t.Fatalf("expected The Ssssserpent Agree to add %q, got %q", want, got)
+	}
+}
+
 func TestPurifierDefinitionHasRemoveChoice(t *testing.T) {
 	event := NewPurifierEvent()
 	if event.Name != "Purifier" {
