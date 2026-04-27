@@ -317,3 +317,30 @@ func TestImpatience_DrawsOnlyWhenNoAttacksInHand(t *testing.T) {
 	}
 }
 
+func TestJackOfAllTrades_AddsRandomColorlessCardsToHand(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Jack of All Trades",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityUncommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Add 1 random Colorless card into your hand. Exhaust.",
+		DescPlus: "Add 2 random Colorless cards into your hand. Exhaust.",
+		Exhaust:  true,
+	}, core.ResolveCardEffect("Jack of All Trades"))
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Jack of All Trades to add 1 random Colorless card, got %d", got)
+	}
+
+	card.Upgrade()
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected Jack of All Trades+ to add 2 more random Colorless cards, got hand size %d", got)
+	}
+}
+

@@ -1170,6 +1170,23 @@ func ResolveCardEffect(name string) CardEffect {
 				r.GainBlock(uint(block))
 			}
 		}
+	case "Jack of All Trades":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			count := 1
+			if card != nil && card.Upgraded {
+				count = 2
+			}
+			for range count {
+				random := g.RandomColorlessCard()
+				if random == nil {
+					continue
+				}
+				g.AddCardToHand(random)
+			}
+		}
 	case "Panacea":
 		return func(g GameState, r, _ *Role, card *Card) {
 			amt := 1
