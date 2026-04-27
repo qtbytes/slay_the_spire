@@ -135,64 +135,10 @@ func (g *Game) runAct1Event() {
 
 	choiceIdx := int(g.Read(uint8(len(event.Choices)))) - 1
 	choice := event.Choices[choiceIdx]
-
-	switch event.Name {
-	case "Purifier":
-		if choice.Label == "Pray" {
-			idx := g.chooseDeckCard("  Choose a card to remove:", false, false)
-			if idx >= 0 {
-				g.removeDeckCardAt(idx)
-			}
+	for _, action := range choice.Actions {
+		if action != nil {
+			action.Apply(g)
 		}
-		return
-	case "Transmogrifier":
-		if choice.Label == "Pray" {
-			idx := g.chooseDeckCard("  Choose a card to transform:", false, false)
-			if idx >= 0 {
-				g.transformDeckCard(idx)
-			}
-		}
-		return
-	case "Upgrade Shrine":
-		if choice.Label == "Pray" {
-			idx := g.chooseDeckCard("  Choose a card to upgrade:", false, true)
-			if idx >= 0 {
-				g.UpgradeDeckCard(idx)
-			}
-		}
-		return
-	case "Big Fish":
-		if choice.Label == "Box" {
-			if choice.Debuff != nil {
-				choice.Debuff.apply(g.player)
-			}
-			relic, ok := g.randomShopRelic()
-			if ok {
-				g.shopApplyRelic(relic)
-				fmt.Printf("  You obtain %s.\n", relic.Name)
-			}
-			return
-		}
-	case "Golden Shrine", "The Ssssserpent":
-		if choice.Buff != nil {
-			if gold, ok := choice.Buff.(GainGold); ok {
-				g.Gold += gold.amount
-				fmt.Printf("  Gained %d gold. (Gold: %d)\n", gold.amount, g.Gold)
-			} else {
-				choice.Buff.apply(g.player)
-			}
-		}
-		if choice.Debuff != nil {
-			choice.Debuff.apply(g.player)
-		}
-		return
-	}
-
-	if choice.Buff != nil {
-		choice.Buff.apply(g.player)
-	}
-	if choice.Debuff != nil {
-		choice.Debuff.apply(g.player)
 	}
 }
 
@@ -261,14 +207,14 @@ func (g *Game) start_event() {
 	fmt.Println("Select a start option:")
 	var startEvent []Event
 	if !g.successd {
-		startEvent = append(startEvent, Event{Buff: AddMaxHP{id: g.player.ID}})
-		startEvent = append(startEvent, Event{Buff: NeowsBlessing{}})
+		startEvent = append(startEvent, Event{Actions: []EventAction{AddMaxHP{}}})
+		startEvent = append(startEvent, Event{Actions: []EventAction{NeowsBlessing{}}})
 	}
 	for i, event := range startEvent {
 		fmt.Printf("  %d. %v\n", i+1, event)
 	}
 	option := g.Read(uint8(len(startEvent))) - 1
-	startEvent[option].Apply(g.player)
+	startEvent[option].Apply(g)
 }
 
 // ─── Act navigation ───────────────────────────────────────────────────────────

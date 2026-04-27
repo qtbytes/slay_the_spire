@@ -7,87 +7,69 @@ import (
 	"github.com/qtbytes/slay_the_spire/core"
 )
 
-// - Get a Card (random or chooss)
-// - Get a Relic (random or chooss)
-// - Add HP_LIMIT
-// - Upgrade Card (random or chooss)
-// - Remove cards (choose)
-// - Get Money
-type Buff interface {
-	apply(r *core.Role)
+type EventAction interface {
 	String() string
+	Apply(g *Game)
 }
-
-// - Loss HP
-// - Get a curse Card
-type Debuff interface {
-	apply(r *core.Role)
-	String() string
-}
-
-// SPECIAL BUFF: Loss the origin relic and Get a boss relic
-// type SpecialBuff struct {
-// }
 
 type Event struct {
-	Buff   Buff
-	Debuff Debuff
+	Actions []EventAction
 }
 
-func (e Event) Apply(r *core.Role) {
+func (e Event) Apply(g *Game) {
 	fmt.Println("Trying to apply event", e)
-	if e.Buff != nil {
-		e.Buff.apply(r)
-	}
-	if e.Debuff != nil {
-		e.Debuff.apply(r)
+	for _, action := range e.Actions {
+		if action != nil {
+			action.Apply(g)
+		}
 	}
 }
 
 func (e Event) String() string {
 	var desc []string
-	if e.Buff != nil {
-		desc = append(desc, e.Buff.String())
-	}
-	if e.Debuff != nil {
-		desc = append(desc, e.Debuff.String())
+	for _, action := range e.Actions {
+		if action != nil {
+			desc = append(desc, action.String())
+		}
 	}
 	return strings.Join(desc, ", ")
 }
 
-// you can add MAX_HP by role_id or amount
 type AddMaxHP struct {
-	id     uint
 	amount uint
 }
 
-// Max HP +8/6/7/7 (Ironclad/Silent/Defect/Watcher)
-func (a AddMaxHP) GetAmount() uint {
-	if a.id != 0 {
-		if !(1 <= a.id && a.id <= 4) && a.amount != 0 {
-			panic("error on add MAX_HP ")
-		}
-		switch a.id {
-		case 1:
-			a.amount = 8
-		case 2:
-			a.amount = 6
-		default:
-			a.amount = 7
-		}
+func (a AddMaxHP) amountFor(player *core.Role) uint {
+	if a.amount != 0 {
+		return a.amount
 	}
-	return a.amount
+	if player == nil {
+		return 0
+	}
+	switch player.Name {
+	case "Ironclad":
+		return 8
+	case "Silent":
+		return 6
+	case "Defect", "Watcher":
+		return 7
+	default:
+		return 0
+	}
 }
 
 func (a AddMaxHP) String() string {
-	return fmt.Sprintf("Max HP +%v.", a.GetAmount())
+	return fmt.Sprintf("Max HP +%v.", a.amountFor(nil))
 }
 
-func (a AddMaxHP) apply(r *core.Role) {
-	amount := a.GetAmount()
-	r.MAX_HP += amount
-	r.HP = min(r.HP+amount, r.MAX_HP)
-	fmt.Println(r)
+func (a AddMaxHP) Apply(g *Game) {
+	if g == nil || g.player == nil {
+		return
+	}
+	amount := a.amountFor(g.player)
+	g.player.MAX_HP += amount
+	g.player.HP = min(g.player.HP+amount, g.player.MAX_HP)
+	fmt.Println(g.player)
 }
 
 type AppendRelic struct {
@@ -98,8 +80,11 @@ func (a AppendRelic) String() string {
 	return fmt.Sprintf("Gain relic %s.", a.relic.Name)
 }
 
-func (a AppendRelic) apply(r *core.Role) {
-	r.Relics = append(r.Relics, a.relic)
+func (a AppendRelic) Apply(g *Game) {
+	if g == nil || g.player == nil {
+		return
+	}
+	g.player.Relics = append(g.player.Relics, a.relic)
 }
 
 type NeowsBlessing struct{}
@@ -108,8 +93,11 @@ func (n NeowsBlessing) String() string {
 	return "Gain Neow's Lament. Enemies in your next 3 combats have 1 HP."
 }
 
-func (n NeowsBlessing) apply(r *core.Role) {
-	r.Relics = append(r.Relics, core.NewNeowsLament())
+func (n NeowsBlessing) Apply(g *Game) {
+	if g == nil || g.player == nil {
+		return
+	}
+	g.player.Relics = append(g.player.Relics, core.NewNeowsLament())
 }
 
 type Heal struct {
@@ -117,12 +105,12 @@ type Heal struct {
 	percent uint
 }
 
-func (h Heal) value(r *core.Role) uint {
-	if r == nil {
+func (h Heal) value(player *core.Role) uint {
+	if player == nil {
 		return h.amount
 	}
 	if h.percent > 0 {
-		return max(uint(1), r.MAX_HP*h.percent/100)
+		return max(uint(1), player.MAX_HP*h.percent/100)
 	}
 	return h.amount
 }
@@ -134,13 +122,13 @@ func (h Heal) String() string {
 	return fmt.Sprintf("Heal %d HP.", h.amount)
 }
 
-func (h Heal) apply(r *core.Role) {
-	if r == nil {
+func (h Heal) Apply(g *Game) {
+	if g == nil || g.player == nil {
 		return
 	}
-	amount := h.value(r)
-	r.HP = min(r.HP+amount, r.MAX_HP)
-	fmt.Println(r)
+	amount := h.value(g.player)
+	g.player.HP = min(g.player.HP+amount, g.player.MAX_HP)
+	fmt.Println(g.player)
 }
 
 type GainGold struct {
@@ -151,19 +139,41 @@ func (g GainGold) String() string {
 	return fmt.Sprintf("Gain %d gold.", g.amount)
 }
 
-func (g GainGold) apply(r *core.Role) {}
+func (g GainGold) Apply(game *Game) {
+	if game == nil {
+		return
+	}
+	game.Gold += g.amount
+	fmt.Printf("  Gained %d gold. (Gold: %d)\n", g.amount, game.Gold)
+}
+
+type LoseGold struct {
+	amount int
+}
+
+func (l LoseGold) String() string {
+	return fmt.Sprintf("Lose %d gold.", l.amount)
+}
+
+func (l LoseGold) Apply(g *Game) {
+	if g == nil {
+		return
+	}
+	g.Gold = max(0, g.Gold-l.amount)
+	fmt.Printf("  Lost %d gold. (Gold: %d)\n", l.amount, g.Gold)
+}
 
 type LoseHP struct {
 	amount  uint
 	percent uint
 }
 
-func (l LoseHP) value(r *core.Role) uint {
-	if r == nil {
+func (l LoseHP) value(player *core.Role) uint {
+	if player == nil {
 		return l.amount
 	}
 	if l.percent > 0 {
-		return max(uint(1), r.MAX_HP*l.percent/100)
+		return max(uint(1), player.MAX_HP*l.percent/100)
 	}
 	return l.amount
 }
@@ -175,13 +185,13 @@ func (l LoseHP) String() string {
 	return fmt.Sprintf("Lose %d HP.", l.amount)
 }
 
-func (l LoseHP) apply(r *core.Role) {
-	if r == nil {
+func (l LoseHP) Apply(g *Game) {
+	if g == nil || g.player == nil {
 		return
 	}
-	amount := l.value(r)
-	r.HP = uint(max(0, int(r.HP)-int(amount)))
-	fmt.Println(r)
+	amount := l.value(g.player)
+	g.player.HP = uint(max(0, int(g.player.HP)-int(amount)))
+	fmt.Println(g.player)
 }
 
 type AddCurse struct {
@@ -192,8 +202,8 @@ func (a AddCurse) String() string {
 	return fmt.Sprintf("Become Cursed: %s.", a.name)
 }
 
-func (a AddCurse) apply(r *core.Role) {
-	if r == nil || a.name == "" {
+func (a AddCurse) Apply(g *Game) {
+	if g == nil || g.player == nil || a.name == "" {
 		return
 	}
 	card := core.NewCard(core.CardData{
@@ -203,83 +213,102 @@ func (a AddCurse) apply(r *core.Role) {
 		CostPlus:   CostUnplayable,
 		Unplayable: true,
 	}, core.ResolveCardEffect(a.name))
-	r.AddCard(card)
+	g.player.AddCard(card)
 }
 
-type RemoveCardFromDeck struct {
-	name string
+type GainRandomRelic struct{}
+
+func (r GainRandomRelic) String() string {
+	return "Obtain a random relic."
 }
 
-func (r RemoveCardFromDeck) String() string {
-	if r.name == "" {
-		return "Remove a card from your deck."
-	}
-	return fmt.Sprintf("Remove %s from your deck.", r.name)
-}
-
-func (r RemoveCardFromDeck) apply(role *core.Role) {
-	if role == nil || r.name == "" {
+func (r GainRandomRelic) Apply(g *Game) {
+	if g == nil {
 		return
 	}
-	role.RemoveCard(r.name)
-}
-
-type UpgradeCardInDeck struct {
-	name string
-}
-
-func (u UpgradeCardInDeck) String() string {
-	if u.name == "" {
-		return "Upgrade a card in your deck."
-	}
-	return fmt.Sprintf("Upgrade %s in your deck.", u.name)
-}
-
-func (u UpgradeCardInDeck) apply(r *core.Role) {
-	if r == nil || u.name == "" {
+	relic, ok := g.randomShopRelic()
+	if !ok {
 		return
 	}
-	for _, c := range r.Deck {
-		if c.Name == u.name && !c.Upgraded {
-			c.Upgrade()
-			return
-		}
-	}
+	g.shopApplyRelic(relic)
+	fmt.Printf("  You obtain %s.\n", relic.Name)
 }
 
-type TransformCardInDeck struct {
-	from string
-	to   string
+type RemoveChosenDeckCard struct{}
+
+func (r RemoveChosenDeckCard) String() string {
+	return "Remove a card from your deck."
 }
 
-func (t TransformCardInDeck) String() string {
-	if t.from == "" || t.to == "" {
-		return "Transform a card in your deck."
-	}
-	return fmt.Sprintf("Transform %s into %s.", t.from, t.to)
-}
-
-func (t TransformCardInDeck) apply(r *core.Role) {
-	if r == nil || t.from == "" || t.to == "" {
+func (r RemoveChosenDeckCard) Apply(g *Game) {
+	if g == nil {
 		return
 	}
-	for i, c := range r.Deck {
-		if c.Name != t.from {
-			continue
+	idx := g.chooseDeckCard("  Choose a card to remove:", false, false)
+	if idx >= 0 {
+		g.removeDeckCardAt(idx)
+	}
+}
+
+type UpgradeChosenDeckCard struct{}
+
+func (u UpgradeChosenDeckCard) String() string {
+	return "Upgrade a card in your deck."
+}
+
+func (u UpgradeChosenDeckCard) Apply(g *Game) {
+	if g == nil {
+		return
+	}
+	idx := g.chooseDeckCard("  Choose a card to upgrade:", false, true)
+	if idx >= 0 {
+		g.UpgradeDeckCard(idx)
+	}
+}
+
+type TransformChosenDeckCard struct{}
+
+func (t TransformChosenDeckCard) String() string {
+	return "Transform a card in your deck."
+}
+
+func (t TransformChosenDeckCard) Apply(g *Game) {
+	if g == nil {
+		return
+	}
+	idx := g.chooseDeckCard("  Choose a card to transform:", false, false)
+	if idx >= 0 {
+		g.transformDeckCard(idx)
+	}
+}
+
+type UpgradeRandomDeckCards struct {
+	count int
+}
+
+func (u UpgradeRandomDeckCards) String() string {
+	return fmt.Sprintf("Upgrade %d random cards in your deck.", u.count)
+}
+
+func (u UpgradeRandomDeckCards) Apply(g *Game) {
+	if g == nil || g.player == nil || u.count <= 0 {
+		return
+	}
+
+	upgradeable := make([]int, 0, len(g.player.Deck))
+	for i, c := range g.player.Deck {
+		if !c.Upgraded {
+			upgradeable = append(upgradeable, i)
 		}
-		upgraded := c.Upgraded
-		r.Deck[i] = core.NewCard(core.CardData{
-			Name:     t.to,
-			Type:     c.Type,
-			Rarity:   c.Rarity,
-			Cost:     c.Cost,
-			CostPlus: c.CostPlus,
-			Desc:     c.Desc,
-			DescPlus: c.DescPlus,
-		}, core.ResolveCardEffect(t.to))
-		if upgraded {
-			r.Deck[i].Upgrade()
-		}
+	}
+
+	for i := 0; i < u.count && len(upgradeable) > 0; i++ {
+		pick := g.rng.Intn(len(upgradeable))
+		idx := upgradeable[pick]
+		g.UpgradeDeckCard(idx)
+		upgradeable = append(upgradeable[:pick], upgradeable[pick+1:]...)
+	}
+}
 		return
 	}
 }
@@ -287,20 +316,18 @@ func (t TransformCardInDeck) apply(r *core.Role) {
 type Act1EventChoice struct {
 	Label       string
 	Description string
-	Buff        Buff
-	Debuff      Debuff
+	Actions     []EventAction
 }
 
 func (c Act1EventChoice) String() string {
-	parts := make([]string, 0, 2)
+	parts := make([]string, 0, 1+len(c.Actions))
 	if c.Description != "" {
 		parts = append(parts, c.Description)
 	}
-	if c.Buff != nil {
-		parts = append(parts, c.Buff.String())
-	}
-	if c.Debuff != nil {
-		parts = append(parts, c.Debuff.String())
+	for _, action := range c.Actions {
+		if action != nil {
+			parts = append(parts, action.String())
+		}
 	}
 	return strings.Join(parts, " ")
 }
@@ -317,17 +344,20 @@ func NewBigFishEvent() Act1EventDef {
 			{
 				Label:       "Banana",
 				Description: "Heal 1/3 of your Max HP.",
-				Buff:        Heal{percent: 33},
+				Actions:     []EventAction{Heal{percent: 33}},
 			},
 			{
 				Label:       "Donut",
 				Description: "Gain 5 Max HP.",
-				Buff:        AddMaxHP{amount: 5},
+				Actions:     []EventAction{AddMaxHP{amount: 5}},
 			},
 			{
 				Label:       "Box",
 				Description: "Become Cursed: Regret. Obtain a random relic.",
-				Debuff:      AddCurse{name: "Regret"},
+				Actions: []EventAction{
+					AddCurse{name: "Regret"},
+					GainRandomRelic{},
+				},
 			},
 		},
 	}
@@ -340,13 +370,15 @@ func NewGoldenShrineEvent() Act1EventDef {
 			{
 				Label:       "Pray",
 				Description: "Gain 100 gold.",
-				Buff:        GainGold{amount: 100},
+				Actions:     []EventAction{GainGold{amount: 100}},
 			},
 			{
 				Label:       "Desecrate",
 				Description: "Gain 275 gold. Become Cursed: Regret.",
-				Buff:        GainGold{amount: 275},
-				Debuff:      AddCurse{name: "Regret"},
+				Actions: []EventAction{
+					GainGold{amount: 275},
+					AddCurse{name: "Regret"},
+				},
 			},
 			{
 				Label:       "Leave",
@@ -363,8 +395,10 @@ func NewSsssserpentEvent() Act1EventDef {
 			{
 				Label:       "Agree",
 				Description: "Gain 175 gold. Become Cursed: Doubt.",
-				Buff:        GainGold{amount: 175},
-				Debuff:      AddCurse{name: "Doubt"},
+				Actions: []EventAction{
+					GainGold{amount: 175},
+					AddCurse{name: "Doubt"},
+				},
 			},
 			{
 				Label:       "Disagree",
@@ -381,6 +415,7 @@ func NewPurifierEvent() Act1EventDef {
 			{
 				Label:       "Pray",
 				Description: "Remove a card from your deck.",
+				Actions:     []EventAction{RemoveChosenDeckCard{}},
 			},
 			{
 				Label:       "Leave",
@@ -397,6 +432,7 @@ func NewTransmogrifierEvent() Act1EventDef {
 			{
 				Label:       "Pray",
 				Description: "Transform a card in your deck.",
+				Actions:     []EventAction{TransformChosenDeckCard{}},
 			},
 			{
 				Label:       "Leave",
@@ -413,6 +449,7 @@ func NewUpgradeShrineEvent() Act1EventDef {
 			{
 				Label:       "Pray",
 				Description: "Upgrade a card in your deck.",
+				Actions:     []EventAction{UpgradeChosenDeckCard{}},
 			},
 			{
 				Label:       "Leave",

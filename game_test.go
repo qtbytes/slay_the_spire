@@ -154,7 +154,9 @@ func TestBigFishBananaHealsOneThirdMaxHP(t *testing.T) {
 	g.player.MAX_HP = 90
 
 	choice := NewBigFishEvent().Choices[0]
-	choice.Buff.apply(g.player)
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
 
 	if got := g.player.HP; got != 49 {
 		t.Fatalf("expected Big Fish Banana to heal to 49 HP, got %d", got)
@@ -167,7 +169,9 @@ func TestBigFishDonutAddsMaxHP(t *testing.T) {
 	g.player.MAX_HP = 80
 
 	choice := NewBigFishEvent().Choices[1]
-	choice.Buff.apply(g.player)
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
 
 	if got := g.player.MAX_HP; got != 85 {
 		t.Fatalf("expected Big Fish Donut to raise max HP to 85, got %d", got)
@@ -177,15 +181,21 @@ func TestBigFishDonutAddsMaxHP(t *testing.T) {
 	}
 }
 
-func TestBigFishBoxAddsRegret(t *testing.T) {
+func TestBigFishBoxAddsRegretAndRelic(t *testing.T) {
 	g, catalog := newTestGame(t)
 	beforeDeck := len(g.player.Deck)
+	beforeRelics := len(g.player.Relics)
 
 	choice := NewBigFishEvent().Choices[2]
-	choice.Debuff.apply(g.player)
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
 
 	if got := len(g.player.Deck); got != beforeDeck+1 {
 		t.Fatalf("expected Big Fish Box to add Regret to deck, got deck size %d -> %d", beforeDeck, got)
+	}
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Big Fish Box to add a relic, got relic count %d -> %d", beforeRelics, got)
 	}
 	want := mustCurseCard(t, catalog, "Regret").Name
 	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
@@ -194,53 +204,54 @@ func TestBigFishBoxAddsRegret(t *testing.T) {
 }
 
 func TestGoldenShrinePrayChoiceGainsGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+
 	choice := NewGoldenShrineEvent().Choices[0]
-	gold, ok := choice.Buff.(GainGold)
-	if !ok {
-		t.Fatal("expected Golden Shrine Pray choice to grant gold")
+	for _, action := range choice.Actions {
+		action.Apply(g)
 	}
-	if gold.amount != 100 {
-		t.Fatalf("expected Golden Shrine Pray to grant 100 gold, got %d", gold.amount)
+
+	if got := g.Gold; got != 199 {
+		t.Fatalf("expected Golden Shrine Pray to raise gold to 199, got %d", got)
 	}
 }
 
 func TestGoldenShrineDesecrateAddsRegretAndGold(t *testing.T) {
 	g, catalog := newTestGame(t)
+	g.Gold = 99
 	beforeDeck := len(g.player.Deck)
 
 	choice := NewGoldenShrineEvent().Choices[1]
-	gold, ok := choice.Buff.(GainGold)
-	if !ok {
-		t.Fatal("expected Golden Shrine Desecrate choice to grant gold")
+	for _, action := range choice.Actions {
+		action.Apply(g)
 	}
-	if gold.amount != 275 {
-		t.Fatalf("expected Golden Shrine Desecrate to grant 275 gold, got %d", gold.amount)
-	}
-	choice.Debuff.apply(g.player)
 
+	if got := g.Gold; got != 374 {
+		t.Fatalf("expected Golden Shrine Desecrate to raise gold to 374, got %d", got)
+	}
 	if got := len(g.player.Deck); got != beforeDeck+1 {
 		t.Fatalf("expected Golden Shrine Desecrate to add Regret, got deck size %d -> %d", beforeDeck, got)
 	}
 	want := mustCurseCard(t, catalog, "Regret").Name
 	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
-		t.Fatalf("expected Golden Shrine Desecrate to add %q, got %q", want, got)
+		t.Fatalf("expected Golden Shrine Desecrate to add %q", want)
 	}
 }
 
 func TestSsssserpentAgreeAddsDoubtAndGold(t *testing.T) {
 	g, catalog := newTestGame(t)
+	g.Gold = 99
 	beforeDeck := len(g.player.Deck)
 
 	choice := NewSsssserpentEvent().Choices[0]
-	gold, ok := choice.Buff.(GainGold)
-	if !ok {
-		t.Fatal("expected The Ssssserpent Agree choice to grant gold")
+	for _, action := range choice.Actions {
+		action.Apply(g)
 	}
-	if gold.amount != 175 {
-		t.Fatalf("expected The Ssssserpent Agree to grant 175 gold, got %d", gold.amount)
-	}
-	choice.Debuff.apply(g.player)
 
+	if got := g.Gold; got != 274 {
+		t.Fatalf("expected The Ssssserpent Agree to raise gold to 274, got %d", got)
+	}
 	if got := len(g.player.Deck); got != beforeDeck+1 {
 		t.Fatalf("expected The Ssssserpent Agree to add Doubt, got deck size %d -> %d", beforeDeck, got)
 	}
@@ -250,41 +261,88 @@ func TestSsssserpentAgreeAddsDoubtAndGold(t *testing.T) {
 	}
 }
 
-func TestPurifierDefinitionHasRemoveChoice(t *testing.T) {
-	event := NewPurifierEvent()
-	if event.Name != "Purifier" {
-		t.Fatalf("expected Purifier event name, got %q", event.Name)
+func TestPurifierRemovesChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{1}
+
+	choice := NewPurifierEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
 	}
-	if len(event.Choices) != 2 {
-		t.Fatalf("expected Purifier to have 2 choices, got %d", len(event.Choices))
+
+	if got := len(g.player.Deck); got != 1 {
+		t.Fatalf("expected Purifier to remove one card, got deck size %d", got)
 	}
-	if got := event.Choices[0].Label; got != "Pray" {
-		t.Fatalf("expected first Purifier choice to be Pray, got %q", got)
+	if got := g.player.Deck[0].Name; got != "Strike" {
+		t.Fatalf("expected Purifier to remove Bash and leave Strike, got %q", got)
 	}
 }
 
-func TestTransmogrifierDefinitionHasTransformChoice(t *testing.T) {
-	event := NewTransmogrifierEvent()
-	if event.Name != "Transmogrifier" {
-		t.Fatalf("expected Transmogrifier event name, got %q", event.Name)
+func TestTransmogrifierTransformsChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{1}
+
+	choice := NewTransmogrifierEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
 	}
-	if len(event.Choices) != 2 {
-		t.Fatalf("expected Transmogrifier to have 2 choices, got %d", len(event.Choices))
+
+	if got := len(g.player.Deck); got != 2 {
+		t.Fatalf("expected Transmogrifier to keep deck size 2, got %d", got)
 	}
-	if got := event.Choices[0].Label; got != "Pray" {
-		t.Fatalf("expected first Transmogrifier choice to be Pray, got %q", got)
+	if got := g.player.Deck[0].Name; got == "Bash" {
+		t.Fatalf("expected Transmogrifier to replace Bash with a different card")
+	}
+	if got := g.player.Deck[1].Name; got != "Strike" {
+		t.Fatalf("expected Transmogrifier to leave unchosen Strike unchanged, got %q", got)
 	}
 }
 
-func TestUpgradeShrineDefinitionHasUpgradeChoice(t *testing.T) {
-	event := NewUpgradeShrineEvent()
-	if event.Name != "Upgrade Shrine" {
-		t.Fatalf("expected Upgrade Shrine event name, got %q", event.Name)
+func TestUpgradeShrineUpgradesChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{1}
+
+	choice := NewUpgradeShrineEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
 	}
-	if len(event.Choices) != 2 {
-		t.Fatalf("expected Upgrade Shrine to have 2 choices, got %d", len(event.Choices))
+
+	if !g.player.Deck[0].Upgraded {
+		t.Fatal("expected Upgrade Shrine to upgrade chosen Bash")
 	}
-	if got := event.Choices[0].Label; got != "Pray" {
-		t.Fatalf("expected first Upgrade Shrine choice to be Pray, got %q", got)
+	if g.player.Deck[1].Upgraded {
+		t.Fatal("expected Upgrade Shrine to leave unchosen Strike unupgraded")
+	}
+}
+
+func TestLivingWallForgetRemovesChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{2}
+
+	choice := NewLivingWallEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Deck); got != 1 {
+		t.Fatalf("expected Living Wall Forget to remove one card, got deck size %d", got)
+	}
+	if got := g.player.Deck[0].Name; got != "Bash" {
+		t.Fatalf("expected Living Wall Forget to remove Strike and leave Bash, got %q", got)
+	}
+}
+
 	}
 }
