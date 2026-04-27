@@ -84,6 +84,9 @@ func (g *Game) initCombat() {
 	if core.HasRelic(g.player.Relics, "Clockwork Souvenir") {
 		g.player.ApplyBuff(core.BuffArtifact, 1)
 	}
+	if core.HasRelic(g.player.Relics, "Gremlin Visage") {
+		g.player.ApplyBuff(core.BuffWeak, 1)
+	}
 	if core.HasRelic(g.player.Relics, "Sling of Courage") && g.lastCombatWasElite {
 		g.player.ApplyBuff(core.BuffStrength, 2)
 	}
@@ -883,9 +886,16 @@ func (g *Game) checkSplits() {
 // grantCombatRewards gives post-combat healing from relics, gold, and a card reward.
 func (g *Game) grantCombatRewards() {
 	if core.HasRelic(g.player.Relics, "Burning Blood") {
-		oldHP := g.player.HP
+		before := g.player.HP
 		g.player.HP = min(g.player.HP+6, g.player.MAX_HP)
-		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.player.HP-oldHP, g.player.HP, g.player.MAX_HP)
+		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+	}
+	if core.HasRelic(g.player.Relics, "Golden Idol") {
+		bonus := g.Gold / 4
+		if bonus > 0 {
+			g.Gold += bonus
+			fmt.Printf("  Golden Idol grants %d bonus gold. (Gold: %d)\n", bonus, g.Gold)
+		}
 	}
 
 	g.player.Block = 0

@@ -7,6 +7,37 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func TestGremlinVisage_AppliesWeakAtCombatStart(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Gremlin Visage",
+		Desc: "Start each combat with 1 Weak.",
+	})
+
+	g.initCombat()
+
+	if got := g.player.WeakCount; got != 1 {
+		t.Fatalf("expected Gremlin Visage to apply 1 Weak at combat start, got %d", got)
+	}
+}
+
+func TestGrantCombatRewards_GoldenIdolAddsBonusGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = nil
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Golden Idol",
+		Desc: "Enemies drop 25% more Gold.",
+	})
+	g.Gold = 100
+	g.queuedInputs = []uint{4}
+
+	g.grantCombatRewards()
+
+	if got := g.Gold; got != 136 {
+		t.Fatalf("expected Golden Idol to raise gold to 136, got %d", got)
+	}
+}
+
 func TestShopPotionBasePrice(t *testing.T) {
 	g, _ := newTestGame(t)
 
