@@ -196,7 +196,7 @@ func (r *Role) CalcDamage(target *Role, baseDmg int) int {
 // Vulnerable (target), and Block absorption.
 func (r *Role) DealDamage(target *Role, dmg uint) {
 	d := r.CalcDamage(target, int(dmg))
-	fmt.Printf("%v deals %d damage.\n", r.Name, d)
+	fmt.Printf("  %v deals %d damage.\n", r.Name, d)
 	if d > 0 && target.OnAttacked != nil {
 		target.OnAttacked(d)
 	}
