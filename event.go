@@ -94,6 +94,10 @@ type AppendRelic struct {
 	relic core.Relic
 }
 
+func (a AppendRelic) String() string {
+	return fmt.Sprintf("Gain relic %s.", a.relic.Name)
+}
+
 func (a AppendRelic) apply(r *core.Role) {
 	r.Relics = append(r.Relics, a.relic)
 }
@@ -107,6 +111,7 @@ func (n NeowsBlessing) String() string {
 func (n NeowsBlessing) apply(r *core.Role) {
 	r.Relics = append(r.Relics, core.NewNeowsLament())
 }
+
 type Heal struct {
 	amount  uint
 	percent uint
@@ -148,6 +153,37 @@ func (g GainGold) String() string {
 
 func (g GainGold) apply(r *core.Role) {}
 
+type LoseHP struct {
+	amount  uint
+	percent uint
+}
+
+func (l LoseHP) value(r *core.Role) uint {
+	if r == nil {
+		return l.amount
+	}
+	if l.percent > 0 {
+		return max(uint(1), r.MAX_HP*l.percent/100)
+	}
+	return l.amount
+}
+
+func (l LoseHP) String() string {
+	if l.percent > 0 {
+		return fmt.Sprintf("Lose %d%% Max HP.", l.percent)
+	}
+	return fmt.Sprintf("Lose %d HP.", l.amount)
+}
+
+func (l LoseHP) apply(r *core.Role) {
+	if r == nil {
+		return
+	}
+	amount := l.value(r)
+	r.HP = uint(max(0, int(r.HP)-int(amount)))
+	fmt.Println(r)
+}
+
 type AddCurse struct {
 	name string
 }
@@ -168,6 +204,84 @@ func (a AddCurse) apply(r *core.Role) {
 		Unplayable: true,
 	}, core.ResolveCardEffect(a.name))
 	r.AddCard(card)
+}
+
+type RemoveCardFromDeck struct {
+	name string
+}
+
+func (r RemoveCardFromDeck) String() string {
+	if r.name == "" {
+		return "Remove a card from your deck."
+	}
+	return fmt.Sprintf("Remove %s from your deck.", r.name)
+}
+
+func (r RemoveCardFromDeck) apply(role *core.Role) {
+	if role == nil || r.name == "" {
+		return
+	}
+	role.RemoveCard(r.name)
+}
+
+type UpgradeCardInDeck struct {
+	name string
+}
+
+func (u UpgradeCardInDeck) String() string {
+	if u.name == "" {
+		return "Upgrade a card in your deck."
+	}
+	return fmt.Sprintf("Upgrade %s in your deck.", u.name)
+}
+
+func (u UpgradeCardInDeck) apply(r *core.Role) {
+	if r == nil || u.name == "" {
+		return
+	}
+	for _, c := range r.Deck {
+		if c.Name == u.name && !c.Upgraded {
+			c.Upgrade()
+			return
+		}
+	}
+}
+
+type TransformCardInDeck struct {
+	from string
+	to   string
+}
+
+func (t TransformCardInDeck) String() string {
+	if t.from == "" || t.to == "" {
+		return "Transform a card in your deck."
+	}
+	return fmt.Sprintf("Transform %s into %s.", t.from, t.to)
+}
+
+func (t TransformCardInDeck) apply(r *core.Role) {
+	if r == nil || t.from == "" || t.to == "" {
+		return
+	}
+	for i, c := range r.Deck {
+		if c.Name != t.from {
+			continue
+		}
+		upgraded := c.Upgraded
+		r.Deck[i] = core.NewCard(core.CardData{
+			Name:     t.to,
+			Type:     c.Type,
+			Rarity:   c.Rarity,
+			Cost:     c.Cost,
+			CostPlus: c.CostPlus,
+			Desc:     c.Desc,
+			DescPlus: c.DescPlus,
+		}, core.ResolveCardEffect(t.to))
+		if upgraded {
+			r.Deck[i].Upgrade()
+		}
+		return
+	}
 }
 
 type Act1EventChoice struct {
