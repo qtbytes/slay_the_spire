@@ -574,6 +574,78 @@ func TestLabFindSomePotionsAddsThreePotions(t *testing.T) {
 	}
 }
 
+func TestWomanInBlueRequiresAtLeast50Gold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 49
+
+	event := NewWomanInBlueEvent()
+	if event.CanShow == nil {
+		t.Fatal("expected The Woman in Blue to define a prerequisite")
+	}
+	if event.CanShow(g) {
+		t.Fatal("expected The Woman in Blue to be unavailable below 50 gold")
+	}
+
+	g.Gold = 50
+	if !event.CanShow(g) {
+		t.Fatal("expected The Woman in Blue to be available at 50 gold")
+	}
+}
+
+func TestWomanInBlueBuyOnePotionCosts20GoldAndAddsOnePotion(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+	g.queuedInputs = []uint{1}
+
+	choice := NewWomanInBlueEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 79 {
+		t.Fatalf("expected Buy 1 Potion to reduce gold to 79, got %d", got)
+	}
+	if got := len(g.CurrentPotions()); got != 1 {
+		t.Fatalf("expected Buy 1 Potion to add 1 potion, got %d", got)
+	}
+}
+
+func TestWomanInBlueBuyTwoPotionsCosts30GoldAndAddsTwoPotions(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+	g.queuedInputs = []uint{1, 1}
+
+	choice := NewWomanInBlueEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 69 {
+		t.Fatalf("expected Buy 2 Potions to reduce gold to 69, got %d", got)
+	}
+	if got := len(g.CurrentPotions()); got != 2 {
+		t.Fatalf("expected Buy 2 Potions to add 2 potions, got %d", got)
+	}
+}
+
+func TestWomanInBlueBuyThreePotionsCosts40GoldAndAddsThreePotions(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+	g.queuedInputs = []uint{1, 1, 1}
+
+	choice := NewWomanInBlueEvent().Choices[2]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.Gold; got != 59 {
+		t.Fatalf("expected Buy 3 Potions to reduce gold to 59, got %d", got)
+	}
+	if got := len(g.CurrentPotions()); got != 3 {
+		t.Fatalf("expected Buy 3 Potions to add 3 potions, got %d", got)
+	}
+}
+
 func TestClericEventRequiresAtLeast35Gold(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.Gold = 34

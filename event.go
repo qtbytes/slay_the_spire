@@ -272,6 +272,42 @@ func (p GainRandomPotions) Apply(g *Game) {
 	}
 }
 
+type BuyPotionChoices struct {
+	cost  int
+	count int
+}
+
+func (b BuyPotionChoices) String() string {
+	return fmt.Sprintf("Lose %d gold. Choose %d random potions.", b.cost, b.count)
+}
+
+func (b BuyPotionChoices) Apply(g *Game) {
+	if g == nil || b.count <= 0 {
+		return
+	}
+	if g.Gold < b.cost {
+		fmt.Printf("  You need %d gold.\n", b.cost)
+		return
+	}
+	g.Gold -= b.cost
+	fmt.Printf("  Lost %d gold. (Gold: %d)\n", b.cost, g.Gold)
+
+	offers := g.randomPotionOffers(3)
+	if len(offers) == 0 {
+		return
+	}
+
+	remaining := append([]core.Potion(nil), offers...)
+	for i := 0; i < b.count && len(remaining) > 0; i++ {
+		idx := g.choosePotionOffer("  Choose a potion:", remaining, false)
+		if idx < 0 || idx >= len(remaining) {
+			return
+		}
+		g.AddPotion(remaining[idx])
+		remaining = append(remaining[:idx], remaining[idx+1:]...)
+	}
+}
+
 type RemoveChosenDeckCard struct{}
 
 func (r RemoveChosenDeckCard) String() string {
@@ -718,6 +754,34 @@ func NewLabEvent() Act1EventDef {
 				Label:       "Find Some Potions!",
 				Description: "Obtain 3 random potions.",
 				Actions:     []EventAction{GainRandomPotions{count: 3}},
+			},
+		},
+	}
+}
+
+func NewWomanInBlueEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "The Woman in Blue",
+		CanShow: minGold(50),
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Buy 1 Potion",
+				Description: "Lose 20 gold. Choose 1 random potion.",
+				Actions:     []EventAction{BuyPotionChoices{cost: 20, count: 1}},
+			},
+			{
+				Label:       "Buy 2 Potions",
+				Description: "Lose 30 gold. Choose 2 random potions.",
+				Actions:     []EventAction{BuyPotionChoices{cost: 30, count: 2}},
+			},
+			{
+				Label:       "Buy 3 Potions",
+				Description: "Lose 40 gold. Choose 3 random potions.",
+				Actions:     []EventAction{BuyPotionChoices{cost: 40, count: 3}},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
 			},
 		},
 	}
