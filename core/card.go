@@ -415,7 +415,67 @@ func MakeNoOpEffect() CardEffect {
 	return func(g GameState, r, target *Role, card *Card) {}
 }
 
+func resolveCardEffectByName(name string) CardEffect {
+	switch name {
+	case "Strike", "Defend", "Bash", "Anger", "Armaments", "Body Slam", "Clash", "Cleave", "Clothesline", "Flex",
+		"Havoc", "Headbutt", "Heavy Blade", "Iron Wave", "Perfected Strike", "Pommel Strike", "Shrug It Off",
+		"Sword Boomerang", "Thunderclap", "True Grit", "Twin Strike", "Warcry", "Wild Strike", "Battle Trance",
+		"Blood for Blood", "Bloodletting", "Burning Pact", "Carnage", "Combust", "Dark Embrace", "Disarm",
+		"Dropkick", "Dual Wield", "Entrench", "Evolve", "Feel No Pain", "Fire Breathing", "Flame Barrier",
+		"Ghostly Armor", "Hemokinesis", "Infernal Blade", "Inflame", "Intimidate", "Metallicize", "Power Through",
+		"Pummel", "Rage", "Rampage", "Reckless Charge", "Rupture", "Searing Blow", "Second Wind", "Seeing Red",
+		"Sentinel", "Ritual Dagger", "Shockwave", "Spot Weakness", "Uppercut", "Whirlwind", "Barricade",
+		"Berserk", "Bludgeon", "Brutality", "Corruption", "Demon Form", "Double Tap", "Exhume", "Feed",
+		"Fiend Fire", "Immolate", "Impervious", "Juggernaut", "Limit Break", "Offering", "Reaper":
+		return resolveIroncladCardEffect(name)
+	case "Madness", "Bandage Up", "Blind", "Dark Shackles", "Deep Breath", "Discovery", "Dramatic Entrance",
+		"Forethought", "Impatience", "Enlightenment", "Finesse", "Flash of Steel", "Good Instincts",
+		"Jack of All Trades", "Panacea", "Panic Button", "Purity", "Swift Strike", "Trip", "Apotheosis",
+		"Master of Strategy", "Secret Technique", "Secret Weapon":
+		return resolveColorlessCardEffect(name)
+	default:
+		return nil
+	}
+}
+
+func resolveIroncladCardEffect(name string) CardEffect {
+	switch name {
+	}
+
+	return nil
+}
+
+func resolveColorlessCardEffect(name string) CardEffect {
+	switch name {
+	}
+
+	return nil
+}
+
+func resolveStatusCardEffect(name string) CardEffect {
+	switch name {
+	}
+
+	return nil
+}
+
+func resolveCurseCardEffect(name string) CardEffect {
+	switch name {
+	}
+
+	return nil
+}
+
 func ResolveCardEffect(name string) CardEffect {
+	if effect := resolveCardEffectByName(name); effect != nil {
+		return effect
+	}
+	if effect := resolveStatusCardEffect(name); effect != nil {
+		return effect
+	}
+	if effect := resolveCurseCardEffect(name); effect != nil {
+		return effect
+	}
 	switch name {
 	case "Strike":
 		return MakeAttackEffect(6, 9)
