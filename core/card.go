@@ -183,6 +183,22 @@ func MakeRitualDagger() *Card {
 	}
 }
 
+func MakeMadness() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:     "Madness",
+			Type:     TypeSkill,
+			Rarity:   RarityUncommon,
+			Cost:     1,
+			CostPlus: 0,
+			Desc:     "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+			DescPlus: "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+			Exhaust:  true,
+		},
+		Effect: ResolveCardEffect("Madness"),
+	}
+}
+
 func MakeWrithe() *Card {
 	return &Card{
 		CardData: CardData{
@@ -845,6 +861,23 @@ func ResolveCardEffect(name string) CardEffect {
 					card.Misc += 3
 				}
 			}
+		}
+	case "Madness":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil || len(g.CurrentHand()) == 0 {
+				return
+			}
+			candidates := make([]*Card, 0, len(g.CurrentHand()))
+			for _, c := range g.CurrentHand() {
+				if c != nil && c != card {
+					candidates = append(candidates, c)
+				}
+			}
+			if len(candidates) == 0 {
+				return
+			}
+			target := candidates[0]
+			target.SetCombatCost(0)
 		}
 	case "Sever Soul":
 		return func(g GameState, r, target *Role, card *Card) {

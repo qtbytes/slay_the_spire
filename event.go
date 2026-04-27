@@ -1247,6 +1247,55 @@ func NewDuplicatorEvent() Act1EventDef {
 	}
 }
 
+func NewWindingHallsEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Winding Halls",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Embrace Madness",
+				Description: "Obtain 2 copies of Madness. Take 12.5% of your Max HP as damage.",
+				Actions: []EventAction{
+					GainSpecificCard{card: core.CardData{
+						Name:     "Madness",
+						Type:     core.TypeSkill,
+						Rarity:   core.RarityUncommon,
+						Cost:     1,
+						CostPlus: 0,
+						Desc:     "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+						DescPlus: "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+						Exhaust:  true,
+					}},
+					GainSpecificCard{card: core.CardData{
+						Name:     "Madness",
+						Type:     core.TypeSkill,
+						Rarity:   core.RarityUncommon,
+						Cost:     1,
+						CostPlus: 0,
+						Desc:     "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+						DescPlus: "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+						Exhaust:  true,
+					}},
+					LoseHP{percent: 12},
+				},
+			},
+			{
+				Label:       "Focus",
+				Description: "Heal 25% of your Max HP. Become Cursed: Writhe.",
+				Actions: []EventAction{
+					Heal{percent: 25},
+					AddCurse{name: "Writhe"},
+				},
+			},
+			{
+				Label:       "Retrace Your Steps",
+				Description: "Lose 5% of your Max HP.",
+				Actions:     []EventAction{LoseHP{percent: 5}},
+			},
+		},
+	}
+}
+
 func NewWomanInBlueEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "The Woman in Blue",
@@ -1334,5 +1383,10 @@ func EasyAct1Events() []Act1EventDef {
 		NewPleadingVagrantEvent(),
 		NewGoldenIdolEvent(),
 		NewNestEvent(),
+		NewMausoleumEvent(),
+		NewJoustEvent(),
+		NewDivineFountainEvent(),
+		NewDuplicatorEvent(),
+		NewWindingHallsEvent(),
 	}
 }

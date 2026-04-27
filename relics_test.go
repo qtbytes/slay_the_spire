@@ -410,6 +410,69 @@ func TestDuplicatorPrayDuplicatesChosenCard(t *testing.T) {
 	}
 }
 
+func TestWindingHallsEmbraceMadnessAddsTwoMadnessAndLosesHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewWindingHallsEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 71 {
+		t.Fatalf("expected Winding Halls Embrace Madness to reduce HP to 71, got %d", got)
+	}
+	if got := len(g.player.Deck); got != beforeDeck+2 {
+		t.Fatalf("expected Winding Halls Embrace Madness to add 2 Madness cards, got deck size %d -> %d", beforeDeck, got)
+	}
+	added := g.player.Deck[len(g.player.Deck)-2:]
+	for _, c := range added {
+		if c.Name != "Madness" {
+			t.Fatalf("expected added card to be Madness, got %q", c.Name)
+		}
+	}
+}
+
+func TestWindingHallsFocusHealsAndAddsWrithe(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP = 20
+	g.player.MAX_HP = 80
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewWindingHallsEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 40 {
+		t.Fatalf("expected Winding Halls Focus to heal to 40 HP, got %d", got)
+	}
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Winding Halls Focus to add Writhe, got deck size %d -> %d", beforeDeck, got)
+	}
+	want := mustCurseCard(t, catalog, "Writhe").Name
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
+		t.Fatalf("expected Winding Halls Focus to add %q, got %q", want, got)
+	}
+}
+
+func TestWindingHallsRetraceYourStepsLosesFivePercentHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+
+	choice := NewWindingHallsEvent().Choices[2]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 76 {
+		t.Fatalf("expected Winding Halls Retrace Your Steps to reduce HP to 76, got %d", got)
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog
