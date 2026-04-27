@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -109,24 +110,42 @@ func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
 		return
 	}
 
-	if name == "Draw Pile" && !ordered {
-		counts := map[core.Rarity]int{}
-		for _, c := range pile {
-			if c == nil {
-				continue
-			}
-			counts[c.Rarity]++
-		}
-		fmt.Printf("  Order hidden without Frozen Eye.\n")
-		fmt.Printf("  Common: %d\n", counts[core.RarityCommon])
-		fmt.Printf("  Uncommon: %d\n", counts[core.RarityUncommon])
-		fmt.Printf("  Rare: %d\n", counts[core.RarityRare])
-		fmt.Printf("  Basic: %d\n", counts[core.RarityBasic])
-		return
-	}
-
 	view := pile
-	if name == "Draw Pile" && ordered {
+	if name == "Draw Pile" && !ordered {
+		fmt.Printf("  Order hidden without Frozen Eye. Showing cards sorted by rarity.\n")
+		view = make([]*core.Card, 0, len(pile))
+		for _, c := range pile {
+			if c != nil {
+				view = append(view, c)
+			}
+		}
+		rarityRank := func(r core.Rarity) int {
+			switch r {
+			case core.RarityRare:
+				return 0
+			case core.RarityUncommon:
+				return 1
+			case core.RarityCommon:
+				return 2
+			case core.RarityBasic:
+				return 3
+			default:
+				return 4
+			}
+		}
+		slices.SortStableFunc(view, func(a, b *core.Card) int {
+			if diff := rarityRank(a.Rarity) - rarityRank(b.Rarity); diff != 0 {
+				return diff
+			}
+			if a.Name < b.Name {
+				return -1
+			}
+			if a.Name > b.Name {
+				return 1
+			}
+			return 0
+		})
+	} else if name == "Draw Pile" && ordered {
 		view = make([]*core.Card, len(pile))
 		for i := range pile {
 			view[i] = pile[len(pile)-1-i]
