@@ -934,30 +934,6 @@ func NewLabEvent() Act1EventDef {
 	}
 }
 
-func NewLibraryEvent() Act1EventDef {
-	return Act1EventDef{
-		Name:    "The Library",
-		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
-			{
-				Label:       "Read",
-				Description: "Choose 1 of 20 cards to add to your deck.",
-				Actions: []EventAction{
-					DraftCardReward{
-						count:  20,
-						prompt: "  The Library offers many cards:",
-					},
-				},
-			},
-			{
-				Label:       "Sleep",
-				Description: "Heal 33% of your Max HP.",
-				Actions:     []EventAction{Heal{percent: 33}},
-			},
-		},
-	}
-}
-
 func NewWingStatueEvent() Act1EventDef {
 	return Act1EventDef{
 		Name:    "Wing Statue",
@@ -1172,7 +1148,6 @@ func EasyAct1Events() []Act1EventDef {
 		NewLabEvent(),
 		NewWomanInBlueEvent(),
 		NewWeMeetAgainEvent(),
-		NewLibraryEvent(),
 		NewWingStatueEvent(),
 		NewPleadingVagrantEvent(),
 		NewGoldenIdolEvent(),
