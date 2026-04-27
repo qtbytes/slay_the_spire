@@ -929,6 +929,40 @@ func ResolveCardEffect(name string) CardEffect {
 			target := candidates[g.RandomIndex(len(candidates))]
 			target.SetCombatCost(0)
 		}
+	case "Bandage Up":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			heal := 4
+			if card != nil && card.Upgraded {
+				heal = 6
+			}
+			g.Heal(heal)
+		}
+	case "Blind":
+		return func(g GameState, r, target *Role, card *Card) {
+			if target == nil {
+				return
+			}
+			amt := 2
+			if card != nil && card.Upgraded {
+				amt = 3
+			}
+			target.ApplyBuff(BuffWeak, amt)
+		}
+	case "Dark Shackles":
+		return func(g GameState, r, target *Role, card *Card) {
+			if target == nil {
+				return
+			}
+			amt := -9
+			if card != nil && card.Upgraded {
+				amt = -15
+			}
+			target.ApplyBuff(BuffStrength, amt)
+			target.TempStrengthLoss -= amt
+		}
 	case "Sever Soul":
 		return func(g GameState, r, target *Role, card *Card) {
 			if g != nil {
