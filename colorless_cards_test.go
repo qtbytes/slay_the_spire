@@ -7,6 +7,27 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func TestResolveCardEffect_SmokeAcrossSplitFiles(t *testing.T) {
+	tests := []struct {
+		name string
+		card string
+	}{
+		{name: "ironclad", card: "Strike"},
+		{name: "colorless", card: "Discovery"},
+		{name: "status", card: "Burn"},
+		{name: "curse", card: "Injury"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			effect := core.ResolveCardEffect(tt.card)
+			if effect == nil {
+				t.Fatalf("expected resolver for %q to return a non-nil effect", tt.card)
+			}
+		})
+	}
+}
+
 func TestDeepBreath_ShufflesHandAndDiscardIntoDrawAndDrawsOne(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := core.NewCard(core.CardData{

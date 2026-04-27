@@ -1,5 +1,21 @@
 package core
 
+func MakeMadness() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:     "Madness",
+			Type:     TypeSkill,
+			Rarity:   RarityUncommon,
+			Cost:     1,
+			CostPlus: 0,
+			Desc:     "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+			DescPlus: "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+			Exhaust:  true,
+		},
+		Effect: ResolveCardEffect("Madness"),
+	}
+}
+
 func resolveColorlessCardEffect(name string) CardEffect {
 	switch name {
 	case "Madness":
