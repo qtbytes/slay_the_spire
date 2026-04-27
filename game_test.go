@@ -164,3 +164,15 @@ func TestTransmogrifierDefinitionHasTransformChoice(t *testing.T) {
 	}
 }
 
+func TestUpgradeShrineDefinitionHasUpgradeChoice(t *testing.T) {
+	event := NewUpgradeShrineEvent()
+	if event.Name != "Upgrade Shrine" {
+		t.Fatalf("expected Upgrade Shrine event name, got %q", event.Name)
+	}
+	if len(event.Choices) != 2 {
+		t.Fatalf("expected Upgrade Shrine to have 2 choices, got %d", len(event.Choices))
+	}
+	if got := event.Choices[0].Label; got != "Pray" {
+		t.Fatalf("expected first Upgrade Shrine choice to be Pray, got %q", got)
+	}
+}

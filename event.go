@@ -165,3 +165,19 @@ func NewTransmogrifierEvent() Act1EventDef {
 	}
 }
 
+func NewUpgradeShrineEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "Upgrade Shrine",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Pray",
+				Description: "Upgrade a card in your deck.",
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+

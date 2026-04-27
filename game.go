@@ -135,6 +135,14 @@ func (g *Game) runAct1Event() {
 			}
 		}
 		return
+	case "Upgrade Shrine":
+		if choice.Label == "Pray" {
+			idx := g.chooseDeckCard("  Choose a card to upgrade:", false, true)
+			if idx >= 0 {
+				g.UpgradeDeckCard(idx)
+			}
+		}
+		return
 	}
 
 	if choice.Buff != nil {
