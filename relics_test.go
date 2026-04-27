@@ -473,6 +473,21 @@ func TestWindingHallsRetraceYourStepsLosesFivePercentHP(t *testing.T) {
 	}
 }
 
+func TestWomanInBlueLeaveLosesFivePercentHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+
+	choice := NewWomanInBlueEvent().Choices[3]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 76 {
+		t.Fatalf("expected The Woman in Blue Leave to reduce HP to 76, got %d", got)
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog

@@ -315,6 +315,16 @@ func (b BuyPotionChoices) Apply(g *Game) {
 	}
 }
 
+type WomanInBlueLeave struct{}
+
+func (w WomanInBlueLeave) String() string {
+	return "Leave. Lose 5% of your Max HP."
+}
+
+func (w WomanInBlueLeave) Apply(g *Game) {
+	LoseHP{percent: 5}.Apply(g)
+}
+
 type RemoveChosenPotion struct{}
 
 func (r RemoveChosenPotion) String() string {
@@ -1318,7 +1328,8 @@ func NewWomanInBlueEvent() Act1EventDef {
 			},
 			{
 				Label:       "Leave",
-				Description: "Nothing happens.",
+				Description: "Lose 5% of your Max HP.",
+				Actions:     []EventAction{WomanInBlueLeave{}},
 			},
 		},
 	}
