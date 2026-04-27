@@ -7,6 +7,81 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func TestShopPotionBasePrice(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	if got := g.shopPotionBasePrice(); got != 50 {
+		t.Fatalf("expected potion base price 50, got %d", got)
+	}
+}
+
+func TestShopGeneratePotionOffers_UniqueAndRequestedCount(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	offers := g.shopGeneratePotionOffers(3)
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 potion offers, got %d", len(offers))
+	}
+
+	seen := make(map[string]bool)
+	for _, offer := range offers {
+		if seen[offer.potion.Name] {
+			t.Fatalf("expected unique potion offers, found duplicate %q", offer.potion.Name)
+		}
+		seen[offer.potion.Name] = true
+		if offer.price <= 0 {
+			t.Fatalf("expected positive potion price for %q, got %d", offer.potion.Name, offer.price)
+		}
+	}
+}
+
+func TestShopBuyPotion_AddsPotionAndCostsGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+
+	ok := g.shopBuyPotion(core.Potion{
+		Name: "Attack Potion",
+		Desc: "Choose 1 of 3 random Attack cards to add to your hand this turn. It costs 0 this turn.",
+	}, 50)
+	if !ok {
+		t.Fatal("expected potion purchase to succeed")
+	}
+	if got := g.Gold; got != 49 {
+		t.Fatalf("expected gold reduced to 49 after potion purchase, got %d", got)
+	}
+	if got := len(g.player.Potions); got != 1 {
+		t.Fatalf("expected 1 potion after purchase, got %d", got)
+	}
+	if got := g.player.Potions[0].Name; got != "Attack Potion" {
+		t.Fatalf("expected purchased potion Attack Potion, got %q", got)
+	}
+}
+
+func TestShopBuyPotion_FailsWhenPotionInventoryFull(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.Gold = 99
+	g.player.Potions = []core.Potion{
+		{Name: "Attack Potion"},
+		{Name: "Block Potion"},
+		{Name: "Blood Potion"},
+	}
+
+	ok := g.shopBuyPotion(core.Potion{Name: "Energy Potion"}, 50)
+	if ok {
+		t.Fatal("expected potion purchase to fail when inventory is full")
+	}
+	if got := g.Gold; got != 99 {
+		t.Fatalf("expected gold unchanged when potion purchase fails, got %d", got)
+	}
+	if got := len(g.player.Potions); got != 3 {
+		t.Fatalf("expected potion inventory to remain full at 3, got %d", got)
+	}
+}
+
+	}
+}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog

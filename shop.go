@@ -18,6 +18,11 @@ type shopRelicOffer struct {
 	price int
 }
 
+type shopPotionOffer struct {
+	potion core.Potion
+	price  int
+}
+
 func (g *Game) shopCardBasePrice(card core.CardData, colorless bool) int {
 	base := 50
 	switch card.Rarity {
@@ -34,6 +39,10 @@ func (g *Game) shopCardBasePrice(card core.CardData, colorless bool) int {
 
 func (g *Game) shopRelicBasePrice() int {
 	return 150
+}
+
+func (g *Game) shopPotionBasePrice() int {
+	return 50
 }
 
 func (g *Game) shopPriceWithVariance(base int, percent int) int {
@@ -56,6 +65,10 @@ func (g *Game) shopCardPrice(card core.CardData, colorless bool) int {
 
 func (g *Game) shopRelicPrice() int {
 	return g.shopPriceWithVariance(g.shopRelicBasePrice(), 5)
+}
+
+func (g *Game) shopPotionPrice() int {
+	return g.shopPriceWithVariance(g.shopPotionBasePrice(), 5)
 }
 
 func (g *Game) shopRemovalCost() int {
@@ -139,6 +152,24 @@ func (g *Game) shopRelicPool() []core.Relic {
 	}
 }
 
+func (g *Game) shopGeneratePotionOffers(count int) []shopPotionOffer {
+	pool := core.BasicPotionPool()
+	offers := make([]shopPotionOffer, 0, count)
+	used := make(map[string]bool)
+	for len(offers) < count && len(used) < len(pool) {
+		potion := pool[g.rng.Intn(len(pool))]
+		if used[potion.Name] {
+			continue
+		}
+		used[potion.Name] = true
+		offers = append(offers, shopPotionOffer{
+			potion: potion,
+			price:  g.shopPotionPrice(),
+		})
+	}
+	return offers
+}
+
 func (g *Game) shopGenerateRelicOffer() (shopRelicOffer, bool) {
 	pool := g.shopRelicPool()
 	if len(pool) == 0 {
@@ -179,6 +210,19 @@ func (g *Game) shopBuyCard(card core.CardData, price int) bool {
 	g.Gold -= price
 	g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", card.Name, price, g.Gold)
+	return true
+}
+
+func (g *Game) shopBuyPotion(potion core.Potion, price int) bool {
+	if g.Gold < price {
+		fmt.Println("  You do not have enough gold.")
+		return false
+	}
+	if !g.AddPotion(potion) {
+		return false
+	}
+	g.Gold -= price
+	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", potion.Name, price, g.Gold)
 	return true
 }
 
@@ -320,12 +364,14 @@ func (g *Game) runShop() {
 
 	classOffers := g.shopGenerateCardOffers(g.shopCardPool(), 3, false)
 	colorlessOffers := g.shopGenerateCardOffers(g.catalog.Colorless, 2, true)
+	potionOffers := g.shopGeneratePotionOffers(3)
 	relicOffer, hasRelic := g.shopGenerateRelicOffer()
 
 	for {
 		fmt.Printf("\n  Gold: %d\n", g.Gold)
 		option := uint(1)
 		cardOptions := make(map[uint]shopCardOffer)
+		potionOptions := make(map[uint]shopPotionOffer)
 		relicOptions := make(map[uint]shopRelicOffer)
 		removeOption := uint(0)
 
@@ -340,6 +386,13 @@ func (g *Game) runShop() {
 		for _, offer := range colorlessOffers {
 			fmt.Printf("    %d. %-24s %3d gold\n", option, offer.card.Name, offer.price)
 			cardOptions[option] = offer
+			option++
+		}
+
+		fmt.Println("  Potions:")
+		for _, offer := range potionOffers {
+			fmt.Printf("    %d. %-24s %3d gold\n", option, offer.potion.Name, offer.price)
+			potionOptions[option] = offer
 			option++
 		}
 
@@ -377,6 +430,19 @@ func (g *Game) runShop() {
 					}
 				}
 				colorlessOffers = nextColorless
+			}
+			continue
+		}
+
+		if offer, ok := potionOptions[choice]; ok {
+			if g.shopBuyPotion(offer.potion, offer.price) {
+				next := potionOffers[:0]
+				for _, existing := range potionOffers {
+					if existing.potion.Name != offer.potion.Name {
+						next = append(next, existing)
+					}
+				}
+				potionOffers = next
 			}
 			continue
 		}
