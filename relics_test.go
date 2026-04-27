@@ -511,6 +511,18 @@ func TestScrapOozeLeaveDoesNothing(t *testing.T) {
 	}
 }
 
+func TestGoldenIdolHasNoLeaveChoice(t *testing.T) {
+	event := NewGoldenIdolEvent()
+	if got := len(event.Choices); got != 3 {
+		t.Fatalf("expected Golden Idol to have exactly 3 choices, got %d", got)
+	}
+	for _, choice := range event.Choices {
+		if choice.Label == "Leave" {
+			t.Fatal("expected Golden Idol not to include a Leave choice")
+		}
+	}
+}
+
 func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog

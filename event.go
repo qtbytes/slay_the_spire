@@ -1175,10 +1175,6 @@ func NewGoldenIdolEvent() Act1EventDef {
 					LoseHP{percent: 8},
 				},
 			},
-			{
-				Label:       "Leave",
-				Description: "Nothing happens.",
-			},
 		},
 	}
 }
