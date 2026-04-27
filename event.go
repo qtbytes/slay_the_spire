@@ -459,6 +459,29 @@ func NewUpgradeShrineEvent() Act1EventDef {
 	}
 }
 
+func NewLivingWallEvent() Act1EventDef {
+	return Act1EventDef{
+		Name: "Living Wall",
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Forget",
+				Description: "Remove a card from your deck.",
+				Actions:     []EventAction{RemoveChosenDeckCard{}},
+			},
+			{
+				Label:       "Change",
+				Description: "Transform a card in your deck.",
+				Actions:     []EventAction{TransformChosenDeckCard{}},
+			},
+			{
+				Label:       "Grow",
+				Description: "Upgrade a card in your deck.",
+				Actions:     []EventAction{UpgradeChosenDeckCard{}},
+			},
+		},
+	}
+}
+
 func EasyAct1Events() []Act1EventDef {
 	return []Act1EventDef{
 		NewBigFishEvent(),

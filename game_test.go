@@ -344,5 +344,43 @@ func TestLivingWallForgetRemovesChosenCard(t *testing.T) {
 	}
 }
 
+func TestLivingWallChangeTransformsChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{2}
+
+	choice := NewLivingWallEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.Deck[0].Name; got != "Bash" {
+		t.Fatalf("expected Living Wall Change to leave unchosen Bash unchanged, got %q", got)
+	}
+	if got := g.player.Deck[1].Name; got == "Strike" {
+		t.Fatalf("expected Living Wall Change to transform chosen Strike")
 	}
 }
+
+func TestLivingWallGrowUpgradesChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{2}
+
+	choice := NewLivingWallEvent().Choices[2]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if g.player.Deck[0].Upgraded {
+		t.Fatal("expected Living Wall Grow to leave unchosen Bash unupgraded")
+	}
+	if !g.player.Deck[1].Upgraded {
+		t.Fatal("expected Living Wall Grow to upgrade chosen Strike")
+	}
+}
+
