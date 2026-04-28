@@ -175,7 +175,22 @@ type LoseHP struct {
 	percent uint
 }
 
+type LoseMaxHP struct {
+	amount  uint
+	percent uint
+}
+
 func (l LoseHP) value(player *core.Role) uint {
+	if player == nil {
+		return l.amount
+	}
+	if l.percent > 0 {
+		return max(uint(1), player.MAX_HP*l.percent/100)
+	}
+	return l.amount
+}
+
+func (l LoseMaxHP) value(player *core.Role) uint {
 	if player == nil {
 		return l.amount
 	}
@@ -192,6 +207,13 @@ func (l LoseHP) String() string {
 	return fmt.Sprintf("Lose %d HP.", l.amount)
 }
 
+func (l LoseMaxHP) String() string {
+	if l.percent > 0 {
+		return fmt.Sprintf("Lose %d%% Max HP.", l.percent)
+	}
+	return fmt.Sprintf("Lose %d Max HP.", l.amount)
+}
+
 func (l LoseHP) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
@@ -199,6 +221,26 @@ func (l LoseHP) Apply(g *Game) {
 	amount := l.value(g.player)
 	g.player.HP = uint(max(0, int(g.player.HP)-int(amount)))
 	fmt.Println(g.player)
+}
+
+func (l LoseMaxHP) Apply(g *Game) {
+	if g == nil || g.player == nil {
+		return
+	}
+	beforeMaxHP := g.player.MAX_HP
+	beforeHP := g.player.HP
+	amount := l.value(g.player)
+	g.player.MAX_HP = uint(max(1, int(g.player.MAX_HP)-int(amount)))
+	if g.player.HP > g.player.MAX_HP {
+		g.player.HP = g.player.MAX_HP
+	}
+	lostMaxHP := beforeMaxHP - g.player.MAX_HP
+	lostHP := beforeHP - g.player.HP
+	fmt.Printf("  You lose %d Max HP", lostMaxHP)
+	if lostHP > 0 {
+		fmt.Printf(" and %d current HP", lostHP)
+	}
+	fmt.Printf(". (%d/%d)\n", g.player.HP, g.player.MAX_HP)
 }
 
 type AddCurse struct {
@@ -1172,7 +1214,7 @@ func NewGoldenIdolEvent() Act1EventDef {
 						Name: "Golden Idol",
 						Desc: "Enemies drop 25% more Gold.",
 					}},
-					LoseHP{percent: 8},
+					LoseMaxHP{percent: 8},
 				},
 			},
 		},
