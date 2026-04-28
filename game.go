@@ -375,7 +375,15 @@ func (g *Game) SetDrawPile(cards []*core.Card) {
 func (g *Game) select_role() {
 	fmt.Println("Select a role:\n  1. Ironclad  2. Silent  3. Defect  4. Watcher")
 	roleID := g.Read(4)
-	g.player.New(roleID)
+	switch roleID {
+	case 1:
+		ic := NewIronclad(g.catalog)
+		g.player = &ic.Role
+	default:
+		fmt.Println("Only Ironclad is currently supported.")
+		ic := NewIronclad(g.catalog)
+		g.player = &ic.Role
+	}
 	fmt.Printf("You selected %v\n", g.player)
 }
 

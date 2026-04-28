@@ -154,28 +154,6 @@ func (r Role) String() string {
 	return strings.Join(parts, " │ ")
 }
 
-func (r *Role) New(id uint) {
-	r.ID = id
-	switch id {
-	case 1:
-		r.Name = "Ironclad"
-		r.HP = 80
-		r.MAX_HP = 80
-	case 2:
-		r.Name = "Silent"
-		r.HP = 70
-		r.MAX_HP = 70
-	case 3:
-		r.Name = "Defect"
-		r.HP = 75
-		r.MAX_HP = 75
-	default:
-		r.Name = "Watcher"
-		r.HP = 72
-		r.MAX_HP = 72
-	}
-}
-
 // CalcDamage computes the final damage r would deal to target for the given
 // base damage value, applying Strength, Weak (attacker), and Vulnerable (target).
 // It does NOT modify any state; use it for intent display or inside DealDemage.
