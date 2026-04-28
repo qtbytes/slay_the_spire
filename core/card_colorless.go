@@ -411,6 +411,17 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			zero := 0
 			shuffleRandomCardsIntoDraw(g, g.RandomCardsByType(TypeAttack, count), &zero)
 		}
+	case "The Bomb":
+		return func(g GameState, r, _ *Role, card *Card) {
+			switch state := g.(type) {
+			case interface{ SetTheBomb(turns int, damage int) }:
+				dmg := 40
+				if card != nil && card.Upgraded {
+					dmg = 50
+				}
+				state.SetTheBomb(3, dmg)
+			}
+		}
 	case "Secret Technique":
 		return func(g GameState, r, _ *Role, card *Card) {
 			selected := chooseDrawPileCardByType(g, "Choose a Skill from your draw pile:", true, TypeSkill)

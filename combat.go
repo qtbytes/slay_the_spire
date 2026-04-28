@@ -31,6 +31,8 @@ func (g *Game) initCombat() {
 	g.panacheCardsPlayed = 0
 	g.sadisticNature = 0
 	g.mayhemActive = false
+	g.theBombTurns = 0
+	g.theBombDamage = 0
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -769,6 +771,17 @@ func (g *Game) endPlayerTurn() {
 		fmt.Printf("  Combust deals %d damage to all enemies.\n", g.player.CombustDamage)
 		g.checkSplits()
 		g.removeDead()
+	}
+	if g.theBombTurns > 0 {
+		g.theBombTurns--
+		if g.theBombTurns == 0 && g.theBombDamage > 0 {
+			for _, foe := range g.foes {
+				g.dealRawDamageToEnemy(&foe.Role, g.theBombDamage)
+			}
+			fmt.Printf("  The Bomb deals %d damage to all enemies.\n", g.theBombDamage)
+			g.checkSplits()
+			g.removeDead()
+		}
 	}
 	if g.player.Metallicize > 0 {
 		g.player.GainBlock(uint(g.player.Metallicize))
