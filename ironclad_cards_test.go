@@ -265,6 +265,31 @@ func TestHavoc_PlaysTopCardAndExhaustsIt(t *testing.T) {
 	}
 }
 
+
+func TestHeadbutt_PutsChosenDiscardOnTrueTopOfDrawPile(t *testing.T) {
+	g, catalog := newTestGame(t)
+	headbutt := mustIroncladCard(t, catalog, "Headbutt")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	enemy := newDummyEnemy(30)
+
+	g.foes = []*en.Enemy{enemy}
+	g.player.DiscardPile = []*core.Card{strike}
+	g.player.DrawPile = []*core.Card{defend}
+
+	headbutt.Effect(g, g.player, &enemy.Role, headbutt)
+
+	if got := len(g.player.DrawPile); got != 2 {
+		t.Fatalf("expected Headbutt to add one card to draw pile, got %d cards", got)
+	}
+	if got := g.player.DrawPile[len(g.player.DrawPile)-1].Name; got != "Strike" {
+		t.Fatalf("expected Strike on true top of draw pile, got %q", got)
+	}
+	if got := g.player.DrawPile[0].Name; got != "Defend" {
+		t.Fatalf("expected existing bottom card Defend to remain below top card, got %q", got)
+	}
+}
+
 func TestPerfectedStrike_CountsStrikeCardsOnceAcrossCombatPiles(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Perfected Strike")
