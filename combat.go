@@ -156,6 +156,24 @@ func (g *Game) installCombatHooks() {
 		}
 	}
 
+	g.player.OnCardDrawn = func(c *core.Card) {
+		if c == nil {
+			return
+		}
+		if c.Type == core.TypeStatus && g.player.Evolve > 0 {
+			g.drawCards(g.player.Evolve)
+			fmt.Printf("  Evolve draws %d card(s).\n", g.player.Evolve)
+		}
+		if (c.Type == core.TypeStatus || c.Type == core.TypeCurse) && g.player.FireBreathing > 0 {
+			for _, foe := range g.foes {
+				g.dealRawDamageToEnemy(&foe.Role, g.player.FireBreathing)
+			}
+			fmt.Printf("  Fire Breathing deals %d damage to all enemies.\n", g.player.FireBreathing)
+			g.checkSplits()
+			g.removeDead()
+		}
+	}
+
 	g.player.OnAttacked = func(damage int) {
 		if g.player.FlameBarrier > 0 && g.currentEnemyAttacker != nil {
 			g.currentEnemyAttacker.HP = uint(max(0, int(g.currentEnemyAttacker.HP)-g.player.FlameBarrier))
@@ -234,9 +252,6 @@ func (g *Game) AddCardToHand(card *core.Card) {
 	}
 	g.player.Hand = append(g.player.Hand, card)
 	fmt.Printf("  %s added to your hand.\n", card.Name)
-	if g.magnetismCount > 0 && card.Type == core.TypePower && card.Name == "Magnetism" {
-		return
-	}
 }
 
 func (g *Game) AddCardToDiscard(card *core.Card) {
