@@ -256,6 +256,28 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				g.AddCardToHand(random)
 			}
 		}
+	case "Hand of Greed":
+		return func(g GameState, r, target *Role, card *Card) {
+			if target == nil {
+				return
+			}
+			dmg := 20
+			reward := 20
+			if card != nil && card.Upgraded {
+				dmg = 25
+				reward = 25
+			}
+			hpBefore := target.HP
+			blockBefore := target.Block
+			r.DealDamage(target, uint(dmg))
+			if g == nil {
+				return
+			}
+			g.RecordAttackResult(target, hpBefore, target.HP, blockBefore)
+			if g.LastAttackWasFatal() {
+				g.GainGold(reward)
+			}
+		}
 	case "Panacea":
 		return func(g GameState, r, _ *Role, card *Card) {
 			amt := 1
