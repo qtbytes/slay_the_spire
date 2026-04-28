@@ -160,8 +160,10 @@ func (g *Game) installCombatHooks() {
 		if source != g.player || target == nil || g.player.SadisticNature <= 0 {
 			return
 		}
-		g.dealRawDamageToEnemy(target, g.player.SadisticNature)
-		fmt.Printf("  Sadistic Nature deals %d damage to %s.\n", g.player.SadisticNature, target.Name)
+		for _, foe := range g.foes {
+			g.dealRawDamageToEnemy(&foe.Role, g.player.SadisticNature)
+		}
+		fmt.Printf("  Sadistic Nature deals %d damage to all enemies.\n", g.player.SadisticNature)
 		g.checkSplits()
 		g.removeDead()
 	}
