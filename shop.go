@@ -377,28 +377,28 @@ func (g *Game) runShop() {
 
 		fmt.Println("  Cards:")
 		for _, offer := range classOffers {
-			fmt.Printf("    %d. %-24s %3d gold\n", option, offer.card.Name, offer.price)
+			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, offer.card.Name, offer.price, offer.card.Desc)
 			cardOptions[option] = offer
 			option++
 		}
 
 		fmt.Println("  Colorless:")
 		for _, offer := range colorlessOffers {
-			fmt.Printf("    %d. %-24s %3d gold\n", option, offer.card.Name, offer.price)
+			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, offer.card.Name, offer.price, offer.card.Desc)
 			cardOptions[option] = offer
 			option++
 		}
 
 		fmt.Println("  Potions:")
 		for _, offer := range potionOffers {
-			fmt.Printf("    %d. %-24s %3d gold\n", option, offer.potion.Name, offer.price)
+			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, offer.potion.Name, offer.price, offer.potion.Desc)
 			potionOptions[option] = offer
 			option++
 		}
 
 		if hasRelic {
 			fmt.Println("  Relic:")
-			fmt.Printf("    %d. %-24s %3d gold\n", option, relicOffer.relic.Name, relicOffer.price)
+			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, relicOffer.relic.Name, relicOffer.price, relicOffer.relic.Desc)
 			relicOptions[option] = relicOffer
 			option++
 		}
