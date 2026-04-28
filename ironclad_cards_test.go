@@ -290,6 +290,27 @@ func TestHeadbutt_PutsChosenDiscardOnTrueTopOfDrawPile(t *testing.T) {
 	}
 }
 
+func TestWarcry_PutsChosenHandCardOnTrueTopOfDrawPile(t *testing.T) {
+	g, catalog := newTestGame(t)
+	warcry := mustIroncladCard(t, catalog, "Warcry")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	bash := mustIroncladCard(t, catalog, "Bash")
+
+	g.player.Hand = []*core.Card{strike, defend}
+	g.player.DrawPile = []*core.Card{bash}
+	g.queuedInputs = []uint{1}
+
+	warcry.Effect(g, g.player, nil, warcry)
+
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Warcry to leave one card in draw pile after drawing 1, got %d cards", got)
+	}
+	if got := g.player.DrawPile[len(g.player.DrawPile)-1].Name; got != "Strike" {
+		t.Fatalf("expected chosen Strike on true top of draw pile, got %q", got)
+	}
+}
+
 func TestPerfectedStrike_CountsStrikeCardsOnceAcrossCombatPiles(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Perfected Strike")
