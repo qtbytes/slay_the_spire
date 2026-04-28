@@ -902,6 +902,33 @@ func TestWhirlwind_ChemicalXAddsTwoExtraHits(t *testing.T) {
 	}
 }
 
+func TestStrangeSpoon_PreventsCorruptionExhaust(t *testing.T) {
+	g, catalog := newTestGame(t)
+	shrug := mustIroncladCard(t, catalog, "Shrug It Off")
+
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Strange Spoon"})
+	g.player.Corruption = true
+	g.player.Hand = []*core.Card{shrug}
+	g.energy = 3
+	prevent := true
+	g.strangeSpoonOverride = &prevent
+
+	g.playCard(0)
+
+	if got := g.energy; got != 3 {
+		t.Fatalf("expected Corruption to keep skill free under Strange Spoon, got energy %d", got)
+	}
+	if got := len(g.player.ExhaustPile); got != 0 {
+		t.Fatalf("expected Strange Spoon to prevent exhaust, got %d exhausted cards", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected prevented exhaust card to go to discard, got %d cards", got)
+	}
+	if got := g.player.DiscardPile[0].Name; got != "Shrug It Off" {
+		t.Fatalf("expected Shrug It Off in discard after Strange Spoon prevention, got %q", got)
+	}
+}
+
 func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
