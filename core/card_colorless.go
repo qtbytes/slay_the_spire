@@ -477,8 +477,36 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				count = 4
 			}
-			for _, selected := range g.RandomCardsByType(TypeAttack, count) {
-				if selected != nil {
+			drawPile := g.CurrentDrawPile()
+			if len(drawPile) == 0 {
+				return
+			}
+
+			selectedIdxs := make([]int, 0, count)
+			for i, c := range drawPile {
+				if c != nil && c.Type == TypeAttack {
+					selectedIdxs = append(selectedIdxs, i)
+					if len(selectedIdxs) >= count {
+						break
+					}
+				}
+			}
+
+			for i := len(selectedIdxs) - 1; i >= 0; i-- {
+				idx := selectedIdxs[i]
+				if idx < 0 || idx >= len(g.CurrentDrawPile()) {
+					continue
+				}
+				drawPile = g.CurrentDrawPile()
+				selected := drawPile[idx]
+				if selected == nil || selected.Type != TypeAttack {
+					continue
+				}
+				updated := append([]*Card{}, drawPile[:idx]...)
+				updated = append(updated, drawPile[idx+1:]...)
+				switch state := g.(type) {
+				case interface{ SetDrawPile([]*Card) }:
+					state.SetDrawPile(updated)
 					g.AddCardToHand(selected)
 				}
 			}
