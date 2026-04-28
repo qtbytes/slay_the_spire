@@ -27,6 +27,18 @@ func runStartOfTurnEffects(g *Game) {
 	if g.player.NoBlockFromCardsTurns > 0 {
 		g.player.NoBlockFromCardsTurns--
 	}
+	if g.player.WeakCount > 0 {
+		g.player.WeakCount--
+	}
+	if g.player.VulnerableCount > 0 {
+		g.player.VulnerableCount--
+	}
+	if g.player.FrailCount > 0 {
+		g.player.FrailCount--
+	}
+	if g.player.EntangleCount > 0 {
+		g.player.EntangleCount--
+	}
 	g.energy = g.maxEnergy
 	if g.player.Berserk > 0 {
 		g.energy += g.player.Berserk

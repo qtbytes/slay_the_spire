@@ -802,8 +802,17 @@ func (g *Game) endPlayerTurn() {
 			}
 			g.LoseHP(burnDmg)
 		}
-		if c.Type == core.TypeCurse && c.Effect != nil {
-			c.Effect(g, g.player, nil, c)
+		if c.Type == core.TypeCurse {
+			switch c.Name {
+			case "Decay":
+				g.LoseHP(2)
+			case "Doubt":
+				g.player.ApplyBuff(g.player, core.BuffWeak, 1)
+			case "Shame":
+				g.player.ApplyBuff(g.player, core.BuffFrail, 1)
+			case "Regret":
+				g.LoseHP(len(g.player.Hand))
+			}
 		}
 		if c.Ethereal {
 			g.recordExhaust(c)
@@ -847,18 +856,6 @@ func (g *Game) endPlayerTurn() {
 		fmt.Printf("  Metallicize grants %d Block.\n", g.player.Metallicize)
 	}
 
-	if g.player.WeakCount > 0 {
-		g.player.WeakCount--
-	}
-	if g.player.VulnerableCount > 0 {
-		g.player.VulnerableCount--
-	}
-	if g.player.FrailCount > 0 {
-		g.player.FrailCount--
-	}
-	if g.player.EntangleCount > 0 {
-		g.player.EntangleCount--
-	}
 }
 
 // HandleUserTurn runs the player's full turn:
@@ -875,6 +872,18 @@ func (g *Game) HandleUserTurn() {
 	}
 	if g.player.NoBlockFromCardsTurns > 0 {
 		g.player.NoBlockFromCardsTurns--
+	}
+	if g.player.WeakCount > 0 {
+		g.player.WeakCount--
+	}
+	if g.player.VulnerableCount > 0 {
+		g.player.VulnerableCount--
+	}
+	if g.player.FrailCount > 0 {
+		g.player.FrailCount--
+	}
+	if g.player.EntangleCount > 0 {
+		g.player.EntangleCount--
 	}
 	g.energy = g.maxEnergy
 	if g.player.Berserk > 0 {

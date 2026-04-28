@@ -149,25 +149,6 @@ func TestRemoveDead_LooterRefundsStolenGoldOnDeath(t *testing.T) {
 	}
 }
 
-func TestPrintCombatState_UnplayableCurseShowsBangAndDescription(t *testing.T) {
-	g, catalog := newTestGame(t)
-	doubt := mustCurseCard(t, catalog, "Doubt")
-	strike := mustIroncladCard(t, catalog, "Strike")
-	g.player.Hand = []*core.Card{strike, doubt}
-	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
-
-	out := captureStdout(t, func() {
-		g.printCombatState()
-	})
-
-	if !strings.Contains(out, "!2. [-2] Doubt") {
-		t.Fatalf("expected unplayable curse to render with ! and current unplayable cost label, got %q", out)
-	}
-	if !strings.Contains(out, "Unplayable.") {
-		t.Fatalf("expected curse description to be shown in combat UI, got %q", out)
-	}
-}
-
 func TestBigFishBananaHealsOneThirdMaxHP(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.HP = 20
@@ -180,36 +161,6 @@ func TestBigFishBananaHealsOneThirdMaxHP(t *testing.T) {
 
 	if got := g.player.HP; got != 49 {
 		t.Fatalf("expected Big Fish Banana to heal to 49 HP, got %d", got)
-	}
-}
-
-func TestCurseDoubt_ShowsDescriptionInCombatUI(t *testing.T) {
-	g, catalog := newTestGame(t)
-	doubt := mustCurseCard(t, catalog, "Doubt")
-	g.player.Hand = []*core.Card{doubt}
-	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
-
-	out := captureStdout(t, func() {
-		g.printCombatState()
-	})
-
-	if !strings.Contains(out, "gain 1 Weak") {
-		t.Fatalf("expected Doubt description to be shown in combat UI, got %q", out)
-	}
-}
-
-func TestCurseDecay_LosesTwoHPAtEndOfTurn(t *testing.T) {
-	g, _ := newTestGame(t)
-	g.player.HP = 20
-	g.player.Hand = []*core.Card{core.MakeDecay()}
-
-	g.endPlayerTurn()
-
-	if got := g.player.HP; got != 18 {
-		t.Fatalf("expected Decay to make player lose 2 HP at end of turn, got %d", got)
-	}
-	if got := len(g.player.DiscardPile); got != 1 {
-		t.Fatalf("expected Decay to move to discard pile, got %d cards", got)
 	}
 }
 

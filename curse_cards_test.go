@@ -1,0 +1,148 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/core"
+	en "github.com/qtbytes/slay_the_spire/enemies"
+)
+
+func TestCurseCards_ResolveCardEffectExists(t *testing.T) {
+	tests := []string{
+		"Injury",
+		"Shame",
+		"Writhe",
+		"Decay",
+		"Doubt",
+		"Regret",
+		"Pain",
+		"Normality",
+	}
+
+	for _, name := range tests {
+		t.Run(name, func(t *testing.T) {
+			effect := core.ResolveCardEffect(name)
+			if effect == nil {
+				t.Fatalf("expected resolver for curse %q to return a non-nil effect", name)
+			}
+		})
+	}
+}
+
+func TestCurseDoubt_ShowsUnplayableDescriptionInCombatUI(t *testing.T) {
+	g, catalog := newTestGame(t)
+	doubt := mustCurseCard(t, catalog, "Doubt")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Hand = []*core.Card{strike, doubt}
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	out := captureStdout(t, func() {
+		g.printCombatState()
+	})
+
+	if !strings.Contains(out, "!2. [-2] Doubt") {
+		t.Fatalf("expected Doubt to render as unplayable in combat UI, got %q", out)
+	}
+	if !strings.Contains(out, "Unplayable. At the end of your turn, gain 1 Weak.") {
+		t.Fatalf("expected Doubt description to be shown in combat UI, got %q", out)
+	}
+}
+
+func TestCurseDecay_LosesTwoHPAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeDecay()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 18 {
+		t.Fatalf("expected Decay to make player lose 2 HP at end of turn, got %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Decay to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseDoubt_AppliesWeakAtEndOfTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	doubt := mustCurseCard(t, catalog, "Doubt")
+	g.player.Hand = []*core.Card{doubt}
+
+	g.endPlayerTurn()
+
+	if got := g.player.WeakCount; got != 1 {
+		t.Fatalf("expected Doubt to apply 1 Weak at end of turn and persist into next turn, got %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Doubt to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseShame_AppliesFrailAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Hand = []*core.Card{core.MakeShame()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.FrailCount; got != 1 {
+		t.Fatalf("expected Shame to apply 1 Frail at end of turn and persist into next turn, got %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Shame to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseRegret_LosesHPEqualToCardsInHandAtEndOfTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	regret := mustCurseCard(t, catalog, "Regret")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{regret, strike, defend}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 17 {
+		t.Fatalf("expected Regret to make player lose HP equal to hand size 3, got %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 3 {
+		t.Fatalf("expected Regret hand to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseInjury_HasNoEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeInjury()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Injury to have no end-of-turn HP effect, got HP %d", got)
+	}
+	if got := g.player.WeakCount; got != 0 {
+		t.Fatalf("expected Injury to apply no Weak, got %d", got)
+	}
+	if got := g.player.FrailCount; got != 0 {
+		t.Fatalf("expected Injury to apply no Frail, got %d", got)
+	}
+}
+
+func TestCurseWrithe_HasNoEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeWrithe()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Writhe to have no end-of-turn HP effect, got HP %d", got)
+	}
+	if got := g.player.WeakCount; got != 0 {
+		t.Fatalf("expected Writhe to apply no Weak, got %d", got)
+	}
+	if got := g.player.FrailCount; got != 0 {
+		t.Fatalf("expected Writhe to apply no Frail, got %d", got)
+	}
+}
