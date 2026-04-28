@@ -294,11 +294,20 @@ func (g *Game) runAct1Event() {
 		fmt.Printf("  Potions: %d/3\n", len(g.CurrentPotions()))
 	}
 	for i, choice := range choices {
-		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, choice.String())
+		desc := choice.Description
+		if desc == "" {
+			desc = "Nothing happens."
+		}
+		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, desc)
 	}
 
 	choiceIdx := int(g.Read(uint8(len(choices)))) - 1
 	choice := choices[choiceIdx]
+	desc := choice.Description
+	if desc == "" {
+		desc = "Nothing happens."
+	}
+	fmt.Printf("  Chose: %s — %s\n", choice.Label, desc)
 	for _, action := range choice.Actions {
 		if action != nil {
 			action.Apply(g)
