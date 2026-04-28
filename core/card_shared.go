@@ -74,12 +74,13 @@ type GameState interface {
 	LastAttackUnblockedDamage() int
 
 	RandomAttackCard() *Card
-	RandomIndex(n int) int
-
+	RandomSkillCard() *Card
+	RandomPowerCard() *Card
 	RandomColorlessCard() *Card
 	RandomColorlessCards(n int) []*Card
 	RandomColorlessCardsUpgraded(n int) []*Card
 	RandomCardsByType(cardType CardType, n int) []*Card
+	RandomIndex(n int) int
 
 	GainGold(amount int)
 

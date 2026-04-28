@@ -523,19 +523,26 @@ func (g *Game) RandomAttackCard() *core.Card {
 	return g.randomCardFromPoolByType(g.attackCards, core.TypeAttack, true)
 }
 
+func (g *Game) RandomSkillCard() *core.Card {
+	if g.player == nil || g.player.Pool == nil {
 		return nil
 	}
-	data := g.attackCards[g.rng.Intn(len(g.attackCards))]
-	card := core.NewCard(data, core.ResolveCardEffect(data.Name))
-	card.SetTempCost(0)
-	return card
+	pool := make([]core.CardData, 0, len(g.player.Pool.Common)+len(g.player.Pool.Uncommon)+len(g.player.Pool.Rare))
+	pool = append(pool, g.player.Pool.Common...)
+	pool = append(pool, g.player.Pool.Uncommon...)
+	pool = append(pool, g.player.Pool.Rare...)
+	return g.randomCardFromPoolByType(pool, core.TypeSkill, true)
 }
 
-func (g *Game) RandomIndex(n int) int {
-	if n <= 0 {
-		return 0
+func (g *Game) RandomPowerCard() *core.Card {
+	if g.player == nil || g.player.Pool == nil {
+		return nil
 	}
-	return g.rng.Intn(n)
+	pool := make([]core.CardData, 0, len(g.player.Pool.Common)+len(g.player.Pool.Uncommon)+len(g.player.Pool.Rare))
+	pool = append(pool, g.player.Pool.Common...)
+	pool = append(pool, g.player.Pool.Uncommon...)
+	pool = append(pool, g.player.Pool.Rare...)
+	return g.randomCardFromPoolByType(pool, core.TypePower, true)
 }
 
 func (g *Game) RandomColorlessCard() *core.Card {
@@ -588,6 +595,13 @@ func (g *Game) RandomCardsByType(cardType core.CardType, n int) []*core.Card {
 		}
 	}
 	return cards
+}
+
+func (g *Game) RandomIndex(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	return g.rng.Intn(n)
 }
 
 func (g *Game) randomCardFromPoolByType(pool []core.CardData, cardType core.CardType, tempZero bool) *core.Card {
