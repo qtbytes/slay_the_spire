@@ -139,6 +139,12 @@ func (r Role) String() string {
 	if r.Strength != 0 {
 		parts = append(parts, fmt.Sprintf("Str %d", r.Strength))
 	}
+	if r.Dexterity != 0 {
+		parts = append(parts, fmt.Sprintf("Dex %d", r.Dexterity))
+	}
+	if r.Focus != 0 {
+		parts = append(parts, fmt.Sprintf("Focus %d", r.Focus))
+	}
 	if r.VulnerableCount > 0 {
 		parts = append(parts, fmt.Sprintf("Vulnerable %d", r.VulnerableCount))
 	}
