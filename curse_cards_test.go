@@ -201,11 +201,14 @@ func TestCursePride_CopiesItselfToTopOfDrawPileAtEndOfTurn(t *testing.T) {
 	if got := g.player.DrawPile[0].Name; got != "Pride" {
 		t.Fatalf("expected Pride copy on top of draw pile, got %q", got)
 	}
-	if got := len(g.player.ExhaustPile); got != 1 {
-		t.Fatalf("expected played Pride to exhaust, got %d exhausted cards", got)
+	if got := len(g.player.ExhaustPile); got != 0 {
+		t.Fatalf("expected end-of-turn Pride copy behavior without exhausting original, got %d exhausted cards", got)
 	}
-	if got := g.player.ExhaustPile[0].Name; got != "Pride" {
-		t.Fatalf("expected exhausted card to be Pride, got %q", got)
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected original Pride to move to discard pile, got %d cards", got)
+	}
+	if got := g.player.DiscardPile[0].Name; got != "Pride" {
+		t.Fatalf("expected discarded card to be Pride, got %q", got)
 	}
 }
 
