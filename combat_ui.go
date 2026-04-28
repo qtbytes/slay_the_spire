@@ -38,6 +38,9 @@ func (g *Game) printCombatState() {
 		if e.Name == "Gremlin Nob" && e.OnPlayerCardPlayed != nil {
 			extra = " [Anger 2 (gains 2 Str per Skill)]"
 		}
+		if e.Name == "Looter" && e.GoldStolen > 0 {
+			extra += fmt.Sprintf(" [Stolen Gold %d]", e.GoldStolen)
+		}
 		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, e.Intent(g.player))
 	}
 
