@@ -213,6 +213,31 @@ func TestCurseDecay_LosesTwoHPAtEndOfTurn(t *testing.T) {
 	}
 }
 
+func TestLagavulin_WakeUpClearsSleepMetallicizeState(t *testing.T) {
+	g, _ := newTestGame(t)
+	lagavulin := en.NewLagavulin(core.NewRng(1))
+	g.foes = []*en.Enemy{lagavulin}
+
+	if got := lagavulin.Block; got != 8 {
+		t.Fatalf("expected Lagavulin innate have 8 Block, got %d", got)
+	}
+	lagavulin.PostTurn(lagavulin)
+	if got := lagavulin.Block; got != 8 {
+		t.Fatalf("expected sleeping Lagavulin to gain 8 Block, got %d", got)
+	}
+
+	g.player.DealDamage(&lagavulin.Role, 1)
+
+	if got := lagavulin.Block; got != 7 {
+		t.Fatalf("expected Lagavulin to take the triggering hit before sleep metallicize state is cleared, got %d", got)
+	}
+
+	g.player.DealDamage(&lagavulin.Role, 11)
+	if got := lagavulin.InnateDesc; got != "" {
+		t.Fatalf("expected Lagavulin wake-up to clear sleep metallicize text, got %q", got)
+	}
+}
+
 func TestFlameBarrier_DealsRawReflectedDamageThroughBlock(t *testing.T) {
 	g, _ := newTestGame(t)
 	attacker := newDummyEnemy(20)

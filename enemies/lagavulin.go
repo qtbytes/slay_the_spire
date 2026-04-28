@@ -84,7 +84,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 	// PostTurn: while asleep, regenerate 8 Block each turn (Metallicize 8).
 	e.PostTurn = func(e *Enemy) {
 		if !awake {
-			e.Block += 8
+			e.Block = 8
 			fmt.Printf("%v regenerates 8 Block (Metallicize).\n", e.Name)
 		}
 	}
