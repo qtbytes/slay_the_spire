@@ -816,6 +816,10 @@ func (g *Game) endPlayerTurn() {
 				g.player.ApplyBuff(g.player, core.BuffFrail, 1)
 			case "Regret":
 				g.LoseHP(len(g.player.Hand))
+			case "Pride":
+				cpy := c.Clone()
+				cpy.ClearTempCost()
+				g.player.DrawPile = append([]*core.Card{cpy}, g.player.DrawPile...)
 			}
 		}
 		if c.Ethereal {

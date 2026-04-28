@@ -2,7 +2,7 @@ package core
 
 func resolveCurseCardEffect(name string) CardEffect {
 	switch name {
-	case "Injury", "Shame", "Writhe", "Decay", "Doubt", "Regret", "Pain", "Normality":
+	case "Ascender's Bane", "Clumsy", "Curse of the Bell", "Decay", "Doubt", "Injury", "Necronomicurse", "Normality", "Pain", "Parasite", "Pride", "Regret", "Shame", "Writhe":
 		return MakeNoOpEffect()
 	default:
 		return nil
@@ -70,5 +70,103 @@ func MakeDecay() *Card {
 			Unplayable: true,
 		},
 		Effect: ResolveCardEffect("Decay"),
+	}
+}
+
+func MakeClumsy() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Clumsy",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       -2,
+			CostPlus:   -2,
+			Desc:       "Unplayable. Ethereal.",
+			DescPlus:   "Unplayable. Ethereal.",
+			Unplayable: true,
+			Ethereal:   true,
+		},
+		Effect: ResolveCardEffect("Clumsy"),
+	}
+}
+
+func MakeParasite() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Parasite",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       -2,
+			CostPlus:   -2,
+			Desc:       "Unplayable. If transformed or removed from your deck, lose 3 Max HP.",
+			DescPlus:   "Unplayable. If transformed or removed from your deck, lose 3 Max HP.",
+			Unplayable: true,
+		},
+		Effect: ResolveCardEffect("Parasite"),
+	}
+}
+
+func MakeAscendersBane() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Ascender's Bane",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       -2,
+			CostPlus:   -2,
+			Desc:       "Unplayable. Ethereal. Cannot be removed from your deck.",
+			DescPlus:   "Unplayable. Ethereal. Cannot be removed from your deck.",
+			Unplayable: true,
+			Ethereal:   true,
+		},
+		Effect: ResolveCardEffect("Ascender's Bane"),
+	}
+}
+
+func MakeCurseOfTheBell() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Curse of the Bell",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       -2,
+			CostPlus:   -2,
+			Desc:       "Unplayable. Cannot be removed from your deck.",
+			DescPlus:   "Unplayable. Cannot be removed from your deck.",
+			Unplayable: true,
+		},
+		Effect: ResolveCardEffect("Curse of the Bell"),
+	}
+}
+
+func MakeNecronomicurse() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Necronomicurse",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       -2,
+			CostPlus:   -2,
+			Desc:       "Unplayable. There is no escape from this Curse.",
+			DescPlus:   "Unplayable. There is no escape from this Curse.",
+			Unplayable: true,
+		},
+		Effect: ResolveCardEffect("Necronomicurse"),
+	}
+}
+
+func MakePride() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:     "Pride",
+			Type:     TypeCurse,
+			Rarity:   RarityBasic,
+			Cost:     1,
+			CostPlus: 1,
+			Desc:     "Innate. At the end of your turn, put a copy of this card on top of your draw pile. Exhaust.",
+			DescPlus: "Innate. At the end of your turn, put a copy of this card on top of your draw pile. Exhaust.",
+			Exhaust:  true,
+		},
+		Effect: ResolveCardEffect("Pride"),
 	}
 }

@@ -10,14 +10,20 @@ import (
 
 func TestCurseCards_ResolveCardEffectExists(t *testing.T) {
 	tests := []string{
-		"Injury",
-		"Shame",
-		"Writhe",
+		"Ascender's Bane",
+		"Clumsy",
+		"Curse of the Bell",
 		"Decay",
 		"Doubt",
-		"Regret",
-		"Pain",
+		"Injury",
+		"Necronomicurse",
 		"Normality",
+		"Pain",
+		"Parasite",
+		"Pride",
+		"Regret",
+		"Shame",
+		"Writhe",
 	}
 
 	for _, name := range tests {
@@ -144,5 +150,106 @@ func TestCurseWrithe_HasNoEndOfTurnEffect(t *testing.T) {
 	}
 	if got := g.player.FrailCount; got != 0 {
 		t.Fatalf("expected Writhe to apply no Frail, got %d", got)
+	}
+}
+
+func TestCurseClumsy_IsEtherealAndExhaustsAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Hand = []*core.Card{core.MakeClumsy()}
+
+	g.endPlayerTurn()
+
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected Clumsy to exhaust at end of turn, got %d exhausted cards", got)
+	}
+	if got := len(g.player.DiscardPile); got != 0 {
+		t.Fatalf("expected Clumsy not to move to discard pile, got %d cards", got)
+	}
+	if got := g.player.ExhaustPile[0].Name; got != "Clumsy" {
+		t.Fatalf("expected exhausted card to be Clumsy, got %q", got)
+	}
+}
+
+func TestCurseAscendersBane_IsEtherealAndExhaustsAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Hand = []*core.Card{core.MakeAscendersBane()}
+
+	g.endPlayerTurn()
+
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected Ascender's Bane to exhaust at end of turn, got %d exhausted cards", got)
+	}
+	if got := len(g.player.DiscardPile); got != 0 {
+		t.Fatalf("expected Ascender's Bane not to move to discard pile, got %d cards", got)
+	}
+	if got := g.player.ExhaustPile[0].Name; got != "Ascender's Bane" {
+		t.Fatalf("expected exhausted card to be Ascender's Bane, got %q", got)
+	}
+}
+
+func TestCursePride_CopiesItselfToTopOfDrawPileAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	pride := core.MakePride()
+	g.player.Hand = []*core.Card{pride}
+	g.player.DrawPile = nil
+
+	g.endPlayerTurn()
+
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Pride to add a copy to draw pile, got %d cards", got)
+	}
+	if got := g.player.DrawPile[0].Name; got != "Pride" {
+		t.Fatalf("expected Pride copy on top of draw pile, got %q", got)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected played Pride to exhaust, got %d exhausted cards", got)
+	}
+	if got := g.player.ExhaustPile[0].Name; got != "Pride" {
+		t.Fatalf("expected exhausted card to be Pride, got %q", got)
+	}
+}
+
+func TestCurseParasite_HasNoCombatEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeParasite()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Parasite to have no combat HP effect, got HP %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Parasite to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseOfTheBell_HasNoCombatEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeCurseOfTheBell()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Curse of the Bell to have no combat HP effect, got HP %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Curse of the Bell to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseNecronomicurse_HasNoCombatEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeNecronomicurse()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Necronomicurse to have no combat HP effect, got HP %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Necronomicurse to move to discard pile, got %d cards", got)
 	}
 }
