@@ -605,7 +605,8 @@ func resolveIroncladCardEffect(name string) CardEffect {
 			if g == nil {
 				return
 			}
-			hits := g.CurrentEnergy()
+			energySpent := g.CurrentEnergy()
+			hits := energySpent
 			if r != nil && HasRelic(r.Relics, "Chemical X") {
 				hits += 2
 			}

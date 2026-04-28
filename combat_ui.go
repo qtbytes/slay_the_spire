@@ -51,11 +51,15 @@ func (g *Game) printCombatState() {
 			name += "+"
 			desc = c.DescPlus
 		}
+		costLabel := fmt.Sprintf("%d", cost)
+		if cost == CostX {
+			costLabel = "X"
+		}
 		affordable := " "
-		if cost > g.energy {
+		if cost != CostX && cost > g.energy {
 			affordable = "!"
 		}
-		fmt.Printf("  %s%d. [%d] %-20s %s\n", affordable, i+1, cost, name, desc)
+		fmt.Printf("  %s%d. [%s] %-20s %s\n", affordable, i+1, costLabel, name, desc)
 	}
 
 	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
