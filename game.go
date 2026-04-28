@@ -501,6 +501,12 @@ type Game struct {
 	currentEnemyAttacker      *en.Enemy
 	attackCards               []core.CardData
 
+	// previous-turn player debuff snapshots
+	prevPlayerWeakCount       uint
+	prevPlayerVulnerableCount uint
+	prevPlayerFrailCount      uint
+	prevPlayerEntangleCount   uint
+
 	// act map state
 	actMap       *ActMap
 	mapVisited   map[[2]int]bool

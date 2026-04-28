@@ -26,6 +26,10 @@ func (g *Game) initCombat() {
 	g.lastPlayedCard = nil
 	g.lastCardExhausted = nil
 	g.currentEnemyAttacker = nil
+	g.prevPlayerWeakCount = 0
+	g.prevPlayerVulnerableCount = 0
+	g.prevPlayerFrailCount = 0
+	g.prevPlayerEntangleCount = 0
 	g.player.MagnetismCount = 0
 	g.player.PanacheDamage = 0
 	g.player.PanacheCardsPlayed = 0
@@ -873,18 +877,22 @@ func (g *Game) HandleUserTurn() {
 	if g.player.NoBlockFromCardsTurns > 0 {
 		g.player.NoBlockFromCardsTurns--
 	}
-	if g.player.WeakCount > 0 {
+	if g.prevPlayerWeakCount > 0 && g.player.WeakCount > 0 {
 		g.player.WeakCount--
 	}
-	if g.player.VulnerableCount > 0 {
+	if g.prevPlayerVulnerableCount > 0 && g.player.VulnerableCount > 0 {
 		g.player.VulnerableCount--
 	}
-	if g.player.FrailCount > 0 {
+	if g.prevPlayerFrailCount > 0 && g.player.FrailCount > 0 {
 		g.player.FrailCount--
 	}
-	if g.player.EntangleCount > 0 {
+	if g.prevPlayerEntangleCount > 0 && g.player.EntangleCount > 0 {
 		g.player.EntangleCount--
 	}
+	g.prevPlayerWeakCount = g.player.WeakCount
+	g.prevPlayerVulnerableCount = g.player.VulnerableCount
+	g.prevPlayerFrailCount = g.player.FrailCount
+	g.prevPlayerEntangleCount = g.player.EntangleCount
 	g.energy = g.maxEnergy
 	if g.player.Berserk > 0 {
 		g.energy += g.player.Berserk
