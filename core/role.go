@@ -83,6 +83,7 @@ type Role struct {
 	OnCardDrawn             func(c *Card)    // Called when a card is drawn
 	OnGainBlock             func(amount uint)
 	OnLoseHP                func(amount int)
+	OnDebuffApplied         func(target *Role, buff BuffType, stacks int)
 	OnAttackSequenceLoseHP  func(amount int) // Called once after an attack sequence finishes dealing HP damage
 	attackSequenceDepth     int
 	attackSequenceHPLossAcc int
@@ -261,24 +262,41 @@ func (r *Role) ApplyBuff(buff BuffType, stacks int) {
 		}
 	}
 
+	appliedDebuff := false
 	switch buff {
 	case BuffVulnerable:
+		before := r.VulnerableCount
 		r.VulnerableCount = uint(max(0, int(r.VulnerableCount)+stacks))
+		appliedDebuff = stacks > 0 && r.VulnerableCount > before
 	case BuffWeak:
+		before := r.WeakCount
 		r.WeakCount = uint(max(0, int(r.WeakCount)+stacks))
+		appliedDebuff = stacks > 0 && r.WeakCount > before
 	case BuffFrail:
+		before := r.FrailCount
 		r.FrailCount = uint(max(0, int(r.FrailCount)+stacks))
+		appliedDebuff = stacks > 0 && r.FrailCount > before
 	case BuffRitual:
 		r.Ritual = uint(max(0, int(r.Ritual)+stacks))
 	case BuffStrength:
+		before := r.Strength
 		r.Strength += stacks
+		appliedDebuff = stacks < 0 && r.Strength < before
 	case BuffDexterity:
+		before := r.Dexterity
 		r.Dexterity += stacks
+		appliedDebuff = stacks < 0 && r.Dexterity < before
 	case BuffEntangle:
+		before := r.EntangleCount
 		if stacks > 0 {
 			r.EntangleCount = 1 // permanent for combat, not ticked each turn
 		}
+		appliedDebuff = stacks > 0 && r.EntangleCount > before
 	case BuffArtifact:
 		r.ArtifactCount = uint(max(0, int(r.ArtifactCount)+stacks))
+	}
+
+	if appliedDebuff && r.OnDebuffApplied != nil {
+		r.OnDebuffApplied(r, buff, stacks)
 	}
 }

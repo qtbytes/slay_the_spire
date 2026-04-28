@@ -87,10 +87,6 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				amt = 3
 			}
 			target.ApplyBuff(BuffWeak, amt)
-			switch state := g.(type) {
-			case interface{ ApplySadisticNature(*Role) }:
-				state.ApplySadisticNature(target)
-			}
 		}
 	case "Dark Shackles":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -103,10 +99,6 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			}
 			target.ApplyBuff(BuffStrength, amt)
 			target.TempStrengthLoss -= amt
-			switch state := g.(type) {
-			case interface{ ApplySadisticNature(*Role) }:
-				state.ApplySadisticNature(target)
-			}
 		}
 	case "Deep Breath":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -366,10 +358,6 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				g.ForEachEnemy(func(e *Role) {
 					e.ApplyBuff(BuffVulnerable, 2)
-					switch state := g.(type) {
-					case interface{ ApplySadisticNature(*Role) }:
-						state.ApplySadisticNature(e)
-					}
 				})
 				return
 			}
@@ -377,10 +365,6 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				return
 			}
 			target.ApplyBuff(BuffVulnerable, 2)
-			switch state := g.(type) {
-			case interface{ ApplySadisticNature(*Role) }:
-				state.ApplySadisticNature(target)
-			}
 		}
 	case "Apotheosis":
 		return func(g GameState, r, _ *Role, card *Card) {

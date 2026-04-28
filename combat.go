@@ -156,6 +156,16 @@ func (g *Game) installCombatHooks() {
 		}
 	}
 
+	g.player.OnDebuffApplied = func(target *core.Role, buff core.BuffType, stacks int) {
+		if target == nil || g.player.SadisticNature <= 0 {
+			return
+		}
+		g.dealRawDamageToEnemy(target, g.player.SadisticNature)
+		fmt.Printf("  Sadistic Nature deals %d damage to %s.\n", g.player.SadisticNature, target.Name)
+		g.checkSplits()
+		g.removeDead()
+	}
+
 	g.player.OnCardDrawn = func(c *core.Card) {
 		if c == nil {
 			return
@@ -638,16 +648,6 @@ func (g *Game) randomCardFromPoolByType(pool []core.CardData, cardType core.Card
 		card.SetTempCost(0)
 	}
 	return card
-}
-
-func (g *Game) ApplySadisticNature(target *core.Role) {
-	if target == nil || g.sadisticNature <= 0 {
-		return
-	}
-	g.dealRawDamageToEnemy(target, g.sadisticNature)
-	fmt.Printf("  Sadistic Nature deals %d damage to %s.\n", g.sadisticNature, target.Name)
-	g.checkSplits()
-	g.removeDead()
 }
 
 func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
