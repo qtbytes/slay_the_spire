@@ -393,22 +393,23 @@ func (g *Game) MoveDrawTopToHand() *core.Card {
 }
 
 func (g *Game) PlayTopDrawCard(exhaust bool) bool {
-	if len(g.player.DrawPile) == 0 || len(g.player.Hand) >= 10 {
+	return g.PlayTopDrawCardDirect(exhaust)
+}
+
+func (g *Game) PlayTopDrawCardDirect(exhaust bool) bool {
+	if len(g.player.DrawPile) == 0 {
 		return false
 	}
-	card := g.player.DrawPile[len(g.player.DrawPile)-1]
+	top := len(g.player.DrawPile) - 1
+	card := g.player.DrawPile[top]
+	g.player.DrawPile = g.player.DrawPile[:top]
 	if card == nil {
 		return false
 	}
-	g.MoveDrawTopToHand()
-	if len(g.player.Hand) == 0 {
-		return false
-	}
 	if exhaust {
-		g.player.Hand[len(g.player.Hand)-1].Exhaust = true
+		card.Exhaust = true
 	}
-	g.playCard(len(g.player.Hand) - 1)
-	return true
+	return g.playResolvedCard(card, true)
 }
 
 func (g *Game) UpgradeHandCard(idx int) {
@@ -698,6 +699,13 @@ func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 func (g *Game) playCard(handIdx int) {
 	card := g.player.Hand[handIdx]
 	g.player.Hand = append(g.player.Hand[:handIdx], g.player.Hand[handIdx+1:]...)
+	g.playResolvedCard(card, false)
+}
+
+func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
+	if card == nil {
+		return false
+	}
 
 	cost := card.EffectiveCost()
 	if g.player.Corruption && card.Type == core.TypeSkill {
@@ -746,7 +754,12 @@ func (g *Game) playCard(handIdx int) {
 	resolve := func() bool {
 		if card.Type == core.TypeAttack {
 			if !card.AOE && !card.Random {
-				target := g.chooseTarget()
+				var target *core.Role
+				if randomSingleTarget && len(g.foes) > 1 {
+					target = g.RandomEnemy()
+				} else {
+					target = g.chooseTarget()
+				}
 				if target == nil {
 					return false
 				}
@@ -771,7 +784,7 @@ func (g *Game) playCard(handIdx int) {
 	fmt.Printf("  Played %v.\n", card.Name)
 
 	if !resolve() {
-		return
+		return false
 	}
 	if card.Type == core.TypeAttack && g.player.DoubleTapCharges > 0 {
 		g.player.DoubleTapCharges--
@@ -812,6 +825,7 @@ func (g *Game) playCard(handIdx int) {
 
 	g.checkSplits()
 	g.removeDead()
+	return true
 }
 
 // endPlayerTurn discards the remaining hand (Ethereal cards are exhausted instead)

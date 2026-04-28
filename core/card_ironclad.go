@@ -94,7 +94,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 			if g == nil {
 				return
 			}
-			g.PlayTopDrawCard(true)
+			g.PlayTopDrawCardDirect(true)
 		}
 	case "Headbutt":
 		return func(g GameState, r, target *Role, card *Card) {
