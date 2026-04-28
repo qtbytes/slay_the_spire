@@ -199,6 +199,14 @@ func (g *Game) ChooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 			name += "+"
 			desc = c.DescPlus
 		}
+		if c.Name == "Ritual Dagger" {
+			base := 15 + c.Misc
+			growth := 3
+			if c.Upgraded {
+				growth = 5
+			}
+			desc = fmt.Sprintf("Deal %d damage. If Fatal, permanently increase this card's damage by %d. Exhaust.", base, growth)
+		}
 		fmt.Printf("    %d. [%d] %-20s %s\n", i+1, cost, name, desc)
 	}
 	limit := len(cards)
