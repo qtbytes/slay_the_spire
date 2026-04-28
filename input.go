@@ -16,6 +16,7 @@ const keyDeck = 'd'
 const keyDrawPile = 'p'
 const keyDiscardPile = 'i'
 const keyExhaustPile = 'x'
+const keyEsc = 27
 
 // ReadKey puts stdin into raw mode, reads exactly one byte, restores the terminal,
 // and returns the byte. Uppercase letters are normalised to lowercase.

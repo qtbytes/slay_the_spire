@@ -596,14 +596,15 @@ func (g *Game) playCard(handIdx int) {
 		g.playedPowerThisTurn = false
 	}
 
-	resolve := func() {
+	resolve := func() bool {
 		if card.Type == core.TypeAttack {
 			if !card.AOE && !card.Random {
 				target := g.chooseTarget()
-				if target != nil {
-					target.BeginAttackSequence()
-					defer target.EndAttackSequence()
+				if target == nil {
+					return false
 				}
+				target.BeginAttackSequence()
+				defer target.EndAttackSequence()
 				card.Effect(g, g.player, target, card)
 			} else {
 				for _, foe := range g.foes {
@@ -617,9 +618,12 @@ func (g *Game) playCard(handIdx int) {
 		} else {
 			card.Effect(g, g.player, nil, card)
 		}
+		return true
 	}
 
-	resolve()
+	if !resolve() {
+		return
+	}
 	if card.Type == core.TypeAttack && g.player.DoubleTapCharges > 0 {
 		g.player.DoubleTapCharges--
 		fmt.Printf("  Double Tap replays %v.\n", card.Name)
