@@ -18,7 +18,7 @@ func (g *Game) printCombatState() {
 	if powers := g.activePowerSummary(); powers != "" {
 		fmt.Printf("  Powers: %s\n", powers)
 	}
-	fmt.Printf("  Potions: %d/3\n", len(g.player.Potions))
+	fmt.Printf("  Potions: %s\n", g.PotionSummary())
 	if len(g.player.Relics) > 0 {
 		names := make([]string, 0, len(g.player.Relics))
 		for _, relic := range g.player.Relics {

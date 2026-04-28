@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
 	en "github.com/qtbytes/slay_the_spire/enemies"
@@ -13,6 +14,29 @@ func (g *Game) CurrentPotions() []core.Potion {
 		return nil
 	}
 	return g.player.Potions
+}
+
+func (g *Game) PotionSummary() string {
+	potions := g.CurrentPotions()
+	if len(potions) == 0 {
+		return "0/3"
+	}
+
+	parts := make([]string, 0, len(potions))
+	for _, potion := range potions {
+		if potion.Name == "" {
+			continue
+		}
+		if potion.Desc == "" {
+			parts = append(parts, potion.Name)
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("%s — %s", potion.Name, potion.Desc))
+	}
+	if len(parts) == 0 {
+		return "0/3"
+	}
+	return fmt.Sprintf("%d/3 [%s]", len(potions), strings.Join(parts, " | "))
 }
 
 func (g *Game) AddPotion(potion core.Potion) bool {
@@ -47,6 +71,137 @@ func (g *Game) randomPotion() core.Potion {
 		return core.Potion{}
 	}
 	return core.RandomPotion(g.rng)
+}
+
+func (g *Game) usePotion(idx int) bool {
+	if g == nil || g.player == nil || idx < 0 || idx >= len(g.player.Potions) {
+		return false
+	}
+
+	potion := g.player.Potions[idx]
+	used := false
+
+	switch potion.Name {
+	case "Block Potion":
+		g.player.GainBlock(12)
+		used = true
+	case "Blood Potion":
+		g.Heal(int(g.player.MAX_HP) / 5)
+		used = true
+	case "Dexterity Potion":
+		g.player.ApplyBuff(g.player, core.BuffDexterity, 2)
+		used = true
+	case "Energy Potion":
+		g.GainEnergy(2)
+		used = true
+	case "Explosive Potion":
+		for _, foe := range g.foes {
+			g.dealRawDamageToEnemy(&foe.Role, 10)
+		}
+		g.checkSplits()
+		g.removeDead()
+		used = true
+	case "Fear Potion":
+		target := g.chooseTarget()
+		if target == nil {
+			return false
+		}
+		g.player.ApplyBuff(target, core.BuffVulnerable, 3)
+		used = true
+	case "Fire Potion":
+		target := g.chooseTarget()
+		if target == nil {
+			return false
+		}
+		g.dealRawDamageToEnemy(target, 20)
+		g.checkSplits()
+		g.removeDead()
+		used = true
+	case "Flex Potion":
+		g.player.ApplyBuff(g.player, core.BuffStrength, 5)
+		g.player.TempStrengthLoss += 5
+		used = true
+	case "Power Potion":
+		offers := make([]*core.Card, 0, 3)
+		for len(offers) < 3 {
+			card := g.RandomPowerCard()
+			if card == nil {
+				break
+			}
+			card.SetTempCost(0)
+			offers = append(offers, card)
+		}
+		if len(offers) == 0 {
+			return false
+		}
+		fmt.Println("  Choose 1 of 3 random Power cards to add into your hand:")
+		for i, card := range offers {
+			name := card.Name
+			desc := card.Desc
+			if card.Upgraded {
+				name += "+"
+				desc = card.DescPlus
+			}
+			fmt.Printf("    %d. [%d] %-20s %s\n", i+1, card.EffectiveCost(), name, desc)
+		}
+		fmt.Printf("    %d. Skip\n", len(offers)+1)
+		choice := g.Read(uint8(len(offers) + 1))
+		if choice >= 1 && choice <= uint(len(offers)) {
+			g.AddCardToHand(offers[choice-1])
+			used = true
+		}
+	case "Skill Potion":
+		offers := make([]*core.Card, 0, 3)
+		for len(offers) < 3 {
+			card := g.RandomSkillCard()
+			if card == nil {
+				break
+			}
+			card.SetTempCost(0)
+			offers = append(offers, card)
+		}
+		if len(offers) == 0 {
+			return false
+		}
+		fmt.Println("  Choose 1 of 3 random Skill cards to add into your hand:")
+		for i, card := range offers {
+			name := card.Name
+			desc := card.Desc
+			if card.Upgraded {
+				name += "+"
+				desc = card.DescPlus
+			}
+			fmt.Printf("    %d. [%d] %-20s %s\n", i+1, card.EffectiveCost(), name, desc)
+		}
+		fmt.Printf("    %d. Skip\n", len(offers)+1)
+		choice := g.Read(uint8(len(offers) + 1))
+		if choice >= 1 && choice <= uint(len(offers)) {
+			g.AddCardToHand(offers[choice-1])
+			used = true
+		}
+	case "Strength Potion":
+		g.player.ApplyBuff(g.player, core.BuffStrength, 2)
+		used = true
+	case "Swift Potion":
+		g.drawCards(3)
+		used = true
+	case "Weak Potion":
+		target := g.chooseTarget()
+		if target == nil {
+			return false
+		}
+		g.player.ApplyBuff(target, core.BuffWeak, 3)
+		used = true
+	default:
+		return false
+	}
+
+	if !used {
+		return false
+	}
+	g.RemovePotionAt(idx)
+	fmt.Printf("  Used potion: %s.\n", potion.Name)
+	return true
 }
 
 func (g *Game) randomPotionOffers(count int) []core.Potion {
@@ -291,7 +446,7 @@ func (g *Game) runAct1Event() {
 
 	fmt.Printf("  Event: %s\n", event.Name)
 	if len(g.CurrentPotions()) > 0 {
-		fmt.Printf("  Potions: %d/3\n", len(g.CurrentPotions()))
+		fmt.Printf("  Potions: %s\n", g.PotionSummary())
 	}
 	for i, choice := range choices {
 		desc := choice.Description

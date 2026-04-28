@@ -931,6 +931,146 @@ func (g *Game) HandleUserTurn() {
 		case key == keyQuit:
 			g.player.HP = 0
 			return
+		case key == 'z':
+			if len(g.player.Potions) == 0 {
+				fmt.Println("  You have no potions.")
+				continue
+			}
+			fmt.Println("  Choose a potion to use:")
+			for i, potion := range g.player.Potions {
+				fmt.Printf("    %d. %s\n", i+1, potion)
+			}
+			fmt.Printf("    %d. Skip\n", len(g.player.Potions)+1)
+			choice := int(g.Read(uint8(len(g.player.Potions)+1))) - 1
+			if choice < 0 || choice >= len(g.player.Potions) {
+				continue
+			}
+			potion := g.player.Potions[choice]
+			used := false
+			switch potion.Name {
+			case "Block Potion":
+				g.player.GainRawBlock(12)
+				fmt.Println("  Block Potion grants 12 Block.")
+				used = true
+			case "Blood Potion":
+				g.Heal(max(1, int(g.player.MAX_HP)/5))
+				used = true
+			case "Dexterity Potion":
+				g.player.ApplyBuff(g.player, core.BuffDexterity, 2)
+				fmt.Println("  Dexterity Potion grants 2 Dexterity.")
+				used = true
+			case "Energy Potion":
+				g.GainEnergy(2)
+				used = true
+			case "Explosive Potion":
+				for _, foe := range g.foes {
+					g.dealRawDamageToEnemy(&foe.Role, 10)
+				}
+				fmt.Println("  Explosive Potion deals 10 damage to all enemies.")
+				g.checkSplits()
+				g.removeDead()
+				used = true
+			case "Fear Potion":
+				target := g.chooseTarget()
+				if target == nil {
+					fmt.Println("  Cancelled potion use.")
+					continue
+				}
+				g.player.ApplyBuff(target, core.BuffVulnerable, 3)
+				fmt.Printf("  Fear Potion applies 3 Vulnerable to %s.\n", target.Name)
+				used = true
+			case "Fire Potion":
+				target := g.chooseTarget()
+				if target == nil {
+					fmt.Println("  Cancelled potion use.")
+					continue
+				}
+				g.dealRawDamageToEnemy(target, 20)
+				fmt.Printf("  Fire Potion deals 20 damage to %s.\n", target.Name)
+				g.checkSplits()
+				g.removeDead()
+				used = true
+			case "Flex Potion":
+				g.player.ApplyBuff(g.player, core.BuffStrength, 5)
+				g.player.TempStrengthLoss += 5
+				fmt.Println("  Flex Potion grants 5 Strength this turn.")
+				used = true
+			case "Strength Potion":
+				g.player.ApplyBuff(g.player, core.BuffStrength, 2)
+				fmt.Println("  Strength Potion grants 2 Strength.")
+				used = true
+			case "Swift Potion":
+				g.drawCards(3)
+				used = true
+			case "Weak Potion":
+				target := g.chooseTarget()
+				if target == nil {
+					fmt.Println("  Cancelled potion use.")
+					continue
+				}
+				g.player.ApplyBuff(target, core.BuffWeak, 3)
+				fmt.Printf("  Weak Potion applies 3 Weak to %s.\n", target.Name)
+				used = true
+			case "Attack Potion", "Power Potion", "Skill Potion":
+				var offers []*core.Card
+				switch potion.Name {
+				case "Attack Potion":
+					for range 3 {
+						if c := g.RandomAttackCard(); c != nil {
+							c.SetTempCost(0)
+							offers = append(offers, c)
+						}
+					}
+				case "Power Potion":
+					for range 3 {
+						if c := g.RandomPowerCard(); c != nil {
+							c.SetTempCost(0)
+							offers = append(offers, c)
+						}
+					}
+				case "Skill Potion":
+					for range 3 {
+						if c := g.RandomSkillCard(); c != nil {
+							c.SetTempCost(0)
+							offers = append(offers, c)
+						}
+					}
+				}
+				if len(offers) == 0 {
+					fmt.Println("  No valid cards were generated.")
+					continue
+				}
+				fmt.Printf("  Choose 1 of 3 cards from %s:\n", potion.Name)
+				for i, c := range offers {
+					name := c.Name
+					desc := c.Desc
+					if c.Upgraded {
+						name += "+"
+						desc = c.DescPlus
+					}
+					fmt.Printf("    %d. [%d] %-20s %s\n", i+1, c.EffectiveCost(), name, desc)
+				}
+				fmt.Printf("    %d. Skip\n", len(offers)+1)
+				pick := int(g.Read(uint8(len(offers)+1))) - 1
+				if pick < 0 || pick >= len(offers) {
+					continue
+				}
+				g.AddCardToHand(offers[pick])
+				fmt.Printf("  %s adds %s to your hand.\n", potion.Name, offers[pick].Name)
+				used = true
+			default:
+				if strings.HasSuffix(potion.Name, "Potion") {
+					fmt.Printf("  %s has no combat effect implemented yet.\n", potion.Name)
+				} else {
+					fmt.Println("  That potion has no combat effect implemented yet.")
+				}
+			}
+			if used {
+				g.RemovePotionAt(choice)
+				if len(g.foes) == 0 || g.player.HP == 0 {
+					return
+				}
+			}
 		case key >= '1' && key <= '9':
 			idx := int(key - '1')
 			if idx >= len(g.player.Hand) {
