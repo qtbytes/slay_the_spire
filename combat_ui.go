@@ -54,9 +54,11 @@ func (g *Game) printCombatState() {
 		costLabel := fmt.Sprintf("%d", cost)
 		if cost == CostX {
 			costLabel = "X"
+		} else if c.Unplayable {
+			costLabel = "Unplayable"
 		}
 		affordable := " "
-		if cost != CostX && cost > g.energy {
+		if c.Type == core.TypeCurse || c.Unplayable || (cost != CostX && cost > g.energy) {
 			affordable = "!"
 		}
 		fmt.Printf("  %s%d. [%s] %-20s %s\n", affordable, i+1, costLabel, name, desc)
