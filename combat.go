@@ -640,7 +640,7 @@ func (g *Game) randomCardFromPoolByType(pool []core.CardData, cardType core.Card
 	return card
 }
 
-func (g *Game) applySadisticNature(target *core.Role) {
+func (g *Game) ApplySadisticNature(target *core.Role) {
 	if target == nil || g.sadisticNature <= 0 {
 		return
 	}
