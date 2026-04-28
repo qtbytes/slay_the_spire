@@ -66,6 +66,8 @@ func (g *Game) handleGlobalKey(key byte) bool {
 
 // Read waits for a numeric choice in [1..limit] and returns its value.
 // Supports multi-digit input for menus with more than 9 options.
+// For menus with 10+ options, single-digit valid choices (1-9) are accepted
+// immediately; entering a second digit is only needed for 10+.
 // Global keys are handled inline while waiting:
 //   - 'm' shows the act map (if available)
 //   - 'd' shows the deck
@@ -103,6 +105,10 @@ func (g *Game) Read(limit uint8) uint {
 			continue
 		}
 
+		if choice <= uint(limit) && (limit < 10 || choice < 10) {
+			return choice
+		}
+
 		if limit >= 10 {
 			for {
 				next := g.ReadKey()
@@ -115,7 +121,7 @@ func (g *Game) Read(limit uint8) uint {
 				case next >= '0' && next <= '9':
 					candidate := choice*10 + uint(next-'0')
 					if candidate <= uint(limit) {
-						choice = candidate
+						return candidate
 					}
 					return choice
 				default:
@@ -124,9 +130,6 @@ func (g *Game) Read(limit uint8) uint {
 			}
 		}
 
-		if choice <= uint(limit) {
-			return choice
-		}
 		fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 	}
 }
