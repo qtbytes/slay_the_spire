@@ -67,7 +67,7 @@ func NewSneakyGremlin(rng *core.Rng) *Enemy {
 // NewMadGremlin creates a Mad Gremlin enemy with seeded random HP (20–24).
 //
 // Action pattern: always Scratch — deals 4 damage.
-// Innate: Angry — gains X Strength each time this enemy takes HP damage.
+// Innate: Angry — gains 1 Strength each time this enemy takes HP damage.
 func NewMadGremlin(rng *core.Rng) *Enemy {
 	hp := uint(20 + rng.Intn(5)) // 20–24
 	e := &Enemy{
@@ -90,13 +90,13 @@ func NewMadGremlin(rng *core.Rng) *Enemy {
 				},
 			},
 		},
-		InnateDesc: "Angry (gains X Strength when hit)",
+		InnateDesc: "Angry (gains 1 Strength when hit)",
 	}
 	// Innate: Angry — gain 1 Strength each time this enemy loses HP.
 	e.Role.OnLoseHP = func(hpLost int) {
 		if hpLost > 0 {
-			e.Strength += hpLost
-			fmt.Printf("%v gets angry and gains %d Strength! (Strength: %d)\n", e.Name, hpLost, e.Strength)
+			e.Strength++
+			fmt.Printf("%v gets angry and gains 1 Strength! (Strength: %d)\n", e.Name, e.Strength)
 		}
 	}
 	return e
