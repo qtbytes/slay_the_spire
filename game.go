@@ -555,6 +555,26 @@ func (g *Game) start_event() {
 		startEvent = append(startEvent, Event{Actions: []EventAction{NeowsBlessing{}}})
 	}
 	for i, event := range startEvent {
+		if len(event.Actions) == 1 {
+			switch event.Actions[0].(type) {
+			case AddMaxHP:
+				amt := 0
+				switch g.player.Name {
+				case "Ironclad":
+					amt = 7
+				case "Silent":
+					amt = 6
+				case "Defect":
+					amt = 5
+				case "Watcher":
+					amt = 6
+				}
+				if amt > 0 {
+					fmt.Printf("  %d. Increase Max HP by %d.\n", i+1, amt)
+					continue
+				}
+			}
+		}
 		fmt.Printf("  %d. %v\n", i+1, event)
 	}
 	option := g.Read(uint8(len(startEvent))) - 1
