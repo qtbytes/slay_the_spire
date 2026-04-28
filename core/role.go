@@ -212,6 +212,7 @@ func (r *Role) DealDamage(target *Role, dmg uint) {
 		hpLost = int(remaining)
 		target.HP = uint(max(0, int(target.HP)-hpLost))
 		target.HPDamageTakenThisCombat += hpLost
+		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, hpLost, target.HP, target.MAX_HP)
 		if target.attackSequenceDepth > 0 {
 			target.attackSequenceHPLossAcc += hpLost
 		} else if target.OnLoseHP != nil {
