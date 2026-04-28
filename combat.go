@@ -392,6 +392,25 @@ func (g *Game) MoveDrawTopToHand() *core.Card {
 	return card
 }
 
+func (g *Game) PlayTopDrawCard(exhaust bool) bool {
+	if len(g.player.DrawPile) == 0 || len(g.player.Hand) >= 10 {
+		return false
+	}
+	card := g.player.DrawPile[len(g.player.DrawPile)-1]
+	if card == nil {
+		return false
+	}
+	g.MoveDrawTopToHand()
+	if len(g.player.Hand) == 0 {
+		return false
+	}
+	if exhaust {
+		g.player.Hand[len(g.player.Hand)-1].Exhaust = true
+	}
+	g.playCard(len(g.player.Hand) - 1)
+	return true
+}
+
 func (g *Game) UpgradeHandCard(idx int) {
 	if idx < 0 || idx >= len(g.player.Hand) {
 		return
@@ -919,14 +938,11 @@ func (g *Game) HandleUserTurn() {
 			fmt.Printf("  Magnetism adds %s to your hand.\n", colorless.Name)
 		}
 	}
-	if g.player.MayhemActive && len(g.player.DrawPile) > 0 {
+	if g.player.MayhemActive && len(g.player.DrawPile) > 0 && len(g.player.Hand) < 10 {
 		top := g.player.DrawPile[len(g.player.DrawPile)-1]
 		if top != nil {
 			fmt.Printf("  Mayhem plays %s.\n", top.Name)
-			g.MoveDrawTopToHand()
-			if len(g.player.Hand) > 0 {
-				g.playCard(len(g.player.Hand) - 1)
-			}
+			g.PlayTopDrawCard(true)
 			if len(g.foes) == 0 || g.player.HP == 0 {
 				return
 			}

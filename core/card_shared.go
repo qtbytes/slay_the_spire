@@ -48,6 +48,7 @@ type GameState interface {
 	MoveHandToDrawBottom(idx int) *Card
 	MoveExhaustToHand(idx int) *Card
 	MoveDrawTopToHand() *Card
+	PlayTopDrawCard(exhaust bool) bool
 
 	UpgradeHandCard(idx int)
 	UpgradeAllHandCards()

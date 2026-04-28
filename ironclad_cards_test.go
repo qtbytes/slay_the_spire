@@ -228,6 +228,43 @@ func TestCorruption_MakesSkillsFreeAndExhaust(t *testing.T) {
 	}
 }
 
+func TestHavoc_PlaysTopCardAndExhaustsIt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	havoc := mustIroncladCard(t, catalog, "Havoc")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	enemy := newDummyEnemy(20)
+
+	g.foes = []*en.Enemy{enemy}
+	g.player.Hand = []*core.Card{havoc}
+	g.player.DrawPile = []*core.Card{defend, strike}
+	g.energy = 1
+
+	g.playCard(0)
+
+	if got := enemy.HP; got != 14 {
+		t.Fatalf("expected Havoc to play top Strike for 6 damage, got enemy HP %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Havoc to remove only the top card from draw pile, got %d cards", got)
+	}
+	if got := g.player.DrawPile[0].Name; got != "Defend" {
+		t.Fatalf("expected remaining draw pile card to be Defend, got %q", got)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected only the played top card to exhaust, got %d exhausted cards", got)
+	}
+	if got := g.player.ExhaustPile[0].Name; got != "Strike" {
+		t.Fatalf("expected top card Strike to exhaust, got %q", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Havoc itself to go to discard pile, got %d cards", got)
+	}
+	if got := g.player.DiscardPile[0].Name; got != "Havoc" {
+		t.Fatalf("expected Havoc to go to discard after resolving, got %q", got)
+	}
+}
+
 func TestPerfectedStrike_CountsStrikeCardsOnceAcrossCombatPiles(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Perfected Strike")

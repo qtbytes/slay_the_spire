@@ -91,14 +91,10 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Havoc":
 		return func(g GameState, r, _ *Role, card *Card) {
-			if g == nil || len(g.CurrentDrawPile()) == 0 {
+			if g == nil {
 				return
 			}
-			top := g.MoveDrawTopToHand()
-			if top == nil {
-				return
-			}
-			top.Exhaust = true
+			g.PlayTopDrawCard(true)
 		}
 	case "Headbutt":
 		return func(g GameState, r, target *Role, card *Card) {
