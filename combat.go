@@ -549,6 +549,46 @@ func (g *Game) RandomColorlessCards(n int) []*core.Card {
 	return cards
 }
 
+func (g *Game) RandomCardsByType(cardType core.CardType, n int) []*core.Card {
+	if n <= 0 || g.player == nil || g.player.Pool == nil {
+		return nil
+	}
+	pool := make([]core.CardData, 0, len(g.player.Pool.Common)+len(g.player.Pool.Uncommon)+len(g.player.Pool.Rare))
+	pool = append(pool, g.player.Pool.Common...)
+	pool = append(pool, g.player.Pool.Uncommon...)
+	pool = append(pool, g.player.Pool.Rare...)
+
+	cards := make([]*core.Card, 0, n)
+	for range n {
+		card := g.randomCardFromPoolByType(pool, cardType, false)
+		if card != nil {
+			cards = append(cards, card)
+		}
+	}
+	return cards
+}
+
+func (g *Game) randomCardFromPoolByType(pool []core.CardData, cardType core.CardType, tempZero bool) *core.Card {
+	if len(pool) == 0 {
+		return nil
+	}
+	filtered := make([]core.CardData, 0, len(pool))
+	for _, data := range pool {
+		if data.Type == cardType {
+			filtered = append(filtered, data)
+		}
+	}
+	if len(filtered) == 0 {
+		return nil
+	}
+	data := filtered[g.rng.Intn(len(filtered))]
+	card := core.NewCard(data, core.ResolveCardEffect(data.Name))
+	if tempZero {
+		card.SetTempCost(0)
+	}
+	return card
+}
+
 func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 	if target == nil {
 		return

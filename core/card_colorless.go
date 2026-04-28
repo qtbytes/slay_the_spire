@@ -16,6 +16,21 @@ func MakeMadness() *Card {
 	}
 }
 
+func shuffleRandomCardsIntoDraw(g GameState, cards []*Card, combatCost *int) {
+	if g == nil {
+		return
+	}
+	for _, c := range cards {
+		if c == nil {
+			continue
+		}
+		if combatCost != nil {
+			c.SetCombatCost(*combatCost)
+		}
+		g.ShuffleCardIntoDraw(c)
+	}
+}
+
 func resolveColorlessCardEffect(name string) CardEffect {
 	switch name {
 	case "Madness":
@@ -124,6 +139,15 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			g.ForEachEnemy(func(e *Role) {
 				r.DealDamage(e, uint(dmg))
 			})
+		}
+	case "Chrysalis":
+		return func(g GameState, r, _ *Role, card *Card) {
+			count := 3
+			if card != nil && card.Upgraded {
+				count = 5
+			}
+			zero := 0
+			shuffleRandomCardsIntoDraw(g, g.RandomCardsByType(TypeSkill, count), &zero)
 		}
 	case "Forethought":
 		return func(g GameState, r, _ *Role, card *Card) {

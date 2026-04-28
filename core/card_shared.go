@@ -78,6 +78,7 @@ type GameState interface {
 
 	RandomColorlessCard() *Card
 	RandomColorlessCards(n int) []*Card
+	RandomCardsByType(cardType CardType, n int) []*Card
 	ChooseCardsFromHand(prompt string, max int) []int
 }
 
