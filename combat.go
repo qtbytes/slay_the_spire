@@ -188,8 +188,10 @@ func (g *Game) installCombatHooks() {
 
 	g.player.OnAttacked = func(damage int) {
 		if g.player.FlameBarrier > 0 && g.currentEnemyAttacker != nil {
-			g.currentEnemyAttacker.HP = uint(max(0, int(g.currentEnemyAttacker.HP)-g.player.FlameBarrier))
+			g.dealRawDamageToEnemy(&g.currentEnemyAttacker.Role, g.player.FlameBarrier)
 			fmt.Printf("  Flame Barrier deals %d damage back to %s.\n", g.player.FlameBarrier, g.currentEnemyAttacker.Name)
+			g.checkSplits()
+			g.removeDead()
 		}
 	}
 }
@@ -799,6 +801,9 @@ func (g *Game) endPlayerTurn() {
 				burnDmg = 4
 			}
 			g.LoseHP(burnDmg)
+		}
+		if c.Type == core.TypeCurse && c.Effect != nil {
+			c.Effect(g, g.player, nil, c)
 		}
 		if c.Ethereal {
 			g.recordExhaust(c)
