@@ -342,6 +342,8 @@ type Game struct {
 	energy    int
 	maxEnergy int
 
+	// colorless power / delayed-effect state
+	magnetismCount     int
 	panacheDamage      int
 	panacheCardsPlayed int
 	// combat bookkeeping
@@ -372,6 +374,10 @@ type Game struct {
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
 	g.player.DrawPile = cards
+}
+
+func (g *Game) SetMagnetism(n int) {
+	g.magnetismCount = max(0, n)
 }
 
 func (g *Game) SetPanache(damage int) {
