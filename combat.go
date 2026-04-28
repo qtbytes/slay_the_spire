@@ -716,6 +716,9 @@ func (g *Game) endPlayerTurn() {
 	if g.player.FrailCount > 0 {
 		g.player.FrailCount--
 	}
+	if g.player.EntangleCount > 0 {
+		g.player.EntangleCount--
+	}
 }
 
 // HandleUserTurn runs the player's full turn:
