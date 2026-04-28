@@ -65,7 +65,7 @@ func NewRedLouse(rng *core.Rng) *Enemy {
 				Name:   "Grow",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ApplyBuff(core.BuffStrength, 3)
+					e.ApplyBuff(&e.Role, core.BuffStrength, 3)
 					fmt.Printf("%v grows: gains 3 Strength. (Strength: %d)\n", e.Name, e.Strength)
 				},
 			},
@@ -130,7 +130,7 @@ func NewGreenLouse(rng *core.Rng) *Enemy {
 				Name:   "Spit Web",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffWeak, 2)
+					e.ApplyBuff(target, core.BuffWeak, 2)
 					fmt.Printf("%v spits web at %v: applies 2 Weak.\n", e.Name, target.Name)
 				},
 			},

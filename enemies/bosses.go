@@ -153,7 +153,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Name:   "Inflame",
 				Intent: IntentBuffDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ApplyBuff(core.BuffStrength, 2)
+					e.ApplyBuff(&e.Role, core.BuffStrength, 2)
 					e.GainBlock(12)
 					fmt.Printf("%v inflames itself: gains 2 Strength and 12 Block.\n", e.Name)
 				},
@@ -260,8 +260,8 @@ func NewGuardian(rng *core.Rng) *Enemy {
 				Name:   "Vent Steam",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffWeak, 2)
-					target.ApplyBuff(core.BuffVulnerable, 2)
+					e.ApplyBuff(target, core.BuffWeak, 2)
+					e.ApplyBuff(target, core.BuffVulnerable, 2)
 					fmt.Printf("%v vents steam: applies 2 Weak and 2 Vulnerable.\n", e.Name)
 				},
 			},

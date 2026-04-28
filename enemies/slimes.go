@@ -70,7 +70,7 @@ func NewAcidSlimeS(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffWeak, 1)
+					e.ApplyBuff(target, core.BuffWeak, 1)
 					fmt.Printf("%v licks %v: applies 1 Weak.\n", e.Name, target.Name)
 				},
 			},
@@ -133,7 +133,7 @@ func NewSpikeSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffFrail, 1)
+					e.ApplyBuff(target, core.BuffFrail, 1)
 					fmt.Printf("%v licks %v: applies 1 Frail.\n", e.Name, target.Name)
 				},
 			},
@@ -213,7 +213,7 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffWeak, 1)
+					e.ApplyBuff(target, core.BuffWeak, 1)
 					fmt.Printf("%v licks %v: applies 1 Weak.\n", e.Name, target.Name)
 				},
 			},
@@ -278,7 +278,7 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffFrail, 2)
+					e.ApplyBuff(target, core.BuffFrail, 2)
 					fmt.Printf("%v licks %v: applies 2 Frail.\n", e.Name, target.Name)
 				},
 			},
@@ -369,7 +369,7 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffWeak, 2)
+					e.ApplyBuff(target, core.BuffWeak, 2)
 					fmt.Printf("%v licks %v: applies 2 Weak.\n", e.Name, target.Name)
 				},
 			},

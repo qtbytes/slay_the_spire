@@ -83,7 +83,7 @@ type Role struct {
 	OnCardDrawn             func(c *Card)    // Called when a card is drawn
 	OnGainBlock             func(amount uint)
 	OnLoseHP                func(amount int)
-	OnDebuffApplied         func(target *Role, buff BuffType, stacks int)
+	OnDebuffApplied         func(source, target *Role, buff BuffType, stacks int)
 	OnAttackSequenceLoseHP  func(amount int) // Called once after an attack sequence finishes dealing HP damage
 	attackSequenceDepth     int
 	attackSequenceHPLossAcc int
@@ -191,7 +191,7 @@ func (r *Role) DealDamage(target *Role, dmg uint) {
 	absorbed := min(target.Block, uint(d))
 	target.Block -= absorbed
 	if HasRelic(r.Relics, "Hand Drill") && blockBefore > 0 && target.Block == 0 && target.HP > 0 {
-		target.ApplyBuff(BuffVulnerable, 2)
+		r.ApplyBuff(target, BuffVulnerable, 2)
 		fmt.Printf("  Hand Drill applies 2 Vulnerable to %s.\n", target.Name)
 	}
 	hpLost := 0
@@ -251,13 +251,16 @@ func (r *Role) EndAttackSequence() {
 	r.attackSequenceHPLossAcc = 0
 }
 
-// ApplyBuff adds stacks of the given buff to the role itself.
+// ApplyBuff applies stacks of the given buff from source to target.
 // stacks may be negative to reduce a buff (clamped at 0 for unsigned fields).
-func (r *Role) ApplyBuff(buff BuffType, stacks int) {
-	if stacks > 0 && r.ArtifactCount > 0 {
+func (r *Role) ApplyBuff(target *Role, buff BuffType, stacks int) {
+	if target == nil {
+		return
+	}
+	if stacks > 0 && target.ArtifactCount > 0 {
 		switch buff {
 		case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle:
-			r.ArtifactCount--
+			target.ArtifactCount--
 			return
 		}
 	}
@@ -265,38 +268,38 @@ func (r *Role) ApplyBuff(buff BuffType, stacks int) {
 	appliedDebuff := false
 	switch buff {
 	case BuffVulnerable:
-		before := r.VulnerableCount
-		r.VulnerableCount = uint(max(0, int(r.VulnerableCount)+stacks))
-		appliedDebuff = stacks > 0 && r.VulnerableCount > before
+		before := target.VulnerableCount
+		target.VulnerableCount = uint(max(0, int(target.VulnerableCount)+stacks))
+		appliedDebuff = stacks > 0 && target.VulnerableCount > before
 	case BuffWeak:
-		before := r.WeakCount
-		r.WeakCount = uint(max(0, int(r.WeakCount)+stacks))
-		appliedDebuff = stacks > 0 && r.WeakCount > before
+		before := target.WeakCount
+		target.WeakCount = uint(max(0, int(target.WeakCount)+stacks))
+		appliedDebuff = stacks > 0 && target.WeakCount > before
 	case BuffFrail:
-		before := r.FrailCount
-		r.FrailCount = uint(max(0, int(r.FrailCount)+stacks))
-		appliedDebuff = stacks > 0 && r.FrailCount > before
+		before := target.FrailCount
+		target.FrailCount = uint(max(0, int(target.FrailCount)+stacks))
+		appliedDebuff = stacks > 0 && target.FrailCount > before
 	case BuffRitual:
-		r.Ritual = uint(max(0, int(r.Ritual)+stacks))
+		target.Ritual = uint(max(0, int(target.Ritual)+stacks))
 	case BuffStrength:
-		before := r.Strength
-		r.Strength += stacks
-		appliedDebuff = stacks < 0 && r.Strength < before
+		before := target.Strength
+		target.Strength += stacks
+		appliedDebuff = stacks < 0 && target.Strength < before
 	case BuffDexterity:
-		before := r.Dexterity
-		r.Dexterity += stacks
-		appliedDebuff = stacks < 0 && r.Dexterity < before
+		before := target.Dexterity
+		target.Dexterity += stacks
+		appliedDebuff = stacks < 0 && target.Dexterity < before
 	case BuffEntangle:
-		before := r.EntangleCount
+		before := target.EntangleCount
 		if stacks > 0 {
-			r.EntangleCount = 1 // permanent for combat, not ticked each turn
+			target.EntangleCount = 1 // permanent for combat, not ticked each turn
 		}
-		appliedDebuff = stacks > 0 && r.EntangleCount > before
+		appliedDebuff = stacks > 0 && target.EntangleCount > before
 	case BuffArtifact:
-		r.ArtifactCount = uint(max(0, int(r.ArtifactCount)+stacks))
+		target.ArtifactCount = uint(max(0, int(target.ArtifactCount)+stacks))
 	}
 
-	if appliedDebuff && r.OnDebuffApplied != nil {
-		r.OnDebuffApplied(r, buff, stacks)
+	if appliedDebuff && r != nil && r.OnDebuffApplied != nil {
+		r.OnDebuffApplied(r, target, buff, stacks)
 	}
 }

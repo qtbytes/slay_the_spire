@@ -90,13 +90,13 @@ func (g *Game) initCombat() {
 	g.player.OnAttacked = nil
 
 	if core.HasRelic(g.player.Relics, "Clockwork Souvenir") {
-		g.player.ApplyBuff(core.BuffArtifact, 1)
+		g.player.ApplyBuff(g.player, core.BuffArtifact, 1)
 	}
 	if core.HasRelic(g.player.Relics, "Gremlin Visage") {
-		g.player.ApplyBuff(core.BuffWeak, 1)
+		g.player.ApplyBuff(g.player, core.BuffWeak, 1)
 	}
 	if core.HasRelic(g.player.Relics, "Sling of Courage") && g.lastCombatWasElite {
-		g.player.ApplyBuff(core.BuffStrength, 2)
+		g.player.ApplyBuff(g.player, core.BuffStrength, 2)
 	}
 
 	g.installCombatHooks()
@@ -151,13 +151,13 @@ func (g *Game) installCombatHooks() {
 
 	g.player.OnLoseHP = func(amount int) {
 		if g.lastPlayedCard != nil && g.player.Rupture > 0 {
-			g.player.ApplyBuff(core.BuffStrength, g.player.Rupture)
+			g.player.ApplyBuff(g.player, core.BuffStrength, g.player.Rupture)
 			fmt.Printf("  Rupture grants %d Strength.\n", g.player.Rupture)
 		}
 	}
 
-	g.player.OnDebuffApplied = func(target *core.Role, buff core.BuffType, stacks int) {
-		if target == nil || g.player.SadisticNature <= 0 {
+	g.player.OnDebuffApplied = func(source, target *core.Role, buff core.BuffType, stacks int) {
+		if source != g.player || target == nil || g.player.SadisticNature <= 0 {
 			return
 		}
 		g.dealRawDamageToEnemy(target, g.player.SadisticNature)
@@ -497,7 +497,7 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 		return
 	}
 	if g.player.Rupture > 0 {
-		g.player.ApplyBuff(core.BuffStrength, g.player.Rupture)
+		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.Rupture)
 		fmt.Printf("  Rupture grants %d Strength.\n", g.player.Rupture)
 	}
 	for _, c := range g.player.Hand {
@@ -797,7 +797,7 @@ func (g *Game) endPlayerTurn() {
 	g.player.Hand = nil
 
 	if g.player.TempStrengthLoss > 0 {
-		g.player.ApplyBuff(core.BuffStrength, -g.player.TempStrengthLoss)
+		g.player.ApplyBuff(g.player, core.BuffStrength, -g.player.TempStrengthLoss)
 		g.player.TempStrengthLoss = 0
 	}
 	g.player.CannotDrawThisTurn = false
@@ -863,7 +863,7 @@ func (g *Game) HandleUserTurn() {
 		g.energy += g.player.Berserk
 	}
 	if g.player.DemonForm > 0 {
-		g.player.ApplyBuff(core.BuffStrength, g.player.DemonForm)
+		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.DemonForm)
 	}
 	if g.player.Brutality {
 		g.LoseHP(1)

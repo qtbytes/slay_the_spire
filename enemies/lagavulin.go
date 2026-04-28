@@ -55,8 +55,8 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 				Name:   "Siphon Soul",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffStrength, -1)
-					target.ApplyBuff(core.BuffDexterity, -1)
+					e.ApplyBuff(target, core.BuffStrength, -1)
+					e.ApplyBuff(target, core.BuffDexterity, -1)
 					fmt.Printf("%v siphons soul! Target loses 1 Strength and 1 Dexterity.\n", e.Name)
 				},
 			},

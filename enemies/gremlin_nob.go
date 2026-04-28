@@ -47,7 +47,7 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 6)
-					target.ApplyBuff(core.BuffVulnerable, 2)
+					e.ApplyBuff(target, core.BuffVulnerable, 2)
 					fmt.Printf("%v applies 2 Vulnerable to %v.\n", e.Name, target.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {

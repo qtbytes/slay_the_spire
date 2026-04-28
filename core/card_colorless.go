@@ -86,7 +86,7 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				amt = 3
 			}
-			target.ApplyBuff(BuffWeak, amt)
+			r.ApplyBuff(target, BuffWeak, amt)
 		}
 	case "Dark Shackles":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -97,7 +97,7 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				amt = -15
 			}
-			target.ApplyBuff(BuffStrength, amt)
+			r.ApplyBuff(target, BuffStrength, amt)
 			target.TempStrengthLoss -= amt
 		}
 	case "Deep Breath":
@@ -306,7 +306,7 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				amt = 2
 			}
-			r.ApplyBuff(BuffArtifact, amt)
+			r.ApplyBuff(r, BuffArtifact, amt)
 		}
 	case "Panic Button":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -357,14 +357,14 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			}
 			if card != nil && card.Upgraded {
 				g.ForEachEnemy(func(e *Role) {
-					e.ApplyBuff(BuffVulnerable, 2)
+					r.ApplyBuff(e, BuffVulnerable, 2)
 				})
 				return
 			}
 			if target == nil {
 				return
 			}
-			target.ApplyBuff(BuffVulnerable, 2)
+			r.ApplyBuff(target, BuffVulnerable, 2)
 		}
 	case "Apotheosis":
 		return func(g GameState, r, _ *Role, card *Card) {

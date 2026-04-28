@@ -49,7 +49,7 @@ func NewFungiBeast(rng *core.Rng) *Enemy {
 				Name:   "Grow",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ApplyBuff(core.BuffStrength, 3)
+					e.ApplyBuff(&e.Role, core.BuffStrength, 3)
 					fmt.Printf("%v grows stronger! (Strength: %d)\n", e.Name, e.Strength)
 				},
 			},
@@ -69,7 +69,7 @@ func NewFungiBeast(rng *core.Rng) *Enemy {
 	}
 	// Innate: Spore Cloud — apply 2 Vulnerable to the player on death.
 	e.OnDeath = func(e *Enemy, player *core.Role) {
-		player.ApplyBuff(core.BuffVulnerable, 2)
+		e.ApplyBuff(player, core.BuffVulnerable, 2)
 		fmt.Printf("%v releases Spore Cloud! You gain Vulnerable 2.\n", e.Name)
 	}
 	return e

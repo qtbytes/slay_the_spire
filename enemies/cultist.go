@@ -29,7 +29,7 @@ func NewCultist(rng *core.Rng) *Enemy {
 				Name:   "Incantation",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ApplyBuff(core.BuffRitual, 3)
+					e.ApplyBuff(&e.Role, core.BuffRitual, 3)
 					fmt.Printf("%v gains 3 Ritual.\n", e.Name)
 				},
 			},

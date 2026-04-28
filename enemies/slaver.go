@@ -49,7 +49,7 @@ func NewBlueSlaver(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 7)
-					target.ApplyBuff(core.BuffWeak, 1)
+					e.ApplyBuff(target, core.BuffWeak, 1)
 					fmt.Printf("%v rakes! (Weak 1 applied)\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
@@ -153,7 +153,7 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 8)
-					target.ApplyBuff(core.BuffVulnerable, 1)
+					e.ApplyBuff(target, core.BuffVulnerable, 1)
 					fmt.Printf("%v scrapes! (Vulnerable 1 applied)\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
@@ -165,7 +165,7 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Name:   "Entangle",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.ApplyBuff(core.BuffEntangle, 1)
+					e.ApplyBuff(target, core.BuffEntangle, 1)
 					fmt.Printf("%v entangles you! You cannot play Attack cards this combat.\n", e.Name)
 				},
 			},

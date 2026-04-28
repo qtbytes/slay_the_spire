@@ -25,7 +25,7 @@ func NewFatGremlin(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(target, 4)
-					target.ApplyBuff(core.BuffWeak, 1)
+					e.ApplyBuff(target, core.BuffWeak, 1)
 					fmt.Printf("%v applies 1 Weak.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
