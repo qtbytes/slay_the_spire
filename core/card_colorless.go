@@ -331,6 +331,17 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				state.SetPanache(dmg)
 			}
 		}
+	case "Sadistic Nature":
+		return func(g GameState, r, _ *Role, card *Card) {
+			switch state := g.(type) {
+			case interface{ SetSadisticNature(int) }:
+				dmg := 5
+				if card != nil && card.Upgraded {
+					dmg = 7
+				}
+				state.SetSadisticNature(dmg)
+			}
+		}
 	case "Swift Strike":
 		return MakeAttackEffect(7, 10)
 	case "Trip":

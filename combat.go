@@ -29,6 +29,7 @@ func (g *Game) initCombat() {
 	g.magnetismCount = 0
 	g.panacheDamage = 0
 	g.panacheCardsPlayed = 0
+	g.sadisticNature = 0
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -593,6 +594,16 @@ func (g *Game) randomCardFromPoolByType(pool []core.CardData, cardType core.Card
 		card.SetTempCost(0)
 	}
 	return card
+}
+
+func (g *Game) applySadisticNature(target *core.Role) {
+	if target == nil || g.sadisticNature <= 0 {
+		return
+	}
+	g.dealRawDamageToEnemy(target, g.sadisticNature)
+	fmt.Printf("  Sadistic Nature deals %d damage to %s.\n", g.sadisticNature, target.Name)
+	g.checkSplits()
+	g.removeDead()
 }
 
 func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {

@@ -346,6 +346,7 @@ type Game struct {
 	magnetismCount     int
 	panacheDamage      int
 	panacheCardsPlayed int
+	sadisticNature     int
 	// combat bookkeeping
 	lastAttackFatal           bool
 	lastAttackUnblockedDamage int
@@ -393,6 +394,10 @@ func (g *Game) SetPanache(damage int) {
 	if g.panacheDamage == 0 {
 		g.panacheCardsPlayed = 0
 	}
+}
+
+func (g *Game) SetSadisticNature(damage int) {
+	g.sadisticNature = max(0, damage)
 }
 
 func (g *Game) select_role() {
