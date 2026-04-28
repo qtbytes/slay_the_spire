@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -474,8 +475,8 @@ func TestMagnetism_AddsColorlessCardsAtStartOfTurn(t *testing.T) {
 	if got := len(g.player.Hand); got != 0 {
 		t.Fatalf("expected Magnetism not to add a card immediately, got hand size %d", got)
 	}
-	if got := g.magnetismCount; got != 1 {
-		t.Fatalf("expected Magnetism to set magnetism count to 1, got %d", got)
+	if got := g.player.MagnetismCount; got != 1 {
+		t.Fatalf("expected Magnetism to set player magnetism count to 1, got %d", got)
 	}
 
 	colorless := g.RandomColorlessCard()
@@ -502,8 +503,8 @@ func TestMagnetismPlus_AddsTwoColorlessCardsAtStartOfTurn(t *testing.T) {
 	if got := len(g.player.Hand); got != 0 {
 		t.Fatalf("expected Magnetism+ not to add cards immediately, got hand size %d", got)
 	}
-	if got := g.magnetismCount; got != 2 {
-		t.Fatalf("expected Magnetism+ to set magnetism count to 2, got %d", got)
+	if got := g.player.MagnetismCount; got != 2 {
+		t.Fatalf("expected Magnetism+ to set player magnetism count to 2, got %d", got)
 	}
 
 	for range 2 {

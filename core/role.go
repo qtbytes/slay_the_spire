@@ -69,6 +69,14 @@ type Role struct {
 	Corruption              bool // Skills cost 0 and exhaust when played
 	NoBlockFromCardsTurns   int  // Cannot gain Block from cards for N turns
 
+	MagnetismCount     int  // Start of turn add this many random Colorless cards to hand
+	PanacheDamage      int  // Every 5 cards played, deal this much damage to all enemies
+	PanacheCardsPlayed int  // Cards played since last Panache trigger
+	SadisticNature     int  // Deal this much damage when applying a debuff
+	MayhemActive       bool // Start of turn play the top card of your draw pile
+	TheBombTurns       int  // Countdown until The Bomb triggers
+	TheBombDamage      int  // Damage dealt by The Bomb
+
 	OnAttacked              func(damage int) // Called when this role is attacked, before block/HP resolution
 	OnGoldStolen            func(amount int) // Called when an enemy steals gold from this role
 	OnCardExhausted         func()           // Called when a card is exhausted

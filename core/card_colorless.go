@@ -303,13 +303,9 @@ func resolveColorlessCardEffect(name string) CardEffect {
 		}
 	case "Magnetism":
 		return func(g GameState, r, _ *Role, card *Card) {
-			switch state := g.(type) {
-			case interface{ SetMagnetism(int) }:
-				amt := 1
-				if card != nil && card.Upgraded {
-					amt = 2
-				}
-				state.SetMagnetism(amt)
+			r.MagnetismCount = 1
+			if card != nil && card.Upgraded {
+				r.MagnetismCount = 2
 			}
 		}
 	case "Panacea":
@@ -345,24 +341,19 @@ func resolveColorlessCardEffect(name string) CardEffect {
 		}
 	case "Panache":
 		return func(g GameState, r, _ *Role, card *Card) {
-			switch state := g.(type) {
-			case interface{ SetPanache(int) }:
-				dmg := 10
-				if card != nil && card.Upgraded {
-					dmg = 14
-				}
-				state.SetPanache(dmg)
+			r.PanacheDamage = 10
+			if card != nil && card.Upgraded {
+				r.PanacheDamage = 14
+			}
+			if r.PanacheDamage == 0 {
+				r.PanacheCardsPlayed = 0
 			}
 		}
 	case "Sadistic Nature":
 		return func(g GameState, r, _ *Role, card *Card) {
-			switch state := g.(type) {
-			case interface{ SetSadisticNature(int) }:
-				dmg := 5
-				if card != nil && card.Upgraded {
-					dmg = 7
-				}
-				state.SetSadisticNature(dmg)
+			r.SadisticNature = 5
+			if card != nil && card.Upgraded {
+				r.SadisticNature = 7
 			}
 		}
 	case "Swift Strike":
@@ -428,10 +419,7 @@ func resolveColorlessCardEffect(name string) CardEffect {
 		}
 	case "Mayhem":
 		return func(g GameState, r, _ *Role, card *Card) {
-			switch state := g.(type) {
-			case interface{ SetMayhem(bool) }:
-				state.SetMayhem(true)
-			}
+			r.MayhemActive = true
 		}
 	case "Metamorphosis":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -444,13 +432,10 @@ func resolveColorlessCardEffect(name string) CardEffect {
 		}
 	case "The Bomb":
 		return func(g GameState, r, _ *Role, card *Card) {
-			switch state := g.(type) {
-			case interface{ SetTheBomb(turns int, damage int) }:
-				dmg := 40
-				if card != nil && card.Upgraded {
-					dmg = 50
-				}
-				state.SetTheBomb(3, dmg)
+			r.TheBombTurns = 3
+			r.TheBombDamage = 40
+			if card != nil && card.Upgraded {
+				r.TheBombDamage = 50
 			}
 		}
 	case "Thinking Ahead":

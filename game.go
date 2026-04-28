@@ -342,15 +342,6 @@ type Game struct {
 	energy    int
 	maxEnergy int
 
-	// colorless power / delayed-effect state
-	magnetismCount     int
-	panacheDamage      int
-	panacheCardsPlayed int
-	sadisticNature     int
-	mayhemActive       bool
-	theBombTurns       int
-	theBombDamage      int
-
 	// combat bookkeeping
 	lastAttackFatal           bool
 	lastAttackUnblockedDamage int
@@ -387,30 +378,6 @@ func (g *Game) GainGold(amount int) {
 	}
 	g.Gold += amount
 	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.Gold)
-}
-
-func (g *Game) SetMagnetism(n int) {
-	g.magnetismCount = max(0, n)
-}
-
-func (g *Game) SetPanache(damage int) {
-	g.panacheDamage = max(0, damage)
-	if g.panacheDamage == 0 {
-		g.panacheCardsPlayed = 0
-	}
-}
-
-func (g *Game) SetSadisticNature(damage int) {
-	g.sadisticNature = max(0, damage)
-}
-
-func (g *Game) SetMayhem(active bool) {
-	g.mayhemActive = active
-}
-
-func (g *Game) SetTheBomb(turns int, damage int) {
-	g.theBombTurns = max(0, turns)
-	g.theBombDamage = max(0, damage)
 }
 
 func (g *Game) select_role() {

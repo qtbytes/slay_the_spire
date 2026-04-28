@@ -26,13 +26,13 @@ func (g *Game) initCombat() {
 	g.lastPlayedCard = nil
 	g.lastCardExhausted = nil
 	g.currentEnemyAttacker = nil
-	g.magnetismCount = 0
-	g.panacheDamage = 0
-	g.panacheCardsPlayed = 0
-	g.sadisticNature = 0
-	g.mayhemActive = false
-	g.theBombTurns = 0
-	g.theBombDamage = 0
+	g.player.MagnetismCount = 0
+	g.player.PanacheDamage = 0
+	g.player.PanacheCardsPlayed = 0
+	g.player.SadisticNature = 0
+	g.player.MayhemActive = false
+	g.player.TheBombTurns = 0
+	g.player.TheBombDamage = 0
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -672,13 +672,13 @@ func (g *Game) playCard(handIdx int) {
 	}
 	g.energy -= cost
 	g.RecordCardPlayed(card)
-	g.panacheCardsPlayed++
-	if g.panacheDamage > 0 && g.panacheCardsPlayed >= 5 {
-		g.panacheCardsPlayed = 0
+	g.player.PanacheCardsPlayed++
+	if g.player.PanacheDamage > 0 && g.player.PanacheCardsPlayed >= 5 {
+		g.player.PanacheCardsPlayed = 0
 		for _, foe := range g.foes {
-			g.dealRawDamageToEnemy(&foe.Role, g.panacheDamage)
+			g.dealRawDamageToEnemy(&foe.Role, g.player.PanacheDamage)
 		}
-		fmt.Printf("  Panache deals %d damage to all enemies.\n", g.panacheDamage)
+		fmt.Printf("  Panache deals %d damage to all enemies.\n", g.player.PanacheDamage)
 		g.checkSplits()
 		g.removeDead()
 	}
@@ -813,13 +813,13 @@ func (g *Game) endPlayerTurn() {
 		g.checkSplits()
 		g.removeDead()
 	}
-	if g.theBombTurns > 0 {
-		g.theBombTurns--
-		if g.theBombTurns == 0 && g.theBombDamage > 0 {
+	if g.player.TheBombTurns > 0 {
+		g.player.TheBombTurns--
+		if g.player.TheBombTurns == 0 && g.player.TheBombDamage > 0 {
 			for _, foe := range g.foes {
-				g.dealRawDamageToEnemy(&foe.Role, g.theBombDamage)
+				g.dealRawDamageToEnemy(&foe.Role, g.player.TheBombDamage)
 			}
-			fmt.Printf("  The Bomb deals %d damage to all enemies.\n", g.theBombDamage)
+			fmt.Printf("  The Bomb deals %d damage to all enemies.\n", g.player.TheBombDamage)
 			g.checkSplits()
 			g.removeDead()
 		}
@@ -870,8 +870,8 @@ func (g *Game) HandleUserTurn() {
 		g.drawCards(1)
 	}
 	g.drawCards(5)
-	if g.magnetismCount > 0 {
-		for range g.magnetismCount {
+	if g.player.MagnetismCount > 0 {
+		for range g.player.MagnetismCount {
 			colorless := g.RandomColorlessCard()
 			if colorless == nil {
 				continue
@@ -880,7 +880,7 @@ func (g *Game) HandleUserTurn() {
 			fmt.Printf("  Magnetism adds %s to your hand.\n", colorless.Name)
 		}
 	}
-	if g.mayhemActive && len(g.player.DrawPile) > 0 {
+	if g.player.MayhemActive && len(g.player.DrawPile) > 0 {
 		top := g.player.DrawPile[len(g.player.DrawPile)-1]
 		if top != nil {
 			fmt.Printf("  Mayhem plays %s.\n", top.Name)
