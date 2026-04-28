@@ -621,6 +621,8 @@ func (g *Game) playCard(handIdx int) {
 		return true
 	}
 
+	fmt.Printf("  Played %v.\n", card.Name)
+
 	if !resolve() {
 		return
 	}
@@ -629,8 +631,6 @@ func (g *Game) playCard(handIdx int) {
 		fmt.Printf("  Double Tap replays %v.\n", card.Name)
 		resolve()
 	}
-
-	fmt.Printf("  Played %v.\n", card.Name)
 
 	shouldExhaust := card.Exhaust
 	if g.player.Corruption && card.Type == core.TypeSkill {
