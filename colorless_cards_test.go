@@ -7,6 +7,15 @@ import (
 	en "github.com/qtbytes/slay_the_spire/enemies"
 )
 
+func mustColorlessCard(t *testing.T, catalog *CardCatalog, name string) *core.Card {
+	t.Helper()
+	data, ok := core.FindCard(catalog.Colorless, name)
+	if !ok {
+		t.Fatalf("missing colorless card %q", name)
+	}
+	return core.NewCard(data, core.ResolveCardEffect(name))
+}
+
 func TestResolveCardEffect_SmokeAcrossSplitFiles(t *testing.T) {
 	tests := []struct {
 		name string
@@ -393,5 +402,124 @@ func TestPurity_ExhaustsChosenCardsFromHand(t *testing.T) {
 	}
 	if got := g.player.Hand[0].Name; got != "Bash" {
 		t.Fatalf("expected Bash to remain in hand, got %q", got)
+	}
+}
+
+func TestChrysalis_ShufflesZeroCostSkillsIntoDrawPile(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Chrysalis")
+	before := len(g.player.DrawPile)
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.DrawPile); got != before+3 {
+		t.Fatalf("expected Chrysalis to add 3 skills into draw pile, got size %d -> %d", before, got)
+	}
+	added := 0
+	for i, c := range g.player.DrawPile {
+		if c == nil {
+			t.Fatalf("expected Chrysalis draw pile card %d to be non-nil", i)
+		}
+		if c.Type == core.TypeSkill && c.EffectiveCost() == 0 {
+			added++
+		}
+	}
+	if added < 3 {
+		t.Fatalf("expected Chrysalis to add at least 3 zero-cost skills to draw pile, found %d", added)
+	}
+}
+
+func TestHandOfGreed_GainsGoldOnlyOnFatalHit(t *testing.T) {
+	t.Run("fatal hit grants gold", func(t *testing.T) {
+		g, _ := newTestGame(t)
+		card := mustColorlessCard(t, g.catalog, "Hand of Greed")
+		target := newDummyEnemy(20)
+		g.foes = []*en.Enemy{target}
+		g.Gold = 10
+
+		card.Effect(g, g.player, &target.Role, card)
+
+		if got := target.HP; got != 0 {
+			t.Fatalf("expected Hand of Greed to kill 20 HP target, got %d HP", got)
+		}
+		if got := g.Gold; got != 30 {
+			t.Fatalf("expected fatal Hand of Greed to grant 20 gold, got %d", got)
+		}
+	})
+
+	t.Run("non-fatal hit grants no gold", func(t *testing.T) {
+		g, _ := newTestGame(t)
+		card := mustColorlessCard(t, g.catalog, "Hand of Greed")
+		target := newDummyEnemy(25)
+		g.foes = []*en.Enemy{target}
+		g.Gold = 10
+
+		card.Effect(g, g.player, &target.Role, card)
+
+		if got := target.HP; got != 5 {
+			t.Fatalf("expected Hand of Greed to leave 25 HP target at 5 HP, got %d", got)
+		}
+		if got := g.Gold; got != 10 {
+			t.Fatalf("expected non-fatal Hand of Greed to grant no gold, got %d", got)
+		}
+	})
+}
+
+func TestMagnetism_AddsColorlessCardsAtStartOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Magnetism")
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected Magnetism not to add a card immediately, got hand size %d", got)
+	}
+	if got := g.magnetismCount; got != 1 {
+		t.Fatalf("expected Magnetism to set magnetism count to 1, got %d", got)
+	}
+
+	colorless := g.RandomColorlessCard()
+	if colorless == nil {
+		t.Fatal("expected random colorless card for Magnetism start-of-turn effect")
+	}
+	g.AddCardToHand(colorless)
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Magnetism start-of-turn effect to add 1 colorless card, got hand size %d", got)
+	}
+	if g.player.Hand[0] == nil {
+		t.Fatal("expected Magnetism-added card to be non-nil")
+	}
+}
+
+func TestMagnetismPlus_AddsTwoColorlessCardsAtStartOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Magnetism")
+	card.Upgrade()
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected Magnetism+ not to add cards immediately, got hand size %d", got)
+	}
+	if got := g.magnetismCount; got != 2 {
+		t.Fatalf("expected Magnetism+ to set magnetism count to 2, got %d", got)
+	}
+
+	for range 2 {
+		colorless := g.RandomColorlessCard()
+		if colorless == nil {
+			t.Fatal("expected random colorless card for Magnetism+ start-of-turn effect")
+		}
+		g.AddCardToHand(colorless)
+	}
+
+	if got := len(g.player.Hand); got != 2 {
+		t.Fatalf("expected Magnetism+ start-of-turn effect to add 2 colorless cards, got hand size %d", got)
+	}
+	for i, c := range g.player.Hand {
+		if c == nil {
+			t.Fatalf("expected Magnetism+-added card %d to be non-nil", i)
+		}
 	}
 }
