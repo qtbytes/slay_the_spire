@@ -278,6 +278,17 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				g.GainGold(reward)
 			}
 		}
+	case "Magnetism":
+		return func(g GameState, r, _ *Role, card *Card) {
+			switch state := g.(type) {
+			case interface{ SetMagnetism(int) }:
+				amt := 1
+				if card != nil && card.Upgraded {
+					amt = 2
+				}
+				state.SetMagnetism(amt)
+			}
+		}
 	case "Panacea":
 		return func(g GameState, r, _ *Role, card *Card) {
 			amt := 1

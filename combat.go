@@ -26,6 +26,7 @@ func (g *Game) initCombat() {
 	g.lastPlayedCard = nil
 	g.lastCardExhausted = nil
 	g.currentEnemyAttacker = nil
+	g.magnetismCount = 0
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -227,6 +228,9 @@ func (g *Game) AddCardToHand(card *core.Card) {
 	}
 	g.player.Hand = append(g.player.Hand, card)
 	fmt.Printf("  %s added to your hand.\n", card.Name)
+	if g.magnetismCount > 0 && card.Type == core.TypePower && card.Name == "Magnetism" {
+		return
+	}
 }
 
 func (g *Game) AddCardToDiscard(card *core.Card) {
@@ -788,6 +792,16 @@ func (g *Game) HandleUserTurn() {
 		g.drawCards(1)
 	}
 	g.drawCards(5)
+	if g.magnetismCount > 0 {
+		for range g.magnetismCount {
+			colorless := g.RandomColorlessCard()
+			if colorless == nil {
+				continue
+			}
+			g.AddCardToHand(colorless)
+			fmt.Printf("  Magnetism adds %s to your hand.\n", colorless.Name)
+		}
+	}
 
 	for {
 		if len(g.foes) == 0 {
