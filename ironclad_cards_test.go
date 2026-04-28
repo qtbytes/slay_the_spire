@@ -265,7 +265,6 @@ func TestHavoc_PlaysTopCardAndExhaustsIt(t *testing.T) {
 	}
 }
 
-
 func TestHeadbutt_PutsChosenDiscardOnTrueTopOfDrawPile(t *testing.T) {
 	g, catalog := newTestGame(t)
 	headbutt := mustIroncladCard(t, catalog, "Headbutt")
@@ -308,6 +307,38 @@ func TestWarcry_PutsChosenHandCardOnTrueTopOfDrawPile(t *testing.T) {
 	}
 	if got := g.player.DrawPile[len(g.player.DrawPile)-1].Name; got != "Strike" {
 		t.Fatalf("expected chosen Strike on true top of draw pile, got %q", got)
+	}
+}
+
+func TestDarkEmbraceAndFeelNoPain_TriggerWhenCardExhausts(t *testing.T) {
+	g, catalog := newTestGame(t)
+	burningPact := mustIroncladCard(t, catalog, "Burning Pact")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	bash := mustIroncladCard(t, catalog, "Bash")
+
+	g.player.DarkEmbrace = 1
+	g.player.FeelNoPain = 3
+	g.player.Hand = []*core.Card{strike}
+	g.player.DrawPile = []*core.Card{defend, defend, bash}
+	g.queuedInputs = []uint{1}
+
+	burningPact.Effect(g, g.player, nil, burningPact)
+
+	if got := g.player.Block; got != 3 {
+		t.Fatalf("expected Feel No Pain to grant 3 Block on exhaust, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected Dark Embrace plus Burning Pact draw to leave 2 cards in hand, got %d", got)
+	}
+	if got := g.player.Hand[0].Name; got != "Bash" {
+		t.Fatalf("expected first drawn card to be Bash from top of draw pile, got %q", got)
+	}
+	if got := g.player.Hand[1].Name; got != "Defend" {
+		t.Fatalf("expected second drawn card to be Defend, got %q", got)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected exhausted card recorded once, got %d cards", got)
 	}
 }
 
