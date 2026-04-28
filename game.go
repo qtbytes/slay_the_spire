@@ -27,16 +27,12 @@ func (g *Game) PotionSummary() string {
 		if potion.Name == "" {
 			continue
 		}
-		if potion.Desc == "" {
-			parts = append(parts, potion.Name)
-			continue
-		}
-		parts = append(parts, fmt.Sprintf("%s — %s", potion.Name, potion.Desc))
+		parts = append(parts, potion.Name)
 	}
 	if len(parts) == 0 {
 		return "0/3"
 	}
-	return fmt.Sprintf("%d/3 [%s]", len(potions), strings.Join(parts, " | "))
+	return fmt.Sprintf("%d/3 [%s]", len(potions), strings.Join(parts, ", "))
 }
 
 func (g *Game) AddPotion(potion core.Potion) bool {
