@@ -16,6 +16,21 @@ func MakeMadness() *Card {
 	}
 }
 
+func addRandomCardsToHand(g GameState, cards []*Card, tempCost *int) {
+	if g == nil {
+		return
+	}
+	for _, c := range cards {
+		if c == nil {
+			continue
+		}
+		if tempCost != nil {
+			c.SetTempCost(*tempCost)
+		}
+		g.AddCardToHand(c)
+	}
+}
+
 func shuffleRandomCardsIntoDraw(g GameState, cards []*Card, combatCost *int) {
 	if g == nil {
 		return
@@ -435,6 +450,23 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if idx >= 0 {
 				g.MoveHandToDrawTop(idx)
 			}
+		}
+	case "Transmutation":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			count := g.CurrentEnergy()
+			if count <= 0 {
+				return
+			}
+			g.SetCurrentEnergy(0)
+			zero := 0
+			if card != nil && card.Upgraded {
+				addRandomCardsToHand(g, g.RandomColorlessCardsUpgraded(count), &zero)
+				return
+			}
+			addRandomCardsToHand(g, g.RandomColorlessCards(count), &zero)
 		}
 	case "Secret Technique":
 		return func(g GameState, r, _ *Role, card *Card) {

@@ -78,6 +78,7 @@ type GameState interface {
 
 	RandomColorlessCard() *Card
 	RandomColorlessCards(n int) []*Card
+	RandomColorlessCardsUpgraded(n int) []*Card
 	RandomCardsByType(cardType CardType, n int) []*Card
 
 	GainGold(amount int)

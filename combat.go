@@ -559,6 +559,16 @@ func (g *Game) RandomColorlessCards(n int) []*core.Card {
 	return cards
 }
 
+func (g *Game) RandomColorlessCardsUpgraded(n int) []*core.Card {
+	cards := g.RandomColorlessCards(n)
+	for _, card := range cards {
+		if card != nil {
+			card.Upgrade()
+		}
+	}
+	return cards
+}
+
 func (g *Game) RandomCardsByType(cardType core.CardType, n int) []*core.Card {
 	if n <= 0 || g.player == nil || g.player.Pool == nil {
 		return nil
