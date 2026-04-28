@@ -702,3 +702,62 @@ func TestThinkingAhead_DrawsTwoThenPutsChosenCardOnTopOfDrawPile(t *testing.T) {
 		t.Fatalf("expected Defend to remain in hand, got %q", got)
 	}
 }
+
+func TestTransmutation_SpendsAllEnergyAndAddsZeroCostColorlessCardsToHand(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Transmutation")
+	g.player.Hand = nil
+	g.energy = 3
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := g.energy; got != 0 {
+		t.Fatalf("expected Transmutation to spend all energy, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected Transmutation to add 3 colorless cards to hand, got %d", got)
+	}
+	for i, c := range g.player.Hand {
+		if c == nil {
+			t.Fatalf("expected Transmutation-added card %d to be non-nil", i)
+		}
+		if got := c.EffectiveCost(); got != 0 {
+			t.Fatalf("expected Transmutation-added card %q to cost 0 this turn, got %d", c.Name, got)
+		}
+	}
+}
+
+func TestViolence_MovesAttacksFromDrawPileToHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Violence")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	inflame := mustIroncladCard(t, catalog, "Inflame")
+	clash := mustIroncladCard(t, catalog, "Clash")
+	g.player.Hand = nil
+	g.player.DrawPile = []*core.Card{strike, defend, bash, inflame, clash}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected Violence to move 3 attacks to hand, got %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 2 {
+		t.Fatalf("expected Violence to remove 3 attacks from draw pile, got %d cards left", got)
+	}
+	for i, c := range g.player.Hand {
+		if c == nil {
+			t.Fatalf("expected Violence-added hand card %d to be non-nil", i)
+		}
+		if c.Type != core.TypeAttack {
+			t.Fatalf("expected Violence to add only attacks to hand, got %s", c.Type)
+		}
+	}
+	if got := g.player.DrawPile[0].Name; got != "Defend" {
+		t.Fatalf("expected Defend to remain in draw pile, got %q", got)
+	}
+	if got := g.player.DrawPile[1].Name; got != "Inflame" {
+		t.Fatalf("expected Inflame to remain in draw pile, got %q", got)
+	}
+}
