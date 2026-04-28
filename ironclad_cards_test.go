@@ -144,7 +144,7 @@ func TestInfernalBlade_AddsZeroCostAttackToHand(t *testing.T) {
 	}
 }
 
-func TestBloodForBlood_DynamicCostReductionOnHPLoss(t *testing.T) {
+func TestBloodForBlood_DynamicCostReductionOnSelfCardHPLossOnly(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Blood for Blood")
 	g.player.Hand = []*core.Card{card}
@@ -155,18 +155,28 @@ func TestBloodForBlood_DynamicCostReductionOnHPLoss(t *testing.T) {
 
 	g.RecordLoseHPFromCard(1)
 	if got := card.EffectiveCost(); got != 3 {
-		t.Fatalf("expected cost 3 after 1 HP-loss event, got %d", got)
+		t.Fatalf("expected cost 3 after losing 1 HP from your own card, got %d", got)
+	}
+
+	g.LoseHP(2)
+	if got := card.EffectiveCost(); got != 3 {
+		t.Fatalf("expected enemy attack HP loss not to reduce Blood for Blood cost, got %d", got)
 	}
 
 	g.RecordLoseHPFromCard(2)
-	if got := card.EffectiveCost(); got != 2 {
-		t.Fatalf("expected cost 2 after 2 HP-loss events, got %d", got)
+	if got := card.EffectiveCost(); got != 1 {
+		t.Fatalf("expected cost 1 after total self/card HP loss reaches 3, got %d", got)
 	}
 
 	g.RecordLoseHPFromCard(3)
-	g.RecordLoseHPFromCard(4)
 	if got := card.EffectiveCost(); got != 0 {
-		t.Fatalf("expected cost floored at 0, got %d", got)
+		t.Fatalf("expected cost floored at 0 after enough self/card HP loss, got %d", got)
+	}
+
+	g.initCombat()
+	card = mustIroncladCard(t, catalog, "Blood for Blood")
+	if got := card.EffectiveCost(); got != 4 {
+		t.Fatalf("expected Blood for Blood cost to reset each combat, got %d", got)
 	}
 }
 

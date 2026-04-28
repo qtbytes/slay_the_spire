@@ -241,7 +241,6 @@ func (g *Game) LoseHP(amount int) {
 	g.player.HP = uint(max(0, int(g.player.HP)-amount))
 	lost := int(old - g.player.HP)
 	if lost > 0 {
-		g.player.HPDamageTakenThisCombat += lost
 		if g.player.OnLoseHP != nil {
 			g.player.OnLoseHP(lost)
 		}
@@ -498,31 +497,32 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 	if amount <= 0 {
 		return
 	}
+	g.player.HPDamageTakenThisCombat += amount
 	if g.player.Rupture > 0 {
 		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.Rupture)
 		fmt.Printf("  Rupture grants %d Strength.\n", g.player.Rupture)
 	}
 	for _, c := range g.player.Hand {
 		if c.Name == "Blood for Blood" {
-			next := max(0, c.EffectiveCost()-1)
+			next := max(0, c.Cost-g.player.HPDamageTakenThisCombat)
 			c.SetCombatCost(next)
 		}
 	}
 	for _, c := range g.player.DrawPile {
 		if c.Name == "Blood for Blood" {
-			next := max(0, c.EffectiveCost()-1)
+			next := max(0, c.Cost-g.player.HPDamageTakenThisCombat)
 			c.SetCombatCost(next)
 		}
 	}
 	for _, c := range g.player.DiscardPile {
 		if c.Name == "Blood for Blood" {
-			next := max(0, c.EffectiveCost()-1)
+			next := max(0, c.Cost-g.player.HPDamageTakenThisCombat)
 			c.SetCombatCost(next)
 		}
 	}
 	for _, c := range g.player.ExhaustPile {
 		if c.Name == "Blood for Blood" {
-			next := max(0, c.EffectiveCost()-1)
+			next := max(0, c.Cost-g.player.HPDamageTakenThisCombat)
 			c.SetCombatCost(next)
 		}
 	}
