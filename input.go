@@ -66,9 +66,10 @@ func (g *Game) handleGlobalKey(key byte) bool {
 }
 
 // Read waits for a numeric choice in [1..limit] and returns its value.
-// Supports multi-digit input for menus with more than 9 options.
-// For menus with 10+ options, single-digit valid choices (1-9) are accepted
-// immediately; entering a second digit is only needed for 10+.
+// For menus with 10+ options, input is unambiguous:
+//   - choices that cannot start a valid multi-digit option are accepted immediately
+//   - otherwise, press Enter to confirm the current number, or continue typing digits
+//
 // Global keys are handled inline while waiting:
 //   - 'm' shows the act map (if available)
 //   - 'd' shows the deck
@@ -87,6 +88,11 @@ func (g *Game) Read(limit uint8) uint {
 		return 1
 	}
 
+	maxTens := uint(limit) / 10
+	canExtend := func(choice uint) bool {
+		return choice >= 1 && choice <= maxTens
+	}
+
 	for {
 		key := g.ReadKey()
 		switch {
@@ -101,36 +107,36 @@ func (g *Game) Read(limit uint8) uint {
 		}
 
 		choice := uint(key - '0')
-		if choice == 0 {
+		if choice == 0 || choice > uint(limit) {
 			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 			continue
 		}
 
-		if choice <= uint(limit) && (limit < 10 || choice < 10) {
+		if limit < 10 || !canExtend(choice) {
 			return choice
 		}
 
-		if limit >= 10 {
-			for {
-				next := g.ReadKey()
-				switch {
-				case g.handleGlobalKey(next):
-					continue
-				case next == keyQuit:
-					g.player.HP = 0
-					return 1
-				case next >= '0' && next <= '9':
-					candidate := choice*10 + uint(next-'0')
-					if candidate <= uint(limit) {
-						return candidate
-					}
-					return choice
-				default:
-					return choice
+		for {
+			next := g.ReadKey()
+			switch {
+			case g.handleGlobalKey(next):
+				continue
+			case next == keyQuit:
+				g.player.HP = 0
+				return 1
+			case next == '\r' || next == '\n':
+				return choice
+			case next >= '0' && next <= '9':
+				candidate := choice*10 + uint(next-'0')
+				if candidate >= 1 && candidate <= uint(limit) {
+					return candidate
 				}
+				fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
+			default:
+				fmt.Fprintf(os.Stderr, "(press Enter to confirm %d, or continue typing)\n", choice)
+				continue
 			}
+			break
 		}
-
-		fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 	}
 }
