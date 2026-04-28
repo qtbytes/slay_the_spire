@@ -524,3 +524,81 @@ func TestMagnetismPlus_AddsTwoColorlessCardsAtStartOfTurn(t *testing.T) {
 		}
 	}
 }
+
+func TestMayhem_SetsPersistentPowerWithoutImmediatePlay(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Mayhem")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.DrawPile = []*core.Card{strike}
+
+	card.Effect(g, g.player, nil, card)
+
+	if !g.player.MayhemActive {
+		t.Fatal("expected Mayhem to activate persistent power state")
+	}
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Mayhem not to play immediately, draw pile size = %d", got)
+	}
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected Mayhem not to add card to hand immediately, got %d", got)
+	}
+}
+
+func TestMetamorphosis_ShufflesZeroCostAttacksIntoDrawPile(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Metamorphosis")
+	before := len(g.player.DrawPile)
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.DrawPile); got != before+3 {
+		t.Fatalf("expected Metamorphosis to add 3 attacks into draw pile, got size %d -> %d", before, got)
+	}
+	added := 0
+	for _, c := range g.player.DrawPile {
+		if c != nil && c.Type == core.TypeAttack && c.EffectiveCost() == 0 {
+			added++
+		}
+	}
+	if added < 3 {
+		t.Fatalf("expected Metamorphosis to add at least 3 zero-cost attacks to draw pile, found %d", added)
+	}
+}
+
+func TestPanache_TriggersAfterEveryFiveCardsPlayed(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Panache")
+	target := newDummyEnemy(60)
+	g.foes = []*en.Enemy{target}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := g.player.PanacheDamage; got != 10 {
+		t.Fatalf("expected Panache to set damage to 10, got %d", got)
+	}
+
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+	g.energy = 10
+
+	out := captureStdout(t, func() {
+		for len(g.player.Hand) > 0 {
+			g.playCard(0)
+		}
+	})
+
+	if !strings.Contains(out, "Panache deals 10 damage to all enemies.") {
+		t.Fatalf("expected Panache trigger log, got %q", out)
+	}
+	if got := target.HP; got != 20 {
+		t.Fatalf("expected 5 Strikes plus Panache to leave target at 20 HP, got %d", got)
+	}
+	if got := g.player.PanacheCardsPlayed; got != 0 {
+		t.Fatalf("expected Panache counter reset after trigger, got %d", got)
+	}
+}
