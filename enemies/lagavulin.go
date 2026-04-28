@@ -68,6 +68,8 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 			sleepTurns++
 			if sleepTurns >= 3 {
 				awake = true
+				e.Block = 0
+				e.InnateDesc = ""
 				fmt.Printf("%v wakes up with fury! Metallicize fades.\n", e.Name)
 			}
 		}
@@ -92,6 +94,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 		if !awake && hpLost > 0 {
 			awake = true
 			wakePos = 0
+			e.InnateDesc = ""
 			fmt.Printf("%v wakes up from taking damage! Metallicize fades.\n", e.Name)
 		}
 	}
