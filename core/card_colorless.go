@@ -422,6 +422,20 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				state.SetTheBomb(3, dmg)
 			}
 		}
+	case "Thinking Ahead":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			g.DrawCards(2)
+			if len(g.CurrentHand()) == 0 {
+				return
+			}
+			idx := g.ChooseHandCard("Put a card from your hand on top of your draw pile:", false)
+			if idx >= 0 {
+				g.MoveHandToDrawTop(idx)
+			}
+		}
 	case "Secret Technique":
 		return func(g GameState, r, _ *Role, card *Card) {
 			selected := chooseDrawPileCardByType(g, "Choose a Skill from your draw pile:", true, TypeSkill)
