@@ -30,6 +30,7 @@ func (g *Game) initCombat() {
 	g.panacheDamage = 0
 	g.panacheCardsPlayed = 0
 	g.sadisticNature = 0
+	g.mayhemActive = false
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -823,6 +824,19 @@ func (g *Game) HandleUserTurn() {
 			}
 			g.AddCardToHand(colorless)
 			fmt.Printf("  Magnetism adds %s to your hand.\n", colorless.Name)
+		}
+	}
+	if g.mayhemActive && len(g.player.DrawPile) > 0 {
+		top := g.player.DrawPile[len(g.player.DrawPile)-1]
+		if top != nil {
+			fmt.Printf("  Mayhem plays %s.\n", top.Name)
+			g.MoveDrawTopToHand()
+			if len(g.player.Hand) > 0 {
+				g.playCard(len(g.player.Hand) - 1)
+			}
+			if len(g.foes) == 0 || g.player.HP == 0 {
+				return
+			}
 		}
 	}
 

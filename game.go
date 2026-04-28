@@ -347,6 +347,7 @@ type Game struct {
 	panacheDamage      int
 	panacheCardsPlayed int
 	sadisticNature     int
+	mayhemActive       bool
 	// combat bookkeeping
 	lastAttackFatal           bool
 	lastAttackUnblockedDamage int
@@ -400,6 +401,9 @@ func (g *Game) SetSadisticNature(damage int) {
 	g.sadisticNature = max(0, damage)
 }
 
+func (g *Game) SetMayhem(active bool) {
+	g.mayhemActive = active
+}
 func (g *Game) select_role() {
 	fmt.Println("Select a role:\n  1. Ironclad  2. Silent  3. Defect  4. Watcher")
 	roleID := g.Read(4)

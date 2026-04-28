@@ -395,6 +395,13 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			}
 			g.DrawCards(draw)
 		}
+	case "Mayhem":
+		return func(g GameState, r, _ *Role, card *Card) {
+			switch state := g.(type) {
+			case interface{ SetMayhem(bool) }:
+				state.SetMayhem(true)
+			}
+		}
 	case "Secret Technique":
 		return func(g GameState, r, _ *Role, card *Card) {
 			selected := chooseDrawPileCardByType(g, "Choose a Skill from your draw pile:", true, TypeSkill)
