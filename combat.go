@@ -952,11 +952,11 @@ func (g *Game) HandleUserTurn() {
 			fmt.Printf("  Magnetism adds %s to your hand.\n", colorless.Name)
 		}
 	}
-	if g.player.MayhemActive && len(g.player.DrawPile) > 0 && len(g.player.Hand) < 10 {
+	if g.player.MayhemActive && len(g.player.DrawPile) > 0 {
 		top := g.player.DrawPile[len(g.player.DrawPile)-1]
 		if top != nil {
 			fmt.Printf("  Mayhem plays %s.\n", top.Name)
-			g.PlayTopDrawCard(true)
+			g.PlayTopDrawCardDirect(true)
 			if len(g.foes) == 0 || g.player.HP == 0 {
 				return
 			}

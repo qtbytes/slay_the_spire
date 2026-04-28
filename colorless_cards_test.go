@@ -73,11 +73,8 @@ func runStartOfTurnEffects(g *Game) {
 			g.AddCardToHand(colorless)
 		}
 	}
-	if g.player.MayhemActive && len(g.player.DrawPile) > 0 && len(g.player.Hand) < 10 {
-		g.MoveDrawTopToHand()
-		if len(g.player.Hand) > 0 {
-			g.playCard(len(g.player.Hand) - 1)
-		}
+	if g.player.MayhemActive && len(g.player.DrawPile) > 0 {
+		g.PlayTopDrawCardDirect(true)
 	}
 }
 
@@ -585,7 +582,7 @@ func TestMagnetismPlus_AddsTwoColorlessCardsAtStartOfTurn(t *testing.T) {
 	}
 }
 
-func TestMayhem_PlaysACardAtStartOfTurnWithoutImmediateEffectOnCast(t *testing.T) {
+func TestMayhem_PlaysTopDrawCardDirectlyAtStartOfTurn(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustColorlessCard(t, g.catalog, "Mayhem")
 	strike := mustIroncladCard(t, catalog, "Strike")
@@ -611,10 +608,57 @@ func TestMayhem_PlaysACardAtStartOfTurnWithoutImmediateEffectOnCast(t *testing.T
 		t.Fatalf("expected Mayhem not to affect enemies immediately, got target HP %d", got)
 	}
 
-	runStartOfTurnEffects(g)
+	g.PlayTopDrawCardDirect(true)
 
-	if got := target.HP; got != 14 {
-		t.Fatalf("expected Mayhem start-of-turn auto-play to deal raw card damage without strength/vulnerable scaling assumptions, got target HP %d", got)
+	if got := target.HP; got != 12 {
+		t.Fatalf("expected Mayhem direct top-draw play to deal 8 damage from top-card Bash, got target HP %d", got)
+	}
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected Mayhem to play top draw card directly without adding it to hand, got %d cards in hand", got)
+	}
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Mayhem to consume exactly one top draw card, got draw pile size %d", got)
+	}
+	if got := g.player.DrawPile[0].Name; got != "Strike" {
+		t.Fatalf("expected remaining draw pile card to be Strike after top-card Bash was played, got %q", got)
+	}
+}
+
+func TestMayhem_RandomlyTargetsOneEnemyWhenTopCardNeedsSingleTarget(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Mayhem")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	targetA := newDummyEnemy(20)
+	targetB := newDummyEnemy(20)
+
+	g.foes = []*en.Enemy{targetA, targetB}
+	g.player.Hand = nil
+	g.player.DrawPile = []*core.Card{strike}
+	g.player.DiscardPile = nil
+
+	card.Effect(g, g.player, nil, card)
+
+	if !g.player.MayhemActive {
+		t.Fatal("expected Mayhem to activate persistent power state")
+	}
+
+	g.PlayTopDrawCardDirect(true)
+
+	damaged := 0
+	if targetA.HP == 14 {
+		damaged++
+	}
+	if targetB.HP == 14 {
+		damaged++
+	}
+	if damaged != 1 {
+		t.Fatalf("expected Mayhem to randomly target exactly one enemy with top-card Strike, got HPs %d and %d", targetA.HP, targetB.HP)
+	}
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected Mayhem direct-play path not to add the card to hand, got %d cards", got)
+	}
+	if got := len(g.player.DrawPile); got != 0 {
+		t.Fatalf("expected Mayhem to consume the only draw-pile card, got %d cards left", got)
 	}
 }
 
