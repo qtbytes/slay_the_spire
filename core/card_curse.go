@@ -2,8 +2,22 @@ package core
 
 func resolveCurseCardEffect(name string) CardEffect {
 	switch name {
-	case "Injury", "Shame", "Writhe", "Decay":
+	case "Injury", "Writhe", "Doubt", "Regret", "Pain", "Normality":
 		return MakeNoOpEffect()
+	case "Shame":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if r == nil {
+				return
+			}
+			r.ApplyBuff(r, BuffFrail, 1)
+		}
+	case "Decay":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			g.LoseHP(2)
+		}
 	default:
 		return nil
 	}
