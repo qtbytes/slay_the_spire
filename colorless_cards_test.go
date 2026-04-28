@@ -517,6 +517,9 @@ func TestHandOfGreed_GainsGoldOnlyOnFatalHit(t *testing.T) {
 func TestMagnetism_AddsColorlessCardsAtStartOfTurn(t *testing.T) {
 	g, _ := newTestGame(t)
 	card := mustColorlessCard(t, g.catalog, "Magnetism")
+	g.player.Hand = nil
+	g.player.DrawPile = nil
+	g.player.DiscardPile = nil
 
 	card.Effect(g, g.player, nil, card)
 
@@ -527,14 +530,10 @@ func TestMagnetism_AddsColorlessCardsAtStartOfTurn(t *testing.T) {
 		t.Fatalf("expected Magnetism to set player magnetism count to 1, got %d", got)
 	}
 
-	colorless := g.RandomColorlessCard()
-	if colorless == nil {
-		t.Fatal("expected random colorless card for Magnetism start-of-turn effect")
-	}
-	g.AddCardToHand(colorless)
+	runStartOfTurnEffects(g)
 
 	if got := len(g.player.Hand); got != 1 {
-		t.Fatalf("expected Magnetism start-of-turn effect to add 1 colorless card, got hand size %d", got)
+		t.Fatalf("expected Magnetism to add 1 colorless card at start of turn, got hand size %d", got)
 	}
 	if g.player.Hand[0] == nil {
 		t.Fatal("expected Magnetism-added card to be non-nil")
@@ -545,6 +544,9 @@ func TestMagnetismPlus_AddsTwoColorlessCardsAtStartOfTurn(t *testing.T) {
 	g, _ := newTestGame(t)
 	card := mustColorlessCard(t, g.catalog, "Magnetism")
 	card.Upgrade()
+	g.player.Hand = nil
+	g.player.DrawPile = nil
+	g.player.DiscardPile = nil
 
 	card.Effect(g, g.player, nil, card)
 
@@ -555,16 +557,10 @@ func TestMagnetismPlus_AddsTwoColorlessCardsAtStartOfTurn(t *testing.T) {
 		t.Fatalf("expected Magnetism+ to set player magnetism count to 2, got %d", got)
 	}
 
-	for range 2 {
-		colorless := g.RandomColorlessCard()
-		if colorless == nil {
-			t.Fatal("expected random colorless card for Magnetism+ start-of-turn effect")
-		}
-		g.AddCardToHand(colorless)
-	}
+	runStartOfTurnEffects(g)
 
 	if got := len(g.player.Hand); got != 2 {
-		t.Fatalf("expected Magnetism+ start-of-turn effect to add 2 colorless cards, got hand size %d", got)
+		t.Fatalf("expected Magnetism+ to add 2 colorless cards at start of turn, got hand size %d", got)
 	}
 	for i, c := range g.player.Hand {
 		if c == nil {
@@ -573,22 +569,36 @@ func TestMagnetismPlus_AddsTwoColorlessCardsAtStartOfTurn(t *testing.T) {
 	}
 }
 
-func TestMayhem_SetsPersistentPowerWithoutImmediatePlay(t *testing.T) {
+func TestMayhem_PlaysACardAtStartOfTurnWithoutImmediateEffectOnCast(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustColorlessCard(t, g.catalog, "Mayhem")
 	strike := mustIroncladCard(t, catalog, "Strike")
-	g.player.DrawPile = []*core.Card{strike}
+	bash := mustIroncladCard(t, catalog, "Bash")
+	target := newDummyEnemy(20)
+	g.foes = []*en.Enemy{target}
+	g.player.Hand = nil
+	g.player.DrawPile = []*core.Card{strike, bash}
+	g.player.DiscardPile = nil
 
 	card.Effect(g, g.player, nil, card)
 
 	if !g.player.MayhemActive {
 		t.Fatal("expected Mayhem to activate persistent power state")
 	}
-	if got := len(g.player.DrawPile); got != 1 {
+	if got := len(g.player.DrawPile); got != 2 {
 		t.Fatalf("expected Mayhem not to play immediately, draw pile size = %d", got)
 	}
 	if got := len(g.player.Hand); got != 0 {
 		t.Fatalf("expected Mayhem not to add card to hand immediately, got %d", got)
+	}
+	if got := target.HP; got != 20 {
+		t.Fatalf("expected Mayhem not to affect enemies immediately, got target HP %d", got)
+	}
+
+	runStartOfTurnEffects(g)
+
+	if got := target.HP; got != 14 {
+		t.Fatalf("expected Mayhem start-of-turn auto-play to deal raw card damage without strength/vulnerable scaling assumptions, got target HP %d", got)
 	}
 }
 
@@ -655,8 +665,9 @@ func TestSadisticNature_TriggersWhenPlayerAppliesDebuff(t *testing.T) {
 	g, _ := newTestGame(t)
 	card := mustColorlessCard(t, g.catalog, "Sadistic Nature")
 	trip := mustColorlessCard(t, g.catalog, "Trip")
-	target := newDummyEnemy(20)
-	g.foes = []*en.Enemy{target}
+	target1 := newDummyEnemy(20)
+	target2 := newDummyEnemy(20)
+	g.foes = []*en.Enemy{target1, target2}
 
 	card.Effect(g, g.player, nil, card)
 
@@ -665,17 +676,20 @@ func TestSadisticNature_TriggersWhenPlayerAppliesDebuff(t *testing.T) {
 	}
 
 	out := captureStdout(t, func() {
-		trip.Effect(g, g.player, &target.Role, trip)
+		trip.Effect(g, g.player, &target1.Role, trip)
 	})
 
-	if !strings.Contains(out, "Sadistic Nature deals 5 damage to Dummy.") {
+	if !strings.Contains(out, "Sadistic Nature deals 5 damage to all enemies.") {
 		t.Fatalf("expected Sadistic Nature trigger log, got %q", out)
 	}
-	if got := target.VulnerableCount; got != 2 {
-		t.Fatalf("expected Trip to apply 2 Vulnerable, got %d", got)
+	if got := target1.VulnerableCount; got != 2 {
+		t.Fatalf("expected Trip to apply 2 Vulnerable to target, got %d", got)
 	}
-	if got := target.HP; got != 13 {
-		t.Fatalf("expected Trip plus Sadistic Nature to leave target at 13 HP, got %d", got)
+	if got := target1.HP; got != 15 {
+		t.Fatalf("expected debuffed target to take only Sadistic Nature raw damage, got %d", got)
+	}
+	if got := target2.HP; got != 15 {
+		t.Fatalf("expected non-debuffed enemy to still take Sadistic Nature raw damage, got %d", got)
 	}
 }
 
