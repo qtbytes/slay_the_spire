@@ -402,6 +402,15 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				state.SetMayhem(true)
 			}
 		}
+	case "Metamorphosis":
+		return func(g GameState, r, _ *Role, card *Card) {
+			count := 3
+			if card != nil && card.Upgraded {
+				count = 5
+			}
+			zero := 0
+			shuffleRandomCardsIntoDraw(g, g.RandomCardsByType(TypeAttack, count), &zero)
+		}
 	case "Secret Technique":
 		return func(g GameState, r, _ *Role, card *Card) {
 			selected := chooseDrawPileCardByType(g, "Choose a Skill from your draw pile:", true, TypeSkill)
