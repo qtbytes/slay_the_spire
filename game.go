@@ -342,6 +342,8 @@ type Game struct {
 	energy    int
 	maxEnergy int
 
+	panacheDamage      int
+	panacheCardsPlayed int
 	// combat bookkeeping
 	lastAttackFatal           bool
 	lastAttackUnblockedDamage int
@@ -370,6 +372,13 @@ type Game struct {
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
 	g.player.DrawPile = cards
+}
+
+func (g *Game) SetPanache(damage int) {
+	g.panacheDamage = max(0, damage)
+	if g.panacheDamage == 0 {
+		g.panacheCardsPlayed = 0
+	}
 }
 
 func (g *Game) select_role() {

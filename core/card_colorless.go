@@ -320,6 +320,17 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				g.ExhaustHandCard(selected[i])
 			}
 		}
+	case "Panache":
+		return func(g GameState, r, _ *Role, card *Card) {
+			switch state := g.(type) {
+			case interface{ SetPanache(int) }:
+				dmg := 10
+				if card != nil && card.Upgraded {
+					dmg = 14
+				}
+				state.SetPanache(dmg)
+			}
+		}
 	case "Swift Strike":
 		return MakeAttackEffect(7, 10)
 	case "Trip":

@@ -27,6 +27,8 @@ func (g *Game) initCombat() {
 	g.lastCardExhausted = nil
 	g.currentEnemyAttacker = nil
 	g.magnetismCount = 0
+	g.panacheDamage = 0
+	g.panacheCardsPlayed = 0
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -615,6 +617,16 @@ func (g *Game) playCard(handIdx int) {
 	}
 	g.energy -= cost
 	g.RecordCardPlayed(card)
+	g.panacheCardsPlayed++
+	if g.panacheDamage > 0 && g.panacheCardsPlayed >= 5 {
+		g.panacheCardsPlayed = 0
+		for _, foe := range g.foes {
+			g.dealRawDamageToEnemy(&foe.Role, g.panacheDamage)
+		}
+		fmt.Printf("  Panache deals %d damage to all enemies.\n", g.panacheDamage)
+		g.checkSplits()
+		g.removeDead()
+	}
 
 	switch card.Type {
 	case core.TypeAttack:
