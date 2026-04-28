@@ -602,3 +602,103 @@ func TestPanache_TriggersAfterEveryFiveCardsPlayed(t *testing.T) {
 		t.Fatalf("expected Panache counter reset after trigger, got %d", got)
 	}
 }
+
+func TestSadisticNature_TriggersWhenPlayerAppliesDebuff(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Sadistic Nature")
+	trip := mustColorlessCard(t, g.catalog, "Trip")
+	target := newDummyEnemy(20)
+	g.foes = []*en.Enemy{target}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := g.player.SadisticNature; got != 5 {
+		t.Fatalf("expected Sadistic Nature to set damage to 5, got %d", got)
+	}
+
+	out := captureStdout(t, func() {
+		trip.Effect(g, g.player, &target.Role, trip)
+	})
+
+	if !strings.Contains(out, "Sadistic Nature deals 5 damage to Dummy.") {
+		t.Fatalf("expected Sadistic Nature trigger log, got %q", out)
+	}
+	if got := target.VulnerableCount; got != 2 {
+		t.Fatalf("expected Trip to apply 2 Vulnerable, got %d", got)
+	}
+	if got := target.HP; got != 13 {
+		t.Fatalf("expected Trip plus Sadistic Nature to leave target at 13 HP, got %d", got)
+	}
+}
+
+func TestTheBomb_DealsDamageAfterThreeEndTurns(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "The Bomb")
+	target := newDummyEnemy(60)
+	g.foes = []*en.Enemy{target}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := g.player.TheBombTurns; got != 3 {
+		t.Fatalf("expected The Bomb to start at 3 turns, got %d", got)
+	}
+	if got := g.player.TheBombDamage; got != 40 {
+		t.Fatalf("expected The Bomb to set damage to 40, got %d", got)
+	}
+
+	g.endPlayerTurn()
+	if got := g.player.TheBombTurns; got != 2 {
+		t.Fatalf("expected The Bomb to tick to 2 turns, got %d", got)
+	}
+	if got := target.HP; got != 60 {
+		t.Fatalf("expected The Bomb not to trigger on first end turn, got target HP %d", got)
+	}
+
+	g.endPlayerTurn()
+	if got := g.player.TheBombTurns; got != 1 {
+		t.Fatalf("expected The Bomb to tick to 1 turn, got %d", got)
+	}
+	if got := target.HP; got != 60 {
+		t.Fatalf("expected The Bomb not to trigger on second end turn, got target HP %d", got)
+	}
+
+	out := captureStdout(t, func() {
+		g.endPlayerTurn()
+	})
+
+	if !strings.Contains(out, "The Bomb deals 40 damage to all enemies.") {
+		t.Fatalf("expected The Bomb trigger log, got %q", out)
+	}
+	if got := g.player.TheBombTurns; got != 0 {
+		t.Fatalf("expected The Bomb to expire after triggering, got %d", got)
+	}
+	if got := target.HP; got != 20 {
+		t.Fatalf("expected The Bomb to leave target at 20 HP, got %d", got)
+	}
+}
+
+func TestThinkingAhead_DrawsTwoThenPutsChosenCardOnTopOfDrawPile(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "Thinking Ahead")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Hand = nil
+	g.player.DrawPile = []*core.Card{strike, bash, defend}
+	g.queuedInputs = []uint{2}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Thinking Ahead to leave 1 card in hand after putting 1 back, got %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 2 {
+		t.Fatalf("expected Thinking Ahead to leave 2 cards in draw pile, got %d", got)
+	}
+	if got := g.player.DrawPile[len(g.player.DrawPile)-1].Name; got != "Bash" {
+		t.Fatalf("expected Thinking Ahead to put Bash on top of draw pile, got %q", got)
+	}
+	if got := g.player.Hand[0].Name; got != "Defend" {
+		t.Fatalf("expected Defend to remain in hand, got %q", got)
+	}
+}
