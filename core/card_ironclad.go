@@ -35,12 +35,16 @@ func resolveIroncladCardEffect(name string) CardEffect {
 				return
 			}
 			if card != nil && card.Upgraded {
-				g.UpgradeAllHandCards()
+				for _, c := range g.CurrentHand() {
+					if c != nil {
+						c.Upgrade()
+					}
+				}
 				return
 			}
 			idx := g.ChooseHandCard("Upgrade a card in your hand:", true)
-			if idx >= 0 {
-				g.UpgradeHandCard(idx)
+			if idx >= 0 && idx < len(g.CurrentHand()) && g.CurrentHand()[idx] != nil {
+				g.CurrentHand()[idx].Upgrade()
 			}
 		}
 	case "Body Slam":
