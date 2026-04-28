@@ -468,6 +468,21 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			}
 			addRandomCardsToHand(g, g.RandomColorlessCards(count), &zero)
 		}
+	case "Violence":
+		return func(g GameState, r, _ *Role, card *Card) {
+			if g == nil {
+				return
+			}
+			count := 3
+			if card != nil && card.Upgraded {
+				count = 4
+			}
+			for _, selected := range g.RandomCardsByType(TypeAttack, count) {
+				if selected != nil {
+					g.AddCardToHand(selected)
+				}
+			}
+		}
 	case "Secret Technique":
 		return func(g GameState, r, _ *Role, card *Card) {
 			selected := chooseDrawPileCardByType(g, "Choose a Skill from your draw pile:", true, TypeSkill)

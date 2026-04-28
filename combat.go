@@ -520,7 +520,9 @@ func (g *Game) RecordAttackResult(target *core.Role, hpBefore, hpAfter, blockBef
 }
 
 func (g *Game) RandomAttackCard() *core.Card {
-	if len(g.attackCards) == 0 {
+	return g.randomCardFromPoolByType(g.attackCards, core.TypeAttack, true)
+}
+
 		return nil
 	}
 	data := g.attackCards[g.rng.Intn(len(g.attackCards))]
