@@ -762,7 +762,9 @@ func (g *Game) playCard(handIdx int) {
 		shouldExhaust = true
 	}
 
-	if shouldExhaust {
+	if card.Type == core.TypePower {
+		// Powers leave play after resolving and do not go to discard or exhaust.
+	} else if shouldExhaust {
 		preventExhaust := false
 		if core.HasRelic(g.player.Relics, "Strange Spoon") {
 			if g.strangeSpoonOverride != nil {
