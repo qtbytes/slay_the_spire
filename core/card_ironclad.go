@@ -103,10 +103,14 @@ func resolveIroncladCardEffect(name string) CardEffect {
 				dmg = 12
 			}
 			r.DealDamage(target, uint(dmg))
-			if g == nil || len(g.CurrentDiscard()) == 0 {
+			if g == nil || len(g.CurrentDiscard()) == 0 || g.EnemyCount() == 0 {
 				return
 			}
-			idx := g.ChooseDiscardCard("Put a discard card on top of your draw pile:", true)
+			if len(g.CurrentDiscard()) == 1 {
+				g.MoveDiscardToDrawTop(0)
+				return
+			}
+			idx := g.ChooseDiscardCard("Put a discard card on top of your draw pile:", false)
 			if idx >= 0 {
 				g.MoveDiscardToDrawTop(idx)
 			}
