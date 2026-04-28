@@ -376,6 +376,14 @@ func (g *Game) SetDrawPile(cards []*core.Card) {
 	g.player.DrawPile = cards
 }
 
+func (g *Game) GainGold(amount int) {
+	if amount <= 0 {
+		return
+	}
+	g.Gold += amount
+	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.Gold)
+}
+
 func (g *Game) SetMagnetism(n int) {
 	g.magnetismCount = max(0, n)
 }
