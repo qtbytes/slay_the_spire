@@ -17,6 +17,54 @@ func mustColorlessCard(t *testing.T, catalog *CardCatalog, name string) *core.Ca
 	return core.NewCard(data, core.ResolveCardEffect(name))
 }
 
+func runStartOfTurnEffects(g *Game) {
+	g.playedAttackThisTurn = false
+	g.playedSkillThisTurn = false
+	g.playedPowerThisTurn = false
+	if !g.player.Barricade {
+		g.player.Block = 0
+	}
+	if g.player.NoBlockFromCardsTurns > 0 {
+		g.player.NoBlockFromCardsTurns--
+	}
+	g.energy = g.maxEnergy
+	if g.player.Berserk > 0 {
+		g.energy += g.player.Berserk
+	}
+	if g.player.DemonForm > 0 {
+		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.DemonForm)
+	}
+	if g.player.Brutality {
+		g.LoseHP(1)
+		g.drawCards(1)
+	}
+	drawCount := 5
+	if len(g.player.DrawPile) > 0 {
+		drawCount = min(drawCount, len(g.player.DrawPile)-1)
+	} else {
+		drawCount = 0
+	}
+	g.drawCards(drawCount)
+	if g.player.MagnetismCount > 0 {
+		for range g.player.MagnetismCount {
+			if len(g.player.Hand) >= 10 {
+				break
+			}
+			colorless := g.RandomColorlessCard()
+			if colorless == nil {
+				continue
+			}
+			g.AddCardToHand(colorless)
+		}
+	}
+	if g.player.MayhemActive && len(g.player.DrawPile) > 0 && len(g.player.Hand) < 10 {
+		g.MoveDrawTopToHand()
+		if len(g.player.Hand) > 0 {
+			g.playCard(len(g.player.Hand) - 1)
+		}
+	}
+}
+
 func TestResolveCardEffect_SmokeAcrossSplitFiles(t *testing.T) {
 	tests := []struct {
 		name string
