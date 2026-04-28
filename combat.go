@@ -653,10 +653,19 @@ func (g *Game) randomCardFromPoolByType(pool []core.CardData, cardType core.Card
 }
 
 func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
-	if target == nil {
+	if target == nil || dmg <= 0 {
 		return
 	}
-	g.player.DealDamage(target, uint(dmg))
+	absorbed := min(target.Block, uint(dmg))
+	target.Block -= absorbed
+	if remaining := dmg - int(absorbed); remaining > 0 {
+		target.HP = uint(max(0, int(target.HP)-remaining))
+		target.HPDamageTakenThisCombat += remaining
+		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, remaining, target.HP, target.MAX_HP)
+		if target.OnLoseHP != nil {
+			target.OnLoseHP(remaining)
+		}
+	}
 }
 
 // playCard plays the card at handIdx: deducts energy, resolves targeting,
