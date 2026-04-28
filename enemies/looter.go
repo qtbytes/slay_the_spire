@@ -92,6 +92,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
 					fmt.Printf("%v escapes into the darkness!\n", e.Name)
+					e.GoldStolen = 0
 					e.HP = 0
 				},
 			},
