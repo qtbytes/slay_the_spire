@@ -2031,6 +2031,30 @@ func TestEnterRoom_MealTicketHealsWhenEnteringShop(t *testing.T) {
 	}
 }
 
+
+func TestShopBuyCard_RemovesMawBankAfterSpendingGold(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.catalog = catalog
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Maw Bank",
+		Desc: "Whenever you climb a floor, gain 12 Gold. No longer works when you spend any Gold at a shop.",
+	})
+	g.player.Gold = 100
+
+	card, ok := core.FindCard(catalog.Ironclad, "Clothesline")
+	if !ok {
+		t.Fatal("missing ironclad card Clothesline")
+	}
+
+	ok = g.shopBuyCard(card, 50)
+	if !ok {
+		t.Fatal("expected shop card purchase to succeed")
+	}
+	if core.HasRelic(g.player.Relics, "Maw Bank") {
+		t.Fatal("expected Maw Bank to be removed after spending gold at a shop")
+	}
+}
+
 func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

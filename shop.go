@@ -199,6 +199,7 @@ func (g *Game) shopBuyCard(card core.CardData, price int) bool {
 	}
 	g.player.Gold -= price
 	g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+	g.player.Relics = core.RemoveRelic(g.player.Relics, "Maw Bank")
 	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", card.Name, price, g.player.Gold)
 	return true
 }
@@ -212,6 +213,7 @@ func (g *Game) shopBuyPotion(potion core.Potion, price int) bool {
 		return false
 	}
 	g.player.Gold -= price
+	g.player.Relics = core.RemoveRelic(g.player.Relics, "Maw Bank")
 	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", potion.Name, price, g.player.Gold)
 	return true
 }
@@ -240,6 +242,7 @@ func (g *Game) shopBuyRelic(relic core.Relic, price int) bool {
 		return false
 	}
 	g.player.Gold -= price
+	g.player.Relics = core.RemoveRelic(g.player.Relics, "Maw Bank")
 	g.shopApplyRelic(relic)
 	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", relic.Name, price, g.player.Gold)
 	return true
@@ -268,6 +271,7 @@ func (g *Game) shopRemoveCard() bool {
 	removed := g.player.Deck[choice-1]
 	g.player.Deck = append(g.player.Deck[:choice-1], g.player.Deck[choice:]...)
 	g.player.Gold -= cost
+	g.player.Relics = core.RemoveRelic(g.player.Relics, "Maw Bank")
 	if core.HasRelic(g.player.Relics, "Smiling Mask") {
 		g.player.ShopRemoveCost = 50
 	} else {

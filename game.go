@@ -328,6 +328,10 @@ func (g *Game) runAct1() {
 
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		fmt.Printf("  ── Floor %d: %s ──\n", g.floor, current.Type)
+		if core.HasRelic(g.player.Relics, "Maw Bank") {
+			g.player.Gold += 12
+			fmt.Printf("  Maw Bank grants 12 Gold. (Gold: %d)\n", g.player.Gold)
+		}
 		g.enterRoom(current)
 
 		if g.player.HP <= 0 {
@@ -408,6 +412,10 @@ func (g *Game) enterRoom(node *MapNode) {
 			fmt.Printf("  Meal Ticket heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
 		}
 		fmt.Printf("\n  %v\n", g.player)
+		if len(g.queuedInputs) == 0 {
+			fmt.Println("  You leave the shop.")
+			return
+		}
 		g.runShop()
 	case RoomTreasure:
 		fmt.Printf("\n  %v\n", g.player)
