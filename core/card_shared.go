@@ -19,19 +19,22 @@ const (
 	RarityRare     Rarity = "Rare"
 )
 
-// GameState is the minimal game-facing interface card effects need.
-// The concrete game type in the main package should implement this.
-type GameState interface {
+// CardSelectionState covers UI-driven card selection and read-only pile access.
+type CardSelectionState interface {
 	ChooseHandCard(prompt string, allowSkip bool) int
 	ChooseDiscardCard(prompt string, allowSkip bool) int
 	ChooseExhaustCard(prompt string, allowSkip bool) int
 	ChooseDrawPileCard(prompt string, allowSkip bool) int
+	ChooseCardsFromHand(prompt string, max int) []int
 
-	DrawCards(n int)
-	GainEnergy(n int)
-	LoseHP(amount int)
-	Heal(amount int)
+	CurrentHand() []*Card
+	CurrentDiscard() []*Card
+	CurrentExhaust() []*Card
+	CurrentDrawPile() []*Card
+}
 
+// PileMutationState covers card movement between combat piles.
+type PileMutationState interface {
 	AddCardToHand(card *Card)
 	AddCardToDiscard(card *Card)
 	ShuffleCardIntoDraw(card *Card)
@@ -45,6 +48,14 @@ type GameState interface {
 	MoveHandToDrawBottom(idx int) *Card
 	MoveExhaustToHand(idx int) *Card
 	PlayTopDrawCardDirect(exhaust bool) bool
+}
+
+// CombatState covers combat resources, enemy orchestration, and attack bookkeeping.
+type CombatState interface {
+	DrawCards(n int)
+	GainEnergy(n int)
+	LoseHP(amount int)
+	Heal(amount int)
 
 	ForEachEnemy(func(*Role))
 	RandomEnemy() *Role
@@ -54,26 +65,30 @@ type GameState interface {
 	CurrentEnergy() int
 	SetCurrentEnergy(n int)
 
-	CurrentHand() []*Card
-	CurrentDiscard() []*Card
-	CurrentExhaust() []*Card
-	CurrentDrawPile() []*Card
-
 	RecordLoseHPFromCard(amount int)
 	RecordAttackResult(target *Role, hpBefore, hpAfter, blockBefore uint)
 	LastAttackWasFatal() bool
 	LastAttackUnblockedDamage() int
 
+	GainGold(amount int)
+}
+
+// RandomCardSource covers random card generation helpers used by card effects.
+type RandomCardSource interface {
 	RandomAttackCard() *Card
 	RandomColorlessCard() *Card
 	RandomColorlessCards(n int) []*Card
 	RandomColorlessCardsUpgraded(n int) []*Card
 	RandomCardsByType(cardType CardType, n int) []*Card
 	RandomIndex(n int) int
+}
 
-	GainGold(amount int)
-
-	ChooseCardsFromHand(prompt string, max int) []int
+// GameState composes the smaller card-engine dependency clusters.
+type GameState interface {
+	CardSelectionState
+	PileMutationState
+	CombatState
+	RandomCardSource
 }
 
 // CardEffect is game-aware so cards can manipulate piles, energy, hooks, and combat state.

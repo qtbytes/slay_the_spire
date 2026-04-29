@@ -1,5 +1,60 @@
 package core
 
+func chooseOneOfThreeRandomColorlessToHand(g GameState, card *Card) {
+	if g == nil {
+		return
+	}
+	offers := g.RandomColorlessCards(3)
+	if len(offers) == 0 {
+		return
+	}
+	choice := -1
+	switch state := g.(type) {
+	case interface {
+		ChooseCardFromSlice(string, []*Card, bool) int
+	}:
+		choice = state.ChooseCardFromSlice("Choose 1 of 3 random cards to add into your hand:", offers, true)
+	}
+	if choice < 0 || choice >= len(offers) {
+		return
+	}
+	selected := offers[choice]
+	if selected == nil {
+		return
+	}
+	selected.SetTempCost(0)
+	if card != nil && card.Upgraded {
+		selected.Upgrade()
+	}
+	g.AddCardToHand(selected)
+}
+
+func moveHandCardToDrawBottomAtZeroCost(g GameState, idx int) {
+	if g == nil {
+		return
+	}
+	hand := g.CurrentHand()
+	if idx < 0 || idx >= len(hand) {
+		return
+	}
+	target := hand[idx]
+	if target == nil {
+		return
+	}
+	target.SetCombatCost(0)
+	g.MoveHandToDrawBottom(idx)
+}
+
+func exhaustChosenHandCards(g GameState, prompt string, limit int) {
+	if g == nil || limit <= 0 || len(g.CurrentHand()) == 0 {
+		return
+	}
+	selected := g.ChooseCardsFromHand(prompt, min(limit, len(g.CurrentHand())))
+	for i := len(selected) - 1; i >= 0; i-- {
+		g.ExhaustHandCard(selected[i])
+	}
+}
+
 func MakeMadness() *Card {
 	return &Card{
 		CardData: CardData{
@@ -16,7 +71,7 @@ func MakeMadness() *Card {
 	}
 }
 
-func addRandomCardsToHand(g GameState, cards []*Card, tempCost *int) {
+func addRandomCardsToHand(g PileMutationState, cards []*Card, tempCost *int) {
 	if g == nil {
 		return
 	}
@@ -31,7 +86,7 @@ func addRandomCardsToHand(g GameState, cards []*Card, tempCost *int) {
 	}
 }
 
-func shuffleRandomCardsIntoDraw(g GameState, cards []*Card, combatCost *int) {
+func shuffleRandomCardsIntoDraw(g PileMutationState, cards []*Card, combatCost *int) {
 	if g == nil {
 		return
 	}
@@ -115,32 +170,7 @@ func resolveColorlessCardEffect(name string) CardEffect {
 		}
 	case "Discovery":
 		return func(g GameState, r, _ *Role, card *Card) {
-			if g == nil {
-				return
-			}
-			offers := g.RandomColorlessCards(3)
-			if len(offers) == 0 {
-				return
-			}
-			choice := -1
-			switch state := g.(type) {
-			case interface {
-				ChooseCardFromSlice(string, []*Card, bool) int
-			}:
-				choice = state.ChooseCardFromSlice("Choose 1 of 3 random cards to add into your hand:", offers, true)
-			}
-			if choice < 0 || choice >= len(offers) {
-				return
-			}
-			selected := offers[choice]
-			if selected == nil {
-				return
-			}
-			selected.SetTempCost(0)
-			if card != nil && card.Upgraded {
-				selected.Upgrade()
-			}
-			g.AddCardToHand(selected)
+			chooseOneOfThreeRandomColorlessToHand(g, card)
 		}
 	case "Dramatic Entrance":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -169,28 +199,16 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if g == nil || len(g.CurrentHand()) == 0 {
 				return
 			}
-			apply := func(idx int) {
-				hand := g.CurrentHand()
-				if idx < 0 || idx >= len(hand) {
-					return
-				}
-				target := hand[idx]
-				if target == nil {
-					return
-				}
-				target.SetCombatCost(0)
-				g.MoveHandToDrawBottom(idx)
-			}
 			if card != nil && card.Upgraded {
 				selected := g.ChooseCardsFromHand("Choose any number of cards to put on the bottom of your draw pile. They cost 0 until played.", len(g.CurrentHand()))
 				for i := len(selected) - 1; i >= 0; i-- {
-					apply(selected[i])
+					moveHandCardToDrawBottomAtZeroCost(g, selected[i])
 				}
 				return
 			}
 			idx := g.ChooseHandCard("Choose a card to put on the bottom of your draw pile. It costs 0 until played.", true)
 			if idx >= 0 {
-				apply(idx)
+				moveHandCardToDrawBottomAtZeroCost(g, idx)
 			}
 		}
 	case "Impatience":
@@ -319,17 +337,7 @@ func resolveColorlessCardEffect(name string) CardEffect {
 		}
 	case "Purity":
 		return func(g GameState, r, _ *Role, card *Card) {
-			if g == nil || len(g.CurrentHand()) == 0 {
-				return
-			}
-			limit := 3
-			if card != nil && card.Upgraded {
-				limit = 5
-			}
-			selected := g.ChooseCardsFromHand("Choose cards to Exhaust.", min(limit, len(g.CurrentHand())))
-			for i := len(selected) - 1; i >= 0; i-- {
-				g.ExhaustHandCard(selected[i])
-			}
+			exhaustChosenHandCards(g, "Choose cards to Exhaust.", upgradedValue(card, 3, 5))
 		}
 	case "Panache":
 		return func(g GameState, r, _ *Role, card *Card) {
