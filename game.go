@@ -403,6 +403,14 @@ func (g *Game) enterRoom(node *MapNode) {
 			g.player.CombatStartEnergy += 2
 			fmt.Printf("  Ancient Tea Set readies 2 extra Energy for your next combat. (%d queued)\n", g.player.CombatStartEnergy)
 		}
+		if core.HasRelic(g.player.Relics, "Eternal Feather") {
+			heal := uint((len(g.player.Deck) / 5) * 3)
+			if heal > 0 {
+				before := g.player.HP
+				g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
+				fmt.Printf("  Eternal Feather heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+			}
+		}
 		fmt.Printf("\n  %v\n", g.player)
 		g.runRestSite()
 	case RoomShop:

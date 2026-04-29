@@ -2108,6 +2108,27 @@ func TestRoleAddCard_CeramicFishGrantsNineGoldWhenAddingCardToDeck(t *testing.T)
 	}
 }
 
+func TestEnterRoom_EternalFeatherHealsBasedOnDeckSizeAtRestSite(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Eternal Feather",
+		Desc: "For every 5 cards in your deck, heal 3 HP whenever you enter a Rest Site.",
+	})
+	g.player.MAX_HP = 80
+	g.player.HP = 50
+	g.player.Deck = nil
+	for range 10 {
+		g.player.AddCard(mustIroncladCard(t, catalog, "Strike"))
+	}
+	g.queuedInputs = []uint{3}
+
+	g.enterRoom(&MapNode{Type: RoomRest})
+
+	if got := g.player.HP; got != 56 {
+		t.Fatalf("expected Eternal Feather to heal to 56 HP on rest-site entry, got %d", got)
+	}
+}
+
 func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
