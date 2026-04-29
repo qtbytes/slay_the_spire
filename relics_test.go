@@ -967,6 +967,44 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 	}
 }
 
+func TestOrangePellets_DoesNotTriggerWithoutAllThreeCardTypes(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Orange Pellets",
+		Desc: "Whenever you play a Power, Attack, and Skill in the same turn, remove all of your debuffs.",
+	})
+
+	g.player.WeakCount = 2
+	g.player.VulnerableCount = 3
+	g.player.FrailCount = 1
+	g.player.EntangleCount = 1
+
+	g.player.PlayedPowerThisTurn = true
+	g.player.PlayedAttackThisTurn = false
+	g.player.PlayedSkillThisTurn = false
+
+	skill := &core.Card{
+		CardData: core.CardData{
+			Name:     "Test Skill",
+			Type:     core.TypeSkill,
+			Cost:     1,
+			CostPlus: 1,
+			Desc:     "Test.",
+			DescPlus: "Test.",
+		},
+		Effect: core.MakeNoOpEffect(),
+	}
+	g.player.Hand = []*core.Card{skill}
+	g.player.Energy = 3
+
+	g.playCard(0)
+
+	if g.player.WeakCount != 2 || g.player.VulnerableCount != 3 || g.player.FrailCount != 1 || g.player.EntangleCount != 1 {
+		t.Fatalf("expected Orange Pellets not to trigger early, got weak=%d vulnerable=%d frail=%d entangle=%d",
+			g.player.WeakCount, g.player.VulnerableCount, g.player.FrailCount, g.player.EntangleCount)
+	}
+}
+
 func TestShopApplyRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Bash")
