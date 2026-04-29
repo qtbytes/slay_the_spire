@@ -434,6 +434,9 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if count <= 0 {
 				return
 			}
+			if r != nil && HasRelic(r.Relics, "Chemical X") {
+				count += 2
+			}
 			g.SetCurrentEnergy(0)
 			zero := 0
 			if card != nil && card.Upgraded {
