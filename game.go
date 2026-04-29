@@ -583,8 +583,9 @@ func (g *Game) runRestSite() {
 	fmt.Println("\n  ── Rest Site ──")
 	fmt.Println("    1. Rest  — Heal 30% of your max HP")
 	fmt.Println("    2. Smith — Upgrade a card")
+	fmt.Println("    3. Leave")
 
-	choice := g.Read(2)
+	choice := g.Read(3)
 	switch choice {
 	case 1:
 		heal := g.player.MAX_HP * 30 / 100
@@ -594,12 +595,20 @@ func (g *Game) runRestSite() {
 		g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
 		fmt.Printf("  You rest and recover. %v\n", g.player)
 	case 2:
-		if len(g.player.Deck) == 0 {
-			fmt.Println("  No cards to upgrade.")
+		upgradeable := make([]int, 0, len(g.player.Deck))
+		for i, c := range g.player.Deck {
+			if c == nil || c.Upgraded || c.Type == core.TypeStatus || c.Type == core.TypeCurse {
+				continue
+			}
+			upgradeable = append(upgradeable, i)
+		}
+		if len(upgradeable) == 0 {
+			fmt.Println("  No cards can be upgraded.")
 			return
 		}
 		fmt.Println("  Choose a card to upgrade:")
-		for i, c := range g.player.Deck {
+		for i, deckIdx := range upgradeable {
+			c := g.player.Deck[deckIdx]
 			name := c.Name
 			desc := c.Desc
 			cost := c.EffectiveCost()
@@ -609,16 +618,22 @@ func (g *Game) runRestSite() {
 			}
 			fmt.Printf("    %d. [%d] %-20s %s\n", i+1, cost, name, desc)
 		}
-		idx := int(g.Read(uint8(len(g.player.Deck)))) - 1
-		g.UpgradeDeckCard(idx)
-		if g.player.Deck[idx].Name == "Searing Blow" {
+		fmt.Printf("    %d. Skip\n", len(upgradeable)+1)
+		idx := int(g.Read(uint8(len(upgradeable)+1))) - 1
+		if idx < 0 || idx >= len(upgradeable) {
+			fmt.Println("  You leave the forge untouched.")
+			return
+		}
+		deckIdx := upgradeable[idx]
+		g.UpgradeDeckCard(deckIdx)
+		if g.player.Deck[deckIdx].Name == "Searing Blow" {
 			upgradeCount := 0
-			if g.player.Deck[idx].Upgraded {
+			if g.player.Deck[deckIdx].Upgraded {
 				upgradeCount = 1
 			}
-			if g.player.Deck[idx].Misc > 0 {
+			if g.player.Deck[deckIdx].Misc > 0 {
 				upgradeCount = 1
-				remaining := g.player.Deck[idx].Misc
+				remaining := g.player.Deck[deckIdx].Misc
 				step := 4
 				for remaining >= step {
 					remaining -= step
@@ -626,9 +641,12 @@ func (g *Game) runRestSite() {
 					step++
 				}
 			}
-			g.player.Deck[idx].Misc += upgradeCount + 3
-			fmt.Printf("  Searing Blow grows stronger. (+%d total bonus damage)\n", g.player.Deck[idx].Misc)
+			fmt.Printf("  Upgraded Searing Blow to +%d.\n", upgradeCount)
+		} else {
+			fmt.Printf("  Upgraded %s in your deck.\n", g.player.Deck[deckIdx].Name)
 		}
+	case 3:
+		fmt.Println("  You leave the rest site.")
 	}
 }
 
