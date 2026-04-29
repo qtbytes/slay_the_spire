@@ -66,6 +66,8 @@ func (g *Game) initCombat() {
 	g.player.KunaiCounter = 0
 	g.player.ShurikenCounter = 0
 	g.player.LetterOpenerCounter = 0
+	g.player.InkBottleCounter = 0
+	g.player.OrnamentalFanCounter = 0
 	g.player.CombatStartBlock = 0
 	g.player.CombatStartStrength = 0
 	g.player.CombatStartDexterity = 0
@@ -806,6 +808,14 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		g.checkSplits()
 		g.removeDead()
 	}
+	if core.HasRelic(g.player.Relics, "Ink Bottle") {
+		g.player.InkBottleCounter++
+		if g.player.InkBottleCounter >= 10 {
+			g.player.InkBottleCounter = 0
+			g.drawCards(1)
+			fmt.Println("  Ink Bottle draws 1 card.")
+		}
+	}
 
 	switch card.Type {
 	case core.TypeAttack:
@@ -835,6 +845,14 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 				g.player.ShurikenCounter = 0
 				g.player.ApplyBuff(g.player, core.BuffStrength, 1)
 				fmt.Println("  Shuriken grants 1 Strength.")
+			}
+		}
+		if core.HasRelic(g.player.Relics, "Ornamental Fan") {
+			g.player.OrnamentalFanCounter++
+			if g.player.OrnamentalFanCounter >= 3 {
+				g.player.OrnamentalFanCounter = 0
+				g.player.GainRawBlock(4)
+				fmt.Println("  Ornamental Fan grants 4 Block.")
 			}
 		}
 	case core.TypeSkill:
@@ -1041,6 +1059,7 @@ func (g *Game) HandleUserTurn() {
 	g.player.KunaiCounter = 0
 	g.player.ShurikenCounter = 0
 	g.player.LetterOpenerCounter = 0
+	g.player.OrnamentalFanCounter = 0
 	if !g.player.Barricade {
 		g.player.Block = 0
 	}
@@ -1291,6 +1310,11 @@ func (g *Game) removeDead() {
 	for _, e := range g.foes {
 		if e.HP <= 0 {
 			fmt.Printf("\n  %v has been slain!\n", e.Name)
+			if core.HasRelic(g.player.Relics, "Gremlin Horn") {
+				g.GainEnergy(1)
+				g.drawCards(1)
+				fmt.Println("  Gremlin Horn grants 1 Energy and draws 1 card.")
+			}
 			if e.Name == "Looter" && e.GoldStolen > 0 {
 				g.player.Gold += e.GoldStolen
 				fmt.Printf("  You recover %d stolen gold from the Looter! (Gold: %d)\n", e.GoldStolen, g.player.Gold)

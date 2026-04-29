@@ -1855,3 +1855,89 @@ func TestPlayCard_LetterOpenerDealsFiveDamageAfterThreeSkills(t *testing.T) {
 		t.Fatalf("expected Letter Opener counter reset after trigger, got %d", got)
 	}
 }
+
+func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Ink Bottle",
+		Desc: "Whenever you play 10 cards, draw 1 card.",
+	})
+	target := newDummyEnemy(200)
+	g.foes = []*en.Enemy{target}
+	g.player.Energy = 20
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.player.Hand = nil
+
+	for range 9 {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		g.playCard(0)
+	}
+
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected Ink Bottle not to draw before 10th card, got hand size %d", got)
+	}
+	if got := g.player.InkBottleCounter; got != 9 {
+		t.Fatalf("expected Ink Bottle counter to be 9 before trigger, got %d", got)
+	}
+
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.playCard(0)
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Ink Bottle to draw 1 card after 10th card played, got hand size %d", got)
+	}
+	if got := g.player.Hand[0].Name; got != "Bash" {
+		t.Fatalf("expected Ink Bottle to draw Bash, got %q", got)
+	}
+	if got := g.player.InkBottleCounter; got != 0 {
+		t.Fatalf("expected Ink Bottle counter reset after trigger, got %d", got)
+	}
+}
+
+func TestPlayCard_OrnamentalFanGrantsFourBlockAfterThreeAttacks(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Ornamental Fan",
+		Desc: "Every time you play 3 Attacks in a single turn, gain 4 Block.",
+	})
+	target := newDummyEnemy(100)
+	g.foes = []*en.Enemy{target}
+	g.player.Energy = 10
+
+	for range 3 {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		g.playCard(0)
+	}
+
+	if got := g.player.Block; got != 4 {
+		t.Fatalf("expected Ornamental Fan to grant 4 Block after 3 attacks, got %d", got)
+	}
+	if got := g.player.OrnamentalFanCounter; got != 0 {
+		t.Fatalf("expected Ornamental Fan counter reset after trigger, got %d", got)
+	}
+}
+
+func TestRemoveDead_GremlinHornGrantsEnergyAndDrawWhenEnemyDies(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Gremlin Horn",
+		Desc: "Whenever an enemy dies, gain [E] and draw 1 card.",
+	})
+	enemy := newDummyEnemy(0)
+	g.foes = []*en.Enemy{enemy}
+	g.player.Energy = 1
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.player.Hand = nil
+
+	g.removeDead()
+
+	if got := g.player.Energy; got != 2 {
+		t.Fatalf("expected Gremlin Horn to grant 1 energy on enemy death, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Gremlin Horn to draw 1 card on enemy death, got hand size %d", got)
+	}
+	if got := g.player.Hand[0].Name; got != "Bash" {
+		t.Fatalf("expected Gremlin Horn to draw Bash, got %q", got)
+	}
+}
