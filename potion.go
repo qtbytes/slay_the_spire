@@ -7,6 +7,16 @@ import (
 	"github.com/qtbytes/slay_the_spire/core"
 )
 
+func (g *Game) relicPotionHealAmount() int {
+	if g == nil || g.player == nil {
+		return 0
+	}
+	if core.HasRelic(g.player.Relics, "Toy Ornithopter") {
+		return 5
+	}
+	return 0
+}
+
 func (g *Game) CurrentPotions() []core.Potion {
 	if g == nil || g.player == nil {
 		return nil
@@ -273,6 +283,11 @@ func (g *Game) usePotion(idx int) bool {
 
 	if !used {
 		return false
+	}
+
+	if heal := g.relicPotionHealAmount(); heal > 0 {
+		g.Heal(heal)
+		fmt.Printf("  Toy Ornithopter heals %d HP.\n", heal)
 	}
 
 	g.RemovePotionAt(idx)

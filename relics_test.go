@@ -1643,3 +1643,26 @@ func TestAppendRelic_OldCoinAppliesPickupEffect(t *testing.T) {
 		t.Fatalf("expected Old Coin to raise gold to 325, got %d", got)
 	}
 }
+
+func TestUsePotion_ToyOrnithopterHealsFiveHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Toy Ornithopter",
+		Desc: "Whenever you use a potion, heal 5 HP.",
+	})
+	g.player.MAX_HP = 80
+	g.player.HP = 60
+	g.player.Potions = []core.Potion{{Name: "Block Potion", Desc: "Gain 12 Block."}}
+
+	used := g.usePotion(0)
+	if !used {
+		t.Fatal("expected potion use to succeed")
+	}
+	if got := g.player.HP; got != 65 {
+		t.Fatalf("expected Toy Ornithopter to heal to 65 HP, got %d", got)
+	}
+	if got := len(g.player.Potions); got != 0 {
+		t.Fatalf("expected used potion to be removed, got %d potions left", got)
+	}
+}
+
