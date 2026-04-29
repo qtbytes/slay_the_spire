@@ -1367,54 +1367,7 @@ func (g *Game) grantCombatRewards() {
 		fmt.Printf("  Meat on the Bone heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
 	}
 	g.applyEndOfCombatRelics()
-
-	for _, c := range g.player.Deck {
-		if c != nil {
-			c.ClearCombatUpgrade()
-		}
-	}
-
-	g.player.Block = 0
-	g.player.FrailCount = 0
-	g.player.WeakCount = 0
-	g.player.VulnerableCount = 0
-	g.player.Ritual = 0
-	g.player.EntangleCount = 0
-	g.player.ArtifactCount = 0
-	g.player.Strength = 0
-	g.player.Dexterity = 0
-	g.player.Focus = 0
-	g.player.TempStrengthLoss = 0
-	g.player.CannotDrawThisTurn = false
-	g.player.HPDamageTakenThisCombat = 0
-	g.player.ArmamentsAllThisCombat = false
-	g.player.DarkEmbrace = 0
-	g.player.CombustDamage = 0
-	g.player.Metallicize = 0
-	g.player.FeelNoPain = 0
-	g.player.FireBreathing = 0
-	g.player.FlameBarrier = 0
-	g.player.Rage = 0
-	g.player.Rupture = 0
-	g.player.Evolve = 0
-	g.player.Juggernaut = 0
-	g.player.DemonForm = 0
-	g.player.Berserk = 0
-	g.player.DoubleTapCharges = 0
-	g.player.Barricade = false
-	g.player.Brutality = false
-	g.player.Corruption = false
-	g.player.NoBlockFromCardsTurns = 0
-	g.player.OnCardExhausted = nil
-	g.player.OnCardDrawn = nil
-	g.player.OnGainBlock = nil
-	g.player.OnLoseHP = nil
-	g.player.OnAttackSequenceLoseHP = nil
-	g.player.OnAttacked = nil
-	g.player.PlayedAttackThisTurn = false
-	g.player.PlayedSkillThisTurn = false
-	g.player.PlayedPowerThisTurn = false
-	g.player.Energy = 0
+	g.resetPlayerPostCombatState()
 
 	goldMin, goldMax := 10, 20
 	if g.lastCombatWasElite {
