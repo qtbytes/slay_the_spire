@@ -79,6 +79,54 @@ func TestHexaghostDividerUsesCurrentPlayerHP(t *testing.T) {
 	}
 }
 
+func TestLargeSpikeSlimeSplitChildrenHaveNoIntentOnBirthTurn(t *testing.T) {
+	rng := core.NewRng(1)
+	parent := en.NewSpikeSlimeL(rng)
+	parent.HP = parent.SplitHP
+
+	children := parent.OnSplit(parent, rng)
+	if len(children) != 2 {
+		t.Fatalf("expected 2 split children, got %d", len(children))
+	}
+
+	for i, child := range children {
+		if got := child.Intent(&core.Role{Name: "Ironclad"}); got != "No Intent" {
+			t.Fatalf("expected child %d to have no intent on birth turn, got %q", i, got)
+		}
+	}
+}
+
+func TestLargeSpikeSlimeSplitChildrenSkipBirthTurnAction(t *testing.T) {
+	g := newBossTestGame(t)
+	parent := en.NewSpikeSlimeL(g.rng)
+	parent.HP = parent.SplitHP
+
+	children := parent.OnSplit(parent, g.rng)
+	if len(children) != 2 {
+		t.Fatalf("expected 2 split children, got %d", len(children))
+	}
+
+	beforeHP := g.player.HP
+	beforeDiscard := len(g.player.DiscardPile)
+
+	for _, child := range children {
+		child.TakeTurn(g.player, g.rng)
+	}
+
+	if got := g.player.HP; got != beforeHP {
+		t.Fatalf("expected newborn split children not to act on birth turn, player HP changed from %d to %d", beforeHP, got)
+	}
+	if got := len(g.player.DiscardPile); got != beforeDiscard {
+		t.Fatalf("expected newborn split children not to add Slimed on birth turn, discard size changed from %d to %d", beforeDiscard, got)
+	}
+
+	for i, child := range children {
+		if got := child.Intent(g.player); got == "No Intent" {
+			t.Fatalf("expected child %d to gain a real intent after skipping birth turn", i)
+		}
+	}
+}
+
 func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 	g := newBossTestGame(t)
 	boss := en.NewHexaghost(core.NewRng(1))

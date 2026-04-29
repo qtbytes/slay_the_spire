@@ -290,6 +290,8 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 		right := NewSpikeSlimeM(rng)
 		left.HP, left.MAX_HP = e.HP, e.HP
 		right.HP, right.MAX_HP = e.HP, e.HP
+		left.SkipTurn = true
+		right.SkipTurn = true
 		return []*Enemy{left, right}
 	}
 	return sl
@@ -381,6 +383,8 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 		right := NewAcidSlimeM(rng)
 		left.HP, left.MAX_HP = e.HP, e.HP
 		right.HP, right.MAX_HP = e.HP, e.HP
+		left.SkipTurn = true
+		right.SkipTurn = true
 		return []*Enemy{left, right}
 	}
 	return al

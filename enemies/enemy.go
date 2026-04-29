@@ -46,6 +46,11 @@ type Enemy struct {
 	currentIdx int
 	selectNext func(rng *core.Rng, currentIdx int) int
 
+	// SkipTurn suppresses both intent display and action execution for the
+	// current turn. Used for newborn enemies created mid-turn, such as slimes
+	// immediately after a split.
+	SkipTurn bool
+
 	// Allies points to the game's live foes slice. Set by the game for
 	// multi-enemy encounters so enemies can reference or buff each other.
 	// Nil for single-enemy fights.
@@ -79,6 +84,10 @@ type Enemy struct {
 // Intent returns a short description of what the enemy will do this turn.
 // target is the player role, used to compute displayed damage (Vulnerable etc.).
 func (e *Enemy) Intent(target *core.Role) string {
+	if e.SkipTurn {
+		return "No Intent"
+	}
+
 	a := e.actions[e.currentIdx]
 	base := fmt.Sprintf("%v (%v)", a.Name, a.Intent)
 	if e.SplitHP > 0 && (e.Name == "Slime Boss" || e.Name == "Spike Slime (L)" || e.Name == "Acid Slime (L)") {
@@ -98,6 +107,11 @@ func (e *Enemy) Intent(target *core.Role) string {
 // triggers (Ritual → Strength gain), then calls selectNext to queue the
 // next action.
 func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
+	if e.SkipTurn {
+		e.SkipTurn = false
+		return
+	}
+
 	a := e.actions[e.currentIdx]
 	prevRitual := e.Ritual
 
