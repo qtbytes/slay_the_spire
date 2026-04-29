@@ -28,17 +28,21 @@ func resolveIroncladCardEffect(name string) CardEffect {
 			if g == nil {
 				return
 			}
+			upgradeIfPlayable := func(c *Card) {
+				if c == nil || c.Type == TypeStatus || c.Type == TypeCurse {
+					return
+				}
+				c.UpgradeForCombat()
+			}
 			if card != nil && card.Upgraded {
 				for _, c := range g.CurrentHand() {
-					if c != nil {
-						c.Upgrade()
-					}
+					upgradeIfPlayable(c)
 				}
 				return
 			}
 			idx := g.ChooseHandCard("Upgrade a card in your hand:", true)
-			if idx >= 0 && idx < len(g.CurrentHand()) && g.CurrentHand()[idx] != nil {
-				g.CurrentHand()[idx].Upgrade()
+			if idx >= 0 && idx < len(g.CurrentHand()) {
+				upgradeIfPlayable(g.CurrentHand()[idx])
 			}
 		}
 	case "Body Slam":

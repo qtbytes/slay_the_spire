@@ -47,7 +47,7 @@ func (g *Game) printCombatState() {
 	fmt.Println()
 	for i, c := range g.player.Hand {
 		name, cost, desc := c.Name, c.EffectiveCost(), c.Desc
-		if c.Upgraded {
+		if c.Upgraded || c.CombatUpgrade {
 			name += "+"
 			desc = c.DescPlus
 		}

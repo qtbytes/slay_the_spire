@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -119,6 +120,80 @@ func newDummyEnemy(hp uint) *en.Enemy {
 			HP:     hp,
 			MAX_HP: hp,
 		},
+	}
+}
+
+func TestArmaments_UpgradeForCombatOnlyOnChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	armaments := mustIroncladCard(t, catalog, "Armaments")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	status := core.MakeWound()
+	curse := core.MakeInjury()
+
+	g.player.Hand = []*core.Card{strike, status, curse}
+	g.queuedInputs = []uint{1}
+
+	armaments.Effect(g, g.player, nil, armaments)
+
+	if !strike.CombatUpgrade {
+		t.Fatal("expected chosen Strike to gain combat-only upgrade")
+	}
+	if strike.Upgraded {
+		t.Fatal("expected chosen Strike not to gain permanent upgrade")
+	}
+	if !strings.Contains(strike.DescPlus, "Deal 9 damage.") {
+		t.Fatal("expected Strike+ description to be available for combat-only upgrade")
+	}
+	if status.CombatUpgrade {
+		t.Fatal("expected status card not to gain combat-only upgrade")
+	}
+	if curse.CombatUpgrade {
+		t.Fatal("expected curse card not to gain combat-only upgrade")
+	}
+
+	g.initCombat()
+
+	if strike.CombatUpgrade {
+		t.Fatal("expected combat-only upgrade to clear after combat reset")
+	}
+	if strike.Upgraded {
+		t.Fatal("expected Strike to remain permanently unupgraded after combat")
+	}
+}
+
+func TestArmamentsPlus_UpgradesOnlyPlayableCardsForCombat(t *testing.T) {
+	g, catalog := newTestGame(t)
+	armaments := mustIroncladCard(t, catalog, "Armaments")
+	armaments.Upgrade()
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	status := core.MakeBurn()
+	curse := core.MakeInjury()
+
+	g.player.Hand = []*core.Card{strike, defend, status, curse}
+
+	armaments.Effect(g, g.player, nil, armaments)
+
+	if !strike.CombatUpgrade || !defend.CombatUpgrade {
+		t.Fatal("expected Armaments+ to combat-upgrade normal playable cards in hand")
+	}
+	if strike.Upgraded || defend.Upgraded {
+		t.Fatal("expected Armaments+ not to permanently upgrade cards")
+	}
+	if status.CombatUpgrade {
+		t.Fatal("expected Armaments+ not to upgrade status cards")
+	}
+	if curse.CombatUpgrade {
+		t.Fatal("expected Armaments+ not to upgrade curse cards")
+	}
+
+	g.initCombat()
+
+	if strike.CombatUpgrade || defend.CombatUpgrade {
+		t.Fatal("expected initCombat to clear combat-only upgrades")
+	}
+	if strike.Upgraded || defend.Upgraded {
+		t.Fatal("expected cards to remain permanently unupgraded after combat reset")
 	}
 }
 

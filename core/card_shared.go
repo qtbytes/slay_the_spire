@@ -308,12 +308,13 @@ type CardData struct {
 	Cost     int
 	CostPlus int
 
-	Upgraded   bool
-	AOE        bool
-	Random     bool
-	Exhaust    bool
-	Ethereal   bool
-	Unplayable bool
+	Upgraded      bool
+	CombatUpgrade bool
+	AOE           bool
+	Random        bool
+	Exhaust       bool
+	Ethereal      bool
+	Unplayable    bool
 }
 
 type Card struct {
@@ -349,7 +350,7 @@ func (c *Card) EffectiveCost() int {
 	if c.CostForCombat != nil {
 		return *c.CostForCombat
 	}
-	if c.Upgraded {
+	if c.Upgraded || c.CombatUpgrade {
 		return c.CostPlus
 	}
 	return c.Cost
@@ -369,6 +370,14 @@ func (c *Card) ClearTempCost() {
 
 func (c *Card) Upgrade() {
 	c.Upgraded = true
+}
+
+func (c *Card) UpgradeForCombat() {
+	c.CombatUpgrade = true
+}
+
+func (c *Card) ClearCombatUpgrade() {
+	c.CombatUpgrade = false
 }
 
 // UpgradeBurns upgrades all Burn cards in the provided pile.

@@ -11,8 +11,27 @@ import (
 // initCombat copies the deck into a freshly shuffled draw pile and
 // resets all per-fight card state. Call once at the start of each combat.
 func (g *Game) initCombat() {
-	g.player.DrawPile = make([]*core.Card, len(g.player.Deck))
-	copy(g.player.DrawPile, g.player.Deck)
+	clearCombatUpgrades := func(cards []*core.Card) {
+		for _, c := range cards {
+			if c != nil {
+				c.ClearCombatUpgrade()
+			}
+		}
+	}
+
+	clearCombatUpgrades(g.player.Deck)
+	clearCombatUpgrades(g.player.Hand)
+	clearCombatUpgrades(g.player.DiscardPile)
+	clearCombatUpgrades(g.player.ExhaustPile)
+
+	g.player.DrawPile = make([]*core.Card, 0, len(g.player.Deck))
+	for _, c := range g.player.Deck {
+		if c == nil {
+			g.player.DrawPile = append(g.player.DrawPile, nil)
+			continue
+		}
+		g.player.DrawPile = append(g.player.DrawPile, c.Clone())
+	}
 	core.Shuffle(g.rng, g.player.DrawPile)
 	g.player.Hand = nil
 	g.player.DiscardPile = nil
@@ -1182,6 +1201,12 @@ func (g *Game) grantCombatRewards() {
 		before := g.player.HP
 		g.player.HP = min(g.player.HP+6, g.player.MAX_HP)
 		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+	}
+
+	for _, c := range g.player.Deck {
+		if c != nil {
+			c.ClearCombatUpgrade()
+		}
 	}
 
 	g.player.Block = 0
