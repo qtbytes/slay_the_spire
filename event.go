@@ -43,39 +43,16 @@ type AddMaxHP struct {
 	amount uint
 }
 
-func (a AddMaxHP) amountFor(player *core.Role) uint {
-	if a.amount != 0 {
-		return a.amount
-	}
-	if player == nil {
-		return 0
-	}
-	switch player.Name {
-	case "Ironclad":
-		return 8
-	case "Silent":
-		return 6
-	case "Defect", "Watcher":
-		return 7
-	default:
-		return 0
-	}
-}
-
 func (a AddMaxHP) String() string {
-	if a.amount != 0 {
-		return fmt.Sprintf("Max HP +%v.", a.amount)
-	}
-	return "Increase Max HP based on character."
+	return fmt.Sprintf("Max HP +%v.", a.amount)
 }
 
 func (a AddMaxHP) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	amount := a.amountFor(g.player)
-	g.player.MAX_HP += amount
-	g.player.HP = min(g.player.HP+amount, g.player.MAX_HP)
+	g.player.MAX_HP += a.amount
+	g.player.HP = min(g.player.HP+a.amount, g.player.MAX_HP)
 	fmt.Println(g.player)
 }
 
