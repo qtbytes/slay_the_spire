@@ -245,6 +245,7 @@ type Game struct {
 	// combat reward / relic state
 	lastCombatWasElite bool
 	neowsLamentCharges int
+	combatCount        int
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
@@ -295,6 +296,7 @@ func (g *Game) start_event() {
 func (g *Game) runAct1() {
 	fmt.Println("\n═══ Act 1: The Exordium ═══")
 	g.player.Gold = 99 // starting gold
+	g.combatCount = 0
 	if core.HasRelic(g.player.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
 		g.neowsLamentCharges = 3
 	}
@@ -409,16 +411,21 @@ func (g *Game) enterRoom(node *MapNode) {
 
 // ─── Room handlers ────────────────────────────────────────────────────────────
 
+func (g *Game) shouldUseFirstThreeEncounterPool(elite bool) bool {
+	return !elite && g.combatCount < 3
+}
+
 func (g *Game) runMonsterRoom(elite bool) {
 	g.lastCombatWasElite = elite
 	if elite {
 		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
 		g.foes = g.spawnEliteEncounter()
-	} else if g.floor <= 3 {
+	} else if g.shouldUseFirstThreeEncounterPool(elite) {
 		g.foes = g.spawnFirstThreeEncounter()
 	} else {
 		g.foes = g.spawnRemainingEncounter()
 	}
+	g.combatCount++
 
 	if g.neowsLamentCharges > 0 {
 		for _, foe := range g.foes {
