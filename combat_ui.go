@@ -235,12 +235,32 @@ func (g *Game) ChooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 			desc = c.DescPlus
 		}
 		if c.Name == "Ritual Dagger" {
-			base := 15 + c.Misc
+			base := 15 + c.TotalMisc()
 			growth := 3
 			if c.Upgraded {
 				growth = 5
 			}
 			desc = fmt.Sprintf("Deal %d damage. If Fatal, permanently increase this card's damage by %d. Exhaust.", base, growth)
+		}
+		if c.Name == "Searing Blow" {
+			upgradeCount := 0
+			if c.Upgraded {
+				upgradeCount = 1
+			}
+			if c.Misc > 0 {
+				upgradeCount = 1
+				remaining := c.Misc
+				step := 4
+				for remaining >= step {
+					remaining -= step
+					upgradeCount++
+					step++
+				}
+			}
+			desc = fmt.Sprintf("Deal %d damage.", 12+c.TotalMisc())
+			if upgradeCount > 0 {
+				name = fmt.Sprintf("Searing Blow +%d", upgradeCount)
+			}
 		}
 		fmt.Printf("    %d. [%d] %-20s %s\n", i+1, cost, name, desc)
 	}

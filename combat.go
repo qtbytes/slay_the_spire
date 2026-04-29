@@ -17,7 +17,7 @@ func (g *Game) initCombat() {
 				continue
 			}
 			c.ClearCombatUpgrade()
-			c.Misc = 0
+			c.ClearCombatMisc()
 		}
 	}
 
@@ -34,7 +34,7 @@ func (g *Game) initCombat() {
 		}
 		cp := c.Clone()
 		cp.ClearCombatUpgrade()
-		cp.Misc = 0
+		cp.ClearCombatMisc()
 		g.player.DrawPile = append(g.player.DrawPile, cp)
 	}
 	core.Shuffle(g.rng, g.player.DrawPile)

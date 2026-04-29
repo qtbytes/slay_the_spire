@@ -572,8 +572,11 @@ func TestRampage_UpdatesDisplayedDamageAfterUse(t *testing.T) {
 	if got := enemy.HP; got != 32 {
 		t.Fatalf("expected Rampage to deal 8 damage on first use, got enemy HP %d", got)
 	}
-	if got := card.Misc; got != 5 {
+	if got := card.CombatMisc; got != 5 {
 		t.Fatalf("expected Rampage to gain 5 combat damage after first use, got %d", got)
+	}
+	if got := card.Misc; got != 0 {
+		t.Fatalf("expected Rampage not to gain permanent misc after first use, got %d", got)
 	}
 
 	card.Effect(g, g.player, &enemy.Role, card)
@@ -581,27 +584,40 @@ func TestRampage_UpdatesDisplayedDamageAfterUse(t *testing.T) {
 	if got := enemy.HP; got != 19 {
 		t.Fatalf("expected Rampage to deal 13 damage on second use, got enemy HP %d", got)
 	}
-	if got := card.Misc; got != 10 {
+	if got := card.CombatMisc; got != 10 {
 		t.Fatalf("expected Rampage to gain 10 total combat damage after second use, got %d", got)
+	}
+	if got := card.Misc; got != 0 {
+		t.Fatalf("expected Rampage not to gain permanent misc after second use, got %d", got)
 	}
 }
 
-func TestRampage_MiscClearsOnCombatReset(t *testing.T) {
+func TestRampage_CombatMiscClearsOnCombatResetAndPreservesPermanentMisc(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Rampage")
-	enemy := newDummyEnemy(40)
+	card.Misc = 7
+	enemy := newDummyEnemy(60)
 	g.foes = []*en.Enemy{enemy}
 	g.player.Hand = []*core.Card{card}
 
 	card.Effect(g, g.player, &enemy.Role, card)
 
-	if got := card.Misc; got != 5 {
+	if got := enemy.HP; got != 45 {
+		t.Fatalf("expected Rampage to deal 15 damage with permanent misc, got enemy HP %d", got)
+	}
+	if got := card.CombatMisc; got != 5 {
 		t.Fatalf("expected Rampage to gain 5 combat damage after use, got %d", got)
+	}
+	if got := card.Misc; got != 7 {
+		t.Fatalf("expected Rampage permanent misc to remain 7 after use, got %d", got)
 	}
 
 	g.initCombat()
 
-	if got := card.Misc; got != 0 {
+	if got := card.CombatMisc; got != 0 {
 		t.Fatalf("expected Rampage combat damage bonus to clear after combat reset, got %d", got)
+	}
+	if got := card.Misc; got != 7 {
+		t.Fatalf("expected Rampage permanent misc to be preserved after combat reset, got %d", got)
 	}
 }

@@ -324,6 +324,7 @@ type Card struct {
 	TempCost      *int
 	CostForCombat *int
 	Misc          int
+	CombatMisc    int
 }
 
 func NewCard(data CardData, effect CardEffect) *Card {
@@ -354,6 +355,22 @@ func (c *Card) EffectiveCost() int {
 		return c.CostPlus
 	}
 	return c.Cost
+}
+
+func (c *Card) TotalMisc() int {
+	return c.Misc + c.CombatMisc
+}
+
+func (c *Card) AddPermanentMisc(amount int) {
+	c.Misc += amount
+}
+
+func (c *Card) AddCombatMisc(amount int) {
+	c.CombatMisc += amount
+}
+
+func (c *Card) ClearCombatMisc() {
+	c.CombatMisc = 0
 }
 
 func (c *Card) SetTempCost(cost int) {

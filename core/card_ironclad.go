@@ -370,14 +370,14 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		return func(g GameState, r, target *Role, card *Card) {
 			base := 8
 			if card != nil {
-				base += card.Misc
+				base += card.TotalMisc()
 			}
 			r.DealDamage(target, uint(max(0, base)))
 			if card != nil {
 				if card.Upgraded {
-					card.Misc += 8
+					card.CombatMisc += 8
 				} else {
-					card.Misc += 5
+					card.CombatMisc += 5
 				}
 			}
 		}
@@ -403,7 +403,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		return func(g GameState, r, target *Role, card *Card) {
 			dmg := 12
 			if card != nil {
-				dmg += card.Misc
+				dmg += card.TotalMisc()
 			}
 			r.DealDamage(target, uint(dmg))
 		}
@@ -436,16 +436,16 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		return func(g GameState, r, target *Role, card *Card) {
 			dmg := 15
 			if card != nil {
-				dmg += card.Misc
+				dmg += card.TotalMisc()
 			}
 			hpBefore := target.HP
 			blockBefore := target.Block
 			r.DealDamage(target, uint(dmg))
 			if recordAttackResultAndCheckFatal(g, target, hpBefore, target.HP, blockBefore) && card != nil {
 				if card.Upgraded {
-					card.Misc += 5
+					card.AddPermanentMisc(5)
 				} else {
-					card.Misc += 3
+					card.AddPermanentMisc(3)
 				}
 			}
 		}

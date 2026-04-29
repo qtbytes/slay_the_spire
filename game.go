@@ -638,9 +638,9 @@ func (g *Game) runRestSite() {
 			if g.player.Deck[deckIdx].Upgraded {
 				upgradeCount = 1
 			}
-			if g.player.Deck[deckIdx].Misc > 0 {
+			if g.player.Deck[deckIdx].TotalMisc() > 0 {
 				upgradeCount = 1
-				remaining := g.player.Deck[deckIdx].Misc
+				remaining := g.player.Deck[deckIdx].TotalMisc()
 				step := 4
 				for remaining >= step {
 					remaining -= step
