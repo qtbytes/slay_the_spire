@@ -2370,3 +2370,20 @@ func TestGrantCombatRewards_FaceOfClericRaisesMaxHPByOne(t *testing.T) {
 	}
 }
 
+func TestGrantCombatRewards_BloodyIdolHealsWhenGainingCombatGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Bloody Idol",
+		Desc: "Whenever you gain Gold, heal 5 HP.",
+	})
+	g.player.HP = 40
+	g.player.MAX_HP = 80
+	g.queuedInputs = []uint{4}
+
+	g.grantCombatRewards()
+
+	if got := g.player.HP; got != 51 {
+		t.Fatalf("expected HP to reflect Burning Blood plus Bloody Idol healing, got %d", got)
+	}
+}
+

@@ -259,6 +259,11 @@ func (g *Game) GainGold(amount int) {
 		return
 	}
 	g.player.Gold += amount
+	if core.HasRelic(g.player.Relics, "Bloody Idol") {
+		before := g.player.HP
+		g.player.HP = min(g.player.HP+5, g.player.MAX_HP)
+		fmt.Printf("  Bloody Idol heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+	}
 	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
