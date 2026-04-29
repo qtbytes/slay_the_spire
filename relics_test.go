@@ -2031,6 +2031,22 @@ func TestEnterRoom_MealTicketHealsWhenEnteringShop(t *testing.T) {
 	}
 }
 
+func TestRunRestSite_RegalPillowAddsExtraRestHealing(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Regal Pillow",
+		Desc: "Whenever you Rest, heal an additional 15 HP.",
+	})
+	g.player.MAX_HP = 80
+	g.player.HP = 30
+	g.queuedInputs = []uint{1}
+
+	g.runRestSite()
+
+	if got := g.player.HP; got != 69 {
+		t.Fatalf("expected Regal Pillow to increase rest healing to 69 HP, got %d", got)
+	}
+}
 
 func TestShopBuyCard_RemovesMawBankAfterSpendingGold(t *testing.T) {
 	g, catalog := newTestGame(t)

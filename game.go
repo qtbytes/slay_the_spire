@@ -616,6 +616,9 @@ func (g *Game) runRestSite() {
 		if heal == 0 {
 			heal = 1
 		}
+		if core.HasRelic(g.player.Relics, "Regal Pillow") {
+			heal += 15
+		}
 		g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
 		fmt.Printf("  You rest and recover. %v\n", g.player)
 	case 2:
