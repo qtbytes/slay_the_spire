@@ -203,26 +203,26 @@ func (g *Game) shopApplyRelic(relic core.Relic) {
 }
 
 func (g *Game) shopBuyCard(card core.CardData, price int) bool {
-	if g.Gold < price {
-		fmt.Println("  You do not have enough gold.")
+	if g.player.Gold < price {
+		fmt.Printf("  Need %d gold, have %d.\n", price, g.player.Gold)
 		return false
 	}
-	g.Gold -= price
+	g.player.Gold -= price
 	g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
-	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", card.Name, price, g.Gold)
+	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", card.Name, price, g.player.Gold)
 	return true
 }
 
 func (g *Game) shopBuyPotion(potion core.Potion, price int) bool {
-	if g.Gold < price {
-		fmt.Println("  You do not have enough gold.")
+	if g.player.Gold < price {
+		fmt.Printf("  Need %d gold, have %d.\n", price, g.player.Gold)
 		return false
 	}
 	if !g.AddPotion(potion) {
 		return false
 	}
-	g.Gold -= price
-	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", potion.Name, price, g.Gold)
+	g.player.Gold -= price
+	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", potion.Name, price, g.player.Gold)
 	return true
 }
 
@@ -307,13 +307,13 @@ func (g *Game) resolveOrrery() {
 }
 
 func (g *Game) shopBuyRelic(relic core.Relic, price int) bool {
-	if g.Gold < price {
-		fmt.Println("  You do not have enough gold.")
+	if g.player.Gold < price {
+		fmt.Printf("  Need %d gold, have %d.\n", price, g.player.Gold)
 		return false
 	}
-	g.Gold -= price
+	g.player.Gold -= price
 	g.shopApplyRelic(relic)
-	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", relic.Name, price, g.Gold)
+	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", relic.Name, price, g.player.Gold)
 	return true
 }
 
@@ -323,8 +323,8 @@ func (g *Game) shopRemoveCard() bool {
 		return false
 	}
 	cost := g.shopRemovalCost()
-	if g.Gold < cost {
-		fmt.Printf("  Card removal costs %d gold. You only have %d.\n", cost, g.Gold)
+	if g.player.Gold < cost {
+		fmt.Printf("  Card removal costs %d gold. You only have %d.\n", cost, g.player.Gold)
 		return false
 	}
 
@@ -339,7 +339,7 @@ func (g *Game) shopRemoveCard() bool {
 	choice := g.Read(uint8(len(g.player.Deck)))
 	removed := g.player.Deck[choice-1]
 	g.player.Deck = append(g.player.Deck[:choice-1], g.player.Deck[choice:]...)
-	g.Gold -= cost
+	g.player.Gold -= cost
 	if core.HasRelic(g.player.Relics, "Smiling Mask") {
 		g.shopRemoveCost = 50
 	} else {
@@ -348,14 +348,14 @@ func (g *Game) shopRemoveCard() bool {
 		}
 		g.shopRemoveCost += 25
 	}
-	fmt.Printf("  Removed %s for %d gold. (Gold: %d)\n", removed.Name, cost, g.Gold)
+	fmt.Printf("  Removed %s for %d gold. (Gold: %d)\n", removed.Name, cost, g.player.Gold)
 	return true
 }
 
 // runShop runs a minimal merchant with cards, colorless cards, one relic, and card removal.
 func (g *Game) runShop() {
 	fmt.Println("\n  ── Shop ──")
-	fmt.Printf("  %v │ Gold %d\n", g.player, g.Gold)
+	fmt.Printf("  %v │ Gold %d\n", g.player, g.player.Gold)
 
 	if g.catalog == nil {
 		fmt.Println("  The merchant shrugs. (No catalog loaded.)")
@@ -368,7 +368,7 @@ func (g *Game) runShop() {
 	relicOffer, hasRelic := g.shopGenerateRelicOffer()
 
 	for {
-		fmt.Printf("\n  Gold: %d\n", g.Gold)
+		fmt.Printf("\n  Gold: %d\n", g.player.Gold)
 		option := uint(1)
 		cardOptions := make(map[uint]shopCardOffer)
 		potionOptions := make(map[uint]shopPotionOffer)

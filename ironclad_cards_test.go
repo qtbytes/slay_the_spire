@@ -25,9 +25,8 @@ func newTestGame(t *testing.T) (*Game, *CardCatalog) {
 	}
 
 	g := &Game{
-		rng:       core.NewRng(1),
-		catalog:   catalog,
-		maxEnergy: 3,
+		rng:     core.NewRng(1),
+		catalog: catalog,
 	}
 	ic := NewIronclad(catalog)
 	g.player = &ic.Role
@@ -184,13 +183,13 @@ func TestSentinel_GrantsEnergyWhenExhausted(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Sentinel")
 	g.player.Hand = []*core.Card{card}
-	g.energy = 0
+	g.player.Energy = 0
 
 	exhausted := g.ExhaustHandCard(0)
 	if exhausted == nil {
 		t.Fatal("expected card to be exhausted")
 	}
-	if got := g.energy; got != 2 {
+	if got := g.player.Energy; got != 2 {
 		t.Fatalf("expected Sentinel to grant 2 energy, got %d", got)
 	}
 }
@@ -200,13 +199,13 @@ func TestSentinelPlus_GrantsThreeEnergyWhenExhausted(t *testing.T) {
 	card := mustIroncladCard(t, catalog, "Sentinel")
 	card.Upgrade()
 	g.player.Hand = []*core.Card{card}
-	g.energy = 0
+	g.player.Energy = 0
 
 	exhausted := g.ExhaustHandCard(0)
 	if exhausted == nil {
 		t.Fatal("expected card to be exhausted")
 	}
-	if got := g.energy; got != 3 {
+	if got := g.player.Energy; got != 3 {
 		t.Fatalf("expected Sentinel+ to grant 3 energy, got %d", got)
 	}
 }
@@ -215,12 +214,12 @@ func TestCorruption_MakesSkillsFreeAndExhaust(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Shrug It Off")
 	g.player.Hand = []*core.Card{card}
-	g.energy = 3
+	g.player.Energy = 3
 	g.player.Corruption = true
 
 	g.playCard(0)
 
-	if got := g.energy; got != 3 {
+	if got := g.player.Energy; got != 3 {
 		t.Fatalf("expected Corruption to make skill cost 0, got energy %d", got)
 	}
 	if len(g.player.ExhaustPile) != 1 || g.player.ExhaustPile[0].Name != "Shrug It Off" {
@@ -238,7 +237,7 @@ func TestHavoc_PlaysTopCardAndExhaustsIt(t *testing.T) {
 	g.foes = []*en.Enemy{enemy}
 	g.player.Hand = []*core.Card{havoc}
 	g.player.DrawPile = []*core.Card{defend, strike}
-	g.energy = 1
+	g.player.Energy = 3
 
 	g.playCard(0)
 

@@ -50,11 +50,11 @@ func TestSsserpentHead_GrantsGoldWhenEnteringUnknownRoom(t *testing.T) {
 		Name: "Ssserpent Head",
 		Desc: "Whenever you enter a ? room, gain 50 Gold.",
 	})
-	g.Gold = 99
+	g.player.Gold = 99
 	g.queuedInputs = []uint{2}
 	g.enterRoom(&MapNode{Type: RoomEvent})
 
-	if got := g.Gold; got != 149 {
+	if got := g.player.Gold; got != 149 {
 		t.Fatalf("expected Ssserpent Head to grant 50 gold on entering ? room, got %d", got)
 	}
 }
@@ -80,12 +80,12 @@ func TestGrantCombatRewards_GoldenIdolAddsBonusToRewardGoldOnly(t *testing.T) {
 		Name: "Golden Idol",
 		Desc: "Enemies drop 25% more Gold.",
 	})
-	g.Gold = 100
+	g.player.Gold = 100
 	g.queuedInputs = []uint{4}
 
 	g.grantCombatRewards()
 
-	if got := g.Gold; got != 113 {
+	if got := g.player.Gold; got != 113 {
 		t.Fatalf("expected Golden Idol to raise gold to 113 from a seeded 11-gold reward plus 2 bonus, got %d", got)
 	}
 }
@@ -120,7 +120,7 @@ func TestShopGeneratePotionOffers_UniqueAndRequestedCount(t *testing.T) {
 
 func TestShopBuyPotion_AddsPotionAndCostsGold(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 
 	ok := g.shopBuyPotion(core.Potion{
 		Name: "Attack Potion",
@@ -129,7 +129,7 @@ func TestShopBuyPotion_AddsPotionAndCostsGold(t *testing.T) {
 	if !ok {
 		t.Fatal("expected potion purchase to succeed")
 	}
-	if got := g.Gold; got != 49 {
+	if got := g.player.Gold; got != 49 {
 		t.Fatalf("expected gold reduced to 49 after potion purchase, got %d", got)
 	}
 	if got := len(g.player.Potions); got != 1 {
@@ -142,7 +142,7 @@ func TestShopBuyPotion_AddsPotionAndCostsGold(t *testing.T) {
 
 func TestShopBuyPotion_FailsWhenPotionInventoryFull(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	g.player.Potions = []core.Potion{
 		{Name: "Attack Potion"},
 		{Name: "Block Potion"},
@@ -153,7 +153,7 @@ func TestShopBuyPotion_FailsWhenPotionInventoryFull(t *testing.T) {
 	if ok {
 		t.Fatal("expected potion purchase to fail when inventory is full")
 	}
-	if got := g.Gold; got != 99 {
+	if got := g.player.Gold; got != 99 {
 		t.Fatalf("expected gold unchanged when potion purchase fails, got %d", got)
 	}
 	if got := len(g.player.Potions); got != 3 {
@@ -188,14 +188,14 @@ func TestWingStatuePrayRemovesCardAndLosesHP(t *testing.T) {
 
 func TestWingStatueDestroyGainsGoldInRange(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 
 	choice := NewWingStatueEvent().Choices[1]
 	for _, action := range choice.Actions {
 		action.Apply(g)
 	}
 
-	gained := g.Gold - 99
+	gained := g.player.Gold - 99
 	if gained < 50 || gained > 80 {
 		t.Fatalf("expected Wing Statue Destroy to gain 50-80 gold, gained %d", gained)
 	}
@@ -203,7 +203,7 @@ func TestWingStatueDestroyGainsGoldInRange(t *testing.T) {
 
 func TestPleadingVagrantOfferGoldGainsRelic(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 120
+	g.player.Gold = 120
 	beforeRelics := len(g.player.Relics)
 
 	choice := NewPleadingVagrantEvent().Choices[0]
@@ -211,7 +211,7 @@ func TestPleadingVagrantOfferGoldGainsRelic(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 35 {
+	if got := g.player.Gold; got != 35 {
 		t.Fatalf("expected Pleading Vagrant Offer Gold to reduce gold to 35, got %d", got)
 	}
 	if got := len(g.player.Relics); got != beforeRelics+1 {
@@ -306,14 +306,14 @@ func TestGoldenIdolHideAddsRelicAndLosesEightPercentHP(t *testing.T) {
 
 func TestNestSmashAndGrabGainsGold(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 
 	choice := NewNestEvent().Choices[0]
 	for _, action := range choice.Actions {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 198 {
+	if got := g.player.Gold; got != 198 {
 		t.Fatalf("expected The Nest Smash and Grab to raise gold to 198, got %d", got)
 	}
 }
@@ -414,29 +414,29 @@ func TestMausoleumOpenCoffinCurseIsOptional(t *testing.T) {
 
 func TestJoustBetOnMurdererCostsGoldAndMayReward(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 120
+	g.player.Gold = 120
 
 	choice := NewJoustEvent().Choices[0]
 	for _, action := range choice.Actions {
 		action.Apply(g)
 	}
 
-	if g.Gold != 70 && g.Gold != 170 {
-		t.Fatalf("expected Joust Murderer result gold to be 70 or 170, got %d", g.Gold)
+	if g.player.Gold != 70 && g.player.Gold != 170 {
+		t.Fatalf("expected Joust Murderer result gold to be 70 or 170, got %d", g.player.Gold)
 	}
 }
 
 func TestJoustBetOnOwnerCostsGoldAndMayReward(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 120
+	g.player.Gold = 120
 
 	choice := NewJoustEvent().Choices[1]
 	for _, action := range choice.Actions {
 		action.Apply(g)
 	}
 
-	if g.Gold != 70 && g.Gold != 320 {
-		t.Fatalf("expected Joust Owner result gold to be 70 or 320, got %d", g.Gold)
+	if g.player.Gold != 70 && g.player.Gold != 320 {
+		t.Fatalf("expected Joust Owner result gold to be 70 or 320, got %d", g.player.Gold)
 	}
 }
 
@@ -605,7 +605,7 @@ func TestScrapOozeLeaveDoesNothing(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.HP = 80
 	g.player.MAX_HP = 80
-	g.Gold = 99
+	g.player.Gold = 99
 	beforeRelics := len(g.player.Relics)
 
 	choice := NewScrapOozeEvent().Choices[1]
@@ -616,7 +616,7 @@ func TestScrapOozeLeaveDoesNothing(t *testing.T) {
 	if got := g.player.HP; got != 80 {
 		t.Fatalf("expected Scrap Ooze Leave to keep HP at 80, got %d", got)
 	}
-	if got := g.Gold; got != 99 {
+	if got := g.player.Gold; got != 99 {
 		t.Fatalf("expected Scrap Ooze Leave to keep gold at 99, got %d", got)
 	}
 	if got := len(g.player.Relics); got != beforeRelics {
@@ -735,7 +735,7 @@ func TestShopGenerateRelicOffer_SkipsOwnedRelics(t *testing.T) {
 
 func TestShopBuyRelic_LeesWaffleAppliesPickupEffect(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 999
+	g.player.Gold = 999
 	g.player.HP = 12
 	g.player.MAX_HP = 80
 
@@ -755,7 +755,7 @@ func TestShopBuyRelic_LeesWaffleAppliesPickupEffect(t *testing.T) {
 	if got := g.player.HP; got != 87 {
 		t.Fatalf("expected Lee's Waffle to fully heal to 87, got %d", got)
 	}
-	if got := g.Gold; got != 849 {
+	if got := g.player.Gold; got != 849 {
 		t.Fatalf("expected gold reduced by relic price to 849, got %d", got)
 	}
 }
@@ -868,7 +868,7 @@ func TestMedicalKit_AllowsPlayingStatusCardsAndExhaustsThem(t *testing.T) {
 
 	wound := core.MakeWound()
 	g.player.Hand = []*core.Card{wound}
-	g.energy = 3
+	g.player.Energy = 3
 
 	g.playCard(0)
 
@@ -890,14 +890,14 @@ func TestWhirlwind_ChemicalXAddsTwoExtraHits(t *testing.T) {
 		Desc: "The effects of your cost X cards are increased by 2.",
 	})
 	g.foes = []*en.Enemy{enemy}
-	g.energy = 3
+	g.player.Energy = 3
 
 	card.Effect(g, g.player, nil, card)
 
 	if got := enemy.HP; got != 75 {
 		t.Fatalf("expected Chemical X Whirlwind to deal 25 total damage from 5 hits, got enemy HP %d", got)
 	}
-	if got := g.energy; got != 0 {
+	if got := g.player.Energy; got != 0 {
 		t.Fatalf("expected Whirlwind to consume all energy, got %d", got)
 	}
 }
@@ -909,13 +909,13 @@ func TestStrangeSpoon_PreventsCorruptionExhaust(t *testing.T) {
 	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Strange Spoon"})
 	g.player.Corruption = true
 	g.player.Hand = []*core.Card{shrug}
-	g.energy = 3
+	g.player.Energy = 3
 	prevent := true
 	g.strangeSpoonOverride = &prevent
 
 	g.playCard(0)
 
-	if got := g.energy; got != 3 {
+	if got := g.player.Energy; got != 3 {
 		t.Fatalf("expected Corruption to keep skill free under Strange Spoon, got energy %d", got)
 	}
 	if got := len(g.player.ExhaustPile); got != 0 {
@@ -957,7 +957,7 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 		Effect: core.MakeNoOpEffect(),
 	}
 	g.player.Hand = []*core.Card{skill}
-	g.energy = 3
+	g.player.Energy = 3
 
 	g.playCard(0)
 
@@ -1078,7 +1078,7 @@ func TestPlayCard_StrangeSpoonPreventsExhaustWhenRollSucceeds(t *testing.T) {
 	preventExhaust := true
 	g.strangeSpoonOverride = &preventExhaust
 	g.player.Hand = []*core.Card{card}
-	g.energy = 3
+	g.player.Energy = 3
 
 	g.playCard(0)
 
@@ -1144,7 +1144,7 @@ func TestFaceRelics_HaveExpectedPassiveEffects(t *testing.T) {
 	if got := g.player.WeakCount; got != 0 {
 		t.Fatalf("expected face relics not to apply Weak, got %d", got)
 	}
-	if got := g.Gold; got != 0 {
+	if got := g.player.Gold; got != 0 {
 		t.Fatalf("expected face relics not to change gold during combat init, got %d", got)
 	}
 }

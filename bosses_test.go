@@ -17,8 +17,7 @@ func newBossTestGame(t *testing.T) *Game {
 	}
 
 	g := &Game{
-		rng:       core.NewRng(1),
-		maxEnergy: 3,
+		rng: core.NewRng(1),
 	}
 	ic := NewIronclad(catalog)
 	g.player = &ic.Role

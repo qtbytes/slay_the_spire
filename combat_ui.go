@@ -13,7 +13,7 @@ import (
 // Cards that cost more than the current energy are marked with '!'.
 func (g *Game) printCombatState() {
 	fmt.Printf("\n═══ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
-		g.player, g.energy, g.maxEnergy, g.Gold, len(g.player.DrawPile), len(g.player.DiscardPile), len(g.player.ExhaustPile))
+		g.player, g.player.Energy, g.player.MaxEnergy, g.player.Gold, len(g.player.DrawPile), len(g.player.DiscardPile), len(g.player.ExhaustPile))
 
 	if powers := g.activePowerSummary(); powers != "" {
 		fmt.Printf("  Powers: %s\n", powers)
@@ -58,7 +58,7 @@ func (g *Game) printCombatState() {
 			costLabel = "Unplayable"
 		}
 		affordable := " "
-		if c.Type == core.TypeCurse || c.Unplayable || (cost != CostX && cost > g.energy) {
+		if c.Type == core.TypeCurse || c.Unplayable || (cost != CostX && cost > g.player.Energy) {
 			affordable = "!"
 		}
 		fmt.Printf("  %s%d. [%s] %-20s %s\n", affordable, i+1, costLabel, name, desc)

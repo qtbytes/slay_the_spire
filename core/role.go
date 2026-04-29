@@ -39,6 +39,7 @@ type Role struct {
 
 	Relics  []Relic
 	Potions []Potion
+	Gold    int
 	Pool    *CardPool
 	Deck    []*Card
 
@@ -46,6 +47,9 @@ type Role struct {
 	Hand        []*Card
 	DiscardPile []*Card
 	ExhaustPile []*Card
+
+	Energy    int
+	MaxEnergy int
 
 	TempStrengthLoss        int  // Strength to lose at end of turn (e.g. Flex)
 	CannotDrawThisTurn      bool // Battle Trance

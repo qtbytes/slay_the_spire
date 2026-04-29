@@ -133,7 +133,7 @@ func TestPrintPileView_DrawPileOrderedWithFrozenEye(t *testing.T) {
 
 func TestRemoveDead_LooterRefundsStolenGoldOnDeath(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 100
+	g.player.Gold = 100
 	looter := newDummyEnemy(0)
 	looter.Name = "Looter"
 	looter.GoldStolen = 30
@@ -141,7 +141,7 @@ func TestRemoveDead_LooterRefundsStolenGoldOnDeath(t *testing.T) {
 
 	g.removeDead()
 
-	if got := g.Gold; got != 130 {
+	if got := g.player.Gold; got != 130 {
 		t.Fatalf("expected looter death to refund stolen gold to 130, got %d", got)
 	}
 	if looter.GoldStolen != 0 {
@@ -249,21 +249,21 @@ func TestBigFishBoxAddsRegretAndRelic(t *testing.T) {
 
 func TestGoldenShrinePrayChoiceGainsGold(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 
 	choice := NewGoldenShrineEvent().Choices[0]
 	for _, action := range choice.Actions {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 199 {
+	if got := g.player.Gold; got != 199 {
 		t.Fatalf("expected Golden Shrine Pray to raise gold to 199, got %d", got)
 	}
 }
 
 func TestGoldenShrineDesecrateAddsRegretAndGold(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	beforeDeck := len(g.player.Deck)
 
 	choice := NewGoldenShrineEvent().Choices[1]
@@ -271,7 +271,7 @@ func TestGoldenShrineDesecrateAddsRegretAndGold(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 374 {
+	if got := g.player.Gold; got != 374 {
 		t.Fatalf("expected Golden Shrine Desecrate to raise gold to 374, got %d", got)
 	}
 	if got := len(g.player.Deck); got != beforeDeck+1 {
@@ -285,7 +285,7 @@ func TestGoldenShrineDesecrateAddsRegretAndGold(t *testing.T) {
 
 func TestSsssserpentAgreeAddsDoubtAndGold(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	beforeDeck := len(g.player.Deck)
 
 	choice := NewSsssserpentEvent().Choices[0]
@@ -293,7 +293,7 @@ func TestSsssserpentAgreeAddsDoubtAndGold(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 274 {
+	if got := g.player.Gold; got != 274 {
 		t.Fatalf("expected The Ssssserpent Agree to raise gold to 274, got %d", got)
 	}
 	if got := len(g.player.Deck); got != beforeDeck+1 {
@@ -430,7 +430,7 @@ func TestLivingWallGrowUpgradesChosenCard(t *testing.T) {
 
 func TestClericHealCostsGoldAndHeals(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	g.player.HP = 20
 	g.player.MAX_HP = 80
 
@@ -439,7 +439,7 @@ func TestClericHealCostsGoldAndHeals(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 64 {
+	if got := g.player.Gold; got != 64 {
 		t.Fatalf("expected Cleric Heal to reduce gold to 64, got %d", got)
 	}
 	if got := g.player.HP; got != 40 {
@@ -449,7 +449,7 @@ func TestClericHealCostsGoldAndHeals(t *testing.T) {
 
 func TestClericPurifyCostsGoldAndRemovesCard(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	bash := mustIroncladCard(t, catalog, "Bash")
 	strike := mustIroncladCard(t, catalog, "Strike")
 	g.player.Deck = []*core.Card{bash, strike}
@@ -460,7 +460,7 @@ func TestClericPurifyCostsGoldAndRemovesCard(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 49 {
+	if got := g.player.Gold; got != 49 {
 		t.Fatalf("expected Cleric Purify to reduce gold to 49, got %d", got)
 	}
 	if got := len(g.player.Deck); got != 1 {
@@ -473,7 +473,7 @@ func TestClericPurifyCostsGoldAndRemovesCard(t *testing.T) {
 
 func TestOldBeggarOfferGoldCostsGoldAndRemovesCard(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	bash := mustIroncladCard(t, catalog, "Bash")
 	strike := mustIroncladCard(t, catalog, "Strike")
 	g.player.Deck = []*core.Card{bash, strike}
@@ -484,7 +484,7 @@ func TestOldBeggarOfferGoldCostsGoldAndRemovesCard(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 24 {
+	if got := g.player.Gold; got != 24 {
 		t.Fatalf("expected Old Beggar Offer Gold to reduce gold to 24, got %d", got)
 	}
 	if got := len(g.player.Deck); got != 1 {
@@ -525,7 +525,7 @@ func TestShiningLightEnterUpgradesTwoCardsAndLosesHP(t *testing.T) {
 
 func TestWorldOfGoopGatherGoldAddsGoldAndLosesHP(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	g.player.HP = 80
 	g.player.MAX_HP = 80
 
@@ -534,7 +534,7 @@ func TestWorldOfGoopGatherGoldAddsGoldAndLosesHP(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 174 {
+	if got := g.player.Gold; got != 174 {
 		t.Fatalf("expected World of Goop Gather Gold to raise gold to 174, got %d", got)
 	}
 	if got := g.player.HP; got != 69 {
@@ -544,14 +544,14 @@ func TestWorldOfGoopGatherGoldAddsGoldAndLosesHP(t *testing.T) {
 
 func TestWorldOfGoopLeaveItLosesGoldWithinRange(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 
 	choice := NewWorldOfGoopEvent().Choices[1]
 	for _, action := range choice.Actions {
 		action.Apply(g)
 	}
 
-	lost := 99 - g.Gold
+	lost := 99 - g.player.Gold
 	if lost < 20 || lost > 50 {
 		t.Fatalf("expected World of Goop Leave It to lose 20-50 gold, lost %d", lost)
 	}
@@ -619,7 +619,7 @@ func TestLabFindSomePotionsAddsThreePotions(t *testing.T) {
 
 func TestWomanInBlueRequiresAtLeast50Gold(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 49
+	g.player.Gold = 49
 
 	event := NewWomanInBlueEvent()
 	if event.CanShow == nil {
@@ -629,7 +629,7 @@ func TestWomanInBlueRequiresAtLeast50Gold(t *testing.T) {
 		t.Fatal("expected The Woman in Blue to be unavailable below 50 gold")
 	}
 
-	g.Gold = 50
+	g.player.Gold = 50
 	if !event.CanShow(g) {
 		t.Fatal("expected The Woman in Blue to be available at 50 gold")
 	}
@@ -637,7 +637,7 @@ func TestWomanInBlueRequiresAtLeast50Gold(t *testing.T) {
 
 func TestWomanInBlueBuyOnePotionCosts20GoldAndAddsOnePotion(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	g.queuedInputs = []uint{1}
 
 	choice := NewWomanInBlueEvent().Choices[0]
@@ -645,7 +645,7 @@ func TestWomanInBlueBuyOnePotionCosts20GoldAndAddsOnePotion(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 79 {
+	if got := g.player.Gold; got != 79 {
 		t.Fatalf("expected Buy 1 Potion to reduce gold to 79, got %d", got)
 	}
 	if got := len(g.CurrentPotions()); got != 1 {
@@ -655,7 +655,7 @@ func TestWomanInBlueBuyOnePotionCosts20GoldAndAddsOnePotion(t *testing.T) {
 
 func TestWomanInBlueBuyTwoPotionsCosts30GoldAndAddsTwoPotions(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	g.queuedInputs = []uint{1, 1}
 
 	choice := NewWomanInBlueEvent().Choices[1]
@@ -663,7 +663,7 @@ func TestWomanInBlueBuyTwoPotionsCosts30GoldAndAddsTwoPotions(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 69 {
+	if got := g.player.Gold; got != 69 {
 		t.Fatalf("expected Buy 2 Potions to reduce gold to 69, got %d", got)
 	}
 	if got := len(g.CurrentPotions()); got != 2 {
@@ -673,7 +673,7 @@ func TestWomanInBlueBuyTwoPotionsCosts30GoldAndAddsTwoPotions(t *testing.T) {
 
 func TestWomanInBlueBuyThreePotionsCosts40GoldAndAddsThreePotions(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	g.queuedInputs = []uint{1, 1, 1}
 
 	choice := NewWomanInBlueEvent().Choices[2]
@@ -681,7 +681,7 @@ func TestWomanInBlueBuyThreePotionsCosts40GoldAndAddsThreePotions(t *testing.T) 
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 59 {
+	if got := g.player.Gold; got != 59 {
 		t.Fatalf("expected Buy 3 Potions to reduce gold to 59, got %d", got)
 	}
 	if got := len(g.CurrentPotions()); got != 3 {
@@ -716,7 +716,7 @@ func TestWeMeetAgainGivePotionRemovesPotionAndAddsRelic(t *testing.T) {
 
 func TestWeMeetAgainGiveGoldLosesGoldWithinRangeAndAddsRelic(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 120
+	g.player.Gold = 120
 	beforeRelics := len(g.player.Relics)
 
 	choice := NewWeMeetAgainEvent().Choices[1]
@@ -724,7 +724,7 @@ func TestWeMeetAgainGiveGoldLosesGoldWithinRangeAndAddsRelic(t *testing.T) {
 		action.Apply(g)
 	}
 
-	lost := 120 - g.Gold
+	lost := 120 - g.player.Gold
 	if lost < 50 || lost > 120 {
 		t.Fatalf("expected Give Gold to lose 50-120 gold, lost %d", lost)
 	}
@@ -765,12 +765,12 @@ func TestWeMeetAgainGiveCardRemovesOnlyValidCardAndAddsRelic(t *testing.T) {
 
 func TestWeMeetAgainAttackDoesNothing(t *testing.T) {
 	g, catalog := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	g.player.Potions = []core.Potion{{Name: "Attack Potion"}}
 	bash := mustIroncladCard(t, catalog, "Bash")
 	g.player.Deck = []*core.Card{bash}
 	beforeRelics := len(g.player.Relics)
-	beforeGold := g.Gold
+	beforeGold := g.player.Gold
 	beforePotions := len(g.player.Potions)
 	beforeDeck := len(g.player.Deck)
 
@@ -779,8 +779,8 @@ func TestWeMeetAgainAttackDoesNothing(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if g.Gold != beforeGold {
-		t.Fatalf("expected Attack to leave gold unchanged at %d, got %d", beforeGold, g.Gold)
+	if g.player.Gold != beforeGold {
+		t.Fatalf("expected Attack to leave gold unchanged at %d, got %d", beforeGold, g.player.Gold)
 	}
 	if len(g.player.Potions) != beforePotions {
 		t.Fatalf("expected Attack to leave potions unchanged at %d, got %d", beforePotions, len(g.player.Potions))
@@ -795,7 +795,7 @@ func TestWeMeetAgainAttackDoesNothing(t *testing.T) {
 
 func TestClericEventRequiresAtLeast35Gold(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 34
+	g.player.Gold = 34
 
 	event := NewClericEvent()
 	if event.CanShow == nil {
@@ -805,7 +805,7 @@ func TestClericEventRequiresAtLeast35Gold(t *testing.T) {
 		t.Fatal("expected The Cleric to be unavailable below 35 gold")
 	}
 
-	g.Gold = 35
+	g.player.Gold = 35
 	if !event.CanShow(g) {
 		t.Fatal("expected The Cleric to be available at 35 gold")
 	}
@@ -813,7 +813,7 @@ func TestClericEventRequiresAtLeast35Gold(t *testing.T) {
 
 func TestOldBeggarEventRequiresAtLeast75Gold(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 74
+	g.player.Gold = 74
 
 	event := NewOldBeggarEvent()
 	if event.CanShow == nil {
@@ -823,7 +823,7 @@ func TestOldBeggarEventRequiresAtLeast75Gold(t *testing.T) {
 		t.Fatal("expected Old Beggar to be unavailable below 75 gold")
 	}
 
-	g.Gold = 75
+	g.player.Gold = 75
 	if !event.CanShow(g) {
 		t.Fatal("expected Old Beggar to be available at 75 gold")
 	}
@@ -831,7 +831,7 @@ func TestOldBeggarEventRequiresAtLeast75Gold(t *testing.T) {
 
 func TestFaceTraderTouchLosesHPAndGainsGold(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.Gold = 99
+	g.player.Gold = 99
 	g.player.HP = 80
 	g.player.MAX_HP = 80
 
@@ -840,7 +840,7 @@ func TestFaceTraderTouchLosesHPAndGainsGold(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.Gold; got != 174 {
+	if got := g.player.Gold; got != 174 {
 		t.Fatalf("expected Face Trader Touch to raise gold to 174, got %d", got)
 	}
 	if got := g.player.HP; got != 72 {

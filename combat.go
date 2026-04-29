@@ -30,6 +30,7 @@ func (g *Game) initCombat() {
 	g.player.PrevVulnerableCount = 0
 	g.player.PrevFrailCount = 0
 	g.player.PrevEntangleCount = 0
+	g.player.Energy = 0
 	g.player.MagnetismCount = 0
 	g.player.PanacheDamage = 0
 	g.player.PanacheCardsPlayed = 0
@@ -235,8 +236,8 @@ func (g *Game) DrawCards(n int) {
 }
 
 func (g *Game) GainEnergy(n int) {
-	g.energy += n
-	fmt.Printf("  Gained %d Energy. (%d/%d)\n", n, g.energy, g.maxEnergy)
+	g.player.Energy += n
+	fmt.Printf("  Gained %d Energy. (%d/%d)\n", n, g.player.Energy, g.player.MaxEnergy)
 }
 
 func (g *Game) LoseHP(amount int) {
@@ -477,11 +478,11 @@ func (g *Game) EnemyIntendsToAttack(target *core.Role) bool {
 }
 
 func (g *Game) CurrentEnergy() int {
-	return g.energy
+	return g.player.Energy
 }
 
 func (g *Game) SetCurrentEnergy(n int) {
-	g.energy = max(0, n)
+	g.player.Energy = max(0, n)
 }
 
 func (g *Game) CurrentHand() []*core.Card {
@@ -712,9 +713,9 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		cost = 0
 	}
 	if cost == CostX {
-		cost = g.energy
+		cost = g.player.Energy
 	}
-	g.energy -= cost
+	g.player.Energy -= cost
 	g.RecordCardPlayed(card)
 	g.player.PanacheCardsPlayed++
 	if g.player.PanacheDamage > 0 && g.player.PanacheCardsPlayed >= 5 {
@@ -930,9 +931,9 @@ func (g *Game) HandleUserTurn() {
 	g.player.PrevVulnerableCount = g.player.VulnerableCount
 	g.player.PrevFrailCount = g.player.FrailCount
 	g.player.PrevEntangleCount = g.player.EntangleCount
-	g.energy = g.maxEnergy
+	g.player.Energy = g.player.MaxEnergy
 	if g.player.Berserk > 0 {
-		g.energy += g.player.Berserk
+		g.player.Energy += g.player.Berserk
 	}
 	if g.player.DemonForm > 0 {
 		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.DemonForm)
@@ -1017,12 +1018,12 @@ func (g *Game) HandleUserTurn() {
 			if g.player.Corruption && card.Type == core.TypeSkill {
 				cost = 0
 			}
-			if cost == CostX && g.energy <= 0 {
+			if cost == CostX && g.player.Energy <= 0 {
 				fmt.Println("  Need at least 1 energy for X-cost.")
 				continue
 			}
-			if cost >= 0 && cost > g.energy {
-				fmt.Printf("  Need %d energy, have %d.\n", cost, g.energy)
+			if cost >= 0 && cost > g.player.Energy {
+				fmt.Printf("  Need %d energy, have %d.\n", cost, g.player.Energy)
 				continue
 			}
 			if card.Unplayable && !(core.HasRelic(g.player.Relics, "Medical Kit") && card.Type == core.TypeStatus) {
@@ -1067,13 +1068,13 @@ func (g *Game) HandleUserTurn() {
 // runCombat executes a full combat loop using whatever is in g.foes.
 // Returns when the player or all enemies are dead.
 func (g *Game) runCombat() {
-	// Wire the gold-steal callback so Looter's Thievery deducts from g.Gold.
+	// Wire the gold-steal callback so Looter's Thievery deducts from player gold.
 	g.player.OnGoldStolen = func(amount int) {
-		if amount > g.Gold {
-			amount = g.Gold
+		if amount > g.player.Gold {
+			amount = g.player.Gold
 		}
-		g.Gold -= amount
-		fmt.Printf("  An enemy steals %d gold! (Gold remaining: %d)\n", amount, g.Gold)
+		g.player.Gold -= amount
+		fmt.Printf("  An enemy steals %d gold! (Gold remaining: %d)\n", amount, g.player.Gold)
 	}
 	defer func() { g.player.OnGoldStolen = nil }()
 
@@ -1135,8 +1136,8 @@ func (g *Game) removeDead() {
 		if e.HP <= 0 {
 			fmt.Printf("\n  %v has been slain!\n", e.Name)
 			if e.Name == "Looter" && e.GoldStolen > 0 {
-				g.Gold += e.GoldStolen
-				fmt.Printf("  You recover %d stolen gold from the Looter! (Gold: %d)\n", e.GoldStolen, g.Gold)
+				g.player.Gold += e.GoldStolen
+				fmt.Printf("  You recover %d stolen gold from the Looter! (Gold: %d)\n", e.GoldStolen, g.player.Gold)
 				e.GoldStolen = 0
 			}
 			if e.OnDeath != nil {
@@ -1223,6 +1224,7 @@ func (g *Game) grantCombatRewards() {
 	g.playedAttackThisTurn = false
 	g.playedSkillThisTurn = false
 	g.playedPowerThisTurn = false
+	g.player.Energy = 0
 
 	goldMin, goldMax := 10, 20
 	if g.lastCombatWasElite {
@@ -1234,8 +1236,8 @@ func (g *Game) grantCombatRewards() {
 		gold += bonus
 		fmt.Printf("  Golden Idol grants %d bonus gold.\n", bonus)
 	}
-	g.Gold += gold
-	fmt.Printf("  You gain %d gold. (Gold: %d)\n", gold, g.Gold)
+	g.player.Gold += gold
+	fmt.Printf("  You gain %d gold. (Gold: %d)\n", gold, g.player.Gold)
 
 	rewardCount := 3
 

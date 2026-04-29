@@ -160,7 +160,7 @@ func (g *Game) runAct1Event() {
 					filtered = append(filtered, choice)
 				}
 			case "Give Gold":
-				if g.Gold >= 50 {
+				if g.player.Gold >= 50 {
 					filtered = append(filtered, choice)
 				}
 			case "Give Card":
@@ -235,10 +235,6 @@ type Game struct {
 	queuedInputs         []uint
 	strangeSpoonOverride *bool
 
-	// per-combat card state
-	energy    int
-	maxEnergy int
-
 	// combat bookkeeping
 	lastAttackFatal           bool
 	lastAttackUnblockedDamage int
@@ -254,9 +250,6 @@ type Game struct {
 	mapNextCols  []int
 	eventRamp    *EventRampState
 
-	// gold carried by the player
-	Gold int
-
 	// shop state
 	shopRemoveCost int
 
@@ -270,11 +263,11 @@ func (g *Game) SetDrawPile(cards []*core.Card) {
 }
 
 func (g *Game) GainGold(amount int) {
-	if amount <= 0 {
+	if amount <= 0 || g == nil || g.player == nil {
 		return
 	}
-	g.Gold += amount
-	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.Gold)
+	g.player.Gold += amount
+	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
 func (g *Game) select_role() {
@@ -332,7 +325,7 @@ func (g *Game) start_event() {
 // runAct1 generates the Act 1 map and walks the player through it room by room.
 func (g *Game) runAct1() {
 	fmt.Println("\n═══ Act 1: The Exordium ═══")
-	g.Gold = 99 // starting gold
+	g.player.Gold = 99 // starting gold
 	if core.HasRelic(g.player.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
 		g.neowsLamentCharges = 3
 	}
@@ -415,8 +408,8 @@ func (g *Game) enterRoom(node *MapNode) {
 	roomType := node.Type
 	if roomType == RoomEvent {
 		if core.HasRelic(g.player.Relics, "Ssserpent Head") {
-			g.Gold += 50
-			fmt.Printf("  Ssserpent Head grants 50 Gold. (Gold: %d)\n", g.Gold)
+			g.player.Gold += 50
+			fmt.Printf("  Ssserpent Head grants 50 Gold. (Gold: %d)\n", g.player.Gold)
 		}
 		if g.eventRamp != nil {
 			resolved := g.eventRamp.Resolve(g.rng)

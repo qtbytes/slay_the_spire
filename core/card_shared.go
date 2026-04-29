@@ -22,7 +22,6 @@ const (
 // GameState is the minimal game-facing interface card effects need.
 // The concrete game type in the main package should implement this.
 type GameState interface {
-	ChooseTarget() *Role
 	ChooseHandCard(prompt string, allowSkip bool) int
 	ChooseDiscardCard(prompt string, allowSkip bool) int
 	ChooseExhaustCard(prompt string, allowSkip bool) int
@@ -35,8 +34,6 @@ type GameState interface {
 
 	AddCardToHand(card *Card)
 	AddCardToDiscard(card *Card)
-	AddCardToDrawTop(card *Card)
-	AddCardToDrawBottom(card *Card)
 	ShuffleCardIntoDraw(card *Card)
 	MoveDiscardToDraw()
 	ShuffleDraw()
@@ -47,13 +44,7 @@ type GameState interface {
 	MoveHandToDrawTop(idx int) *Card
 	MoveHandToDrawBottom(idx int) *Card
 	MoveExhaustToHand(idx int) *Card
-	MoveDrawTopToHand() *Card
-	PlayTopDrawCard(exhaust bool) bool
 	PlayTopDrawCardDirect(exhaust bool) bool
-
-	UpgradeHandCard(idx int)
-	UpgradeAllHandCards()
-	UpgradeDeckCard(idx int)
 
 	ForEachEnemy(func(*Role))
 	RandomEnemy() *Role
@@ -68,16 +59,12 @@ type GameState interface {
 	CurrentExhaust() []*Card
 	CurrentDrawPile() []*Card
 
-	RecordCardPlayed(card *Card)
-	RecordCardExhausted(card *Card)
 	RecordLoseHPFromCard(amount int)
 	RecordAttackResult(target *Role, hpBefore, hpAfter, blockBefore uint)
 	LastAttackWasFatal() bool
 	LastAttackUnblockedDamage() int
 
 	RandomAttackCard() *Card
-	RandomSkillCard() *Card
-	RandomPowerCard() *Card
 	RandomColorlessCard() *Card
 	RandomColorlessCards(n int) []*Card
 	RandomColorlessCardsUpgraded(n int) []*Card

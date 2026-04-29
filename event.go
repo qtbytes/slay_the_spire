@@ -147,11 +147,11 @@ func (g GainGold) String() string {
 }
 
 func (g GainGold) Apply(game *Game) {
-	if game == nil {
+	if game == nil || game.player == nil {
 		return
 	}
-	game.Gold += g.amount
-	fmt.Printf("  Gained %d gold. (Gold: %d)\n", g.amount, game.Gold)
+	game.player.Gold += g.amount
+	fmt.Printf("  Gained %d gold. (Gold: %d)\n", g.amount, game.player.Gold)
 }
 
 type LoseGold struct {
@@ -163,11 +163,11 @@ func (l LoseGold) String() string {
 }
 
 func (l LoseGold) Apply(g *Game) {
-	if g == nil {
+	if g == nil || g.player == nil {
 		return
 	}
-	g.Gold = max(0, g.Gold-l.amount)
-	fmt.Printf("  Lost %d gold. (Gold: %d)\n", l.amount, g.Gold)
+	g.player.Gold = max(0, g.player.Gold-l.amount)
+	fmt.Printf("  Lost %d gold. (Gold: %d)\n", l.amount, g.player.Gold)
 }
 
 type LoseHP struct {
@@ -334,12 +334,12 @@ func (b BuyPotionChoices) Apply(g *Game) {
 	if g == nil || b.count <= 0 {
 		return
 	}
-	if g.Gold < b.cost {
+	if g.player.Gold < b.cost {
 		fmt.Printf("  You need %d gold.\n", b.cost)
 		return
 	}
-	g.Gold -= b.cost
-	fmt.Printf("  Lost %d gold. (Gold: %d)\n", b.cost, g.Gold)
+	g.player.Gold -= b.cost
+	fmt.Printf("  Lost %d gold. (Gold: %d)\n", b.cost, g.player.Gold)
 
 	offers := g.randomPotionOffers(3)
 	if len(offers) == 0 {
@@ -466,16 +466,16 @@ func (l LoseRandomMeetingGold) String() string {
 }
 
 func (l LoseRandomMeetingGold) Apply(g *Game) {
-	if g == nil || g.Gold < 50 {
+	if g == nil || g.player == nil || g.player.Gold < 50 {
 		return
 	}
-	maxLoss := min(150, g.Gold)
+	maxLoss := min(150, g.player.Gold)
 	amount := 50
 	if maxLoss > 50 {
 		amount += g.rng.Intn(maxLoss - 50 + 1)
 	}
-	g.Gold -= amount
-	fmt.Printf("  Lost %d gold. (Gold: %d)\n", amount, g.Gold)
+	g.player.Gold -= amount
+	fmt.Printf("  Lost %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
 type RemoveRandomMeetingCard struct{}
@@ -588,16 +588,16 @@ func (l LoseRandomGold) String() string {
 }
 
 func (l LoseRandomGold) Apply(g *Game) {
-	if g == nil || l.max < l.min {
+	if g == nil || g.player == nil || l.max < l.min {
 		return
 	}
 	amount := l.min
 	if l.max > l.min {
 		amount += g.rng.Intn(l.max - l.min + 1)
 	}
-	amount = min(amount, g.Gold)
-	g.Gold -= amount
-	fmt.Printf("  Lost %d gold. (Gold: %d)\n", amount, g.Gold)
+	amount = min(amount, g.player.Gold)
+	g.player.Gold -= amount
+	fmt.Printf("  Lost %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
 type Act1EventChoice struct {
@@ -633,7 +633,7 @@ func alwaysAvailable(*Game) bool {
 
 func minGold(required int) EventPrereq {
 	return func(g *Game) bool {
-		return g != nil && g.Gold >= required
+		return g != nil && g.player != nil && g.player.Gold >= required
 	}
 }
 
@@ -647,15 +647,15 @@ func (g GainRandomGold) String() string {
 }
 
 func (g GainRandomGold) Apply(game *Game) {
-	if game == nil || g.max < g.min {
+	if game == nil || game.player == nil || g.max < g.min {
 		return
 	}
 	amount := g.min
 	if g.max > g.min {
 		amount += game.rng.Intn(g.max - g.min + 1)
 	}
-	game.Gold += amount
-	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, game.Gold)
+	game.player.Gold += amount
+	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, game.player.Gold)
 }
 
 type ConditionalCurse struct {

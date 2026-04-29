@@ -9,11 +9,12 @@ type Ironclad struct {
 func NewIronclad(catalog *CardCatalog) *Ironclad {
 	ic := &Ironclad{
 		Role: core.Role{
-			ID:     1,
-			Name:   "Ironclad",
-			HP:     80,
-			MAX_HP: 80,
-			Relics: []core.Relic{core.NewBurningBlood()},
+			ID:        1,
+			Name:      "Ironclad",
+			HP:        80,
+			MAX_HP:    80,
+			MaxEnergy: 3,
+			Relics:    []core.Relic{core.NewBurningBlood()},
 		},
 	}
 

@@ -21,9 +21,8 @@ func main() {
 	fmt.Printf("Seed: %d\n", seed)
 
 	g := &Game{
-		rng:       core.NewRng(seed),
-		catalog:   catalog,
-		maxEnergy: 3,
+		rng:     core.NewRng(seed),
+		catalog: catalog,
 	}
 
 	ic := NewIronclad(catalog)

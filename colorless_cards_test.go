@@ -43,9 +43,9 @@ func runStartOfTurnEffects(g *Game) {
 	g.player.PrevVulnerableCount = g.player.VulnerableCount
 	g.player.PrevFrailCount = g.player.FrailCount
 	g.player.PrevEntangleCount = g.player.EntangleCount
-	g.energy = g.maxEnergy
+	g.player.Energy = g.player.MaxEnergy
 	if g.player.Berserk > 0 {
-		g.energy += g.player.Berserk
+		g.player.Energy += g.player.Berserk
 	}
 	if g.player.DemonForm > 0 {
 		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.DemonForm)
@@ -497,14 +497,14 @@ func TestHandOfGreed_GainsGoldOnlyOnFatalHit(t *testing.T) {
 		card := mustColorlessCard(t, g.catalog, "Hand of Greed")
 		target := newDummyEnemy(20)
 		g.foes = []*en.Enemy{target}
-		g.Gold = 10
+		g.player.Gold = 10
 
 		card.Effect(g, g.player, &target.Role, card)
 
 		if got := target.HP; got != 0 {
 			t.Fatalf("expected Hand of Greed to kill 20 HP target, got %d HP", got)
 		}
-		if got := g.Gold; got != 30 {
+		if got := g.player.Gold; got != 30 {
 			t.Fatalf("expected fatal Hand of Greed to grant 20 gold, got %d", got)
 		}
 	})
@@ -514,14 +514,14 @@ func TestHandOfGreed_GainsGoldOnlyOnFatalHit(t *testing.T) {
 		card := mustColorlessCard(t, g.catalog, "Hand of Greed")
 		target := newDummyEnemy(25)
 		g.foes = []*en.Enemy{target}
-		g.Gold = 10
+		g.player.Gold = 10
 
 		card.Effect(g, g.player, &target.Role, card)
 
 		if got := target.HP; got != 5 {
 			t.Fatalf("expected Hand of Greed to leave 25 HP target at 5 HP, got %d", got)
 		}
-		if got := g.Gold; got != 10 {
+		if got := g.player.Gold; got != 10 {
 			t.Fatalf("expected non-fatal Hand of Greed to grant no gold, got %d", got)
 		}
 	})
@@ -702,7 +702,7 @@ func TestPanache_TriggersAfterEveryFiveCardsPlayed(t *testing.T) {
 		mustIroncladCard(t, catalog, "Strike"),
 		mustIroncladCard(t, catalog, "Strike"),
 	}
-	g.energy = 10
+	g.player.Energy = 10
 
 	out := captureStdout(t, func() {
 		for len(g.player.Hand) > 0 {
@@ -829,11 +829,11 @@ func TestTransmutation_SpendsAllEnergyAndAddsZeroCostColorlessCardsToHand(t *tes
 	g, _ := newTestGame(t)
 	card := mustColorlessCard(t, g.catalog, "Transmutation")
 	g.player.Hand = nil
-	g.energy = 3
+	g.player.Energy = 3
 
 	card.Effect(g, g.player, nil, card)
 
-	if got := g.energy; got != 0 {
+	if got := g.player.Energy; got != 0 {
 		t.Fatalf("expected Transmutation to spend all energy, got %d", got)
 	}
 	if got := len(g.player.Hand); got != 3 {
