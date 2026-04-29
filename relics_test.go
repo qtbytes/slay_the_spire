@@ -1666,3 +1666,19 @@ func TestUsePotion_ToyOrnithopterHealsFiveHP(t *testing.T) {
 	}
 }
 
+func TestGrantCombatRewards_QuestionCardAddsOneRewardChoice(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Question Card",
+		Desc: "Future card rewards have 1 additional card to choose from.",
+	})
+	g.queuedInputs = []uint{5}
+
+	beforeDeck := len(g.player.Deck)
+	g.grantCombatRewards()
+
+	if got := len(g.player.Deck); got != beforeDeck {
+		t.Fatalf("expected skipping Question Card reward to keep deck size %d, got %d", beforeDeck, got)
+	}
+}
+

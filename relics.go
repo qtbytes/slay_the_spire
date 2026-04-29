@@ -6,6 +6,16 @@ import (
 	"github.com/qtbytes/slay_the_spire/core"
 )
 
+func (g *Game) relicRewardCardCount(base int) int {
+	if g == nil || g.player == nil {
+		return base
+	}
+	if core.HasRelic(g.player.Relics, "Question Card") {
+		return base + 1
+	}
+	return base
+}
+
 func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 	switch relic.Name {
 	case "Lee's Waffle":

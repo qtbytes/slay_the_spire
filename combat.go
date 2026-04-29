@@ -1356,6 +1356,7 @@ func (g *Game) grantCombatRewards() {
 			rewards = append(rewards, card)
 		}
 	} else {
+		rewardCount = g.relicRewardCardCount(rewardCount)
 		rewards = g.player.GenCardReward(g.rng, rewardCount)
 	}
 
