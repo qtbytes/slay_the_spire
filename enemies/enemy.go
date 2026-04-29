@@ -81,6 +81,9 @@ type Enemy struct {
 func (e *Enemy) Intent(target *core.Role) string {
 	a := e.actions[e.currentIdx]
 	base := fmt.Sprintf("%v (%v)", a.Name, a.Intent)
+	if e.SplitHP > 0 && (e.Name == "Slime Boss" || e.Name == "Spike Slime (L)" || e.Name == "Acid Slime (L)") {
+		base = fmt.Sprintf("%s [Split at %d HP]", base, e.SplitHP)
+	}
 	if a.Damage != nil {
 		dmg := a.Damage(e, target)
 		if a.Hits > 1 {
