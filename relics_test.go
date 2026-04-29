@@ -2014,6 +2014,23 @@ func TestEnterRoom_AncientTeaSetReadiesExtraCombatEnergyAtRestSite(t *testing.T)
 	}
 }
 
+func TestEnterRoom_MealTicketHealsWhenEnteringShop(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Meal Ticket",
+		Desc: "Whenever you enter a shop, heal 15 HP.",
+	})
+	g.player.MAX_HP = 80
+	g.player.HP = 50
+	g.queuedInputs = []uint{11}
+
+	g.enterRoom(&MapNode{Type: RoomShop})
+
+	if got := g.player.HP; got != 65 {
+		t.Fatalf("expected Meal Ticket to heal to 65 HP on shop entry, got %d", got)
+	}
+}
+
 func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

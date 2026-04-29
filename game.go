@@ -402,6 +402,11 @@ func (g *Game) enterRoom(node *MapNode) {
 		fmt.Printf("\n  %v\n", g.player)
 		g.runRestSite()
 	case RoomShop:
+		if core.HasRelic(g.player.Relics, "Meal Ticket") {
+			before := g.player.HP
+			g.player.HP = min(g.player.HP+15, g.player.MAX_HP)
+			fmt.Printf("  Meal Ticket heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+		}
 		fmt.Printf("\n  %v\n", g.player)
 		g.runShop()
 	case RoomTreasure:
