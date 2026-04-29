@@ -83,6 +83,14 @@ type Role struct {
 	TheBombTurns       int  // Countdown until The Bomb triggers
 	TheBombDamage      int  // Damage dealt by The Bomb
 
+	CombatStartBlock      int // Start each combat with this much Block
+	CombatStartStrength   int // Start each combat with this much Strength
+	CombatStartDexterity  int // Start each combat with this much Dexterity
+	CombatStartVulnerable int // Apply this much Vulnerable to all enemies at combat start
+	CombatStartHeal       int // Heal this much HP at combat start
+	CombatStartThorns     int // Start each combat with this much Thorns
+	CombatStartEnergy     int // Gain this much extra Energy on the first turn of combat
+
 	PrevWeakCount       uint
 	PrevVulnerableCount uint
 	PrevFrailCount      uint

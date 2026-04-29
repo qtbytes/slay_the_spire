@@ -62,6 +62,13 @@ func (g *Game) initCombat() {
 	g.player.MayhemActive = false
 	g.player.TheBombTurns = 0
 	g.player.TheBombDamage = 0
+	g.player.CombatStartBlock = 0
+	g.player.CombatStartStrength = 0
+	g.player.CombatStartDexterity = 0
+	g.player.CombatStartVulnerable = 0
+	g.player.CombatStartHeal = 0
+	g.player.CombatStartThorns = 0
+	g.player.CombatStartEnergy = 0
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -126,6 +133,50 @@ func (g *Game) initCombat() {
 	}
 	if core.HasRelic(g.player.Relics, "Sling of Courage") && g.lastCombatWasElite {
 		g.player.ApplyBuff(g.player, core.BuffStrength, 2)
+	}
+	if core.HasRelic(g.player.Relics, "Anchor") {
+		g.player.CombatStartBlock += 10
+	}
+	if core.HasRelic(g.player.Relics, "Bag of Marbles") {
+		g.player.CombatStartVulnerable += 1
+	}
+	if core.HasRelic(g.player.Relics, "Blood Vial") {
+		g.player.CombatStartHeal += 2
+	}
+	if core.HasRelic(g.player.Relics, "Bronze Scales") {
+		g.player.CombatStartThorns += 3
+	}
+	if core.HasRelic(g.player.Relics, "Lantern") {
+		g.player.CombatStartEnergy += 1
+	}
+	if core.HasRelic(g.player.Relics, "Oddly Smooth Stone") {
+		g.player.CombatStartDexterity += 1
+	}
+	if core.HasRelic(g.player.Relics, "Vajra") {
+		g.player.CombatStartStrength += 1
+	}
+
+	if g.player.CombatStartHeal > 0 {
+		before := g.player.HP
+		g.player.HP = min(g.player.HP+uint(g.player.CombatStartHeal), g.player.MAX_HP)
+		fmt.Printf("  Combat-start healing restores %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+	}
+	if g.player.CombatStartBlock > 0 {
+		g.player.GainRawBlock(uint(g.player.CombatStartBlock))
+	}
+	if g.player.CombatStartStrength > 0 {
+		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.CombatStartStrength)
+	}
+	if g.player.CombatStartDexterity > 0 {
+		g.player.ApplyBuff(g.player, core.BuffDexterity, g.player.CombatStartDexterity)
+	}
+	if g.player.CombatStartThorns > 0 {
+		g.player.FlameBarrier += g.player.CombatStartThorns
+	}
+	if g.player.CombatStartVulnerable > 0 {
+		for _, foe := range g.foes {
+			g.player.ApplyBuff(&foe.Role, core.BuffVulnerable, g.player.CombatStartVulnerable)
+		}
 	}
 
 	g.installCombatHooks()
@@ -967,7 +1018,8 @@ func (g *Game) HandleUserTurn() {
 	g.player.PrevVulnerableCount = g.player.VulnerableCount
 	g.player.PrevFrailCount = g.player.FrailCount
 	g.player.PrevEntangleCount = g.player.EntangleCount
-	g.player.Energy = g.player.MaxEnergy
+	g.player.Energy = g.player.MaxEnergy + g.player.CombatStartEnergy
+	g.player.CombatStartEnergy = 0
 	if g.player.Berserk > 0 {
 		g.player.Energy += g.player.Berserk
 	}

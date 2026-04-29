@@ -1386,3 +1386,118 @@ func TestFaceRelics_AreFlavorOnlyDuringCombatInit(t *testing.T) {
 		t.Fatalf("expected face relics not to change gold during combat init, got %d", got)
 	}
 }
+
+func TestInitCombat_AnchorGrantsTenBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Anchor",
+		Desc: "Start each combat with 10 Block.",
+	})
+
+	g.initCombat()
+
+	if got := g.player.Block; got != 10 {
+		t.Fatalf("expected Anchor to grant 10 Block at combat start, got %d", got)
+	}
+}
+
+func TestInitCombat_BagOfMarblesAppliesVulnerableToAllEnemies(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Bag of Marbles",
+		Desc: "At the start of each combat, apply 1 Vulnerable to ALL enemies.",
+	})
+	e1 := newDummyEnemy(20)
+	e2 := newDummyEnemy(20)
+	g.foes = []*en.Enemy{e1, e2}
+
+	g.initCombat()
+
+	if got := e1.VulnerableCount; got != 1 {
+		t.Fatalf("expected Bag of Marbles to apply 1 Vulnerable to first enemy, got %d", got)
+	}
+	if got := e2.VulnerableCount; got != 1 {
+		t.Fatalf("expected Bag of Marbles to apply 1 Vulnerable to second enemy, got %d", got)
+	}
+}
+
+func TestInitCombat_BloodVialHealsTwoHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Blood Vial",
+		Desc: "At the start of each combat, heal 2 HP.",
+	})
+	g.player.MAX_HP = 80
+	g.player.HP = 70
+
+	g.initCombat()
+
+	if got := g.player.HP; got != 72 {
+		t.Fatalf("expected Blood Vial to heal to 72 HP, got %d", got)
+	}
+}
+
+func TestInitCombat_BronzeScalesAddsCombatThorns(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Bronze Scales",
+		Desc: "Start each combat with 3 Thorns.",
+	})
+
+	g.initCombat()
+
+	if got := g.player.FlameBarrier; got != 3 {
+		t.Fatalf("expected Bronze Scales to grant 3 combat thorns, got %d", got)
+	}
+}
+
+func TestInitCombat_LanternAddsOneEnergyOnFirstTurnOnly(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Lantern",
+		Desc: "Start each combat with an additional [E].",
+	})
+
+	g.initCombat()
+	g.HandleUserTurn()
+
+	if got := g.player.Energy; got != 4 {
+		t.Fatalf("expected Lantern to grant 4 energy on first turn, got %d", got)
+	}
+
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+
+	if got := g.player.Energy; got != 3 {
+		t.Fatalf("expected Lantern bonus to be consumed after first turn, got %d energy on second turn", got)
+	}
+}
+
+func TestInitCombat_OddlySmoothStoneGrantsDexterity(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Oddly Smooth Stone",
+		Desc: "Start each combat with 1 Dexterity.",
+	})
+
+	g.initCombat()
+
+	if got := g.player.Dexterity; got != 1 {
+		t.Fatalf("expected Oddly Smooth Stone to grant 1 Dexterity, got %d", got)
+	}
+}
+
+func TestInitCombat_VajraGrantsStrength(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Vajra",
+		Desc: "Start each combat with 1 Strength.",
+	})
+
+	g.initCombat()
+
+	if got := g.player.Strength; got != 1 {
+		t.Fatalf("expected Vajra to grant 1 Strength, got %d", got)
+	}
+}
+
