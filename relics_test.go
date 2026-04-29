@@ -2087,6 +2087,27 @@ func TestShopBuyCard_RemovesMawBankAfterSpendingGold(t *testing.T) {
 	}
 }
 
+func TestRoleAddCard_CeramicFishGrantsNineGoldWhenAddingCardToDeck(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Ceramic Fish",
+		Desc: "Whenever you add a card to your deck, gain 9 Gold.",
+	})
+	g.player.Gold = 10
+
+	card := mustIroncladCard(t, catalog, "Strike")
+	beforeDeck := len(g.player.Deck)
+
+	g.player.AddCard(card)
+
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Ceramic Fish test card to be added to deck, got deck size %d -> %d", beforeDeck, got)
+	}
+	if got := g.player.Gold; got != 19 {
+		t.Fatalf("expected Ceramic Fish to raise gold to 19, got %d", got)
+	}
+}
+
 func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

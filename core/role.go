@@ -131,6 +131,9 @@ type Role struct {
 // AddCard appends a card to the role's deck.
 func (r *Role) AddCard(c *Card) {
 	r.Deck = append(r.Deck, c)
+	if HasRelic(r.Relics, "Ceramic Fish") {
+		r.Gold += 9
+	}
 }
 
 // RemoveCard removes the first card in the deck whose name matches.
