@@ -2209,6 +2209,7 @@ func TestRunMonsterRoom_PreservedInsectReducesEliteHPByTwentyFivePercent(t *test
 		Name: "Preserved Insect",
 		Desc: "Enemies in Elite combats have 25% less HP.",
 	})
+	g.skipCombatLoop = true
 
 	g.runMonsterRoom(true)
 

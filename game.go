@@ -234,6 +234,7 @@ type Game struct {
 	// combat bookkeeping
 	currentEnemyAttacker *en.Enemy
 	attackCards          []core.CardData
+	skipCombatLoop       bool
 
 	// act map state
 	actMap       *ActMap
@@ -502,6 +503,9 @@ func (g *Game) runMonsterRoom(elite bool) {
 	}
 
 	g.initCombat()
+	if g.skipCombatLoop {
+		return
+	}
 	g.runCombat()
 }
 
