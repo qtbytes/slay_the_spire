@@ -86,6 +86,15 @@ type Role struct {
 	PrevFrailCount      uint
 	PrevEntangleCount   uint
 
+	PlayedAttackThisTurn bool
+	PlayedSkillThisTurn  bool
+	PlayedPowerThisTurn  bool
+
+	LastAttackFatal           bool
+	LastAttackUnblockedDamage int
+	LastPlayedCard            *Card
+	LastCardExhausted         *Card
+
 	OnAttacked              func(damage int) // Called when this role is attacked, before block/HP resolution
 	OnGoldStolen            func(amount int) // Called when an enemy steals gold from this role
 	OnCardExhausted         func()           // Called when a card is exhausted

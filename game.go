@@ -228,20 +228,13 @@ type Game struct {
 	catalog *CardCatalog
 
 	// per-turn / per-combat relic bookkeeping
-	playedAttackThisTurn bool
-	playedSkillThisTurn  bool
-	playedPowerThisTurn  bool
 	toolboxPending       bool
 	queuedInputs         []uint
 	strangeSpoonOverride *bool
 
 	// combat bookkeeping
-	lastAttackFatal           bool
-	lastAttackUnblockedDamage int
-	lastPlayedCard            *core.Card
-	lastCardExhausted         *core.Card
-	currentEnemyAttacker      *en.Enemy
-	attackCards               []core.CardData
+	currentEnemyAttacker *en.Enemy
+	attackCards          []core.CardData
 
 	// act map state
 	actMap       *ActMap

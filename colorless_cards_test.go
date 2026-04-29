@@ -18,9 +18,9 @@ func mustColorlessCard(t *testing.T, catalog *CardCatalog, name string) *core.Ca
 }
 
 func runStartOfTurnEffects(g *Game) {
-	g.playedAttackThisTurn = false
-	g.playedSkillThisTurn = false
-	g.playedPowerThisTurn = false
+	g.player.PlayedAttackThisTurn = false
+	g.player.PlayedSkillThisTurn = false
+	g.player.PlayedPowerThisTurn = false
 	if !g.player.Barricade {
 		g.player.Block = 0
 	}

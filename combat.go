@@ -17,14 +17,14 @@ func (g *Game) initCombat() {
 	g.player.Hand = nil
 	g.player.DiscardPile = nil
 	g.player.ExhaustPile = nil
-	g.playedAttackThisTurn = false
-	g.playedSkillThisTurn = false
-	g.playedPowerThisTurn = false
+	g.player.PlayedAttackThisTurn = false
+	g.player.PlayedSkillThisTurn = false
+	g.player.PlayedPowerThisTurn = false
 	g.toolboxPending = core.HasRelic(g.player.Relics, "Toolbox")
-	g.lastAttackFatal = false
-	g.lastAttackUnblockedDamage = 0
-	g.lastPlayedCard = nil
-	g.lastCardExhausted = nil
+	g.player.LastAttackFatal = false
+	g.player.LastAttackUnblockedDamage = 0
+	g.player.LastPlayedCard = nil
+	g.player.LastCardExhausted = nil
 	g.currentEnemyAttacker = nil
 	g.player.PrevWeakCount = 0
 	g.player.PrevVulnerableCount = 0
@@ -155,7 +155,7 @@ func (g *Game) installCombatHooks() {
 	}
 
 	g.player.OnLoseHP = func(amount int) {
-		if g.lastPlayedCard != nil && g.player.Rupture > 0 {
+		if g.player.LastPlayedCard != nil && g.player.Rupture > 0 {
 			g.player.ApplyBuff(g.player, core.BuffStrength, g.player.Rupture)
 			fmt.Printf("  Rupture grants %d Strength.\n", g.player.Rupture)
 		}
@@ -502,14 +502,14 @@ func (g *Game) CurrentDrawPile() []*core.Card {
 }
 
 func (g *Game) RecordCardPlayed(card *core.Card) {
-	g.lastPlayedCard = card
+	g.player.LastPlayedCard = card
 }
 
 func (g *Game) RecordCardExhausted(card *core.Card) {
-	g.lastCardExhausted = card
-	if g.lastCardExhausted != nil && g.lastCardExhausted.Name == "Sentinel" {
+	g.player.LastCardExhausted = card
+	if g.player.LastCardExhausted != nil && g.player.LastCardExhausted.Name == "Sentinel" {
 		energy := 2
-		if g.lastCardExhausted.Upgraded {
+		if g.player.LastCardExhausted.Upgraded {
 			energy = 3
 		}
 		g.GainEnergy(energy)
@@ -556,21 +556,21 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 }
 
 func (g *Game) LastAttackWasFatal() bool {
-	return g.lastAttackFatal
+	return g.player.LastAttackFatal
 }
 
 func (g *Game) LastAttackUnblockedDamage() int {
-	return g.lastAttackUnblockedDamage
+	return g.player.LastAttackUnblockedDamage
 }
 
 func (g *Game) RecordAttackResult(target *core.Role, hpBefore, hpAfter, blockBefore uint) {
 	if target == nil {
-		g.lastAttackFatal = false
-		g.lastAttackUnblockedDamage = 0
+		g.player.LastAttackFatal = false
+		g.player.LastAttackUnblockedDamage = 0
 		return
 	}
-	g.lastAttackUnblockedDamage = max(int(hpBefore-hpAfter), 0)
-	g.lastAttackFatal = hpBefore > 0 && hpAfter == 0
+	g.player.LastAttackUnblockedDamage = max(int(hpBefore-hpAfter), 0)
+	g.player.LastAttackFatal = hpBefore > 0 && hpAfter == 0
 }
 
 func (g *Game) RandomAttackCard() *core.Card {
@@ -730,26 +730,26 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 
 	switch card.Type {
 	case core.TypeAttack:
-		g.playedAttackThisTurn = true
+		g.player.PlayedAttackThisTurn = true
 		if g.player.Rage > 0 {
 			g.player.GainBlock(uint(g.player.Rage))
 		}
 	case core.TypeSkill:
-		g.playedSkillThisTurn = true
+		g.player.PlayedSkillThisTurn = true
 	case core.TypePower:
-		g.playedPowerThisTurn = true
+		g.player.PlayedPowerThisTurn = true
 	}
 
 	if core.HasRelic(g.player.Relics, "Orange Pellets") &&
-		g.playedAttackThisTurn && g.playedSkillThisTurn && g.playedPowerThisTurn {
+		g.player.PlayedAttackThisTurn && g.player.PlayedSkillThisTurn && g.player.PlayedPowerThisTurn {
 		g.player.FrailCount = 0
 		g.player.WeakCount = 0
 		g.player.VulnerableCount = 0
 		g.player.EntangleCount = 0
 		fmt.Println("  Orange Pellets removes your debuffs.")
-		g.playedAttackThisTurn = false
-		g.playedSkillThisTurn = false
-		g.playedPowerThisTurn = false
+		g.player.PlayedAttackThisTurn = false
+		g.player.PlayedSkillThisTurn = false
+		g.player.PlayedPowerThisTurn = false
 	}
 
 	resolve := func() bool {
@@ -906,9 +906,9 @@ func (g *Game) endPlayerTurn() {
 //  3. Loop: render state, wait for a keypress, play a card or end the turn.
 //  4. On end-turn: discard hand, tick statuses.
 func (g *Game) HandleUserTurn() {
-	g.playedAttackThisTurn = false
-	g.playedSkillThisTurn = false
-	g.playedPowerThisTurn = false
+	g.player.PlayedAttackThisTurn = false
+	g.player.PlayedSkillThisTurn = false
+	g.player.PlayedPowerThisTurn = false
 	if !g.player.Barricade {
 		g.player.Block = 0
 	}
@@ -1221,9 +1221,9 @@ func (g *Game) grantCombatRewards() {
 	g.player.OnLoseHP = nil
 	g.player.OnAttackSequenceLoseHP = nil
 	g.player.OnAttacked = nil
-	g.playedAttackThisTurn = false
-	g.playedSkillThisTurn = false
-	g.playedPowerThisTurn = false
+	g.player.PlayedAttackThisTurn = false
+	g.player.PlayedSkillThisTurn = false
+	g.player.PlayedPowerThisTurn = false
 	g.player.Energy = 0
 
 	goldMin, goldMax := 10, 20

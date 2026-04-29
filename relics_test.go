@@ -941,9 +941,9 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 	g.player.FrailCount = 1
 	g.player.EntangleCount = 1
 
-	g.playedPowerThisTurn = true
-	g.playedAttackThisTurn = true
-	g.playedSkillThisTurn = false
+	g.player.PlayedPowerThisTurn = true
+	g.player.PlayedAttackThisTurn = true
+	g.player.PlayedSkillThisTurn = false
 
 	skill := &core.Card{
 		CardData: core.CardData{
