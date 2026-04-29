@@ -1338,6 +1338,31 @@ func TestDrawCards_TheAbacusGrantsBlockOnShuffleCardIntoDraw(t *testing.T) {
 	}
 }
 
+func TestStrangeSpoon_DoesNotPreventEtherealEndTurnExhaust(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Strange Spoon",
+		Desc: "Cards which Exhaust when played will instead discard 50% of the time.",
+	})
+	preventExhaust := true
+	g.strangeSpoonOverride = &preventExhaust
+
+	ghostlyArmor := mustIroncladCard(t, catalog, "Ghostly Armor")
+	g.player.Hand = []*core.Card{ghostlyArmor}
+
+	g.endPlayerTurn()
+
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected Ethereal end-turn exhaust to ignore Strange Spoon, got exhaust pile size %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 0 {
+		t.Fatalf("expected Ethereal end-turn exhaust not to discard under Strange Spoon, got discard pile size %d", got)
+	}
+	if got := g.player.ExhaustPile[0].Name; got != "Ghostly Armor" {
+		t.Fatalf("expected Ghostly Armor to exhaust at end of turn, got %q", got)
+	}
+}
+
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics,
 		core.Relic{Name: "Cultist Headpiece", Desc: "You feel more talkative."},
