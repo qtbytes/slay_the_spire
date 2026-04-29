@@ -1363,6 +1363,7 @@ func TestStrangeSpoon_DoesNotPreventEtherealEndTurnExhaust(t *testing.T) {
 	}
 }
 
+func TestFaceRelics_AreFlavorOnlyDuringCombatInit(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics,
 		core.Relic{Name: "Cultist Headpiece", Desc: "You feel more talkative."},
@@ -1374,6 +1375,12 @@ func TestStrangeSpoon_DoesNotPreventEtherealEndTurnExhaust(t *testing.T) {
 
 	if got := g.player.WeakCount; got != 0 {
 		t.Fatalf("expected face relics not to apply Weak, got %d", got)
+	}
+	if got := g.player.ArtifactCount; got != 0 {
+		t.Fatalf("expected face relics not to grant Artifact, got %d", got)
+	}
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected face relics not to grant Strength, got %d", got)
 	}
 	if got := g.player.Gold; got != 0 {
 		t.Fatalf("expected face relics not to change gold during combat init, got %d", got)
