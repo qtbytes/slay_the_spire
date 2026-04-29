@@ -1682,3 +1682,36 @@ func TestGrantCombatRewards_QuestionCardAddsOneRewardChoice(t *testing.T) {
 	}
 }
 
+func TestGrantCombatRewards_MeatOnTheBoneHealsWhenAtOrBelowHalfHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Meat on the Bone",
+		Desc: "If your HP is at or below 50% at the end of combat, heal 12 HP.",
+	})
+	g.player.MAX_HP = 80
+	g.player.HP = 40
+	g.queuedInputs = []uint{4}
+
+	g.grantCombatRewards()
+
+	if got := g.player.HP; got != 58 {
+		t.Fatalf("expected Meat on the Bone plus Burning Blood to heal to 58 HP, got %d", got)
+	}
+}
+
+func TestGrantCombatRewards_MeatOnTheBoneDoesNotHealAboveHalfHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Meat on the Bone",
+		Desc: "If your HP is at or below 50% at the end of combat, heal 12 HP.",
+	})
+	g.player.MAX_HP = 80
+	g.player.HP = 41
+	g.queuedInputs = []uint{4}
+
+	g.grantCombatRewards()
+
+	if got := g.player.HP; got != 47 {
+		t.Fatalf("expected only Burning Blood to heal above half HP, got %d", got)
+	}
+}

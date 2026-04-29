@@ -1281,10 +1281,17 @@ func (g *Game) checkSplits() {
 
 // grantCombatRewards gives post-combat healing from relics, gold, and a card reward.
 func (g *Game) grantCombatRewards() {
+	meatOnTheBoneActive := core.HasRelic(g.player.Relics, "Meat on the Bone") && g.player.HP*2 <= g.player.MAX_HP
+
 	if core.HasRelic(g.player.Relics, "Burning Blood") {
 		before := g.player.HP
 		g.player.HP = min(g.player.HP+6, g.player.MAX_HP)
 		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+	}
+	if meatOnTheBoneActive {
+		before := g.player.HP
+		g.player.HP = min(g.player.HP+12, g.player.MAX_HP)
+		fmt.Printf("  Meat on the Bone heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
 	}
 
 	for _, c := range g.player.Deck {
