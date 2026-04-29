@@ -438,8 +438,8 @@ func (g *Game) runAct1() {
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		fmt.Printf("  ── Floor %d: %s ──\n", g.floor, current.Type)
 		if core.HasRelic(g.player.Relics, "Maw Bank") {
-			g.player.Gold += 12
-			fmt.Printf("  Maw Bank grants 12 Gold. (Gold: %d)\n", g.player.Gold)
+			fmt.Println("  Maw Bank grants 12 Gold.")
+			g.GainGold(12)
 		}
 		g.enterRoom(current)
 
@@ -497,8 +497,8 @@ func (g *Game) enterRoom(node *MapNode) {
 			roomType = RoomTreasure
 		} else {
 			if core.HasRelic(g.player.Relics, "Ssserpent Head") {
-				g.player.Gold += 50
-				fmt.Printf("  Ssserpent Head grants 50 Gold. (Gold: %d)\n", g.player.Gold)
+				fmt.Println("  Ssserpent Head grants 50 Gold.")
+				g.GainGold(50)
 			}
 			if g.eventRamp != nil {
 				resolved := g.eventRamp.Resolve(g.rng)

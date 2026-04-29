@@ -58,8 +58,8 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 		g.player.HP += 14
 		fmt.Printf("  Mango raises your Max HP to %d.\n", g.player.MAX_HP)
 	case "Old Coin":
-		g.player.Gold += 300
-		fmt.Printf("  Old Coin grants 300 gold. (Gold: %d)\n", g.player.Gold)
+		fmt.Println("  Old Coin grants 300 gold.")
+		g.GainGold(300)
 	case "War Paint":
 		skills := make([]int, 0, len(g.player.Deck))
 		for i, c := range g.player.Deck {

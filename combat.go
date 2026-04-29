@@ -1312,8 +1312,8 @@ func (g *Game) removeDead() {
 				fmt.Println("  Gremlin Horn grants 1 Energy and draws 1 card.")
 			}
 			if e.Name == "Looter" && e.GoldStolen > 0 {
-				g.player.Gold += e.GoldStolen
-				fmt.Printf("  You recover %d stolen gold from the Looter! (Gold: %d)\n", e.GoldStolen, g.player.Gold)
+				fmt.Printf("  You recover %d stolen gold from the Looter!\n", e.GoldStolen)
+				g.GainGold(e.GoldStolen)
 				e.GoldStolen = 0
 			}
 			if e.OnDeath != nil {
