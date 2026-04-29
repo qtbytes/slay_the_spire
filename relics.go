@@ -1,0 +1,128 @@
+package main
+
+import (
+	"fmt"
+
+	"github.com/qtbytes/slay_the_spire/core"
+)
+
+func (g *Game) applyRelicPickupEffects(relic core.Relic) {
+	switch relic.Name {
+	case "Lee's Waffle":
+		g.player.MAX_HP += 7
+		g.player.HP = g.player.MAX_HP
+		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.player.MAX_HP)
+	case "Strawberry":
+		g.player.MAX_HP += 7
+		g.player.HP += 7
+		fmt.Printf("  Strawberry raises your Max HP to %d.\n", g.player.MAX_HP)
+	case "Pear":
+		g.player.MAX_HP += 10
+		g.player.HP += 10
+		fmt.Printf("  Pear raises your Max HP to %d.\n", g.player.MAX_HP)
+	case "Mango":
+		g.player.MAX_HP += 14
+		g.player.HP += 14
+		fmt.Printf("  Mango raises your Max HP to %d.\n", g.player.MAX_HP)
+	case "Old Coin":
+		g.player.Gold += 300
+		fmt.Printf("  Old Coin grants 300 gold. (Gold: %d)\n", g.player.Gold)
+	case "War Paint":
+		skills := make([]int, 0, len(g.player.Deck))
+		for i, c := range g.player.Deck {
+			if c != nil && c.Type == core.TypeSkill && !c.Upgraded {
+				skills = append(skills, i)
+			}
+		}
+		for upgraded := 0; upgraded < 2 && len(skills) > 0; upgraded++ {
+			choice := g.rng.Intn(len(skills))
+			idx := skills[choice]
+			g.UpgradeDeckCard(idx)
+			skills = append(skills[:choice], skills[choice+1:]...)
+		}
+	case "Whetstone":
+		attacks := make([]int, 0, len(g.player.Deck))
+		for i, c := range g.player.Deck {
+			if c != nil && c.Type == core.TypeAttack && !c.Upgraded {
+				attacks = append(attacks, i)
+			}
+		}
+		for upgraded := 0; upgraded < 2 && len(attacks) > 0; upgraded++ {
+			choice := g.rng.Intn(len(attacks))
+			idx := attacks[choice]
+			g.UpgradeDeckCard(idx)
+			attacks = append(attacks[:choice], attacks[choice+1:]...)
+		}
+	case "Dolly's Mirror":
+		g.resolveDollysMirror()
+	case "Orrery":
+		g.resolveOrrery()
+	}
+}
+
+func (g *Game) obtainRelic(relic core.Relic) {
+	g.player.Relics = append(g.player.Relics, relic)
+	g.applyRelicPickupEffects(relic)
+}
+
+func (g *Game) resolveToolbox() {
+	if g.catalog == nil || len(g.catalog.Colorless) == 0 {
+		return
+	}
+
+	offers := g.toolboxGenerateOffers(3)
+	if len(offers) == 0 {
+		return
+	}
+
+	fmt.Println("  Toolbox offers a Colorless card:")
+	for i, card := range offers {
+		fmt.Printf("    %d. %s [%d] %s\n", i+1, card.Name, card.Cost, card.Desc)
+	}
+	choice := g.Read(uint8(len(offers)))
+	card := core.NewCard(offers[choice-1], core.ResolveCardEffect(offers[choice-1].Name))
+	g.AddCardToHand(card)
+	fmt.Printf("  Toolbox adds %s to your hand.\n", card.Name)
+	g.player.ToolboxPending = false
+}
+
+func (g *Game) resolveDollysMirror() {
+	if len(g.player.Deck) == 0 {
+		fmt.Println("  Dolly's Mirror finds no card to copy.")
+		return
+	}
+
+	fmt.Println("  Dolly's Mirror: choose a card to duplicate:")
+	for i, c := range g.player.Deck {
+		name := c.Name
+		if c.Upgraded {
+			name += "+"
+		}
+		fmt.Printf("    %d. %s\n", i+1, name)
+	}
+	choice := g.Read(uint8(len(g.player.Deck)))
+	copyCard := g.player.Deck[choice-1].Clone()
+	g.player.AddCard(copyCard)
+	fmt.Printf("  Dolly's Mirror duplicates %s.\n", copyCard.Name)
+}
+
+func (g *Game) resolveOrrery() {
+	if g.player == nil || g.player.Pool == nil {
+		return
+	}
+
+	fmt.Println("  Orrery reveals 5 cards to add to your deck:")
+	for range 5 {
+		rewards := g.player.GenCardReward(g.rng, 3)
+		if len(rewards) == 0 {
+			return
+		}
+		for i, c := range rewards {
+			fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
+		}
+		choice := g.Read(uint8(len(rewards)))
+		card := rewards[choice-1]
+		g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+		fmt.Printf("  Orrery adds %s to your deck.\n", card.Name)
+	}
+}
