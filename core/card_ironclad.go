@@ -10,20 +10,14 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		return MakeBlockEffect(5, 8)
 	case "Bash":
 		return func(g GameState, r, target *Role, card *Card) {
-			dmg, vuln := 8, 2
-			if card != nil && card.Upgraded {
-				dmg, vuln = 10, 3
-			}
+			dmg := upgradedValue(card, 8, 10)
+			vuln := upgradedValue(card, 2, 3)
 			r.DealDamage(target, uint(dmg))
 			r.ApplyBuff(target, BuffVulnerable, vuln)
 		}
 	case "Anger":
 		return func(g GameState, r, target *Role, card *Card) {
-			dmg := 6
-			if card != nil && card.Upgraded {
-				dmg = 8
-			}
-			r.DealDamage(target, uint(dmg))
+			r.DealDamage(target, uint(upgradedValue(card, 6, 8)))
 			if g != nil && card != nil {
 				g.AddCardToDiscard(card.Clone())
 			}
@@ -53,39 +47,22 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Clash":
 		return func(g GameState, r, target *Role, card *Card) {
-			dmg := 14
-			if card != nil && card.Upgraded {
-				dmg = 18
-			}
-			r.DealDamage(target, uint(dmg))
+			r.DealDamage(target, uint(upgradedValue(card, 14, 18)))
 		}
 	case "Cleave":
 		return func(g GameState, r, _ *Role, card *Card) {
-			dmg := 8
-			if card != nil && card.Upgraded {
-				dmg = 11
-			}
-			if g != nil {
-				g.ForEachEnemy(func(e *Role) {
-					r.DealDamage(e, uint(dmg))
-				})
-			}
+			dealDamageToAllEnemies(g, r, upgradedValue(card, 8, 11))
 		}
 	case "Clothesline":
 		return func(g GameState, r, target *Role, card *Card) {
-			dmg, weak := 12, 2
-			if card != nil && card.Upgraded {
-				dmg, weak = 14, 3
-			}
+			dmg := upgradedValue(card, 12, 14)
+			weak := upgradedValue(card, 2, 3)
 			r.DealDamage(target, uint(dmg))
 			r.ApplyBuff(target, BuffWeak, weak)
 		}
 	case "Flex":
 		return func(g GameState, r, _ *Role, card *Card) {
-			amt := 2
-			if card != nil && card.Upgraded {
-				amt = 4
-			}
+			amt := upgradedValue(card, 2, 4)
 			r.ApplyBuff(r, BuffStrength, amt)
 			r.TempStrengthLoss += amt
 		}
@@ -150,25 +127,13 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Pommel Strike":
 		return func(g GameState, r, target *Role, card *Card) {
-			dmg, draw := 9, 1
-			if card != nil && card.Upgraded {
-				dmg, draw = 10, 2
-			}
-			r.DealDamage(target, uint(dmg))
-			if g != nil {
-				g.DrawCards(draw)
-			}
+			r.DealDamage(target, uint(upgradedValue(card, 9, 10)))
+			drawCardsIfPresent(g, upgradedValue(card, 1, 2))
 		}
 	case "Shrug It Off":
 		return func(g GameState, r, _ *Role, card *Card) {
-			block := 8
-			if card != nil && card.Upgraded {
-				block = 11
-			}
-			r.GainBlock(uint(block))
-			if g != nil {
-				g.DrawCards(1)
-			}
+			r.GainBlock(uint(upgradedValue(card, 8, 11)))
+			drawCardsIfPresent(g, 1)
 		}
 	case "Sword Boomerang":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -189,16 +154,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Thunderclap":
 		return func(g GameState, r, _ *Role, card *Card) {
-			dmg := 4
-			if card != nil && card.Upgraded {
-				dmg = 7
-			}
-			if g != nil {
-				g.ForEachEnemy(func(e *Role) {
-					r.DealDamage(e, uint(dmg))
-					r.ApplyBuff(e, BuffVulnerable, 1)
-				})
-			}
+			dealDamageAndApplyBuffToAllEnemies(g, r, upgradedValue(card, 4, 7), BuffVulnerable, 1)
 		}
 	case "True Grit":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -230,14 +186,10 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Warcry":
 		return func(g GameState, r, _ *Role, card *Card) {
-			draw := 1
-			if card != nil && card.Upgraded {
-				draw = 2
-			}
 			if g == nil {
 				return
 			}
-			g.DrawCards(draw)
+			drawCardsIfPresent(g, upgradedValue(card, 1, 2))
 			if len(g.CurrentHand()) == 0 {
 				return
 			}
@@ -259,13 +211,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Battle Trance":
 		return func(g GameState, r, _ *Role, card *Card) {
-			draw := 3
-			if card != nil && card.Upgraded {
-				draw = 4
-			}
-			if g != nil {
-				g.DrawCards(draw)
-			}
+			drawCardsIfPresent(g, upgradedValue(card, 3, 4))
 			r.CannotDrawThisTurn = true
 		}
 	case "Blood for Blood":
@@ -278,16 +224,8 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Bloodletting":
 		return func(g GameState, r, _ *Role, card *Card) {
-			if g == nil {
-				return
-			}
-			g.LoseHP(3)
-			g.RecordLoseHPFromCard(3)
-			energy := 2
-			if card != nil && card.Upgraded {
-				energy = 3
-			}
-			g.GainEnergy(energy)
+			loseHPAndRecordIfPresent(g, 3)
+			gainEnergyIfPresent(g, upgradedValue(card, 2, 3))
 		}
 	case "Burning Pact":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -299,11 +237,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 				return
 			}
 			g.ExhaustHandCard(idx)
-			draw := 2
-			if card != nil && card.Upgraded {
-				draw = 3
-			}
-			g.DrawCards(draw)
+			drawCardsIfPresent(g, upgradedValue(card, 2, 3))
 		}
 	case "Carnage":
 		return MakeAttackEffect(20, 28)
@@ -329,14 +263,10 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Dropkick":
 		return func(g GameState, r, target *Role, card *Card) {
-			dmg := 5
-			if card != nil && card.Upgraded {
-				dmg = 8
-			}
-			r.DealDamage(target, uint(dmg))
+			r.DealDamage(target, uint(upgradedValue(card, 5, 8)))
 			if g != nil && target.VulnerableCount > 0 {
-				g.GainEnergy(1)
-				g.DrawCards(1)
+				gainEnergyIfPresent(g, 1)
+				drawCardsIfPresent(g, 1)
 			}
 		}
 	case "Dual Wield":
@@ -429,15 +359,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Intimidate":
 		return func(g GameState, r, _ *Role, card *Card) {
-			amt := 1
-			if card != nil && card.Upgraded {
-				amt = 2
-			}
-			if g != nil {
-				g.ForEachEnemy(func(e *Role) {
-					r.ApplyBuff(e, BuffWeak, amt)
-				})
-			}
+			applyBuffToAllEnemies(g, r, BuffWeak, upgradedValue(card, 1, 2))
 		}
 	case "Metallicize":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -537,9 +459,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Seeing Red":
 		return func(g GameState, r, _ *Role, card *Card) {
-			if g != nil {
-				g.GainEnergy(2)
-			}
+			gainEnergyIfPresent(g, 2)
 		}
 	case "Sentinel":
 		return MakeBlockEffect(5, 8)
@@ -565,16 +485,9 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Shockwave":
 		return func(g GameState, r, _ *Role, card *Card) {
-			amt := 3
-			if card != nil && card.Upgraded {
-				amt = 5
-			}
-			if g != nil {
-				g.ForEachEnemy(func(e *Role) {
-					r.ApplyBuff(e, BuffWeak, amt)
-					r.ApplyBuff(e, BuffVulnerable, amt)
-				})
-			}
+			amt := upgradedValue(card, 3, 5)
+			applyBuffToAllEnemies(g, r, BuffWeak, amt)
+			applyBuffToAllEnemies(g, r, BuffVulnerable, amt)
 		}
 	case "Spot Weakness":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -725,17 +638,9 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Offering":
 		return func(g GameState, r, _ *Role, card *Card) {
-			if g == nil {
-				return
-			}
-			g.LoseHP(6)
-			g.RecordLoseHPFromCard(6)
-			g.GainEnergy(2)
-			draw := 3
-			if card != nil && card.Upgraded {
-				draw = 5
-			}
-			g.DrawCards(draw)
+			loseHPAndRecordIfPresent(g, 6)
+			gainEnergyIfPresent(g, 2)
+			drawCardsIfPresent(g, upgradedValue(card, 3, 5))
 		}
 	case "Reaper":
 		return func(g GameState, r, _ *Role, card *Card) {

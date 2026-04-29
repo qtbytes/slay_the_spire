@@ -94,6 +94,67 @@ type GameState interface {
 // CardEffect is game-aware so cards can manipulate piles, energy, hooks, and combat state.
 type CardEffect func(g GameState, r, target *Role, card *Card)
 
+func upgradedValue(card *Card, base, plus int) int {
+	if card != nil && card.Upgraded {
+		return plus
+	}
+	return base
+}
+
+func drawCardsIfPresent(g CombatState, n int) {
+	if g == nil || n <= 0 {
+		return
+	}
+	g.DrawCards(n)
+}
+
+func gainEnergyIfPresent(g CombatState, n int) {
+	if g == nil || n <= 0 {
+		return
+	}
+	g.GainEnergy(n)
+}
+
+func loseHPAndRecordIfPresent(g CombatState, amount int) {
+	if g == nil || amount <= 0 {
+		return
+	}
+	g.LoseHP(amount)
+	g.RecordLoseHPFromCard(amount)
+}
+
+func dealDamageToAllEnemies(g CombatState, r *Role, dmg int) {
+	if g == nil || r == nil || dmg <= 0 {
+		return
+	}
+	g.ForEachEnemy(func(e *Role) {
+		r.DealDamage(e, uint(dmg))
+	})
+}
+
+func applyBuffToAllEnemies(g CombatState, r *Role, buff BuffType, stacks int) {
+	if g == nil || r == nil || stacks == 0 {
+		return
+	}
+	g.ForEachEnemy(func(e *Role) {
+		r.ApplyBuff(e, buff, stacks)
+	})
+}
+
+func dealDamageAndApplyBuffToAllEnemies(g CombatState, r *Role, dmg int, buff BuffType, stacks int) {
+	if g == nil || r == nil {
+		return
+	}
+	g.ForEachEnemy(func(e *Role) {
+		if dmg > 0 {
+			r.DealDamage(e, uint(dmg))
+		}
+		if stacks != 0 {
+			r.ApplyBuff(e, buff, stacks)
+		}
+	})
+}
+
 type CardData struct {
 	Name     string
 	Type     CardType
@@ -202,21 +263,13 @@ func MakeRitualDagger() *Card {
 
 func MakeAttackEffect(base, plus int) CardEffect {
 	return func(g GameState, r, target *Role, card *Card) {
-		dmg := base
-		if card != nil && card.Upgraded {
-			dmg = plus
-		}
-		r.DealDamage(target, uint(dmg))
+		r.DealDamage(target, uint(upgradedValue(card, base, plus)))
 	}
 }
 
 func MakeBlockEffect(base, plus int) CardEffect {
 	return func(g GameState, r, _ *Role, card *Card) {
-		block := base
-		if card != nil && card.Upgraded {
-			block = plus
-		}
-		r.GainBlock(uint(block))
+		r.GainBlock(uint(upgradedValue(card, base, plus)))
 	}
 }
 
