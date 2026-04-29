@@ -1465,47 +1465,55 @@ func (g *Game) grantCombatRewards() {
 		}
 	}
 
-	rewardCount := 3
+	rewardCount := g.relicRewardCardCount(3)
 
-	var rewards []core.CardData
-	if core.HasRelic(g.player.Relics, "Prismatic Shard") && g.catalog != nil {
-		pool := make([]core.CardData, 0, len(g.catalog.Colorless)+len(g.catalog.Ironclad)+len(g.catalog.Silent)+len(g.catalog.Defect)+len(g.catalog.Watcher))
-		pool = append(pool, g.catalog.Colorless...)
-		pool = append(pool, g.catalog.Ironclad...)
-		pool = append(pool, g.catalog.Silent...)
-		pool = append(pool, g.catalog.Defect...)
-		pool = append(pool, g.catalog.Watcher...)
+	grantCardReward := func() bool {
+		var rewards []core.CardData
+		if core.HasRelic(g.player.Relics, "Prismatic Shard") && g.catalog != nil {
+			pool := make([]core.CardData, 0, len(g.catalog.Colorless)+len(g.catalog.Ironclad)+len(g.catalog.Silent)+len(g.catalog.Defect)+len(g.catalog.Watcher))
+			pool = append(pool, g.catalog.Colorless...)
+			pool = append(pool, g.catalog.Ironclad...)
+			pool = append(pool, g.catalog.Silent...)
+			pool = append(pool, g.catalog.Defect...)
+			pool = append(pool, g.catalog.Watcher...)
 
-		seen := make(map[string]bool, rewardCount)
-		for len(rewards) < rewardCount && len(seen) < len(pool) {
-			card := pool[g.rng.Intn(len(pool))]
-			if card.Rarity == core.RarityBasic || card.Unplayable || seen[card.Name] {
-				continue
+			seen := make(map[string]bool, rewardCount)
+			for len(rewards) < rewardCount && len(seen) < len(pool) {
+				card := pool[g.rng.Intn(len(pool))]
+				if card.Rarity == core.RarityBasic || card.Unplayable || seen[card.Name] {
+					continue
+				}
+				seen[card.Name] = true
+				rewards = append(rewards, card)
 			}
-			seen[card.Name] = true
-			rewards = append(rewards, card)
+		} else {
+			rewards = g.player.GenCardReward(g.rng, rewardCount)
 		}
-	} else {
-		rewardCount = g.relicRewardCardCount(rewardCount)
-		rewards = g.player.GenCardReward(g.rng, rewardCount)
-	}
 
-	if len(rewards) == 0 {
-		return
-	}
+		if len(rewards) == 0 {
+			return false
+		}
 
-	fmt.Println("\n  Card reward:")
-	for i, c := range rewards {
-		fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
-	}
-	fmt.Printf("    %d. Skip\n", len(rewards)+1)
+		fmt.Println("\n  Card reward:")
+		for i, c := range rewards {
+			fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
+		}
+		fmt.Printf("    %d. Skip\n", len(rewards)+1)
 
-	choice := g.Read(uint8(len(rewards) + 1))
-	if choice >= 1 && choice <= uint(len(rewards)) {
-		card := rewards[choice-1]
-		g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
-		fmt.Printf("  Added %s to your deck.\n", card.Name)
-	} else {
+		choice := g.Read(uint8(len(rewards) + 1))
+		if choice >= 1 && choice <= uint(len(rewards)) {
+			card := rewards[choice-1]
+			g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+			fmt.Printf("  Added %s to your deck.\n", card.Name)
+			return true
+		}
+
 		fmt.Println("  Skipped card reward.")
+		return false
+	}
+
+	grantCardReward()
+	if core.HasRelic(g.player.Relics, "Prayer Wheel") && !g.lastCombatWasElite {
+		grantCardReward()
 	}
 }

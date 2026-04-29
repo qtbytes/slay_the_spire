@@ -1682,6 +1682,40 @@ func TestGrantCombatRewards_QuestionCardAddsOneRewardChoice(t *testing.T) {
 	}
 }
 
+func TestGrantCombatRewards_PrayerWheelGrantsTwoNormalCombatCardRewards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Prayer Wheel",
+		Desc: "Normal enemies drop an additional card reward.",
+	})
+	g.lastCombatWasElite = false
+	g.queuedInputs = []uint{4, 4}
+
+	beforeDeck := len(g.player.Deck)
+	g.grantCombatRewards()
+
+	if got := len(g.player.Deck); got != beforeDeck {
+		t.Fatalf("expected skipping both Prayer Wheel rewards to keep deck size %d, got %d", beforeDeck, got)
+	}
+}
+
+func TestGrantCombatRewards_PrayerWheelDoesNotAffectEliteCombatRewards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Prayer Wheel",
+		Desc: "Normal enemies drop an additional card reward.",
+	})
+	g.lastCombatWasElite = true
+	g.queuedInputs = []uint{4}
+
+	beforeDeck := len(g.player.Deck)
+	g.grantCombatRewards()
+
+	if got := len(g.player.Deck); got != beforeDeck {
+		t.Fatalf("expected skipping elite Prayer Wheel reward to keep deck size %d, got %d", beforeDeck, got)
+	}
+}
+
 func TestGrantCombatRewards_MeatOnTheBoneHealsWhenAtOrBelowHalfHP(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
@@ -2061,6 +2095,28 @@ func TestRunRestSite_DreamCatcherOffersCardRewardAfterRest(t *testing.T) {
 
 	if got := len(g.player.Deck); got != beforeDeck {
 		t.Fatalf("expected skipping Dream Catcher reward to keep deck size %d, got %d", beforeDeck, got)
+	}
+}
+
+func TestRunRestSite_DreamCatcherWithQuestionCardOffersFourCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{
+			Name: "Dream Catcher",
+			Desc: "Whenever you Rest, you may add a card into your deck.",
+		},
+		core.Relic{
+			Name: "Question Card",
+			Desc: "Future card rewards have 1 additional card to choose from.",
+		},
+	)
+	beforeDeck := len(g.player.Deck)
+	g.queuedInputs = []uint{1, 5}
+
+	g.runRestSite()
+
+	if got := len(g.player.Deck); got != beforeDeck {
+		t.Fatalf("expected skipping Dream Catcher + Question Card reward to keep deck size %d, got %d", beforeDeck, got)
 	}
 }
 

@@ -637,21 +637,13 @@ func (g *Game) runRestSite() {
 		g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
 		fmt.Printf("  You rest and recover. %v\n", g.player)
 		if core.HasRelic(g.player.Relics, "Dream Catcher") && g.player.Pool != nil {
-			rewards := g.player.GenCardReward(g.rng, 3)
+			rewardCount := 3
+			if core.HasRelic(g.player.Relics, "Question Card") {
+				rewardCount++
+			}
+			rewards := g.player.GenCardReward(g.rng, rewardCount)
 			if len(rewards) > 0 {
-				fmt.Println("\n  Dream Catcher offers a card reward:")
-				for i, c := range rewards {
-					fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
-				}
-				fmt.Printf("    %d. Skip\n", len(rewards)+1)
-				pick := g.Read(uint8(len(rewards) + 1))
-				if pick >= 1 && pick <= uint(len(rewards)) {
-					card := rewards[pick-1]
-					g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
-					fmt.Printf("  Added %s to your deck.\n", card.Name)
-				} else {
-					fmt.Println("  Skipped Dream Catcher reward.")
-				}
+				g.chooseCardReward(rewards, "\n  Dream Catcher offers a card reward:")
 			}
 		}
 	case 2:

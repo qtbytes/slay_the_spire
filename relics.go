@@ -16,6 +16,29 @@ func (g *Game) relicRewardCardCount(base int) int {
 	return base
 }
 
+func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
+	if len(rewards) == 0 {
+		return false
+	}
+
+	fmt.Println(title)
+	for i, c := range rewards {
+		fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
+	}
+	fmt.Printf("    %d. Skip\n", len(rewards)+1)
+
+	choice := g.Read(uint8(len(rewards) + 1))
+	if choice >= 1 && choice <= uint(len(rewards)) {
+		card := rewards[choice-1]
+		g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+		fmt.Printf("  Added %s to your deck.\n", card.Name)
+		return true
+	}
+
+	fmt.Println("  Skipped card reward.")
+	return false
+}
+
 func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 	switch relic.Name {
 	case "Lee's Waffle":
@@ -127,12 +150,8 @@ func (g *Game) resolveOrrery() {
 		if len(rewards) == 0 {
 			return
 		}
-		for i, c := range rewards {
-			fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
+		if !g.chooseCardReward(rewards, "  Choose a card to add to your deck:") {
+			return
 		}
-		choice := g.Read(uint8(len(rewards)))
-		card := rewards[choice-1]
-		g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
-		fmt.Printf("  Orrery adds %s to your deck.\n", card.Name)
 	}
 }
