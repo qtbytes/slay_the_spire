@@ -188,18 +188,67 @@ func (g *Game) shopGenerateRelicOffer() (shopRelicOffer, bool) {
 	return shopRelicOffer{relic: relic, price: g.shopRelicPrice()}, true
 }
 
-func (g *Game) shopApplyRelic(relic core.Relic) {
-	g.player.Relics = append(g.player.Relics, relic)
+func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 	switch relic.Name {
 	case "Lee's Waffle":
 		g.player.MAX_HP += 7
 		g.player.HP = g.player.MAX_HP
 		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.player.MAX_HP)
+	case "Strawberry":
+		g.player.MAX_HP += 7
+		g.player.HP += 7
+		fmt.Printf("  Strawberry raises your Max HP to %d.\n", g.player.MAX_HP)
+	case "Pear":
+		g.player.MAX_HP += 10
+		g.player.HP += 10
+		fmt.Printf("  Pear raises your Max HP to %d.\n", g.player.MAX_HP)
+	case "Mango":
+		g.player.MAX_HP += 14
+		g.player.HP += 14
+		fmt.Printf("  Mango raises your Max HP to %d.\n", g.player.MAX_HP)
+	case "Old Coin":
+		g.player.Gold += 300
+		fmt.Printf("  Old Coin grants 300 gold. (Gold: %d)\n", g.player.Gold)
+	case "War Paint":
+		skills := make([]int, 0, len(g.player.Deck))
+		for i, c := range g.player.Deck {
+			if c != nil && c.Type == core.TypeSkill && !c.Upgraded {
+				skills = append(skills, i)
+			}
+		}
+		for upgraded := 0; upgraded < 2 && len(skills) > 0; upgraded++ {
+			choice := g.rng.Intn(len(skills))
+			idx := skills[choice]
+			g.UpgradeDeckCard(idx)
+			skills = append(skills[:choice], skills[choice+1:]...)
+		}
+	case "Whetstone":
+		attacks := make([]int, 0, len(g.player.Deck))
+		for i, c := range g.player.Deck {
+			if c != nil && c.Type == core.TypeAttack && !c.Upgraded {
+				attacks = append(attacks, i)
+			}
+		}
+		for upgraded := 0; upgraded < 2 && len(attacks) > 0; upgraded++ {
+			choice := g.rng.Intn(len(attacks))
+			idx := attacks[choice]
+			g.UpgradeDeckCard(idx)
+			attacks = append(attacks[:choice], attacks[choice+1:]...)
+		}
 	case "Dolly's Mirror":
 		g.resolveDollysMirror()
 	case "Orrery":
 		g.resolveOrrery()
 	}
+}
+
+func (g *Game) obtainRelic(relic core.Relic) {
+	g.player.Relics = append(g.player.Relics, relic)
+	g.applyRelicPickupEffects(relic)
+}
+
+func (g *Game) shopApplyRelic(relic core.Relic) {
+	g.obtainRelic(relic)
 }
 
 func (g *Game) shopBuyCard(card core.CardData, price int) bool {

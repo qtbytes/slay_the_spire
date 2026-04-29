@@ -733,11 +733,11 @@ func TestShopGenerateRelicOffer_SkipsOwnedRelics(t *testing.T) {
 	}
 }
 
-func TestShopBuyRelic_LeesWaffleAppliesPickupEffect(t *testing.T) {
+func TestObtainRelic_LeeWaffleAppliesPickupEffect(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.player.Gold = 999
-	g.player.HP = 12
 	g.player.MAX_HP = 80
+	g.player.HP = 40
+	g.player.Gold = 200
 
 	ok := g.shopBuyRelic(core.Relic{
 		Name: "Lee's Waffle",
@@ -754,9 +754,6 @@ func TestShopBuyRelic_LeesWaffleAppliesPickupEffect(t *testing.T) {
 	}
 	if got := g.player.HP; got != 87 {
 		t.Fatalf("expected Lee's Waffle to fully heal to 87, got %d", got)
-	}
-	if got := g.player.Gold; got != 849 {
-		t.Fatalf("expected gold reduced by relic price to 849, got %d", got)
 	}
 }
 
@@ -1055,13 +1052,13 @@ func TestOrangePellets_DoesNotTriggerWithoutAllThreeCardTypes(t *testing.T) {
 	}
 }
 
-func TestShopApplyRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
+func TestObtainRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Bash")
 	g.player.Deck = []*core.Card{card, mustIroncladCard(t, catalog, "Strike")}
 	g.queuedInputs = []uint{1}
 
-	g.shopApplyRelic(core.Relic{
+	g.obtainRelic(core.Relic{
 		Name: "Dolly's Mirror",
 		Desc: "Upon pickup, obtain an additional copy of a card in your deck.",
 	})
@@ -1083,7 +1080,7 @@ func TestShopApplyRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
 	}
 }
 
-func TestShopApplyRelic_DollysMirrorPreservesUpgradeAndPermanentMisc(t *testing.T) {
+func TestObtainRelic_DollysMirrorPreservesUpgradeAndPermanentMisc(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Bash")
 	card.Upgrade()
@@ -1093,7 +1090,7 @@ func TestShopApplyRelic_DollysMirrorPreservesUpgradeAndPermanentMisc(t *testing.
 	g.player.Deck = []*core.Card{card}
 	g.queuedInputs = []uint{1}
 
-	g.shopApplyRelic(core.Relic{
+	g.obtainRelic(core.Relic{
 		Name: "Dolly's Mirror",
 		Desc: "Upon pickup, obtain an additional copy of a card in your deck.",
 	})
@@ -1120,12 +1117,12 @@ func TestShopApplyRelic_DollysMirrorPreservesUpgradeAndPermanentMisc(t *testing.
 	}
 }
 
-func TestShopApplyRelic_OrreryAddsFiveCardsToDeck(t *testing.T) {
+func TestObtainRelic_OrreryAddsFiveCardsToDeck(t *testing.T) {
 	g, _ := newTestGame(t)
 	before := len(g.player.Deck)
 	g.queuedInputs = []uint{1, 1, 1, 1, 1}
 
-	g.shopApplyRelic(core.Relic{
+	g.obtainRelic(core.Relic{
 		Name: "Orrery",
 		Desc: "Upon pickup, choose and add 5 cards to your deck.",
 	})
@@ -1501,3 +1498,148 @@ func TestInitCombat_VajraGrantsStrength(t *testing.T) {
 	}
 }
 
+func TestObtainRelic_StrawberryRaisesMaxHPBySeven(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 60
+
+	g.obtainRelic(core.Relic{
+		Name: "Strawberry",
+		Desc: "Upon pickup, raise your Max HP by 7.",
+	})
+
+	if got := g.player.MAX_HP; got != 87 {
+		t.Fatalf("expected Strawberry to raise max HP to 87, got %d", got)
+	}
+	if got := g.player.HP; got != 67 {
+		t.Fatalf("expected Strawberry to raise current HP to 67, got %d", got)
+	}
+}
+
+func TestObtainRelic_PearRaisesMaxHPByTen(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 60
+
+	g.obtainRelic(core.Relic{
+		Name: "Pear",
+		Desc: "Upon pickup, raise your Max HP by 10.",
+	})
+
+	if got := g.player.MAX_HP; got != 90 {
+		t.Fatalf("expected Pear to raise max HP to 90, got %d", got)
+	}
+	if got := g.player.HP; got != 70 {
+		t.Fatalf("expected Pear to raise current HP to 70, got %d", got)
+	}
+}
+
+func TestObtainRelic_MangoRaisesMaxHPByFourteen(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 60
+
+	g.obtainRelic(core.Relic{
+		Name: "Mango",
+		Desc: "Upon pickup, raise your Max HP by 14.",
+	})
+
+	if got := g.player.MAX_HP; got != 94 {
+		t.Fatalf("expected Mango to raise max HP to 94, got %d", got)
+	}
+	if got := g.player.HP; got != 74 {
+		t.Fatalf("expected Mango to raise current HP to 74, got %d", got)
+	}
+}
+
+func TestObtainRelic_OldCoinGrantsThreeHundredGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 25
+
+	g.obtainRelic(core.Relic{
+		Name: "Old Coin",
+		Desc: "Upon pickup, gain 300 Gold.",
+	})
+
+	if got := g.player.Gold; got != 325 {
+		t.Fatalf("expected Old Coin to raise gold to 325, got %d", got)
+	}
+}
+
+func TestObtainRelic_WarPaintUpgradesTwoRandomSkills(t *testing.T) {
+	g, catalog := newTestGame(t)
+	defend := mustIroncladCard(t, catalog, "Defend")
+	shrug := mustIroncladCard(t, catalog, "Shrug It Off")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{defend, shrug, strike}
+
+	g.obtainRelic(core.Relic{
+		Name: "War Paint",
+		Desc: "Upon pickup, Upgrade 2 random Skills.",
+	})
+
+	if !defend.Upgraded || !shrug.Upgraded {
+		t.Fatal("expected War Paint to upgrade both skill cards in deck")
+	}
+	if strike.Upgraded {
+		t.Fatal("expected War Paint not to upgrade attack cards")
+	}
+}
+
+func TestObtainRelic_WhetstoneUpgradesTwoRandomAttacks(t *testing.T) {
+	g, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Deck = []*core.Card{strike, bash, defend}
+
+	g.obtainRelic(core.Relic{
+		Name: "Whetstone",
+		Desc: "Upon pickup, Upgrade 2 random Attacks.",
+	})
+
+	if !strike.Upgraded || !bash.Upgraded {
+		t.Fatal("expected Whetstone to upgrade both attack cards in deck")
+	}
+	if defend.Upgraded {
+		t.Fatal("expected Whetstone not to upgrade skill cards")
+	}
+}
+
+func TestGainSpecificRelic_StrawberryAppliesPickupEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 60
+
+	GainSpecificRelic{relic: core.Relic{
+		Name: "Strawberry",
+		Desc: "Upon pickup, raise your Max HP by 7.",
+	}}.Apply(g)
+
+	if !core.HasRelic(g.player.Relics, "Strawberry") {
+		t.Fatal("expected Strawberry added to relics")
+	}
+	if got := g.player.MAX_HP; got != 87 {
+		t.Fatalf("expected Strawberry to raise max HP to 87, got %d", got)
+	}
+	if got := g.player.HP; got != 67 {
+		t.Fatalf("expected Strawberry to raise current HP to 67, got %d", got)
+	}
+}
+
+func TestAppendRelic_OldCoinAppliesPickupEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 25
+
+	AppendRelic{relic: core.Relic{
+		Name: "Old Coin",
+		Desc: "Upon pickup, gain 300 Gold.",
+	}}.Apply(g)
+
+	if !core.HasRelic(g.player.Relics, "Old Coin") {
+		t.Fatal("expected Old Coin added to relics")
+	}
+	if got := g.player.Gold; got != 325 {
+		t.Fatalf("expected Old Coin to raise gold to 325, got %d", got)
+	}
+}

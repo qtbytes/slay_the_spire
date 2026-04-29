@@ -68,7 +68,7 @@ func (a AppendRelic) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	g.player.Relics = append(g.player.Relics, a.relic)
+	g.obtainRelic(a.relic)
 }
 
 type NeowsBlessing struct{}
@@ -81,7 +81,7 @@ func (n NeowsBlessing) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	g.player.Relics = append(g.player.Relics, core.NewNeowsLament())
+	g.obtainRelic(core.NewNeowsLament())
 }
 
 type Heal struct {
@@ -256,7 +256,7 @@ func (r GainRandomRelic) Apply(g *Game) {
 	if !ok {
 		return
 	}
-	g.shopApplyRelic(relic)
+	g.obtainRelic(relic)
 	fmt.Printf("  You obtain %s.\n", relic.Name)
 }
 
@@ -271,7 +271,7 @@ func (r GainRandomFaceRelic) Apply(g *Game) {
 		return
 	}
 	relic := g.randomFaceRelic()
-	g.player.Relics = append(g.player.Relics, relic)
+	g.obtainRelic(relic)
 	fmt.Printf("  You obtain %s.\n", relic.Name)
 }
 
@@ -432,7 +432,7 @@ func (r GainRandomRelicFromMeeting) Apply(g *Game) {
 	if !ok {
 		return
 	}
-	g.shopApplyRelic(relic)
+	g.obtainRelic(relic)
 	fmt.Printf("  You obtain %s.\n", relic.Name)
 }
 
@@ -754,7 +754,7 @@ func (r GainSpecificRelic) Apply(g *Game) {
 	if g == nil || g.player == nil || r.relic.Name == "" {
 		return
 	}
-	g.player.Relics = append(g.player.Relics, r.relic)
+	g.obtainRelic(r.relic)
 	fmt.Printf("  You obtain %s.\n", r.relic.Name)
 }
 
