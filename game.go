@@ -395,6 +395,10 @@ func (g *Game) enterRoom(node *MapNode) {
 	case RoomElite:
 		g.runMonsterRoom(true)
 	case RoomRest:
+		if core.HasRelic(g.player.Relics, "Ancient Tea Set") {
+			g.player.CombatStartEnergy += 2
+			fmt.Printf("  Ancient Tea Set readies 2 extra Energy for your next combat. (%d queued)\n", g.player.CombatStartEnergy)
+		}
 		fmt.Printf("\n  %v\n", g.player)
 		g.runRestSite()
 	case RoomShop:

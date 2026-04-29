@@ -1999,6 +1999,21 @@ func TestInitCombat_ResetsCombatTurnCount(t *testing.T) {
 	}
 }
 
+func TestEnterRoom_AncientTeaSetReadiesExtraCombatEnergyAtRestSite(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Ancient Tea Set",
+		Desc: "Whenever you enter a Rest Site, start the next combat with [E] [E].",
+	})
+	g.queuedInputs = []uint{3}
+
+	g.enterRoom(&MapNode{Type: RoomRest})
+
+	if got := g.player.CombatStartEnergy; got != 2 {
+		t.Fatalf("expected Ancient Tea Set to ready 2 extra combat energy after entering a rest site, got %d", got)
+	}
+}
+
 func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
