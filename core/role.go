@@ -37,11 +37,13 @@ type Role struct {
 	EntangleCount   uint // Cannot play Attack cards (permanent for combat)
 	ArtifactCount   uint // Negates the next debuff application
 
-	Relics  []Relic
-	Potions []Potion
-	Gold    int
-	Pool    *CardPool
-	Deck    []*Card
+	Relics         []Relic
+	Potions        []Potion
+	Gold           int
+	ToolboxPending bool
+	ShopRemoveCost int
+	Pool           *CardPool
+	Deck           []*Card
 
 	DrawPile    []*Card
 	Hand        []*Card

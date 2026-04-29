@@ -75,10 +75,10 @@ func (g *Game) shopRemovalCost() int {
 	if core.HasRelic(g.player.Relics, "Smiling Mask") {
 		return 50
 	}
-	if g.shopRemoveCost <= 0 {
-		g.shopRemoveCost = 75
+	if g.player.ShopRemoveCost <= 0 {
+		g.player.ShopRemoveCost = 75
 	}
-	return g.shopRemoveCost
+	return g.player.ShopRemoveCost
 }
 
 func (g *Game) shopCardPool() []core.CardData {
@@ -262,7 +262,7 @@ func (g *Game) resolveToolbox() {
 	card := core.NewCard(offers[choice-1], core.ResolveCardEffect(offers[choice-1].Name))
 	g.AddCardToHand(card)
 	fmt.Printf("  Toolbox adds %s to your hand.\n", card.Name)
-	g.toolboxPending = false
+	g.player.ToolboxPending = false
 }
 
 func (g *Game) resolveDollysMirror() {
@@ -341,12 +341,12 @@ func (g *Game) shopRemoveCard() bool {
 	g.player.Deck = append(g.player.Deck[:choice-1], g.player.Deck[choice:]...)
 	g.player.Gold -= cost
 	if core.HasRelic(g.player.Relics, "Smiling Mask") {
-		g.shopRemoveCost = 50
+		g.player.ShopRemoveCost = 50
 	} else {
-		if g.shopRemoveCost <= 0 {
-			g.shopRemoveCost = 75
+		if g.player.ShopRemoveCost <= 0 {
+			g.player.ShopRemoveCost = 75
 		}
-		g.shopRemoveCost += 25
+		g.player.ShopRemoveCost += 25
 	}
 	fmt.Printf("  Removed %s for %d gold. (Gold: %d)\n", removed.Name, cost, g.player.Gold)
 	return true

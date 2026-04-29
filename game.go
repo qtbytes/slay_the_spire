@@ -228,7 +228,6 @@ type Game struct {
 	catalog *CardCatalog
 
 	// per-turn / per-combat relic bookkeeping
-	toolboxPending       bool
 	queuedInputs         []uint
 	strangeSpoonOverride *bool
 
@@ -242,9 +241,6 @@ type Game struct {
 	mapNextFloor int
 	mapNextCols  []int
 	eventRamp    *EventRampState
-
-	// shop state
-	shopRemoveCost int
 
 	// combat reward / relic state
 	lastCombatWasElite bool

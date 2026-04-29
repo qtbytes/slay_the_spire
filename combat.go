@@ -20,7 +20,7 @@ func (g *Game) initCombat() {
 	g.player.PlayedAttackThisTurn = false
 	g.player.PlayedSkillThisTurn = false
 	g.player.PlayedPowerThisTurn = false
-	g.toolboxPending = core.HasRelic(g.player.Relics, "Toolbox")
+	g.player.ToolboxPending = core.HasRelic(g.player.Relics, "Toolbox")
 	g.player.LastAttackFatal = false
 	g.player.LastAttackUnblockedDamage = 0
 	g.player.LastPlayedCard = nil
@@ -106,7 +106,7 @@ func (g *Game) initCombat() {
 
 	g.installCombatHooks()
 
-	if g.toolboxPending {
+	if g.player.ToolboxPending {
 		g.resolveToolbox()
 	}
 }
