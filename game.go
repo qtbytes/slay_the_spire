@@ -393,12 +393,16 @@ func (g *Game) enterRoom(node *MapNode) {
 	case RoomElite:
 		g.runMonsterRoom(true)
 	case RoomRest:
+		fmt.Printf("\n  %v\n", g.player)
 		g.runRestSite()
 	case RoomShop:
+		fmt.Printf("\n  %v\n", g.player)
 		g.runShop()
 	case RoomTreasure:
+		fmt.Printf("\n  %v\n", g.player)
 		g.runTreasure()
 	case RoomEvent:
+		fmt.Printf("\n  %v\n", g.player)
 		g.runAct1Event()
 	}
 }
