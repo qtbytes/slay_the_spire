@@ -62,6 +62,10 @@ func (g *Game) initCombat() {
 	g.player.MayhemActive = false
 	g.player.TheBombTurns = 0
 	g.player.TheBombDamage = 0
+	g.player.NunchakuCounter = 0
+	g.player.KunaiCounter = 0
+	g.player.ShurikenCounter = 0
+	g.player.LetterOpenerCounter = 0
 	g.player.CombatStartBlock = 0
 	g.player.CombatStartStrength = 0
 	g.player.CombatStartDexterity = 0
@@ -809,8 +813,46 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		if g.player.Rage > 0 {
 			g.player.GainBlock(uint(g.player.Rage))
 		}
+		if core.HasRelic(g.player.Relics, "Nunchaku") {
+			g.player.NunchakuCounter++
+			if g.player.NunchakuCounter >= 10 {
+				g.player.NunchakuCounter = 0
+				g.GainEnergy(1)
+				fmt.Println("  Nunchaku grants 1 Energy.")
+			}
+		}
+		if core.HasRelic(g.player.Relics, "Kunai") {
+			g.player.KunaiCounter++
+			if g.player.KunaiCounter >= 3 {
+				g.player.KunaiCounter = 0
+				g.player.ApplyBuff(g.player, core.BuffDexterity, 1)
+				fmt.Println("  Kunai grants 1 Dexterity.")
+			}
+		}
+		if core.HasRelic(g.player.Relics, "Shuriken") {
+			g.player.ShurikenCounter++
+			if g.player.ShurikenCounter >= 3 {
+				g.player.ShurikenCounter = 0
+				g.player.ApplyBuff(g.player, core.BuffStrength, 1)
+				fmt.Println("  Shuriken grants 1 Strength.")
+			}
+		}
 	case core.TypeSkill:
 		g.player.PlayedSkillThisTurn = true
+		if core.HasRelic(g.player.Relics, "Letter Opener") {
+			g.player.LetterOpenerCounter++
+			if g.player.LetterOpenerCounter >= 3 {
+				g.player.LetterOpenerCounter = 0
+				for _, foe := range g.foes {
+					if foe != nil && foe.HP > 0 {
+						g.dealRawDamageToEnemy(&foe.Role, 5)
+					}
+				}
+				fmt.Println("  Letter Opener deals 5 damage to all enemies.")
+				g.checkSplits()
+				g.removeDead()
+			}
+		}
 	case core.TypePower:
 		g.player.PlayedPowerThisTurn = true
 	}
@@ -996,6 +1038,9 @@ func (g *Game) HandleUserTurn() {
 	g.player.PlayedAttackThisTurn = false
 	g.player.PlayedSkillThisTurn = false
 	g.player.PlayedPowerThisTurn = false
+	g.player.KunaiCounter = 0
+	g.player.ShurikenCounter = 0
+	g.player.LetterOpenerCounter = 0
 	if !g.player.Barricade {
 		g.player.Block = 0
 	}
@@ -1020,6 +1065,14 @@ func (g *Game) HandleUserTurn() {
 	g.player.PrevEntangleCount = g.player.EntangleCount
 	g.player.Energy = g.player.MaxEnergy + g.player.CombatStartEnergy
 	g.player.CombatStartEnergy = 0
+	if core.HasRelic(g.player.Relics, "Happy Flower") {
+		g.player.HappyFlowerCounter++
+		if g.player.HappyFlowerCounter >= 3 {
+			g.player.HappyFlowerCounter = 0
+			g.player.Energy++
+			fmt.Printf("  Happy Flower grants 1 Energy. (%d/%d)\n", g.player.Energy, g.player.MaxEnergy)
+		}
+	}
 	if g.player.Berserk > 0 {
 		g.player.Energy += g.player.Berserk
 	}

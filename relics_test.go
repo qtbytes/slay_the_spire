@@ -1715,3 +1715,124 @@ func TestGrantCombatRewards_MeatOnTheBoneDoesNotHealAboveHalfHP(t *testing.T) {
 		t.Fatalf("expected only Burning Blood to heal above half HP, got %d", got)
 	}
 }
+
+func TestHandleUserTurn_HappyFlowerGrantsEnergyEveryThirdTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Happy Flower",
+		Desc: "Every 3 turns, gain [E].",
+	})
+
+	g.HandleUserTurn()
+	if got := g.player.Energy; got != 3 {
+		t.Fatalf("expected Happy Flower not to trigger on first turn, got %d energy", got)
+	}
+
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+	if got := g.player.Energy; got != 3 {
+		t.Fatalf("expected Happy Flower not to trigger on second turn, got %d energy", got)
+	}
+
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+	if got := g.player.Energy; got != 4 {
+		t.Fatalf("expected Happy Flower to grant 4 energy on third turn, got %d", got)
+	}
+}
+
+func TestPlayCard_NunchakuGrantsEnergyAfterTenAttacks(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Nunchaku",
+		Desc: "Every time you play 10 Attacks, gain [E].",
+	})
+	target := newDummyEnemy(200)
+	g.foes = []*en.Enemy{target}
+	g.player.Energy = 20
+
+	for range 10 {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		g.playCard(0)
+	}
+
+	if got := g.player.Energy; got != 11 {
+		t.Fatalf("expected Nunchaku to refund 1 energy after 10 attacks, got %d", got)
+	}
+	if got := g.player.NunchakuCounter; got != 0 {
+		t.Fatalf("expected Nunchaku counter reset after trigger, got %d", got)
+	}
+}
+
+func TestPlayCard_KunaiGrantsDexterityAfterThreeAttacksInTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Kunai",
+		Desc: "Every time you play 3 Attacks in a single turn, gain 1 Dexterity.",
+	})
+	target := newDummyEnemy(100)
+	g.foes = []*en.Enemy{target}
+	g.player.Energy = 10
+
+	for range 3 {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		g.playCard(0)
+	}
+
+	if got := g.player.Dexterity; got != 1 {
+		t.Fatalf("expected Kunai to grant 1 Dexterity after 3 attacks, got %d", got)
+	}
+	if got := g.player.KunaiCounter; got != 0 {
+		t.Fatalf("expected Kunai counter reset after trigger, got %d", got)
+	}
+}
+
+func TestPlayCard_ShurikenGrantsStrengthAfterThreeAttacksInTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Shuriken",
+		Desc: "Every time you play 3 Attacks in a single turn, gain 1 Strength.",
+	})
+	target := newDummyEnemy(100)
+	g.foes = []*en.Enemy{target}
+	g.player.Energy = 10
+
+	for range 3 {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		g.playCard(0)
+	}
+
+	if got := g.player.Strength; got != 1 {
+		t.Fatalf("expected Shuriken to grant 1 Strength after 3 attacks, got %d", got)
+	}
+	if got := g.player.ShurikenCounter; got != 0 {
+		t.Fatalf("expected Shuriken counter reset after trigger, got %d", got)
+	}
+}
+
+func TestPlayCard_LetterOpenerDealsFiveDamageAfterThreeSkills(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Letter Opener",
+		Desc: "Every time you play 3 Skills in a single turn, deal 5 damage to ALL enemies.",
+	})
+	e1 := newDummyEnemy(30)
+	e2 := newDummyEnemy(28)
+	g.foes = []*en.Enemy{e1, e2}
+	g.player.Energy = 10
+
+	for range 3 {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Defend")}
+		g.playCard(0)
+	}
+
+	if got := e1.HP; got != 25 {
+		t.Fatalf("expected Letter Opener to reduce first enemy to 25 HP, got %d", got)
+	}
+	if got := e2.HP; got != 23 {
+		t.Fatalf("expected Letter Opener to reduce second enemy to 23 HP, got %d", got)
+	}
+	if got := g.player.LetterOpenerCounter; got != 0 {
+		t.Fatalf("expected Letter Opener counter reset after trigger, got %d", got)
+	}
+}
