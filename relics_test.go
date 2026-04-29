@@ -1083,6 +1083,43 @@ func TestShopApplyRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
 	}
 }
 
+func TestShopApplyRelic_DollysMirrorPreservesUpgradeAndPermanentMisc(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Bash")
+	card.Upgrade()
+	card.Misc = 7
+	card.CombatMisc = 5
+	card.UpgradeForCombat()
+	g.player.Deck = []*core.Card{card}
+	g.queuedInputs = []uint{1}
+
+	g.shopApplyRelic(core.Relic{
+		Name: "Dolly's Mirror",
+		Desc: "Upon pickup, obtain an additional copy of a card in your deck.",
+	})
+
+	if len(g.player.Deck) != 2 {
+		t.Fatalf("expected Dolly's Mirror to add a copied card to deck, got %d cards", len(g.player.Deck))
+	}
+
+	copyCard := g.player.Deck[1]
+	if copyCard == card {
+		t.Fatal("expected Dolly's Mirror to clone the chosen card, not reuse the same pointer")
+	}
+	if !copyCard.Upgraded {
+		t.Fatal("expected Dolly's Mirror copy to preserve permanent upgrade state")
+	}
+	if got := copyCard.Misc; got != 7 {
+		t.Fatalf("expected Dolly's Mirror copy to preserve permanent misc 7, got %d", got)
+	}
+	if got := copyCard.CombatMisc; got != 5 {
+		t.Fatalf("expected Dolly's Mirror copy to preserve combat misc 5, got %d", got)
+	}
+	if !copyCard.CombatUpgrade {
+		t.Fatal("expected Dolly's Mirror copy to preserve combat upgrade state")
+	}
+}
+
 func TestShopApplyRelic_OrreryAddsFiveCardsToDeck(t *testing.T) {
 	g, _ := newTestGame(t)
 	before := len(g.player.Deck)
