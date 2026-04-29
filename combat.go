@@ -68,6 +68,10 @@ func (g *Game) initCombat() {
 	g.player.LetterOpenerCounter = 0
 	g.player.InkBottleCounter = 0
 	g.player.OrnamentalFanCounter = 0
+	g.player.ArtOfWarReady = false
+	g.player.OrichalcumActive = false
+	g.player.HornCleatTurn = 0
+	g.player.CaptainsWheelTurn = 0
 	g.player.CombatStartBlock = 0
 	g.player.CombatStartStrength = 0
 	g.player.CombatStartDexterity = 0
@@ -1032,6 +1036,13 @@ func (g *Game) endPlayerTurn() {
 		g.player.GainBlock(uint(g.player.Metallicize))
 		fmt.Printf("  Metallicize grants %d Block.\n", g.player.Metallicize)
 	}
+	if core.HasRelic(g.player.Relics, "Orichalcum") && g.player.Block == 0 {
+		g.player.GainRawBlock(6)
+		fmt.Println("  Orichalcum grants 6 Block.")
+	}
+	if core.HasRelic(g.player.Relics, "Art of War") && !g.player.PlayedAttackThisTurn {
+		g.player.ArtOfWarReady = true
+	}
 
 }
 
@@ -1060,6 +1071,8 @@ func (g *Game) HandleUserTurn() {
 	g.player.ShurikenCounter = 0
 	g.player.LetterOpenerCounter = 0
 	g.player.OrnamentalFanCounter = 0
+	g.player.HornCleatTurn++
+	g.player.CaptainsWheelTurn++
 	if !g.player.Barricade {
 		g.player.Block = 0
 	}
@@ -1084,6 +1097,11 @@ func (g *Game) HandleUserTurn() {
 	g.player.PrevEntangleCount = g.player.EntangleCount
 	g.player.Energy = g.player.MaxEnergy + g.player.CombatStartEnergy
 	g.player.CombatStartEnergy = 0
+	if g.player.ArtOfWarReady {
+		g.player.Energy++
+		g.player.ArtOfWarReady = false
+		fmt.Printf("  Art of War grants 1 Energy. (%d/%d)\n", g.player.Energy, g.player.MaxEnergy)
+	}
 	if core.HasRelic(g.player.Relics, "Happy Flower") {
 		g.player.HappyFlowerCounter++
 		if g.player.HappyFlowerCounter >= 3 {
@@ -1091,6 +1109,14 @@ func (g *Game) HandleUserTurn() {
 			g.player.Energy++
 			fmt.Printf("  Happy Flower grants 1 Energy. (%d/%d)\n", g.player.Energy, g.player.MaxEnergy)
 		}
+	}
+	if core.HasRelic(g.player.Relics, "Horn Cleat") && g.player.HornCleatTurn == 2 {
+		g.player.GainRawBlock(14)
+		fmt.Println("  Horn Cleat grants 14 Block.")
+	}
+	if core.HasRelic(g.player.Relics, "Captain's Wheel") && g.player.CaptainsWheelTurn == 3 {
+		g.player.GainRawBlock(18)
+		fmt.Println("  Captain's Wheel grants 18 Block.")
 	}
 	if g.player.Berserk > 0 {
 		g.player.Energy += g.player.Berserk

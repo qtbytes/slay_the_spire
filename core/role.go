@@ -83,13 +83,17 @@ type Role struct {
 	TheBombTurns       int  // Countdown until The Bomb triggers
 	TheBombDamage      int  // Damage dealt by The Bomb
 
-	HappyFlowerCounter   int // Every 3 turns, gain 1 Energy
-	NunchakuCounter      int // Every 10 Attacks played, gain 1 Energy
-	KunaiCounter         int // Every 3 Attacks played in a turn, gain 1 Dexterity
-	ShurikenCounter      int // Every 3 Attacks played in a turn, gain 1 Strength
-	LetterOpenerCounter  int // Every 3 Skills played in a turn, deal 5 damage to all enemies
-	InkBottleCounter     int // Every 10 cards played, draw 1 card
-	OrnamentalFanCounter int // Every 3 Attacks played in a turn, gain 4 Block
+	HappyFlowerCounter   int  // Every 3 turns, gain 1 Energy
+	NunchakuCounter      int  // Every 10 Attacks played, gain 1 Energy
+	KunaiCounter         int  // Every 3 Attacks played in a turn, gain 1 Dexterity
+	ShurikenCounter      int  // Every 3 Attacks played in a turn, gain 1 Strength
+	LetterOpenerCounter  int  // Every 3 Skills played in a turn, deal 5 damage to all enemies
+	InkBottleCounter     int  // Every 10 cards played, draw 1 card
+	OrnamentalFanCounter int  // Every 3 Attacks played in a turn, gain 4 Block
+	ArtOfWarReady        bool // Gain 1 extra Energy next turn if no Attacks were played this turn
+	OrichalcumActive     bool // Gain 6 Block at end of turn if ending with no Block
+	HornCleatTurn        int  // On turn 2, gain 14 Block
+	CaptainsWheelTurn    int  // On turn 3, gain 18 Block
 
 	CombatStartBlock      int // Start each combat with this much Block
 	CombatStartStrength   int // Start each combat with this much Strength

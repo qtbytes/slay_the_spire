@@ -1856,6 +1856,129 @@ func TestPlayCard_LetterOpenerDealsFiveDamageAfterThreeSkills(t *testing.T) {
 	}
 }
 
+func TestEndPlayerTurn_ArtOfWarReadiesExtraEnergyWhenNoAttacksPlayed(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Art of War",
+		Desc: "If you do not play any Attacks during your turn, gain an additional [E] next turn.",
+	})
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Defend")}
+	g.player.Energy = 3
+
+	g.playCard(0)
+	g.endPlayerTurn()
+
+	if !g.player.ArtOfWarReady {
+		t.Fatal("expected Art of War to ready an extra energy after a turn with no attacks")
+	}
+
+	g.HandleUserTurn()
+
+	if got := g.player.Energy; got != 4 {
+		t.Fatalf("expected Art of War to grant 4 energy next turn, got %d", got)
+	}
+	if g.player.ArtOfWarReady {
+		t.Fatal("expected Art of War ready flag to clear after granting energy")
+	}
+}
+
+func TestEndPlayerTurn_ArtOfWarDoesNotReadyAfterAttackPlayed(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Art of War",
+		Desc: "If you do not play any Attacks during your turn, gain an additional [E] next turn.",
+	})
+	target := newDummyEnemy(30)
+	g.foes = []*en.Enemy{target}
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.player.Energy = 3
+
+	g.playCard(0)
+	g.endPlayerTurn()
+
+	if g.player.ArtOfWarReady {
+		t.Fatal("expected Art of War not to ready after playing an attack")
+	}
+}
+
+func TestEndPlayerTurn_OrichalcumGrantsBlockWhenEndingTurnWithNoBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Orichalcum",
+		Desc: "If you end your turn without Block, gain 6 Block.",
+	})
+	g.player.Hand = nil
+	g.player.Block = 0
+
+	g.endPlayerTurn()
+
+	if got := g.player.Block; got != 6 {
+		t.Fatalf("expected Orichalcum to grant 6 Block, got %d", got)
+	}
+}
+
+func TestEndPlayerTurn_OrichalcumDoesNotGrantBlockWhenAlreadyBlocked(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Orichalcum",
+		Desc: "If you end your turn without Block, gain 6 Block.",
+	})
+	g.player.Hand = nil
+	g.player.Block = 5
+
+	g.endPlayerTurn()
+
+	if got := g.player.Block; got != 5 {
+		t.Fatalf("expected Orichalcum not to change existing Block, got %d", got)
+	}
+}
+
+func TestHandleUserTurn_HornCleatGrantsBlockOnSecondTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Horn Cleat",
+		Desc: "At the start of your 2nd turn, gain 14 Block.",
+	})
+
+	g.HandleUserTurn()
+	if got := g.player.Block; got != 0 {
+		t.Fatalf("expected Horn Cleat not to trigger on first turn, got %d Block", got)
+	}
+
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+
+	if got := g.player.Block; got != 14 {
+		t.Fatalf("expected Horn Cleat to grant 14 Block on second turn, got %d", got)
+	}
+}
+
+func TestHandleUserTurn_CaptainsWheelGrantsBlockOnThirdTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Captain's Wheel",
+		Desc: "At the start of your 3rd turn, gain 18 Block.",
+	})
+
+	g.HandleUserTurn()
+	if got := g.player.Block; got != 0 {
+		t.Fatalf("expected Captain's Wheel not to trigger on first turn, got %d Block", got)
+	}
+
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+	if got := g.player.Block; got != 0 {
+		t.Fatalf("expected Captain's Wheel not to trigger on second turn, got %d Block", got)
+	}
+
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+
+	if got := g.player.Block; got != 18 {
+		t.Fatalf("expected Captain's Wheel to grant 18 Block on third turn, got %d", got)
+	}
+}
+
 func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
