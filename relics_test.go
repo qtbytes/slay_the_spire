@@ -2129,6 +2129,24 @@ func TestEnterRoom_EternalFeatherHealsBasedOnDeckSizeAtRestSite(t *testing.T) {
 	}
 }
 
+func TestEnterRoom_TinyChestTurnsEveryFourthQuestionRoomIntoTreasure(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Tiny Chest",
+		Desc: "Every 4th ? room is a Treasure room.",
+	})
+	g.questionRoomCount = 3
+
+	g.enterRoom(&MapNode{Type: RoomEvent})
+
+	if got := g.questionRoomCount; got != 4 {
+		t.Fatalf("expected Tiny Chest to count this as the 4th question room, got %d", got)
+	}
+	if got := g.player.Gold; got != 0 {
+		t.Fatalf("expected Tiny Chest treasure conversion not to grant Ssserpent Head-style event gold, got %d", got)
+	}
+}
+
 func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

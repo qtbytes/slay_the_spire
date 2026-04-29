@@ -246,6 +246,7 @@ type Game struct {
 	lastCombatWasElite bool
 	neowsLamentCharges int
 	combatCount        int
+	questionRoomCount  int
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
@@ -382,14 +383,20 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
 func (g *Game) enterRoom(node *MapNode) {
 	roomType := node.Type
 	if roomType == RoomEvent {
-		if core.HasRelic(g.player.Relics, "Ssserpent Head") {
-			g.player.Gold += 50
-			fmt.Printf("  Ssserpent Head grants 50 Gold. (Gold: %d)\n", g.player.Gold)
-		}
-		if g.eventRamp != nil {
-			resolved := g.eventRamp.Resolve(g.rng)
-			fmt.Printf("  The unknown room reveals: %s!\n", resolved)
-			roomType = resolved
+		g.questionRoomCount++
+		if core.HasRelic(g.player.Relics, "Tiny Chest") && g.questionRoomCount%4 == 0 {
+			fmt.Println("  Tiny Chest transforms this ? room into a Treasure room.")
+			roomType = RoomTreasure
+		} else {
+			if core.HasRelic(g.player.Relics, "Ssserpent Head") {
+				g.player.Gold += 50
+				fmt.Printf("  Ssserpent Head grants 50 Gold. (Gold: %d)\n", g.player.Gold)
+			}
+			if g.eventRamp != nil {
+				resolved := g.eventRamp.Resolve(g.rng)
+				fmt.Printf("  The unknown room reveals: %s!\n", resolved)
+				roomType = resolved
+			}
 		}
 	}
 
