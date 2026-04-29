@@ -1031,6 +1031,19 @@ func (g *Game) HandleUserTurn() {
 		g.drawCards(1)
 	}
 	g.drawCards(5)
+	if core.HasRelic(g.player.Relics, "Mercury Hourglass") {
+		for _, foe := range g.foes {
+			if foe != nil && foe.HP > 0 {
+				g.dealRawDamageToEnemy(&foe.Role, 3)
+			}
+		}
+		fmt.Println("  Mercury Hourglass deals 3 damage to all enemies.")
+		g.checkSplits()
+		g.removeDead()
+		if len(g.foes) == 0 || g.player.HP == 0 || len(g.player.Hand) == 0 {
+			return
+		}
+	}
 	if core.HasRelic(g.player.Relics, "Warped Tongs") && len(g.player.Hand) > 0 {
 		upgradeable := make([]*core.Card, 0, len(g.player.Hand))
 		for _, c := range g.player.Hand {
