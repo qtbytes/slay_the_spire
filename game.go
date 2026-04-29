@@ -394,6 +394,10 @@ func (g *Game) enterRoom(node *MapNode) {
 			}
 			if g.eventRamp != nil {
 				resolved := g.eventRamp.Resolve(g.rng)
+				if core.HasRelic(g.player.Relics, "Juzu Bracelet") && resolved == RoomMonster {
+					fmt.Println("  Juzu Bracelet wards off a normal enemy from the ? room.")
+					resolved = RoomEvent
+				}
 				fmt.Printf("  The unknown room reveals: %s!\n", resolved)
 				roomType = resolved
 			}
@@ -452,6 +456,22 @@ func (g *Game) runMonsterRoom(elite bool) {
 	if elite {
 		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
 		g.foes = g.spawnEliteEncounter()
+		if core.HasRelic(g.player.Relics, "Preserved Insect") {
+			for _, foe := range g.foes {
+				if foe == nil || foe.MAX_HP == 0 {
+					continue
+				}
+				reduced := foe.MAX_HP * 75 / 100
+				if reduced == 0 {
+					reduced = 1
+				}
+				foe.MAX_HP = reduced
+				if foe.HP > foe.MAX_HP {
+					foe.HP = foe.MAX_HP
+				}
+			}
+			fmt.Println("  Preserved Insect weakens the elite foes.")
+		}
 	} else if g.shouldUseFirstThreeEncounterPool(elite) {
 		g.foes = g.spawnFirstThreeEncounter()
 	} else {

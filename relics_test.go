@@ -2203,6 +2203,49 @@ func TestEnterRoom_TinyChestTurnsEveryFourthQuestionRoomIntoTreasure(t *testing.
 	}
 }
 
+func TestRunMonsterRoom_PreservedInsectReducesEliteHPByTwentyFivePercent(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Preserved Insect",
+		Desc: "Enemies in Elite combats have 25% less HP.",
+	})
+
+	g.runMonsterRoom(true)
+
+	if len(g.foes) == 0 {
+		t.Fatal("expected elite encounter to spawn foes")
+	}
+	for _, foe := range g.foes {
+		if foe == nil {
+			continue
+		}
+		if foe.HP != foe.MAX_HP {
+			t.Fatalf("expected Preserved Insect to set elite HP equal to reduced max HP %d, got %d for %s", foe.MAX_HP, foe.HP, foe.Name)
+		}
+	}
+}
+
+func TestEnterRoom_JuzuBraceletPreventsNormalEnemyFromQuestionRoom(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Juzu Bracelet",
+		Desc: "Normal enemy combats are no longer encountered in ? rooms.",
+	})
+	g.eventRamp = &EventRampState{
+		monsterChance:  100,
+		eliteChance:    0,
+		shopChance:     0,
+		treasureChance: 0,
+	}
+	g.queuedInputs = []uint{2}
+
+	g.enterRoom(&MapNode{Type: RoomEvent})
+
+	if len(g.foes) != 0 {
+		t.Fatalf("expected Juzu Bracelet to prevent normal enemy combat from ? room, got %d foes", len(g.foes))
+	}
+}
+
 func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
