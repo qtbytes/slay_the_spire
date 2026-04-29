@@ -560,3 +560,48 @@ func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
 		t.Fatalf("expected Searing Blow damage %d after repeated upgrades, got %d", expectedDamage, actualDamage)
 	}
 }
+
+func TestRampage_UpdatesDisplayedDamageAfterUse(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Rampage")
+	enemy := newDummyEnemy(40)
+	g.foes = []*en.Enemy{enemy}
+
+	card.Effect(g, g.player, &enemy.Role, card)
+
+	if got := enemy.HP; got != 32 {
+		t.Fatalf("expected Rampage to deal 8 damage on first use, got enemy HP %d", got)
+	}
+	if got := card.Misc; got != 5 {
+		t.Fatalf("expected Rampage to gain 5 combat damage after first use, got %d", got)
+	}
+
+	card.Effect(g, g.player, &enemy.Role, card)
+
+	if got := enemy.HP; got != 19 {
+		t.Fatalf("expected Rampage to deal 13 damage on second use, got enemy HP %d", got)
+	}
+	if got := card.Misc; got != 10 {
+		t.Fatalf("expected Rampage to gain 10 total combat damage after second use, got %d", got)
+	}
+}
+
+func TestRampage_MiscClearsOnCombatReset(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Rampage")
+	enemy := newDummyEnemy(40)
+	g.foes = []*en.Enemy{enemy}
+	g.player.Hand = []*core.Card{card}
+
+	card.Effect(g, g.player, &enemy.Role, card)
+
+	if got := card.Misc; got != 5 {
+		t.Fatalf("expected Rampage to gain 5 combat damage after use, got %d", got)
+	}
+
+	g.initCombat()
+
+	if got := card.Misc; got != 0 {
+		t.Fatalf("expected Rampage combat damage bonus to clear after combat reset, got %d", got)
+	}
+}

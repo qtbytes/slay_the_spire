@@ -11,18 +11,20 @@ import (
 // initCombat copies the deck into a freshly shuffled draw pile and
 // resets all per-fight card state. Call once at the start of each combat.
 func (g *Game) initCombat() {
-	clearCombatUpgrades := func(cards []*core.Card) {
+	clearCombatState := func(cards []*core.Card) {
 		for _, c := range cards {
-			if c != nil {
-				c.ClearCombatUpgrade()
+			if c == nil {
+				continue
 			}
+			c.ClearCombatUpgrade()
+			c.Misc = 0
 		}
 	}
 
-	clearCombatUpgrades(g.player.Deck)
-	clearCombatUpgrades(g.player.Hand)
-	clearCombatUpgrades(g.player.DiscardPile)
-	clearCombatUpgrades(g.player.ExhaustPile)
+	clearCombatState(g.player.Deck)
+	clearCombatState(g.player.Hand)
+	clearCombatState(g.player.DiscardPile)
+	clearCombatState(g.player.ExhaustPile)
 
 	g.player.DrawPile = make([]*core.Card, 0, len(g.player.Deck))
 	for _, c := range g.player.Deck {
@@ -30,7 +32,10 @@ func (g *Game) initCombat() {
 			g.player.DrawPile = append(g.player.DrawPile, nil)
 			continue
 		}
-		g.player.DrawPile = append(g.player.DrawPile, c.Clone())
+		cp := c.Clone()
+		cp.ClearCombatUpgrade()
+		cp.Misc = 0
+		g.player.DrawPile = append(g.player.DrawPile, cp)
 	}
 	core.Shuffle(g.rng, g.player.DrawPile)
 	g.player.Hand = nil
