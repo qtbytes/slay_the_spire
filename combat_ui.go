@@ -55,10 +55,11 @@ func (g *Game) printCombatState() {
 		if cost == CostX {
 			costLabel = "X"
 		} else if c.Unplayable {
-			costLabel = "Unplayable"
+			costLabel = "U"
 		}
 		affordable := " "
-		if c.Type == core.TypeCurse || c.Unplayable || (cost != CostX && cost > g.player.Energy) {
+		clashBlocked := c.Name == "Clash" && !g.canPlayClash()
+		if c.Type == core.TypeCurse || c.Unplayable || clashBlocked || (cost != CostX && cost > g.player.Energy) {
 			affordable = "!"
 		}
 		fmt.Printf("  %s%d. [%s] %-20s %s\n", affordable, i+1, costLabel, name, desc)

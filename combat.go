@@ -905,6 +905,18 @@ func (g *Game) endPlayerTurn() {
 //  2. Draw up to 5 cards.
 //  3. Loop: render state, wait for a keypress, play a card or end the turn.
 //  4. On end-turn: discard hand, tick statuses.
+func (g *Game) canPlayClash() bool {
+	for _, c := range g.player.Hand {
+		if c == nil {
+			continue
+		}
+		if c.Type != core.TypeAttack {
+			return false
+		}
+	}
+	return true
+}
+
 func (g *Game) HandleUserTurn() {
 	g.player.PlayedAttackThisTurn = false
 	g.player.PlayedSkillThisTurn = false
@@ -1030,21 +1042,9 @@ func (g *Game) HandleUserTurn() {
 				fmt.Printf("  %v is unplayable.\n", card.Name)
 				continue
 			}
-			if card.Name == "Clash" {
-				ok := true
-				for i, hc := range g.player.Hand {
-					if i == idx {
-						continue
-					}
-					if hc.Type != core.TypeAttack {
-						ok = false
-						break
-					}
-				}
-				if !ok {
-					fmt.Println("  Clash can only be played if every card in your hand is an Attack.")
-					continue
-				}
+			if card.Name == "Clash" && !g.canPlayClash() {
+				fmt.Println("  Clash can only be played if every card in your hand is an Attack.")
+				continue
 			}
 			if card.Type == core.TypeAttack && g.player.EntangleCount > 0 {
 				fmt.Println("  You are Entangled! Cannot play Attack cards.")
