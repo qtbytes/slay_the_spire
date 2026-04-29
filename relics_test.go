@@ -1317,7 +1317,27 @@ func TestChooseDrawPileCard_FrozenEyeUsesTopOfDrawPileOrder(t *testing.T) {
 	}
 }
 
-func TestFaceRelics_HaveExpectedPassiveEffects(t *testing.T) {
+func TestDrawCards_TheAbacusGrantsBlockOnShuffleCardIntoDraw(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "The Abacus",
+		Desc: "Whenever you shuffle your draw pile, gain 6 Block.",
+	})
+
+	card := mustIroncladCard(t, catalog, "Strike")
+	g.player.Block = 0
+	g.player.DrawPile = nil
+
+	g.ShuffleCardIntoDraw(card)
+
+	if got := g.player.Block; got != 6 {
+		t.Fatalf("expected The Abacus to grant 6 Block when shuffling a card into draw pile, got %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected shuffled card to be added to draw pile, got %d cards", got)
+	}
+}
+
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics,
 		core.Relic{Name: "Cultist Headpiece", Desc: "You feel more talkative."},

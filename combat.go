@@ -240,10 +240,6 @@ func (g *Game) drawCards(n int) {
 			g.player.DrawPile = g.player.DiscardPile
 			g.player.DiscardPile = nil
 			g.ShuffleDraw()
-			if core.HasRelic(g.player.Relics, "The Abacus") {
-				g.player.GainBlock(6)
-				fmt.Println("  The Abacus grants 6 Block.")
-			}
 		}
 		top := len(g.player.DrawPile) - 1
 		card := g.player.DrawPile[top]
@@ -325,7 +321,7 @@ func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
 		return
 	}
 	g.player.DrawPile = append(g.player.DrawPile, card)
-	core.Shuffle(g.rng, g.player.DrawPile)
+	g.ShuffleDraw()
 	fmt.Printf("  %s shuffled into your draw pile.\n", card.Name)
 }
 
@@ -373,6 +369,10 @@ func (g *Game) MoveDiscardToDraw() {
 
 func (g *Game) ShuffleDraw() {
 	core.Shuffle(g.rng, g.player.DrawPile)
+	if core.HasRelic(g.player.Relics, "The Abacus") {
+		g.player.GainBlock(6)
+		fmt.Println("  The Abacus grants 6 Block.")
+	}
 	fmt.Println("(Reshuffled discard pile into draw pile.)")
 }
 
