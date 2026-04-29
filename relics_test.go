@@ -780,6 +780,56 @@ func TestShopPriceWithVariance_MembershipCardHalvesBasePrice(t *testing.T) {
 	}
 }
 
+func TestMembershipCard_AppliesToCardRelicAndPotionPrices(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.catalog = catalog
+
+	common, ok := core.FindCard(catalog.Ironclad, "Clothesline")
+	if !ok {
+		t.Fatal("missing common ironclad card")
+	}
+	colorless, ok := core.FindCard(catalog.Colorless, "Deep Breath")
+	if !ok {
+		t.Fatal("missing colorless card")
+	}
+
+	classBase := g.shopCardBasePrice(common, false)
+	colorlessBase := g.shopCardBasePrice(colorless, true)
+	relicBase := g.shopRelicBasePrice()
+	potionBase := g.shopPotionBasePrice()
+
+	if got := g.shopPriceWithVariance(classBase, 0); got != classBase {
+		t.Fatalf("expected deterministic class card price %d, got %d", classBase, got)
+	}
+	if got := g.shopPriceWithVariance(colorlessBase, 0); got != colorlessBase {
+		t.Fatalf("expected deterministic colorless card price %d, got %d", colorlessBase, got)
+	}
+	if got := g.shopPriceWithVariance(relicBase, 0); got != relicBase {
+		t.Fatalf("expected deterministic relic price %d, got %d", relicBase, got)
+	}
+	if got := g.shopPriceWithVariance(potionBase, 0); got != potionBase {
+		t.Fatalf("expected deterministic potion price %d, got %d", potionBase, got)
+	}
+
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Membership Card",
+		Desc: "50% discount on all products!",
+	})
+
+	if got := g.shopPriceWithVariance(classBase, 0); got != classBase/2 {
+		t.Fatalf("expected Membership Card to halve class card price from %d to %d, got %d", classBase, classBase/2, got)
+	}
+	if got := g.shopPriceWithVariance(colorlessBase, 0); got != colorlessBase/2 {
+		t.Fatalf("expected Membership Card to halve colorless card price from %d to %d, got %d", colorlessBase, colorlessBase/2, got)
+	}
+	if got := g.shopPriceWithVariance(relicBase, 0); got != relicBase/2 {
+		t.Fatalf("expected Membership Card to halve relic price from %d to %d, got %d", relicBase, relicBase/2, got)
+	}
+	if got := g.shopPriceWithVariance(potionBase, 0); got != potionBase/2 {
+		t.Fatalf("expected Membership Card to halve potion price from %d to %d, got %d", potionBase, potionBase/2, got)
+	}
+}
+
 func TestInitCombat_ClockworkSouvenirGrantsArtifact(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
