@@ -135,36 +135,7 @@ func (g *Game) initCombat() {
 	g.player.OnAttackSequenceLoseHP = nil
 	g.player.OnAttacked = nil
 
-	if core.HasRelic(g.player.Relics, "Clockwork Souvenir") {
-		g.player.ApplyBuff(g.player, core.BuffArtifact, 1)
-	}
-	if core.HasRelic(g.player.Relics, "Gremlin Visage") {
-		g.player.ApplyBuff(g.player, core.BuffWeak, 1)
-	}
-	if core.HasRelic(g.player.Relics, "Sling of Courage") && g.lastCombatWasElite {
-		g.player.ApplyBuff(g.player, core.BuffStrength, 2)
-	}
-	if core.HasRelic(g.player.Relics, "Anchor") {
-		g.player.CombatStartBlock += 10
-	}
-	if core.HasRelic(g.player.Relics, "Bag of Marbles") {
-		g.player.CombatStartVulnerable += 1
-	}
-	if core.HasRelic(g.player.Relics, "Blood Vial") {
-		g.player.CombatStartHeal += 2
-	}
-	if core.HasRelic(g.player.Relics, "Bronze Scales") {
-		g.player.CombatStartThorns += 3
-	}
-	if core.HasRelic(g.player.Relics, "Lantern") {
-		g.player.CombatStartEnergy += 1
-	}
-	if core.HasRelic(g.player.Relics, "Oddly Smooth Stone") {
-		g.player.CombatStartDexterity += 1
-	}
-	if core.HasRelic(g.player.Relics, "Vajra") {
-		g.player.CombatStartStrength += 1
-	}
+	g.applyCombatStartRelics()
 
 	if g.player.CombatStartHeal > 0 {
 		before := g.player.HP
@@ -1395,6 +1366,7 @@ func (g *Game) grantCombatRewards() {
 		g.player.HP = min(g.player.HP+12, g.player.MAX_HP)
 		fmt.Printf("  Meat on the Bone heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
 	}
+	g.applyEndOfCombatRelics()
 
 	for _, c := range g.player.Deck {
 		if c != nil {
@@ -1454,8 +1426,7 @@ func (g *Game) grantCombatRewards() {
 		gold += bonus
 		fmt.Printf("  Golden Idol grants %d bonus gold.\n", bonus)
 	}
-	g.player.Gold += gold
-	fmt.Printf("  You gain %d gold. (Gold: %d)\n", gold, g.player.Gold)
+	g.GainGold(gold)
 
 	if core.HasRelic(g.player.Relics, "White Beast Statue") {
 		potion := g.randomPotion()

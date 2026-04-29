@@ -2332,3 +2332,41 @@ func TestRemoveDead_GremlinHornGrantsEnergyAndDrawWhenEnemyDies(t *testing.T) {
 		t.Fatalf("expected Gremlin Horn to draw Bash, got %q", got)
 	}
 }
+
+func TestInitCombat_RedMaskAppliesWeakToAllEnemies(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Red Mask",
+		Desc: "At the start of each combat, apply 1 Weak to ALL enemies.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(20), newDummyEnemy(20)}
+
+	g.initCombat()
+
+	for i, foe := range g.foes {
+		if got := foe.WeakCount; got != 1 {
+			t.Fatalf("expected Red Mask to apply 1 Weak to enemy %d, got %d", i, got)
+		}
+	}
+}
+
+func TestGrantCombatRewards_FaceOfClericRaisesMaxHPByOne(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Face Of Cleric",
+		Desc: "At the end of combat, raise your Max HP by 1.",
+	})
+	g.player.MAX_HP = 80
+	g.player.HP = 70
+	g.queuedInputs = []uint{4}
+
+	g.grantCombatRewards()
+
+	if got := g.player.MAX_HP; got != 81 {
+		t.Fatalf("expected Face Of Cleric to raise max HP by 1, got %d", got)
+	}
+	if got := g.player.HP; got != 76 {
+		t.Fatalf("expected current HP to reflect Burning Blood healing only, got %d", got)
+	}
+}
+

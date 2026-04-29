@@ -127,8 +127,7 @@ func (g GainGold) Apply(game *Game) {
 	if game == nil || game.player == nil {
 		return
 	}
-	game.player.Gold += g.amount
-	fmt.Printf("  Gained %d gold. (Gold: %d)\n", g.amount, game.player.Gold)
+	game.GainGold(g.amount)
 }
 
 type LoseGold struct {
@@ -631,8 +630,7 @@ func (g GainRandomGold) Apply(game *Game) {
 	if g.max > g.min {
 		amount += game.rng.Intn(g.max - g.min + 1)
 	}
-	game.player.Gold += amount
-	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, game.player.Gold)
+	game.GainGold(amount)
 }
 
 type ConditionalCurse struct {

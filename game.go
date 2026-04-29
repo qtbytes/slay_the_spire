@@ -262,6 +262,54 @@ func (g *Game) GainGold(amount int) {
 	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
+func (g *Game) applyCombatStartRelics() {
+	if core.HasRelic(g.player.Relics, "Clockwork Souvenir") {
+		g.player.ApplyBuff(g.player, core.BuffArtifact, 1)
+	}
+	if core.HasRelic(g.player.Relics, "Gremlin Visage") {
+		g.player.ApplyBuff(g.player, core.BuffWeak, 1)
+	}
+	if core.HasRelic(g.player.Relics, "Sling of Courage") && g.lastCombatWasElite {
+		g.player.ApplyBuff(g.player, core.BuffStrength, 2)
+	}
+	if core.HasRelic(g.player.Relics, "Anchor") {
+		g.player.CombatStartBlock += 10
+	}
+	if core.HasRelic(g.player.Relics, "Bag of Marbles") {
+		g.player.CombatStartVulnerable += 1
+	}
+	if core.HasRelic(g.player.Relics, "Blood Vial") {
+		g.player.CombatStartHeal += 2
+	}
+	if core.HasRelic(g.player.Relics, "Bronze Scales") {
+		g.player.CombatStartThorns += 3
+	}
+	if core.HasRelic(g.player.Relics, "Lantern") {
+		g.player.CombatStartEnergy += 1
+	}
+	if core.HasRelic(g.player.Relics, "Oddly Smooth Stone") {
+		g.player.CombatStartDexterity += 1
+	}
+	if core.HasRelic(g.player.Relics, "Vajra") {
+		g.player.CombatStartStrength += 1
+	}
+	if core.HasRelic(g.player.Relics, "Red Mask") {
+		for _, foe := range g.foes {
+			g.player.ApplyBuff(&foe.Role, core.BuffWeak, 1)
+		}
+	}
+}
+
+func (g *Game) applyEndOfCombatRelics() {
+	if g == nil || g.player == nil {
+		return
+	}
+	if core.HasRelic(g.player.Relics, "Face Of Cleric") {
+		g.player.MAX_HP++
+		fmt.Printf("  Face Of Cleric raises your Max HP to %d.\n", g.player.MAX_HP)
+	}
+}
+
 func (g *Game) select_role() {
 	fmt.Println("Select a role:\n  1. Ironclad  2. Silent  3. Defect  4. Watcher")
 	roleID := g.Read(4)
