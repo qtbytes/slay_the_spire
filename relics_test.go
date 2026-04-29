@@ -2387,3 +2387,26 @@ func TestGrantCombatRewards_BloodyIdolHealsWhenGainingCombatGold(t *testing.T) {
 	}
 }
 
+func TestHandleUserTurn_MercuryHourglassDealsThreeDamageToAllEnemies(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Mercury Hourglass",
+		Desc: "At the start of your turn, deal 3 damage to ALL enemies.",
+	})
+	first := newDummyEnemy(10)
+	second := newDummyEnemy(12)
+	g.foes = []*en.Enemy{first, second}
+	g.player.DrawPile = nil
+	g.player.DiscardPile = nil
+	g.player.Hand = nil
+	g.queuedInputs = []uint{6}
+
+	g.HandleUserTurn()
+
+	if got := first.HP; got != 7 {
+		t.Fatalf("expected Mercury Hourglass to deal 3 damage to first enemy, got HP %d", got)
+	}
+	if got := second.HP; got != 9 {
+		t.Fatalf("expected Mercury Hourglass to deal 3 damage to second enemy, got HP %d", got)
+	}
+}
