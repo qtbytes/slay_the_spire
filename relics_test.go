@@ -1040,6 +1040,67 @@ func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
 	}
 }
 
+func TestWarpedTongs_UpgradesRandomHandCardForCombatAtStartOfTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Warped Tongs",
+		Desc: "At the start of your turn, Upgrade a random card in your hand for the rest of combat.",
+	})
+
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.DrawPile = []*core.Card{strike, defend}
+	g.player.DiscardPile = nil
+	g.player.Hand = nil
+	g.player.Energy = 0
+
+	g.HandleUserTurn()
+
+	upgraded := 0
+	for _, c := range g.player.Hand {
+		if c != nil && c.CombatUpgrade {
+			upgraded++
+		}
+	}
+	if upgraded != 1 {
+		t.Fatalf("expected Warped Tongs to combat-upgrade exactly 1 hand card, got %d", upgraded)
+	}
+}
+
+func TestWarpedTongs_SkipsStatusCurseAndAlreadyUpgradedCards(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Warped Tongs",
+		Desc: "At the start of your turn, Upgrade a random card in your hand for the rest of combat.",
+	})
+
+	strike := mustIroncladCard(t, catalog, "Strike")
+	strike.Upgrade()
+	wound := core.MakeWound()
+	injury := core.MakeInjury()
+	g.player.DrawPile = []*core.Card{strike, wound, injury}
+	g.player.DiscardPile = nil
+	g.player.Hand = nil
+	g.player.Energy = 0
+
+	g.HandleUserTurn()
+
+	for _, c := range g.player.Hand {
+		if c == nil {
+			continue
+		}
+		if c.Name == "Wound" && c.CombatUpgrade {
+			t.Fatal("expected Warped Tongs not to upgrade status cards")
+		}
+		if c.Name == "Injury" && c.CombatUpgrade {
+			t.Fatal("expected Warped Tongs not to upgrade curse cards")
+		}
+		if c.Name == "Strike" && c.CombatUpgrade {
+			t.Fatal("expected Warped Tongs not to combat-upgrade already permanently upgraded cards")
+		}
+	}
+}
+
 func TestToolboxGenerateOffers_ReturnsUniqueColorlessCards(t *testing.T) {
 	g, _ := newTestGame(t)
 

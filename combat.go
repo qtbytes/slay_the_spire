@@ -979,6 +979,20 @@ func (g *Game) HandleUserTurn() {
 		g.drawCards(1)
 	}
 	g.drawCards(5)
+	if core.HasRelic(g.player.Relics, "Warped Tongs") && len(g.player.Hand) > 0 {
+		upgradeable := make([]*core.Card, 0, len(g.player.Hand))
+		for _, c := range g.player.Hand {
+			if c == nil || c.Type == core.TypeStatus || c.Type == core.TypeCurse || c.Upgraded || c.CombatUpgrade {
+				continue
+			}
+			upgradeable = append(upgradeable, c)
+		}
+		if len(upgradeable) > 0 {
+			card := upgradeable[g.rng.Intn(len(upgradeable))]
+			card.UpgradeForCombat()
+			fmt.Printf("  Warped Tongs upgrades %s for combat.\n", card.Name)
+		}
+	}
 	if g.player.MagnetismCount > 0 {
 		for range g.player.MagnetismCount {
 			colorless := g.RandomColorlessCard()
