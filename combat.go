@@ -1408,6 +1408,14 @@ func (g *Game) grantCombatRewards() {
 	g.player.Gold += gold
 	fmt.Printf("  You gain %d gold. (Gold: %d)\n", gold, g.player.Gold)
 
+	if core.HasRelic(g.player.Relics, "White Beast Statue") {
+		potion := g.randomPotion()
+		if potion.Name != "" {
+			fmt.Println("  White Beast Statue adds a potion reward.")
+			g.AddPotion(potion)
+		}
+	}
+
 	rewardCount := 3
 
 	var rewards []core.CardData

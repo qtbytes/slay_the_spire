@@ -1716,6 +1716,25 @@ func TestGrantCombatRewards_MeatOnTheBoneDoesNotHealAboveHalfHP(t *testing.T) {
 	}
 }
 
+func TestGrantCombatRewards_WhiteBeastStatueAddsPotionReward(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "White Beast Statue",
+		Desc: "Potions always appear in combat rewards.",
+	})
+	g.player.Potions = nil
+	g.queuedInputs = []uint{4}
+
+	g.grantCombatRewards()
+
+	if got := len(g.player.Potions); got != 1 {
+		t.Fatalf("expected White Beast Statue to add 1 potion reward, got %d", got)
+	}
+	if g.player.Potions[0].Name == "" {
+		t.Fatal("expected White Beast Statue potion reward to be non-empty")
+	}
+}
+
 func TestHandleUserTurn_HappyFlowerGrantsEnergyEveryThirdTurn(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
