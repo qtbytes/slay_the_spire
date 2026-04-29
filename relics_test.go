@@ -2048,6 +2048,22 @@ func TestRunRestSite_RegalPillowAddsExtraRestHealing(t *testing.T) {
 	}
 }
 
+func TestRunRestSite_DreamCatcherOffersCardRewardAfterRest(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Dream Catcher",
+		Desc: "Whenever you Rest, you may add a card into your deck.",
+	})
+	beforeDeck := len(g.player.Deck)
+	g.queuedInputs = []uint{1, 4}
+
+	g.runRestSite()
+
+	if got := len(g.player.Deck); got != beforeDeck {
+		t.Fatalf("expected skipping Dream Catcher reward to keep deck size %d, got %d", beforeDeck, got)
+	}
+}
+
 func TestShopBuyCard_RemovesMawBankAfterSpendingGold(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.catalog = catalog
