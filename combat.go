@@ -62,6 +62,8 @@ func (g *Game) initCombat() {
 	g.player.MayhemActive = false
 	g.player.TheBombTurns = 0
 	g.player.TheBombDamage = 0
+	g.player.CombatTurnCount = 0
+	g.player.HappyFlowerCounter = 0
 	g.player.NunchakuCounter = 0
 	g.player.KunaiCounter = 0
 	g.player.ShurikenCounter = 0
@@ -70,8 +72,6 @@ func (g *Game) initCombat() {
 	g.player.OrnamentalFanCounter = 0
 	g.player.ArtOfWarReady = false
 	g.player.OrichalcumActive = false
-	g.player.HornCleatTurn = 0
-	g.player.CaptainsWheelTurn = 0
 	g.player.CombatStartBlock = 0
 	g.player.CombatStartStrength = 0
 	g.player.CombatStartDexterity = 0
@@ -1071,8 +1071,7 @@ func (g *Game) HandleUserTurn() {
 	g.player.ShurikenCounter = 0
 	g.player.LetterOpenerCounter = 0
 	g.player.OrnamentalFanCounter = 0
-	g.player.HornCleatTurn++
-	g.player.CaptainsWheelTurn++
+	g.player.CombatTurnCount++
 	if !g.player.Barricade {
 		g.player.Block = 0
 	}
@@ -1110,11 +1109,11 @@ func (g *Game) HandleUserTurn() {
 			fmt.Printf("  Happy Flower grants 1 Energy. (%d/%d)\n", g.player.Energy, g.player.MaxEnergy)
 		}
 	}
-	if core.HasRelic(g.player.Relics, "Horn Cleat") && g.player.HornCleatTurn == 2 {
+	if core.HasRelic(g.player.Relics, "Horn Cleat") && g.player.CombatTurnCount == 2 {
 		g.player.GainRawBlock(14)
 		fmt.Println("  Horn Cleat grants 14 Block.")
 	}
-	if core.HasRelic(g.player.Relics, "Captain's Wheel") && g.player.CaptainsWheelTurn == 3 {
+	if core.HasRelic(g.player.Relics, "Captain's Wheel") && g.player.CombatTurnCount == 3 {
 		g.player.GainRawBlock(18)
 		fmt.Println("  Captain's Wheel grants 18 Block.")
 	}

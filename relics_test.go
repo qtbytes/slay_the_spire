@@ -1964,11 +1964,17 @@ func TestHandleUserTurn_CaptainsWheelGrantsBlockOnThirdTurn(t *testing.T) {
 	if got := g.player.Block; got != 0 {
 		t.Fatalf("expected Captain's Wheel not to trigger on first turn, got %d Block", got)
 	}
+	if got := g.player.CombatTurnCount; got != 1 {
+		t.Fatalf("expected combat turn count to be 1 after first turn start, got %d", got)
+	}
 
 	g.endPlayerTurn()
 	g.HandleUserTurn()
 	if got := g.player.Block; got != 0 {
 		t.Fatalf("expected Captain's Wheel not to trigger on second turn, got %d Block", got)
+	}
+	if got := g.player.CombatTurnCount; got != 2 {
+		t.Fatalf("expected combat turn count to be 2 after second turn start, got %d", got)
 	}
 
 	g.endPlayerTurn()
@@ -1976,6 +1982,20 @@ func TestHandleUserTurn_CaptainsWheelGrantsBlockOnThirdTurn(t *testing.T) {
 
 	if got := g.player.Block; got != 18 {
 		t.Fatalf("expected Captain's Wheel to grant 18 Block on third turn, got %d", got)
+	}
+	if got := g.player.CombatTurnCount; got != 3 {
+		t.Fatalf("expected combat turn count to be 3 after third turn start, got %d", got)
+	}
+}
+
+func TestInitCombat_ResetsCombatTurnCount(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.CombatTurnCount = 7
+
+	g.initCombat()
+
+	if got := g.player.CombatTurnCount; got != 0 {
+		t.Fatalf("expected initCombat to reset combat turn count to 0, got %d", got)
 	}
 }
 
