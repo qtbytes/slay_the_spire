@@ -2143,7 +2143,7 @@ func TestShopBuyCard_RemovesMawBankAfterSpendingGold(t *testing.T) {
 	}
 }
 
-func TestRoleAddCard_CeramicFishGrantsNineGoldWhenAddingCardToDeck(t *testing.T) {
+func TestAddCardToDeck_CeramicFishGrantsNineGoldWhenAddingCardToDeck(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Ceramic Fish",
@@ -2154,7 +2154,7 @@ func TestRoleAddCard_CeramicFishGrantsNineGoldWhenAddingCardToDeck(t *testing.T)
 	card := mustIroncladCard(t, catalog, "Strike")
 	beforeDeck := len(g.player.Deck)
 
-	g.player.AddCard(card)
+	g.AddCardToDeck(card)
 
 	if got := len(g.player.Deck); got != beforeDeck+1 {
 		t.Fatalf("expected Ceramic Fish test card to be added to deck, got deck size %d -> %d", beforeDeck, got)
@@ -2174,7 +2174,7 @@ func TestEnterRoom_EternalFeatherHealsBasedOnDeckSizeAtRestSite(t *testing.T) {
 	g.player.HP = 50
 	g.player.Deck = nil
 	for range 10 {
-		g.player.AddCard(mustIroncladCard(t, catalog, "Strike"))
+		g.AddCardToDeck(mustIroncladCard(t, catalog, "Strike"))
 	}
 	g.queuedInputs = []uint{3}
 

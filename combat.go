@@ -1427,7 +1427,7 @@ func (g *Game) grantCombatRewards() {
 		choice := g.Read(uint8(len(rewards) + 1))
 		if choice >= 1 && choice <= uint(len(rewards)) {
 			card := rewards[choice-1]
-			g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+			g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 			fmt.Printf("  Added %s to your deck.\n", card.Name)
 			return true
 		}

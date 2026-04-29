@@ -238,7 +238,7 @@ func (a AddCurse) Apply(g *Game) {
 		CostPlus:   CostUnplayable,
 		Unplayable: true,
 	}, core.ResolveCardEffect(a.name))
-	g.player.AddCard(card)
+	g.AddCardToDeck(card)
 }
 
 type GainRandomRelic struct{}
@@ -709,7 +709,7 @@ func (d DuplicateChosenDeckCard) Apply(g *Game) {
 		return
 	}
 	copyCard := g.player.Deck[idx].Clone()
-	g.player.AddCard(copyCard)
+	g.AddCardToDeck(copyCard)
 	fmt.Printf("  Duplicated %s.\n", copyCard.Name)
 }
 
@@ -768,7 +768,7 @@ func (c GainSpecificCard) Apply(g *Game) {
 	if g == nil || g.player == nil || c.card.Name == "" {
 		return
 	}
-	g.player.AddCard(core.NewCard(c.card, core.ResolveCardEffect(c.card.Name)))
+	g.AddCardToDeck(core.NewCard(c.card, core.ResolveCardEffect(c.card.Name)))
 	fmt.Printf("  Added %s to your deck.\n", c.card.Name)
 }
 
@@ -806,7 +806,7 @@ func (d DraftCardReward) Apply(g *Game) {
 	}
 	choice := g.Read(uint8(len(rewards)))
 	card := rewards[choice-1]
-	g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+	g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 	fmt.Printf("  Added %s to your deck.\n", card.Name)
 }
 

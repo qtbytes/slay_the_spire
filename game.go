@@ -267,6 +267,17 @@ func (g *Game) GainGold(amount int) {
 	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
+func (g *Game) AddCardToDeck(card *core.Card) {
+	if g == nil || g.player == nil || card == nil {
+		return
+	}
+	g.player.Deck = append(g.player.Deck, card)
+	if core.HasRelic(g.player.Relics, "Ceramic Fish") {
+		fmt.Println("  Ceramic Fish grants 9 Gold.")
+		g.GainGold(9)
+	}
+}
+
 func (g *Game) resetPlayerPostCombatState() {
 	if g == nil || g.player == nil {
 		return

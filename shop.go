@@ -198,7 +198,7 @@ func (g *Game) shopBuyCard(card core.CardData, price int) bool {
 		return false
 	}
 	g.player.Gold -= price
-	g.player.AddCard(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+	g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 	g.player.Relics = core.RemoveRelic(g.player.Relics, "Maw Bank")
 	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", card.Name, price, g.player.Gold)
 	return true
