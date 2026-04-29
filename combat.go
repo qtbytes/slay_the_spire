@@ -875,10 +875,10 @@ func (g *Game) endPlayerTurn() {
 
 	if g.player.CombustDamage > 0 {
 		g.LoseHP(1)
+		fmt.Printf("  Combust deals %d damage to all enemies.\n", g.player.CombustDamage)
 		for _, foe := range g.foes {
 			g.dealRawDamageToEnemy(&foe.Role, g.player.CombustDamage)
 		}
-		fmt.Printf("  Combust deals %d damage to all enemies.\n", g.player.CombustDamage)
 		g.checkSplits()
 		g.removeDead()
 	}
