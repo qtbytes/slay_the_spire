@@ -50,7 +50,7 @@ type PileMutationState interface {
 	PlayTopDrawCardDirect(exhaust bool) bool
 }
 
-// CombatState covers combat resources, enemy orchestration, and attack bookkeeping.
+// CombatState covers combat resources and enemy orchestration.
 type CombatState interface {
 	DrawCards(n int)
 	GainEnergy(n int)
@@ -64,12 +64,18 @@ type CombatState interface {
 
 	CurrentEnergy() int
 	SetCurrentEnergy(n int)
+}
 
+// CombatBookkeepingState covers attack/self-damage bookkeeping used by card effects.
+type CombatBookkeepingState interface {
 	RecordLoseHPFromCard(amount int)
 	RecordAttackResult(target *Role, hpBefore, hpAfter, blockBefore uint)
 	LastAttackWasFatal() bool
 	LastAttackUnblockedDamage() int
+}
 
+// RewardState covers reward-side mutations triggered by card effects.
+type RewardState interface {
 	GainGold(amount int)
 }
 
@@ -88,11 +94,28 @@ type GameState interface {
 	CardSelectionState
 	PileMutationState
 	CombatState
+	CombatBookkeepingState
+	RewardState
 	RandomCardSource
 }
 
 // CardEffect is game-aware so cards can manipulate piles, energy, hooks, and combat state.
 type CardEffect func(g GameState, r, target *Role, card *Card)
+
+type HandSelectionAndPileMutationState interface {
+	CardSelectionState
+	PileMutationState
+}
+
+type CombatAndBookkeepingState interface {
+	CombatState
+	CombatBookkeepingState
+}
+
+type PileMutationAndRandomCardSource interface {
+	PileMutationState
+	RandomCardSource
+}
 
 func upgradedValue(card *Card, base, plus int) int {
 	if card != nil && card.Upgraded {
@@ -115,7 +138,7 @@ func gainEnergyIfPresent(g CombatState, n int) {
 	g.GainEnergy(n)
 }
 
-func loseHPAndRecordIfPresent(g CombatState, amount int) {
+func loseHPAndRecordIfPresent(g CombatAndBookkeepingState, amount int) {
 	if g == nil || amount <= 0 {
 		return
 	}
@@ -153,6 +176,127 @@ func dealDamageAndApplyBuffToAllEnemies(g CombatState, r *Role, dmg int, buff Bu
 			r.ApplyBuff(e, buff, stacks)
 		}
 	})
+}
+
+func chooseSingleHandCard(g CardSelectionState, prompt string, allowSkip bool) (*Card, int, bool) {
+	if g == nil || len(g.CurrentHand()) == 0 {
+		return nil, -1, false
+	}
+	idx := g.ChooseHandCard(prompt, allowSkip)
+	hand := g.CurrentHand()
+	if idx < 0 || idx >= len(hand) || hand[idx] == nil {
+		return nil, idx, false
+	}
+	return hand[idx], idx, true
+}
+
+func chooseSingleDiscardCard(g CardSelectionState, prompt string, allowSkip bool) (*Card, int, bool) {
+	if g == nil || len(g.CurrentDiscard()) == 0 {
+		return nil, -1, false
+	}
+	idx := g.ChooseDiscardCard(prompt, allowSkip)
+	discard := g.CurrentDiscard()
+	if idx < 0 || idx >= len(discard) || discard[idx] == nil {
+		return nil, idx, false
+	}
+	return discard[idx], idx, true
+}
+
+func chooseSingleExhaustCard(g CardSelectionState, prompt string, allowSkip bool) (*Card, int, bool) {
+	if g == nil || len(g.CurrentExhaust()) == 0 {
+		return nil, -1, false
+	}
+	idx := g.ChooseExhaustCard(prompt, allowSkip)
+	exhaust := g.CurrentExhaust()
+	if idx < 0 || idx >= len(exhaust) || exhaust[idx] == nil {
+		return nil, idx, false
+	}
+	return exhaust[idx], idx, true
+}
+
+func moveChosenHandCardToDrawTop(g HandSelectionAndPileMutationState, prompt string, allowSkip bool) bool {
+	_, idx, ok := chooseSingleHandCard(g, prompt, allowSkip)
+	if !ok {
+		return false
+	}
+	g.MoveHandToDrawTop(idx)
+	return true
+}
+
+func moveChosenDiscardCardToDrawTop(g interface {
+	CardSelectionState
+	PileMutationState
+	CombatState
+}, prompt string, allowSkip bool) bool {
+	if g == nil || len(g.CurrentDiscard()) == 0 || g.EnemyCount() == 0 {
+		return false
+	}
+	if len(g.CurrentDiscard()) == 1 {
+		g.MoveDiscardToDrawTop(0)
+		return true
+	}
+	_, idx, ok := chooseSingleDiscardCard(g, prompt, allowSkip)
+	if !ok {
+		return false
+	}
+	g.MoveDiscardToDrawTop(idx)
+	return true
+}
+
+func exhaustChosenHandCard(g HandSelectionAndPileMutationState, prompt string, allowSkip bool) bool {
+	_, idx, ok := chooseSingleHandCard(g, prompt, allowSkip)
+	if !ok {
+		return false
+	}
+	g.ExhaustHandCard(idx)
+	return true
+}
+
+func moveChosenExhaustCardToHand(g HandSelectionAndPileMutationState, prompt string, allowSkip bool) bool {
+	_, idx, ok := chooseSingleExhaustCard(g, prompt, allowSkip)
+	if !ok {
+		return false
+	}
+	g.MoveExhaustToHand(idx)
+	return true
+}
+
+func addRandomCardsToHandAtTempCost(g PileMutationState, cards []*Card, tempCost *int) {
+	if g == nil {
+		return
+	}
+	for _, c := range cards {
+		if c == nil {
+			continue
+		}
+		if tempCost != nil {
+			c.SetTempCost(*tempCost)
+		}
+		g.AddCardToHand(c)
+	}
+}
+
+func shuffleRandomCardsIntoDrawAtCombatCost(g PileMutationState, cards []*Card, combatCost *int) {
+	if g == nil {
+		return
+	}
+	for _, c := range cards {
+		if c == nil {
+			continue
+		}
+		if combatCost != nil {
+			c.SetCombatCost(*combatCost)
+		}
+		g.ShuffleCardIntoDraw(c)
+	}
+}
+
+func recordAttackResultAndCheckFatal(g CombatBookkeepingState, target *Role, hpBefore, hpAfter, blockBefore uint) bool {
+	if g == nil {
+		return false
+	}
+	g.RecordAttackResult(target, hpBefore, hpAfter, blockBefore)
+	return g.LastAttackWasFatal()
 }
 
 type CardData struct {

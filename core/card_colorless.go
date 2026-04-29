@@ -1,20 +1,18 @@
 package core
 
-func chooseOneOfThreeRandomColorlessToHand(g GameState, card *Card) {
-	if g == nil {
+func chooseOneOfThreeRandomColorlessToHand(g interface {
+	PileMutationAndRandomCardSource
+}, chooser interface {
+	ChooseCardFromSlice(string, []*Card, bool) int
+}, card *Card) {
+	if g == nil || chooser == nil {
 		return
 	}
 	offers := g.RandomColorlessCards(3)
 	if len(offers) == 0 {
 		return
 	}
-	choice := -1
-	switch state := g.(type) {
-	case interface {
-		ChooseCardFromSlice(string, []*Card, bool) int
-	}:
-		choice = state.ChooseCardFromSlice("Choose 1 of 3 random cards to add into your hand:", offers, true)
-	}
+	choice := chooser.ChooseCardFromSlice("Choose 1 of 3 random cards to add into your hand:", offers, true)
 	if choice < 0 || choice >= len(offers) {
 		return
 	}
@@ -29,7 +27,7 @@ func chooseOneOfThreeRandomColorlessToHand(g GameState, card *Card) {
 	g.AddCardToHand(selected)
 }
 
-func moveHandCardToDrawBottomAtZeroCost(g GameState, idx int) {
+func moveHandCardToDrawBottomAtZeroCost(g HandSelectionAndPileMutationState, idx int) {
 	if g == nil {
 		return
 	}
@@ -45,7 +43,7 @@ func moveHandCardToDrawBottomAtZeroCost(g GameState, idx int) {
 	g.MoveHandToDrawBottom(idx)
 }
 
-func exhaustChosenHandCards(g GameState, prompt string, limit int) {
+func exhaustChosenHandCards(g HandSelectionAndPileMutationState, prompt string, limit int) {
 	if g == nil || limit <= 0 || len(g.CurrentHand()) == 0 {
 		return
 	}
@@ -72,33 +70,11 @@ func MakeMadness() *Card {
 }
 
 func addRandomCardsToHand(g PileMutationState, cards []*Card, tempCost *int) {
-	if g == nil {
-		return
-	}
-	for _, c := range cards {
-		if c == nil {
-			continue
-		}
-		if tempCost != nil {
-			c.SetTempCost(*tempCost)
-		}
-		g.AddCardToHand(c)
-	}
+	addRandomCardsToHandAtTempCost(g, cards, tempCost)
 }
 
 func shuffleRandomCardsIntoDraw(g PileMutationState, cards []*Card, combatCost *int) {
-	if g == nil {
-		return
-	}
-	for _, c := range cards {
-		if c == nil {
-			continue
-		}
-		if combatCost != nil {
-			c.SetCombatCost(*combatCost)
-		}
-		g.ShuffleCardIntoDraw(c)
-	}
+	shuffleRandomCardsIntoDrawAtCombatCost(g, cards, combatCost)
 }
 
 func resolveColorlessCardEffect(name string) CardEffect {
@@ -170,7 +146,12 @@ func resolveColorlessCardEffect(name string) CardEffect {
 		}
 	case "Discovery":
 		return func(g GameState, r, _ *Role, card *Card) {
-			chooseOneOfThreeRandomColorlessToHand(g, card)
+			switch chooser := g.(type) {
+			case interface {
+				ChooseCardFromSlice(string, []*Card, bool) int
+			}:
+				chooseOneOfThreeRandomColorlessToHand(g, chooser, card)
+			}
 		}
 	case "Dramatic Entrance":
 		return func(g GameState, r, _ *Role, card *Card) {

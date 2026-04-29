@@ -75,22 +75,8 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Headbutt":
 		return func(g GameState, r, target *Role, card *Card) {
-			dmg := 9
-			if card != nil && card.Upgraded {
-				dmg = 12
-			}
-			r.DealDamage(target, uint(dmg))
-			if g == nil || len(g.CurrentDiscard()) == 0 || g.EnemyCount() == 0 {
-				return
-			}
-			if len(g.CurrentDiscard()) == 1 {
-				g.MoveDiscardToDrawTop(0)
-				return
-			}
-			idx := g.ChooseDiscardCard("Put a discard card on top of your draw pile:", false)
-			if idx >= 0 {
-				g.MoveDiscardToDrawTop(idx)
-			}
+			r.DealDamage(target, uint(upgradedValue(card, 9, 12)))
+			moveChosenDiscardCardToDrawTop(g, "Put a discard card on top of your draw pile:", false)
 		}
 	case "Heavy Blade":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -158,19 +144,12 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "True Grit":
 		return func(g GameState, r, _ *Role, card *Card) {
-			block := 7
-			if card != nil && card.Upgraded {
-				block = 9
-			}
-			r.GainBlock(uint(block))
+			r.GainBlock(uint(upgradedValue(card, 7, 9)))
 			if g == nil || len(g.CurrentHand()) == 0 {
 				return
 			}
 			if card != nil && card.Upgraded {
-				idx := g.ChooseHandCard("Exhaust a card:", true)
-				if idx >= 0 {
-					g.ExhaustHandCard(idx)
-				}
+				exhaustChosenHandCard(g, "Exhaust a card:", true)
 			} else {
 				g.ExhaustRandomHandCard()
 			}
@@ -186,17 +165,8 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Warcry":
 		return func(g GameState, r, _ *Role, card *Card) {
-			if g == nil {
-				return
-			}
 			drawCardsIfPresent(g, upgradedValue(card, 1, 2))
-			if len(g.CurrentHand()) == 0 {
-				return
-			}
-			idx := g.ChooseHandCard("Put a card from your hand on top of your draw pile:", true)
-			if idx >= 0 {
-				g.MoveHandToDrawTop(idx)
-			}
+			moveChosenHandCardToDrawTop(g, "Put a card from your hand on top of your draw pile:", true)
 		}
 	case "Wild Strike":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -229,14 +199,9 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Burning Pact":
 		return func(g GameState, r, _ *Role, card *Card) {
-			if g == nil || len(g.CurrentHand()) == 0 {
+			if !exhaustChosenHandCard(g, "Exhaust a card:", true) {
 				return
 			}
-			idx := g.ChooseHandCard("Exhaust a card:", true)
-			if idx < 0 {
-				return
-			}
-			g.ExhaustHandCard(idx)
 			drawCardsIfPresent(g, upgradedValue(card, 2, 3))
 		}
 	case "Carnage":
@@ -472,10 +437,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 			hpBefore := target.HP
 			blockBefore := target.Block
 			r.DealDamage(target, uint(dmg))
-			if g != nil {
-				g.RecordAttackResult(target, hpBefore, target.HP, blockBefore)
-			}
-			if g != nil && g.LastAttackWasFatal() && card != nil {
+			if recordAttackResultAndCheckFatal(g, target, hpBefore, target.HP, blockBefore) && card != nil {
 				if card.Upgraded {
 					card.Misc += 5
 				} else {
@@ -569,13 +531,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Exhume":
 		return func(g GameState, r, _ *Role, card *Card) {
-			if g == nil || len(g.CurrentExhaust()) == 0 {
-				return
-			}
-			idx := g.ChooseExhaustCard("Put a card from your exhaust pile into your hand:", true)
-			if idx >= 0 {
-				g.MoveExhaustToHand(idx)
-			}
+			moveChosenExhaustCardToHand(g, "Put a card from your exhaust pile into your hand:", true)
 		}
 	case "Feed":
 		return func(g GameState, r, target *Role, card *Card) {
