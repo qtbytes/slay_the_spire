@@ -1305,8 +1305,11 @@ func (g *Game) removeDead() {
 	alive := g.foes[:0]
 	for _, e := range g.foes {
 		if e.HP <= 0 {
-			fmt.Printf("\n  %v has been slain!\n", e.Name)
-			if core.HasRelic(g.player.Relics, "Gremlin Horn") {
+			escaped := e.Name == "Looter" && e.InnateDesc == "Escaped"
+			if !escaped {
+				fmt.Printf("\n  %v has been slain!\n", e.Name)
+			}
+			if !escaped && core.HasRelic(g.player.Relics, "Gremlin Horn") {
 				g.GainEnergy(1)
 				g.drawCards(1)
 				fmt.Println("  Gremlin Horn grants 1 Energy and draws 1 card.")

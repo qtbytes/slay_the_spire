@@ -229,6 +229,20 @@ func TestLagavulin_WakeUpClearsSleepMetallicizeState(t *testing.T) {
 	if got := lagavulin.InnateDesc; got != "" {
 		t.Fatalf("expected Lagavulin wake-up to clear sleep metallicize text, got %q", got)
 	}
+func TestRemoveDead_LooterEscapeDoesNotPrintSlainLog(t *testing.T) {
+	g, _ := newTestGame(t)
+	looter := newDummyEnemy(0)
+	looter.Name = "Looter"
+	looter.InnateDesc = "Escaped"
+	g.foes = []*en.Enemy{looter}
+
+	out := captureStdout(t, func() {
+		g.removeDead()
+	})
+
+	if strings.Contains(out, "Looter has been slain!") {
+		t.Fatalf("expected escaped looter not to print slain log, got %q", out)
+	}
 }
 
 func TestPrintCombatState_ShowsTurnCounter(t *testing.T) {

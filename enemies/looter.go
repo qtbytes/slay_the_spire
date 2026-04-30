@@ -93,6 +93,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, _ *core.Role) {
 					fmt.Printf("%v escapes into the darkness!\n", e.Name)
 					e.GoldStolen = 0
+					e.InnateDesc = "Escaped"
 					e.HP = 0
 				},
 			},
