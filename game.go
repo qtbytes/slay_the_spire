@@ -27,6 +27,112 @@ func (g *Game) randomShopRelic() (core.Relic, bool) {
 	return available[g.rng.Intn(len(available))], true
 }
 
+func (g *Game) commonRelicPool() []core.Relic {
+	return []core.Relic{
+		{Name: "Anchor", Desc: "Start each combat with 10 Block."},
+		{Name: "Bag of Marbles", Desc: "At the start of each combat, apply 1 Vulnerable to ALL enemies."},
+		{Name: "Blood Vial", Desc: "At the start of each combat, heal 2 HP."},
+		{Name: "Bronze Scales", Desc: "Start each combat with 3 Thorns."},
+		{Name: "Dream Catcher", Desc: "Whenever you Rest, you may add a card into your deck."},
+		{Name: "Happy Flower", Desc: "Every 3 turns, gain [E]."},
+		{Name: "Juzu Bracelet", Desc: "Normal enemy combats are no longer encountered in ? rooms."},
+		{Name: "Lantern", Desc: "Start each combat with an additional [E]."},
+		{Name: "Oddly Smooth Stone", Desc: "Start each combat with 1 Dexterity."},
+		{Name: "Orichalcum", Desc: "If you end your turn without Block, gain 6 Block."},
+		{Name: "Preserved Insect", Desc: "Enemies in Elite combats have 25% less HP."},
+		{Name: "Regal Pillow", Desc: "Whenever you Rest, heal an additional 15 HP."},
+		{Name: "Vajra", Desc: "Start each combat with 1 Strength."},
+	}
+}
+
+func (g *Game) uncommonRelicPool() []core.Relic {
+	return []core.Relic{
+		{Name: "Bag of Preparation", Desc: "At the start of each combat, draw 2 additional cards."},
+		{Name: "Centennial Puzzle", Desc: "The first time you lose HP each combat, draw 3 cards."},
+		{Name: "Horn Cleat", Desc: "At the start of your 2nd turn, gain 14 Block."},
+		{Name: "Letter Opener", Desc: "Every time you play 3 Skills in a single turn, deal 5 damage to ALL enemies."},
+		{Name: "Mercury Hourglass", Desc: "At the start of your turn, deal 3 damage to ALL enemies."},
+		{Name: "Prayer Wheel", Desc: "Normal enemies drop an additional card reward."},
+		{Name: "Question Card", Desc: "Future card rewards have 1 additional card to choose from."},
+		{Name: "Red Mask", Desc: "At the start of each combat, apply 1 Weak to ALL enemies."},
+		{Name: "Shuriken", Desc: "Every time you play 3 Attacks in a single turn, gain 1 Strength."},
+		{Name: "Sundial", Desc: "Every 3 times you shuffle your draw pile, gain [E] [E]."},
+		{Name: "The Courier", Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%."},
+		{Name: "White Beast Statue", Desc: "Potions always appear in combat rewards."},
+	}
+}
+
+func (g *Game) rareRelicPool() []core.Relic {
+	return []core.Relic{
+		{Name: "Bird-Faced Urn", Desc: "Whenever you play a Power, heal 2 HP."},
+		{Name: "Calipers", Desc: "At the start of your turn, lose 15 less Block than normal."},
+		{Name: "Captain's Wheel", Desc: "At the start of your 3rd turn, gain 18 Block."},
+		{Name: "Dead Branch", Desc: "Whenever you Exhaust a card, add a random card to your hand."},
+		{Name: "Fossilized Helix", Desc: "Prevent the first time you would lose HP each combat."},
+		{Name: "Gambling Chip", Desc: "At the start of each combat, discard any number of cards, then draw that many cards."},
+		{Name: "Incense Burner", Desc: "Every 6 turns, gain 1 Intangible."},
+		{Name: "Ice Cream", Desc: "Energy is now conserved between turns."},
+		{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."},
+		{Name: "Mummified Hand", Desc: "Whenever you play a Power card, a random card in your hand costs 0 that turn."},
+		{Name: "Torii", Desc: "Whenever you would receive 5 or less unblocked Attack damage, reduce it to 1."},
+	}
+}
+
+func (g *Game) availableRelics(pool []core.Relic) []core.Relic {
+	available := make([]core.Relic, 0, len(pool))
+	for _, relic := range pool {
+		if !core.HasRelic(g.player.Relics, relic.Name) {
+			available = append(available, relic)
+		}
+	}
+	return available
+}
+
+func (g *Game) randomRelicFromPool(pool []core.Relic) (core.Relic, bool) {
+	available := g.availableRelics(pool)
+	if len(available) == 0 {
+		return core.Relic{}, false
+	}
+	return available[g.rng.Intn(len(available))], true
+}
+
+func (g *Game) randomNonChestRelic() (core.Relic, bool) {
+	rarity := core.WeightedIndex(g.rng, []int{50, 33, 17})
+	pools := [][]core.Relic{g.commonRelicPool(), g.uncommonRelicPool(), g.rareRelicPool()}
+	for _, idx := range []int{rarity, (rarity + 1) % 3, (rarity + 2) % 3} {
+		if relic, ok := g.randomRelicFromPool(pools[idx]); ok {
+			return relic, true
+		}
+	}
+	return core.Relic{}, false
+}
+
+func (g *Game) randomChestRelic() (core.Relic, bool) {
+	roll := g.rng.Intn(100)
+	var weights []int
+	switch {
+	case roll < 50:
+		weights = []int{75, 25, 0}
+	case roll < 83:
+		weights = []int{35, 50, 15}
+	default:
+		weights = []int{0, 75, 25}
+	}
+	pools := [][]core.Relic{g.commonRelicPool(), g.uncommonRelicPool(), g.rareRelicPool()}
+	order := []int{core.WeightedIndex(g.rng, weights), 1, 2, 0}
+	seen := map[int]bool{}
+	for _, idx := range order {
+		if seen[idx] {
+			continue
+		}
+		seen[idx] = true
+		if relic, ok := g.randomRelicFromPool(pools[idx]); ok {
+			return relic, true
+		}
+	}
+	return core.Relic{}, false
+}
+
 func (g *Game) randomFaceRelic() core.Relic {
 	faces := []core.Relic{
 		{Name: "Cultist Headpiece", Desc: "You feel more talkative."},
@@ -869,7 +975,13 @@ func (g *Game) runRestSite() {
 // runTreasure stubs the chest interaction.
 func (g *Game) runTreasure() {
 	fmt.Println("\n  ── Treasure ──")
-	fmt.Println("  You pry open a chest.  (Relic rewards not yet implemented)")
+	relic, ok := g.randomChestRelic()
+	if !ok {
+		fmt.Println("  The chest is empty.")
+		return
+	}
+	fmt.Printf("  You pry open a chest and find %s.\n", relic.Name)
+	g.obtainRelic(relic)
 }
 
 // runBoss runs one of the three real Act 1 boss encounters:

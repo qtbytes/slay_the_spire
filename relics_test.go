@@ -81,7 +81,7 @@ func TestGrantCombatRewards_GoldenIdolAddsBonusToRewardGoldOnly(t *testing.T) {
 		Desc: "Enemies drop 25% more Gold.",
 	})
 	g.player.Gold = 100
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{1, 4}
 
 	g.grantCombatRewards()
 
@@ -1286,7 +1286,7 @@ func TestGrantCombatRewards_PrismaticShardOffersFourCards(t *testing.T) {
 		Name: "Prismatic Shard",
 		Desc: "Combat reward screens now contain Colorless cards and cards from other colors.",
 	})
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{1, 4}
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1672,7 +1672,7 @@ func TestGrantCombatRewards_QuestionCardAddsOneRewardChoice(t *testing.T) {
 		Name: "Question Card",
 		Desc: "Future card rewards have 1 additional card to choose from.",
 	})
-	g.queuedInputs = []uint{5}
+	g.queuedInputs = []uint{1, 5}
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1689,7 +1689,7 @@ func TestGrantCombatRewards_PrayerWheelGrantsTwoNormalCombatCardRewards(t *testi
 		Desc: "Normal enemies drop an additional card reward.",
 	})
 	g.lastCombatWasElite = false
-	g.queuedInputs = []uint{4, 4}
+	g.queuedInputs = []uint{1, 4, 4}
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1706,7 +1706,7 @@ func TestGrantCombatRewards_PrayerWheelDoesNotAffectEliteCombatRewards(t *testin
 		Desc: "Normal enemies drop an additional card reward.",
 	})
 	g.lastCombatWasElite = true
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{1, 4}
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1724,7 +1724,7 @@ func TestGrantCombatRewards_MeatOnTheBoneHealsWhenAtOrBelowHalfHP(t *testing.T) 
 	})
 	g.player.MAX_HP = 80
 	g.player.HP = 40
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{1, 4}
 
 	g.grantCombatRewards()
 
@@ -1741,7 +1741,7 @@ func TestGrantCombatRewards_MeatOnTheBoneDoesNotHealAboveHalfHP(t *testing.T) {
 	})
 	g.player.MAX_HP = 80
 	g.player.HP = 41
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{1, 4}
 
 	g.grantCombatRewards()
 
@@ -1758,7 +1758,7 @@ func TestGrantCombatRewards_WhiteBeastStatueAddsPotionReward(t *testing.T) {
 	})
 	g.player.Potions = nil
 	g.potionDropChance = 40
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{2, 1}
 
 	g.grantCombatRewards()
 
@@ -1777,7 +1777,7 @@ func TestGrantCombatRewards_CombatPotionDropChanceIncreasesWhenNoPotionDrops(t *
 	g, _ := newTestGame(t)
 	g.player.Potions = nil
 	g.potionDropChance = 0
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{1}
 
 	g.grantCombatRewards()
 
@@ -1793,7 +1793,7 @@ func TestGrantCombatRewards_CombatPotionDropChanceDecreasesWhenPotionDrops(t *te
 	g, _ := newTestGame(t)
 	g.player.Potions = nil
 	g.potionDropChance = 100
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{1, 2}
 
 	g.grantCombatRewards()
 
@@ -2385,6 +2385,30 @@ func TestInitCombat_RedMaskAppliesWeakToAllEnemies(t *testing.T) {
 	}
 }
 
+func TestGrantCombatRewards_EliteCombatOffersRelicReward(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.lastCombatWasElite = true
+	g.queuedInputs = []uint{2}
+	beforeRelics := len(g.player.Relics)
+
+	g.grantCombatRewards()
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected elite combat reward to add 1 relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+func TestRunTreasure_ObtainsChestRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics := len(g.player.Relics)
+
+	g.runTreasure()
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected treasure room to grant 1 relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
 func TestGrantCombatRewards_FaceOfClericRaisesMaxHPByOne(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
@@ -2393,7 +2417,7 @@ func TestGrantCombatRewards_FaceOfClericRaisesMaxHPByOne(t *testing.T) {
 	})
 	g.player.MAX_HP = 80
 	g.player.HP = 70
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{1, 4}
 
 	g.grantCombatRewards()
 
@@ -2413,7 +2437,7 @@ func TestGrantCombatRewards_BloodyIdolHealsWhenGainingCombatGold(t *testing.T) {
 	})
 	g.player.HP = 40
 	g.player.MAX_HP = 80
-	g.queuedInputs = []uint{4}
+	g.queuedInputs = []uint{1, 4}
 
 	g.grantCombatRewards()
 
