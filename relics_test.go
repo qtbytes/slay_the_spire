@@ -2270,7 +2270,6 @@ func TestEnterRoom_JuzuBraceletPreventsNormalEnemyFromQuestionRoom(t *testing.T)
 	})
 	g.eventRamp = &EventRampState{
 		monsterChance:  100,
-		eliteChance:    0,
 		shopChance:     0,
 		treasureChance: 0,
 	}

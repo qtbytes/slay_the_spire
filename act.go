@@ -358,13 +358,13 @@ func isSpecial(t RoomType) bool {
 // Base / ramp values (from global_statistics.md):
 //
 //	Monster  10 / +10
-//	Elite    20 / +20
 //	Shop      3 /  +3
 //	Treasure  2 /  +2
 //	Event       = remainder
+//
+// Elite fights are not resolved from ? rooms in this implementation.
 type EventRampState struct {
 	monsterChance  int
-	eliteChance    int
 	shopChance     int
 	treasureChance int
 }
@@ -373,7 +373,6 @@ type EventRampState struct {
 func NewEventRampState() *EventRampState {
 	return &EventRampState{
 		monsterChance:  10,
-		eliteChance:    20,
 		shopChance:     3,
 		treasureChance: 2,
 	}
@@ -382,10 +381,9 @@ func NewEventRampState() *EventRampState {
 // Resolve picks a room type for a ? room, then updates the ramp state.
 func (s *EventRampState) Resolve(rng *core.Rng) RoomType {
 	m := s.monsterChance
-	e := s.eliteChance
 	sh := s.shopChance
 	tr := s.treasureChance
-	ev := 100 - m - e - sh - tr
+	ev := 100 - m - sh - tr
 
 	// If the sum exceeds 100, bleed excess from Event → Treasure → Shop.
 	if ev < 0 {
@@ -404,8 +402,8 @@ func (s *EventRampState) Resolve(rng *core.Rng) RoomType {
 		}
 	}
 
-	weights := []int{m, e, sh, tr, ev}
-	types := []RoomType{RoomMonster, RoomElite, RoomShop, RoomTreasure, RoomEvent}
+	weights := []int{m, sh, tr, ev}
+	types := []RoomType{RoomMonster, RoomShop, RoomTreasure, RoomEvent}
 	result := types[core.WeightedIndex(rng, weights)]
 
 	// Reset rolled type to base; ramp up all others.
@@ -413,11 +411,6 @@ func (s *EventRampState) Resolve(rng *core.Rng) RoomType {
 		s.monsterChance = 10
 	} else {
 		s.monsterChance += 10
-	}
-	if result == RoomElite {
-		s.eliteChance = 20
-	} else {
-		s.eliteChance += 20
 	}
 	if result == RoomShop {
 		s.shopChance = 3

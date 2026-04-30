@@ -246,9 +246,7 @@ func TestEventRampState_RampIncreasesChance(t *testing.T) {
 	// Simulate 3 consecutive non-monster results by manually bumping.
 	// (Use a seeded RNG that reliably avoids Monster for these iterations.)
 	// Instead just check that the base state matches spec.
-	if s.eliteChance != 20 {
-		t.Errorf("initial eliteChance = %d, want 20", s.eliteChance)
-	}
+
 	if s.shopChance != 3 {
 		t.Errorf("initial shopChance = %d, want 3", s.shopChance)
 	}
@@ -259,14 +257,12 @@ func TestEventRampState_RampIncreasesChance(t *testing.T) {
 	// After a Monster result the monster chance resets; all others ramp.
 	rng := core.NewRng(0)
 	state := NewEventRampState()
-	prevElite := state.eliteChance
 	for range 50 {
 		result := state.Resolve(rng)
 		if result != RoomMonster {
 			if state.monsterChance <= 10 {
 				t.Errorf("monsterChance should be ramping up, got %d", state.monsterChance)
 			}
-			_ = prevElite
 		} else {
 			// Monster was rolled: monster resets, others ramp.
 			if state.monsterChance != 10 {
