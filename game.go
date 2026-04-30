@@ -552,10 +552,6 @@ func (g *Game) enterRoom(node *MapNode) {
 			fmt.Printf("  Meal Ticket heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
 		}
 		fmt.Printf("\n  %v\n", g.player)
-		if len(g.queuedInputs) == 0 {
-			fmt.Println("  You leave the shop.")
-			return
-		}
 		g.runShop()
 	case RoomTreasure:
 		fmt.Printf("\n  %v\n", g.player)
