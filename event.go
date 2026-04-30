@@ -239,6 +239,7 @@ func (a AddCurse) Apply(g *Game) {
 		Unplayable: true,
 	}, core.ResolveCardEffect(a.name))
 	g.AddCardToDeck(card)
+	fmt.Printf("  Added curse card: %s.\n", card.Name)
 }
 
 type GainRandomRelic struct{}
