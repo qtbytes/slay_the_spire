@@ -12,8 +12,8 @@ import (
 // printCombatState renders the enemies (with intents), then the hand.
 // Cards that cost more than the current energy are marked with '!'.
 func (g *Game) printCombatState() {
-	fmt.Printf("\n═══ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
-		g.player, g.player.Energy, g.player.MaxEnergy, g.player.Gold, len(g.player.DrawPile), len(g.player.DiscardPile), len(g.player.ExhaustPile))
+	fmt.Printf("\n═══ Turn %d │ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
+		g.player.CombatTurnCount, g.player, g.player.Energy, g.player.MaxEnergy, g.player.Gold, len(g.player.DrawPile), len(g.player.DiscardPile), len(g.player.ExhaustPile))
 
 	if powers := g.activePowerSummary(); powers != "" {
 		fmt.Printf("  Powers: %s\n", powers)

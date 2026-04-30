@@ -231,6 +231,20 @@ func TestLagavulin_WakeUpClearsSleepMetallicizeState(t *testing.T) {
 	}
 }
 
+func TestPrintCombatState_ShowsTurnCounter(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.CombatTurnCount = 3
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	out := captureStdout(t, func() {
+		g.printCombatState()
+	})
+
+	if !strings.Contains(out, "═══ Turn 3 │") {
+		t.Fatalf("expected combat UI to show turn counter, got %q", out)
+	}
+}
+
 func TestFlameBarrier_DealsRawReflectedDamageThroughBlock(t *testing.T) {
 	g, _ := newTestGame(t)
 	attacker := newDummyEnemy(20)
