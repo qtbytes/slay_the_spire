@@ -1423,7 +1423,7 @@ func (g *Game) grantCombatRewards() {
 
 		fmt.Println("\n  Card reward:")
 		for i, c := range rewards {
-			fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
+			fmt.Printf("    %d. %s (%s) [%d] %s\n", i+1, c.Name, c.Type, c.Cost, c.Desc)
 		}
 		fmt.Printf("    %d. Skip\n", len(rewards)+1)
 

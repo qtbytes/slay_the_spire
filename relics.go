@@ -23,7 +23,7 @@ func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
 
 	fmt.Println(title)
 	for i, c := range rewards {
-		fmt.Printf("    %d. %s [%d] %s\n", i+1, c.Name, c.Cost, c.Desc)
+		fmt.Printf("    %d. %s (%s) [%d] %s\n", i+1, c.Name, c.Type, c.Cost, c.Desc)
 	}
 	fmt.Printf("    %d. Skip\n", len(rewards)+1)
 
