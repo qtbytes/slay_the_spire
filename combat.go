@@ -1355,7 +1355,7 @@ func (g *Game) checkSplits() {
 	}
 }
 
-// grantCombatRewards gives post-combat healing from relics, gold, and a card reward.
+// grantCombatRewards gives post-combat healing, then lets the player claim rewards in any order.
 func (g *Game) grantCombatRewards() {
 	meatOnTheBoneActive := core.HasRelic(g.player.Relics, "Meat on the Bone") && g.player.HP*2 <= g.player.MAX_HP
 
@@ -1382,19 +1382,17 @@ func (g *Game) grantCombatRewards() {
 		gold += bonus
 		fmt.Printf("  Golden Idol grants %d bonus gold.\n", bonus)
 	}
-	g.GainGold(gold)
 
 	forcePotionReward := core.HasRelic(g.player.Relics, "White Beast Statue")
-	if potion, ok := g.rollCombatPotionReward(forcePotionReward); ok {
-		if forcePotionReward {
-			fmt.Println("  White Beast Statue adds a potion reward.")
-		}
-		g.AddPotion(potion)
+	potionReward, hasPotionReward := g.rollCombatPotionReward(forcePotionReward)
+	relicReward, hasRelicReward := core.Relic{}, false
+	if g.lastCombatWasElite {
+		relicReward, hasRelicReward = g.randomNonChestRelic()
 	}
 
 	rewardCount := g.relicRewardCardCount(3)
-
-	grantCardReward := func() bool {
+	cardRewards := make([][]core.CardData, 0, 2)
+	generateCardReward := func() []core.CardData {
 		var rewards []core.CardData
 		if core.HasRelic(g.player.Relics, "Prismatic Shard") && g.catalog != nil {
 			pool := make([]core.CardData, 0, len(g.catalog.Colorless)+len(g.catalog.Ironclad)+len(g.catalog.Silent)+len(g.catalog.Defect)+len(g.catalog.Watcher))
@@ -1416,31 +1414,149 @@ func (g *Game) grantCombatRewards() {
 		} else {
 			rewards = g.player.GenCardReward(g.rng, rewardCount)
 		}
-
-		if len(rewards) == 0 {
-			return false
+		return rewards
+	}
+	if rewards := generateCardReward(); len(rewards) > 0 {
+		cardRewards = append(cardRewards, rewards)
+	}
+	if core.HasRelic(g.player.Relics, "Prayer Wheel") && !g.lastCombatWasElite {
+		if rewards := generateCardReward(); len(rewards) > 0 {
+			cardRewards = append(cardRewards, rewards)
 		}
+	}
 
+	claimCardReward := func(rewards []core.CardData) {
+		if len(g.queuedInputs) == 0 {
+			fmt.Println("  Skipped card reward.")
+			return
+		}
 		fmt.Println("\n  Card reward:")
 		for i, c := range rewards {
 			fmt.Printf("    %d. %s (%s) [%d] %s\n", i+1, c.Name, c.Type, c.Cost, c.Desc)
 		}
 		fmt.Printf("    %d. Skip\n", len(rewards)+1)
-
 		choice := g.Read(uint8(len(rewards) + 1))
 		if choice >= 1 && choice <= uint(len(rewards)) {
 			card := rewards[choice-1]
 			g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 			fmt.Printf("  Added %s to your deck.\n", card.Name)
-			return true
+			return
 		}
-
 		fmt.Println("  Skipped card reward.")
-		return false
 	}
 
-	grantCardReward()
-	if core.HasRelic(g.player.Relics, "Prayer Wheel") && !g.lastCombatWasElite {
-		grantCardReward()
+	for {
+		options := make([]string, 0, 4)
+		fmt.Println("\n  Choose a combat reward to claim:")
+		idx := uint8(1)
+		goldOption, potionOption, relicOption := uint8(0), uint8(0), uint8(0)
+		cardOptions := make(map[uint8]int)
+		if gold > 0 {
+			goldOption = idx
+			fmt.Printf("    %d. Gold (%d)\n", idx, gold)
+			idx++
+			options = append(options, "gold")
+		}
+		if hasPotionReward {
+			potionOption = idx
+			fmt.Printf("    %d. Potion (%s)\n", idx, potionReward.Name)
+			idx++
+			options = append(options, "potion")
+		}
+		if hasRelicReward {
+			relicOption = idx
+			fmt.Printf("    %d. Relic (%s)\n", idx, relicReward.Name)
+			idx++
+			options = append(options, "relic")
+		}
+		for i, rewards := range cardRewards {
+			cardOptions[idx] = i
+			fmt.Printf("    %d. Card reward %d (%d choices)\n", idx, i+1, len(rewards))
+			idx++
+			options = append(options, "card")
+		}
+		if len(options) == 0 {
+			return
+		}
+		if len(g.queuedInputs) == 0 {
+			if gold > 0 {
+				g.GainGold(gold)
+				gold = 0
+				continue
+			}
+			if hasPotionReward {
+				if forcePotionReward {
+					fmt.Println("  White Beast Statue adds a potion reward.")
+				}
+				g.AddPotion(potionReward)
+				hasPotionReward = false
+				continue
+			}
+			if hasRelicReward {
+				fmt.Printf("  You obtain %s.\n", relicReward.Name)
+				g.obtainRelic(relicReward)
+				hasRelicReward = false
+				continue
+			}
+		}
+		if idx == 2 {
+			if cardIdx, ok := cardOptions[1]; ok && len(g.queuedInputs) == 0 {
+				fmt.Println("  Skipped card reward.")
+				cardRewards = append(cardRewards[:cardIdx], cardRewards[cardIdx+1:]...)
+				continue
+			}
+			if goldOption == 1 {
+				g.GainGold(gold)
+				gold = 0
+				continue
+			}
+			if potionOption == 1 {
+				if forcePotionReward {
+					fmt.Println("  White Beast Statue adds a potion reward.")
+				}
+				g.AddPotion(potionReward)
+				hasPotionReward = false
+				continue
+			}
+			if relicOption == 1 {
+				fmt.Printf("  You obtain %s.\n", relicReward.Name)
+				g.obtainRelic(relicReward)
+				hasRelicReward = false
+				continue
+			}
+			if cardIdx, ok := cardOptions[1]; ok {
+				claimCardReward(cardRewards[cardIdx])
+				cardRewards = append(cardRewards[:cardIdx], cardRewards[cardIdx+1:]...)
+				continue
+			}
+		}
+
+		choice := uint8(g.Read(idx - 1))
+		if choice == 0 || choice >= idx {
+			choice = idx - 1
+		}
+		if choice == goldOption {
+			g.GainGold(gold)
+			gold = 0
+			continue
+		}
+		if choice == potionOption {
+			if forcePotionReward {
+				fmt.Println("  White Beast Statue adds a potion reward.")
+			}
+			g.AddPotion(potionReward)
+			hasPotionReward = false
+			continue
+		}
+		if choice == relicOption {
+			fmt.Printf("  You obtain %s.\n", relicReward.Name)
+			g.obtainRelic(relicReward)
+			hasRelicReward = false
+			continue
+		}
+		if cardIdx, ok := cardOptions[choice]; ok {
+			claimCardReward(cardRewards[cardIdx])
+			cardRewards = append(cardRewards[:cardIdx], cardRewards[cardIdx+1:]...)
+		}
 	}
 }
