@@ -229,6 +229,11 @@ func TestLagavulin_WakeUpClearsSleepMetallicizeState(t *testing.T) {
 	if got := lagavulin.InnateDesc; got != "" {
 		t.Fatalf("expected Lagavulin wake-up to clear sleep metallicize text, got %q", got)
 	}
+	if got := lagavulin.Intent(g.player); got != "Attack (Attack) — 18 dmg" {
+		t.Fatalf("expected Lagavulin to switch to attack intent immediately after waking, got %q", got)
+	}
+}
+
 func TestRemoveDead_LooterEscapeDoesNotPrintSlainLog(t *testing.T) {
 	g, _ := newTestGame(t)
 	looter := newDummyEnemy(0)

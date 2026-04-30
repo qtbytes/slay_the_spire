@@ -93,7 +93,8 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 	e.Role.OnLoseHP = func(hpLost int) {
 		if !awake && hpLost > 0 {
 			awake = true
-			wakePos = 0
+			wakePos = 1
+			e.currentIdx = 1
 			e.InnateDesc = ""
 			fmt.Printf("%v wakes up from taking damage! Metallicize fades.\n", e.Name)
 		}
