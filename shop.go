@@ -89,7 +89,14 @@ func (g *Game) shopCardPool() []core.CardData {
 	pool = append(pool, g.player.Pool.Common...)
 	pool = append(pool, g.player.Pool.Uncommon...)
 	pool = append(pool, g.player.Pool.Rare...)
-	return pool
+	filtered := make([]core.CardData, 0, len(pool))
+	for _, card := range pool {
+		if card.Name == "Ritual Dagger" {
+			continue
+		}
+		filtered = append(filtered, card)
+	}
+	return filtered
 }
 
 func (g *Game) shopRollCard(cards []core.CardData) (core.CardData, bool) {
