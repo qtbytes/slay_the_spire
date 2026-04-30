@@ -1387,7 +1387,7 @@ func (g *Game) grantCombatRewards() {
 	potionReward, hasPotionReward := g.rollCombatPotionReward(forcePotionReward)
 	relicReward, hasRelicReward := core.Relic{}, false
 	if g.lastCombatWasElite {
-		relicReward, hasRelicReward = g.randomNonChestRelic()
+		relicReward, hasRelicReward = g.randomCombatRelic()
 	}
 
 	rewardCount := g.relicRewardCardCount(3)

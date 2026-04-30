@@ -27,7 +27,16 @@ func (g *Game) randomShopRelic() (core.Relic, bool) {
 	return available[g.rng.Intn(len(available))], true
 }
 
-func (g *Game) commonRelicPool() []core.Relic {
+func (g *Game) initRelicPools() {
+	if g == nil {
+		return
+	}
+	if g.seenRelicPools == nil {
+		g.seenRelicPools = make(map[string]bool)
+	}
+}
+
+func (g *Game) commonCombatRelicPool() []core.Relic {
 	return []core.Relic{
 		{Name: "Anchor", Desc: "Start each combat with 10 Block."},
 		{Name: "Bag of Marbles", Desc: "At the start of each combat, apply 1 Vulnerable to ALL enemies."},
@@ -45,7 +54,7 @@ func (g *Game) commonRelicPool() []core.Relic {
 	}
 }
 
-func (g *Game) uncommonRelicPool() []core.Relic {
+func (g *Game) uncommonCombatRelicPool() []core.Relic {
 	return []core.Relic{
 		{Name: "Bag of Preparation", Desc: "At the start of each combat, draw 2 additional cards."},
 		{Name: "Centennial Puzzle", Desc: "The first time you lose HP each combat, draw 3 cards."},
@@ -62,7 +71,7 @@ func (g *Game) uncommonRelicPool() []core.Relic {
 	}
 }
 
-func (g *Game) rareRelicPool() []core.Relic {
+func (g *Game) rareCombatRelicPool() []core.Relic {
 	return []core.Relic{
 		{Name: "Bird-Faced Urn", Desc: "Whenever you play a Power, heal 2 HP."},
 		{Name: "Calipers", Desc: "At the start of your turn, lose 15 less Block than normal."},
@@ -78,29 +87,40 @@ func (g *Game) rareRelicPool() []core.Relic {
 	}
 }
 
-func (g *Game) availableRelics(pool []core.Relic) []core.Relic {
+func (g *Game) availableRelics(poolKey string, pool []core.Relic) []core.Relic {
+	g.initRelicPools()
 	available := make([]core.Relic, 0, len(pool))
 	for _, relic := range pool {
-		if !core.HasRelic(g.player.Relics, relic.Name) {
-			available = append(available, relic)
+		if core.HasRelic(g.player.Relics, relic.Name) || g.seenRelicPools[poolKey+":"+relic.Name] {
+			continue
 		}
+		available = append(available, relic)
 	}
 	return available
 }
 
-func (g *Game) randomRelicFromPool(pool []core.Relic) (core.Relic, bool) {
-	available := g.availableRelics(pool)
+func (g *Game) randomRelicFromPool(poolKey string, pool []core.Relic) (core.Relic, bool) {
+	available := g.availableRelics(poolKey, pool)
 	if len(available) == 0 {
 		return core.Relic{}, false
 	}
-	return available[g.rng.Intn(len(available))], true
+	relic := available[g.rng.Intn(len(available))]
+	g.seenRelicPools[poolKey+":"+relic.Name] = true
+	return relic, true
 }
 
-func (g *Game) randomNonChestRelic() (core.Relic, bool) {
+func (g *Game) randomCombatRelic() (core.Relic, bool) {
 	rarity := core.WeightedIndex(g.rng, []int{50, 33, 17})
-	pools := [][]core.Relic{g.commonRelicPool(), g.uncommonRelicPool(), g.rareRelicPool()}
+	pools := []struct {
+		key  string
+		pool []core.Relic
+	}{
+		{key: "combat-common", pool: g.commonCombatRelicPool()},
+		{key: "combat-uncommon", pool: g.uncommonCombatRelicPool()},
+		{key: "combat-rare", pool: g.rareCombatRelicPool()},
+	}
 	for _, idx := range []int{rarity, (rarity + 1) % 3, (rarity + 2) % 3} {
-		if relic, ok := g.randomRelicFromPool(pools[idx]); ok {
+		if relic, ok := g.randomRelicFromPool(pools[idx].key, pools[idx].pool); ok {
 			return relic, true
 		}
 	}
@@ -118,7 +138,14 @@ func (g *Game) randomChestRelic() (core.Relic, bool) {
 	default:
 		weights = []int{0, 75, 25}
 	}
-	pools := [][]core.Relic{g.commonRelicPool(), g.uncommonRelicPool(), g.rareRelicPool()}
+	pools := []struct {
+		key  string
+		pool []core.Relic
+	}{
+		{key: "chest-common", pool: g.commonCombatRelicPool()},
+		{key: "chest-uncommon", pool: g.uncommonCombatRelicPool()},
+		{key: "chest-rare", pool: g.rareCombatRelicPool()},
+	}
 	order := []int{core.WeightedIndex(g.rng, weights), 1, 2, 0}
 	seen := map[int]bool{}
 	for _, idx := range order {
@@ -126,7 +153,7 @@ func (g *Game) randomChestRelic() (core.Relic, bool) {
 			continue
 		}
 		seen[idx] = true
-		if relic, ok := g.randomRelicFromPool(pools[idx]); ok {
+		if relic, ok := g.randomRelicFromPool(pools[idx].key, pools[idx].pool); ok {
 			return relic, true
 		}
 	}
@@ -357,6 +384,7 @@ type Game struct {
 	questionRoomCount   int
 	potionDropChance    int
 	lastNormalEncounter string
+	seenRelicPools      map[string]bool
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {

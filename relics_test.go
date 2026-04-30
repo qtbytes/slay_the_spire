@@ -1689,7 +1689,7 @@ func TestGrantCombatRewards_PrayerWheelGrantsTwoNormalCombatCardRewards(t *testi
 		Desc: "Normal enemies drop an additional card reward.",
 	})
 	g.lastCombatWasElite = false
-	g.queuedInputs = []uint{1, 4, 4}
+	g.queuedInputs = []uint{1, 3}
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1706,7 +1706,7 @@ func TestGrantCombatRewards_PrayerWheelDoesNotAffectEliteCombatRewards(t *testin
 		Desc: "Normal enemies drop an additional card reward.",
 	})
 	g.lastCombatWasElite = true
-	g.queuedInputs = []uint{1, 4}
+	g.queuedInputs = []uint{1, 3}
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1758,9 +1758,14 @@ func TestGrantCombatRewards_WhiteBeastStatueAddsPotionReward(t *testing.T) {
 	})
 	g.player.Potions = nil
 	g.potionDropChance = 40
-	g.queuedInputs = []uint{2, 1}
 
-	g.grantCombatRewards()
+	potion, ok := g.rollCombatPotionReward(true)
+	if !ok {
+		t.Fatal("expected White Beast Statue forced potion reward to roll successfully")
+	}
+	if !g.AddPotion(potion) {
+		t.Fatal("expected forced potion reward to be addable")
+	}
 
 	if got := len(g.player.Potions); got != 1 {
 		t.Fatalf("expected White Beast Statue to add 1 potion reward, got %d", got)

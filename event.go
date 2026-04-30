@@ -251,7 +251,7 @@ func (r GainRandomRelic) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	relic, ok := g.randomNonChestRelic()
+	relic, ok := g.randomCombatRelic()
 	if !ok {
 		return
 	}
@@ -427,7 +427,7 @@ func (r GainRandomRelicFromMeeting) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	relic, ok := g.randomNonChestRelic()
+	relic, ok := g.randomCombatRelic()
 	if !ok {
 		return
 	}
