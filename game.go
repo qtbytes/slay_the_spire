@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
 	en "github.com/qtbytes/slay_the_spire/enemies"
@@ -244,11 +245,12 @@ type Game struct {
 	eventRamp    *EventRampState
 
 	// combat reward / relic state
-	lastCombatWasElite bool
-	neowsLamentCharges int
-	combatCount        int
-	questionRoomCount  int
-	potionDropChance   int
+	lastCombatWasElite  bool
+	neowsLamentCharges  int
+	combatCount         int
+	questionRoomCount   int
+	potionDropChance    int
+	lastNormalEncounter string
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
@@ -568,6 +570,21 @@ func (g *Game) shouldUseFirstThreeEncounterPool(elite bool) bool {
 	return !elite && g.combatCount < 3
 }
 
+func (g *Game) encounterSignature(foes []*en.Enemy) string {
+	if len(foes) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(foes))
+	for _, foe := range foes {
+		if foe == nil {
+			continue
+		}
+		names = append(names, foe.Name)
+	}
+	sort.Strings(names)
+	return strings.Join(names, ",")
+}
+
 func (g *Game) runMonsterRoom(elite bool) {
 	g.lastCombatWasElite = elite
 	if elite {
@@ -591,8 +608,15 @@ func (g *Game) runMonsterRoom(elite bool) {
 		}
 	} else if g.shouldUseFirstThreeEncounterPool(elite) {
 		g.foes = g.spawnFirstThreeEncounter()
+		g.lastNormalEncounter = g.encounterSignature(g.foes)
 	} else {
 		g.foes = g.spawnRemainingEncounter()
+		signature := g.encounterSignature(g.foes)
+		for attempts := 0; attempts < 8 && signature != "" && signature == g.lastNormalEncounter; attempts++ {
+			g.foes = g.spawnRemainingEncounter()
+			signature = g.encounterSignature(g.foes)
+		}
+		g.lastNormalEncounter = signature
 	}
 	g.combatCount++
 
