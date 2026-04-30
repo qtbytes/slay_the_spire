@@ -1444,7 +1444,7 @@ func (g *Game) grantCombatRewards() {
 		}
 		fmt.Printf("    %d. Skip\n", len(rewards)+1)
 		choice := uint(len(rewards) + 1)
-		if !g.skipInteractiveRewards {
+		if !g.testNoInput {
 			choice = g.Read(uint8(len(rewards) + 1))
 		}
 		if choice >= 1 && choice <= uint(len(rewards)) {
@@ -1482,7 +1482,7 @@ func (g *Game) grantCombatRewards() {
 			cardRewards = cardRewards[1:]
 		}
 	}
-	if g.skipInteractiveRewards {
+	if g.testNoInput {
 		autoResolveNonInteractiveRewards()
 		return
 	}

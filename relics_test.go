@@ -81,7 +81,6 @@ func TestGrantCombatRewards_GoldenIdolAddsBonusToRewardGoldOnly(t *testing.T) {
 		Desc: "Enemies drop 25% more Gold.",
 	})
 	g.player.Gold = 100
-	g.skipInteractiveRewards = true
 
 	g.grantCombatRewards()
 
@@ -1286,7 +1285,6 @@ func TestGrantCombatRewards_PrismaticShardOffersFourCards(t *testing.T) {
 		Name: "Prismatic Shard",
 		Desc: "Combat reward screens now contain Colorless cards and cards from other colors.",
 	})
-	g.skipInteractiveRewards = true
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1672,7 +1670,6 @@ func TestGrantCombatRewards_QuestionCardAddsOneRewardChoice(t *testing.T) {
 		Name: "Question Card",
 		Desc: "Future card rewards have 1 additional card to choose from.",
 	})
-	g.skipInteractiveRewards = true
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1689,7 +1686,6 @@ func TestGrantCombatRewards_PrayerWheelGrantsTwoNormalCombatCardRewards(t *testi
 		Desc: "Normal enemies drop an additional card reward.",
 	})
 	g.lastCombatWasElite = false
-	g.skipInteractiveRewards = true
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1706,7 +1702,6 @@ func TestGrantCombatRewards_PrayerWheelDoesNotAffectEliteCombatRewards(t *testin
 		Desc: "Normal enemies drop an additional card reward.",
 	})
 	g.lastCombatWasElite = true
-	g.skipInteractiveRewards = true
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
@@ -1724,7 +1719,6 @@ func TestGrantCombatRewards_MeatOnTheBoneHealsWhenAtOrBelowHalfHP(t *testing.T) 
 	})
 	g.player.MAX_HP = 80
 	g.player.HP = 40
-	g.skipInteractiveRewards = true
 
 	g.grantCombatRewards()
 
@@ -1741,7 +1735,6 @@ func TestGrantCombatRewards_MeatOnTheBoneDoesNotHealAboveHalfHP(t *testing.T) {
 	})
 	g.player.MAX_HP = 80
 	g.player.HP = 41
-	g.skipInteractiveRewards = true
 
 	g.grantCombatRewards()
 
@@ -1782,7 +1775,6 @@ func TestGrantCombatRewards_CombatPotionDropChanceIncreasesWhenNoPotionDrops(t *
 	g, _ := newTestGame(t)
 	g.player.Potions = nil
 	g.potionDropChance = 0
-	g.skipInteractiveRewards = true
 
 	g.grantCombatRewards()
 
@@ -1798,7 +1790,6 @@ func TestGrantCombatRewards_CombatPotionDropChanceDecreasesWhenPotionDrops(t *te
 	g, _ := newTestGame(t)
 	g.player.Potions = nil
 	g.potionDropChance = 100
-	g.skipInteractiveRewards = true
 
 	g.grantCombatRewards()
 
@@ -2393,7 +2384,6 @@ func TestInitCombat_RedMaskAppliesWeakToAllEnemies(t *testing.T) {
 func TestGrantCombatRewards_EliteCombatOffersRelicReward(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.lastCombatWasElite = true
-	g.skipInteractiveRewards = true
 	beforeRelics := len(g.player.Relics)
 
 	g.grantCombatRewards()
@@ -2422,7 +2412,6 @@ func TestGrantCombatRewards_FaceOfClericRaisesMaxHPByOne(t *testing.T) {
 	})
 	g.player.MAX_HP = 80
 	g.player.HP = 70
-	g.skipInteractiveRewards = true
 
 	g.grantCombatRewards()
 
@@ -2442,7 +2431,6 @@ func TestGrantCombatRewards_BloodyIdolHealsWhenGainingCombatGold(t *testing.T) {
 	})
 	g.player.HP = 40
 	g.player.MAX_HP = 80
-	g.skipInteractiveRewards = true
 
 	g.grantCombatRewards()
 

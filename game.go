@@ -366,10 +366,10 @@ type Game struct {
 	strangeSpoonOverride *bool
 
 	// combat bookkeeping
-	currentEnemyAttacker   *en.Enemy
-	attackCards            []core.CardData
-	skipCombatLoop         bool
-	skipInteractiveRewards bool
+	currentEnemyAttacker *en.Enemy
+	attackCards          []core.CardData
+	skipCombatLoop       bool
+	testNoInput          bool
 
 	// act map state
 	actMap       *ActMap

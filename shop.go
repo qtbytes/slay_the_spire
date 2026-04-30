@@ -390,6 +390,9 @@ func (g *Game) runShop() {
 		fmt.Printf("    %d. Leave\n", removeOption+1)
 
 		choice := g.Read(uint8(removeOption + 1))
+		if choice == keyQuit {
+			return
+		}
 		if choice == removeOption+1 {
 			fmt.Println("  You leave the shop.")
 			return

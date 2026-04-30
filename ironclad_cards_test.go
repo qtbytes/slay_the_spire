@@ -26,8 +26,9 @@ func newTestGame(t *testing.T) (*Game, *CardCatalog) {
 	}
 
 	g := &Game{
-		rng:     core.NewRng(1),
-		catalog: catalog,
+		rng:         core.NewRng(1),
+		catalog:     catalog,
+		testNoInput: true,
 	}
 	ic := NewIronclad(catalog)
 	g.player = &ic.Role

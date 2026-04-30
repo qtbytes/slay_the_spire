@@ -21,6 +21,9 @@ const keyEsc = 27
 // ReadKey puts stdin into raw mode, reads exactly one byte, restores the terminal,
 // and returns the byte. Uppercase letters are normalised to lowercase.
 func (g *Game) ReadKey() byte {
+	if g != nil && g.testNoInput {
+		return keyQuit
+	}
 	fd := int(os.Stdin.Fd())
 	old, err := term.MakeRaw(fd)
 	if err != nil {
@@ -86,6 +89,10 @@ func (g *Game) Read(limit uint8) uint {
 		}
 		fmt.Fprintf(os.Stderr, "(queued choice %d out of range 1–%d)\n", choice, limit)
 		return 1
+	}
+
+	if g.testNoInput {
+		return keyQuit
 	}
 
 	maxTens := uint(limit) / 10
