@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -346,6 +347,15 @@ func (g *Game) AddCardToDrawBottom(card *core.Card) {
 	}
 	g.player.DrawPile = append([]*core.Card{card}, g.player.DrawPile...)
 	fmt.Printf("  %s placed on bottom of your draw pile.\n", card.Name)
+}
+
+func (g *Game) ShuffleCardToDraw(card *core.Card) {
+	if card == nil {
+		return
+	}
+	i := g.rng.Intn(len(g.player.DrawPile) + 1)
+	g.player.DrawPile = slices.Insert(g.player.DrawPile, i, card)
+	fmt.Printf("  %s shuffled into your draw pile.\n", card.Name)
 }
 
 func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
