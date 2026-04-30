@@ -693,7 +693,8 @@ func (g *Game) enterRoom(node *MapNode) {
 		fmt.Printf("\n  %v\n", g.player)
 		g.runTreasure()
 	case RoomEvent:
-		fmt.Printf("\n  %v\n", g.player)
+		fmt.Printf("\n  %v │ Gold %d\n", g.player, g.player.Gold)
+		fmt.Printf("  Potions: %s\n", g.PotionSummary())
 		g.runAct1Event()
 	}
 }
