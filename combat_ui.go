@@ -47,9 +47,24 @@ func (g *Game) printCombatState() {
 	fmt.Println()
 	for i, c := range g.player.Hand {
 		name, cost, desc := c.Name, c.EffectiveCost(), c.Desc
+		if c.Name == "Perfected Strike" {
+			perStrike := 2
+			if c.Upgraded || c.CombatUpgrade {
+				perStrike = 3
+			}
+			count := 0
+			for _, deckCard := range g.player.Deck {
+				if deckCard != nil && strings.Contains(deckCard.Name, "Strike") {
+					count++
+				}
+			}
+			desc = fmt.Sprintf("Deal %d damage. Deals %d additional damage for ALL your cards containing \"Strike\".", 6+count*perStrike, perStrike)
+		}
 		if c.Upgraded || c.CombatUpgrade {
 			name += "+"
-			desc = c.DescPlus
+			if c.DescPlus != "" {
+				desc = c.DescPlus
+			}
 		}
 		costLabel := fmt.Sprintf("%d", cost)
 		if cost == CostX {
