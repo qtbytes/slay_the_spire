@@ -1757,6 +1757,7 @@ func TestGrantCombatRewards_WhiteBeastStatueAddsPotionReward(t *testing.T) {
 		Desc: "Potions always appear in combat rewards.",
 	})
 	g.player.Potions = nil
+	g.potionDropChance = 40
 	g.queuedInputs = []uint{4}
 
 	g.grantCombatRewards()
@@ -1766,6 +1767,41 @@ func TestGrantCombatRewards_WhiteBeastStatueAddsPotionReward(t *testing.T) {
 	}
 	if g.player.Potions[0].Name == "" {
 		t.Fatal("expected White Beast Statue potion reward to be non-empty")
+	}
+	if got := g.potionDropChance; got != 30 {
+		t.Fatalf("expected forced White Beast Statue potion drop to reduce chance to 30, got %d", got)
+	}
+}
+
+func TestGrantCombatRewards_CombatPotionDropChanceIncreasesWhenNoPotionDrops(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = nil
+	g.potionDropChance = 0
+	g.queuedInputs = []uint{4}
+
+	g.grantCombatRewards()
+
+	if got := len(g.player.Potions); got != 0 {
+		t.Fatalf("expected no potion reward from first seeded combat roll, got %d potions", got)
+	}
+	if got := g.potionDropChance; got != 50 {
+		t.Fatalf("expected missed potion drop to increase chance to 50, got %d", got)
+	}
+}
+
+func TestGrantCombatRewards_CombatPotionDropChanceDecreasesWhenPotionDrops(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = nil
+	g.potionDropChance = 100
+	g.queuedInputs = []uint{4}
+
+	g.grantCombatRewards()
+
+	if got := len(g.player.Potions); got != 1 {
+		t.Fatalf("expected guaranteed potion drop to add 1 potion, got %d", got)
+	}
+	if got := g.potionDropChance; got != 90 {
+		t.Fatalf("expected potion drop to reduce chance to 90, got %d", got)
 	}
 }
 

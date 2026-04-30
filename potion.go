@@ -77,6 +77,25 @@ func (g *Game) randomPotion() core.Potion {
 	return core.RandomPotion(g.rng)
 }
 
+func (g *Game) rollCombatPotionReward(force bool) (core.Potion, bool) {
+	if g == nil || g.rng == nil {
+		return core.Potion{}, false
+	}
+	if g.potionDropChance <= 0 {
+		g.potionDropChance = 40
+	}
+	if !force && g.rng.Intn(100) >= g.potionDropChance {
+		g.potionDropChance = min(g.potionDropChance+10, 100)
+		return core.Potion{}, false
+	}
+	g.potionDropChance = max(g.potionDropChance-10, 0)
+	potion := g.randomPotion()
+	if potion.Name == "" {
+		return core.Potion{}, false
+	}
+	return potion, true
+}
+
 func (g *Game) randomPotionOffers(count int) []core.Potion {
 	if g == nil || g.rng == nil || count <= 0 {
 		return nil

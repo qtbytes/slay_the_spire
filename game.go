@@ -248,6 +248,7 @@ type Game struct {
 	neowsLamentCharges int
 	combatCount        int
 	questionRoomCount  int
+	potionDropChance   int
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
@@ -423,6 +424,7 @@ func (g *Game) runAct1() {
 
 	g.mapVisited = make(map[[2]int]bool)
 	g.eventRamp = NewEventRampState()
+	g.potionDropChance = 40
 	g.actMap = GenerateAct1(g.rng)
 
 	// Show initial map with starting columns highlighted as {X}.
