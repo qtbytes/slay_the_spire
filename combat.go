@@ -1426,10 +1426,6 @@ func (g *Game) grantCombatRewards() {
 	}
 
 	claimCardReward := func(rewards []core.CardData) {
-		if len(g.queuedInputs) == 0 {
-			fmt.Println("  Skipped card reward.")
-			return
-		}
 		fmt.Println("\n  Card reward:")
 		for i, c := range rewards {
 			fmt.Printf("    %d. %s (%s) [%d] %s\n", i+1, c.Name, c.Type, c.Cost, c.Desc)
@@ -1447,42 +1443,59 @@ func (g *Game) grantCombatRewards() {
 
 	for {
 		options := make([]string, 0, 4)
-		fmt.Println("\n  Choose a combat reward to claim:")
+		fmt.Println("\n  Combat rewards:")
 		idx := uint8(1)
 		goldOption, potionOption, relicOption := uint8(0), uint8(0), uint8(0)
 		cardOptions := make(map[uint8]int)
+		claimAllOption := uint8(0)
+		skipCardsOption := uint8(0)
 		if gold > 0 {
 			goldOption = idx
-			fmt.Printf("    %d. Gold (%d)\n", idx, gold)
+			fmt.Printf("    %d. Claim gold (%d)\n", idx, gold)
 			idx++
 			options = append(options, "gold")
 		}
 		if hasPotionReward {
 			potionOption = idx
-			fmt.Printf("    %d. Potion (%s)\n", idx, potionReward.Name)
+			fmt.Printf("    %d. Claim potion (%s)\n", idx, potionReward.Name)
 			idx++
 			options = append(options, "potion")
 		}
 		if hasRelicReward {
 			relicOption = idx
-			fmt.Printf("    %d. Relic (%s)\n", idx, relicReward.Name)
+			fmt.Printf("    %d. Claim relic (%s)\n", idx, relicReward.Name)
 			idx++
 			options = append(options, "relic")
 		}
 		for i, rewards := range cardRewards {
 			cardOptions[idx] = i
-			fmt.Printf("    %d. Card reward %d (%d choices)\n", idx, i+1, len(rewards))
+			fmt.Printf("    %d. Open card reward %d (%d choices)\n", idx, i+1, len(rewards))
 			idx++
 			options = append(options, "card")
+		}
+		if len(cardRewards) > 0 {
+			skipCardsOption = idx
+			fmt.Printf("    %d. Skip all card rewards\n", idx)
+			idx++
+		}
+		if len(options) > 1 {
+			claimAllOption = idx
+			fmt.Printf("    %d. Claim all remaining non-card rewards\n", idx)
+			idx++
 		}
 		if len(options) == 0 {
 			return
 		}
-		if len(g.queuedInputs) == 0 {
+		// fmt.Printf("  Remaining: %d reward group(s)\n", len(options))
+
+		choice := uint8(g.Read(idx - 1))
+		if choice == 0 || choice >= idx {
+			choice = idx - 1
+		}
+		if choice == claimAllOption && claimAllOption != 0 {
 			if gold > 0 {
 				g.GainGold(gold)
 				gold = 0
-				continue
 			}
 			if hasPotionReward {
 				if forcePotionReward {
@@ -1490,50 +1503,20 @@ func (g *Game) grantCombatRewards() {
 				}
 				g.AddPotion(potionReward)
 				hasPotionReward = false
-				continue
 			}
 			if hasRelicReward {
 				fmt.Printf("  You obtain %s.\n", relicReward.Name)
 				g.obtainRelic(relicReward)
 				hasRelicReward = false
-				continue
 			}
+			continue
 		}
-		if idx == 2 {
-			if cardIdx, ok := cardOptions[1]; ok && len(g.queuedInputs) == 0 {
+		if choice == skipCardsOption && skipCardsOption != 0 {
+			for range len(cardRewards) {
 				fmt.Println("  Skipped card reward.")
-				cardRewards = append(cardRewards[:cardIdx], cardRewards[cardIdx+1:]...)
-				continue
 			}
-			if goldOption == 1 {
-				g.GainGold(gold)
-				gold = 0
-				continue
-			}
-			if potionOption == 1 {
-				if forcePotionReward {
-					fmt.Println("  White Beast Statue adds a potion reward.")
-				}
-				g.AddPotion(potionReward)
-				hasPotionReward = false
-				continue
-			}
-			if relicOption == 1 {
-				fmt.Printf("  You obtain %s.\n", relicReward.Name)
-				g.obtainRelic(relicReward)
-				hasRelicReward = false
-				continue
-			}
-			if cardIdx, ok := cardOptions[1]; ok {
-				claimCardReward(cardRewards[cardIdx])
-				cardRewards = append(cardRewards[:cardIdx], cardRewards[cardIdx+1:]...)
-				continue
-			}
-		}
-
-		choice := uint8(g.Read(idx - 1))
-		if choice == 0 || choice >= idx {
-			choice = idx - 1
+			cardRewards = nil
+			continue
 		}
 		if choice == goldOption {
 			g.GainGold(gold)
