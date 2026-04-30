@@ -122,19 +122,62 @@ func (g *Game) shopRollCard(cards []core.CardData) (core.CardData, bool) {
 func (g *Game) shopGenerateCardOffers(cards []core.CardData, count int, colorless bool) []shopCardOffer {
 	offers := make([]shopCardOffer, 0, count)
 	used := make(map[string]bool)
-	for len(offers) < count && len(used) < len(cards) {
-		card, ok := g.shopRollCard(cards)
-		if !ok {
-			break
-		}
-		if used[card.Name] {
-			continue
+	appendOffer := func(card core.CardData, price int) {
+		if card.Name == "" || used[card.Name] {
+			return
 		}
 		used[card.Name] = true
-		offers = append(offers, shopCardOffer{
-			card:  card,
-			price: g.shopCardPrice(card, colorless),
-		})
+		offers = append(offers, shopCardOffer{card: card, price: price})
+	}
+
+	if colorless {
+		var uncommonPool, rarePool []core.CardData
+		for _, card := range cards {
+			switch card.Rarity {
+			case core.RarityUncommon:
+				uncommonPool = append(uncommonPool, card)
+			case core.RarityRare:
+				rarePool = append(rarePool, card)
+			}
+		}
+		if len(uncommonPool) > 0 {
+			card := uncommonPool[g.rng.Intn(len(uncommonPool))]
+			appendOffer(card, g.shopCardPrice(card, true))
+		}
+		if len(rarePool) > 0 {
+			card := rarePool[g.rng.Intn(len(rarePool))]
+			appendOffer(card, g.shopCardPrice(card, true))
+		}
+		return offers
+	}
+
+	byType := map[core.CardType][]core.CardData{}
+	for _, card := range cards {
+		byType[card.Type] = append(byType[card.Type], card)
+	}
+	for _, typ := range []core.CardType{core.TypeAttack, core.TypeAttack, core.TypeSkill, core.TypeSkill, core.TypePower} {
+		pool := byType[typ]
+		if len(pool) == 0 {
+			continue
+		}
+		for tries := 0; tries < len(pool)*2; tries++ {
+			card, ok := g.shopRollCard(pool)
+			if !ok {
+				break
+			}
+			if used[card.Name] {
+				continue
+			}
+			appendOffer(card, g.shopCardPrice(card, false))
+			break
+		}
+	}
+	if len(offers) > 0 {
+		saleIdx := g.rng.Intn(len(offers))
+		offers[saleIdx].price /= 2
+	}
+	if len(offers) > count {
+		return offers[:count]
 	}
 	return offers
 }
@@ -291,7 +334,7 @@ func (g *Game) shopRemoveCard() bool {
 	return true
 }
 
-// runShop runs a minimal merchant with cards, colorless cards, one relic, and card removal.
+// runShop runs a more STS-like merchant with 5 class cards, 2 colorless cards, 1 relic, and card removal.
 func (g *Game) runShop() {
 	fmt.Println("\n  ── Shop ──")
 	fmt.Printf("  %v │ Gold %d\n", g.player, g.player.Gold)
@@ -301,7 +344,7 @@ func (g *Game) runShop() {
 		return
 	}
 
-	classOffers := g.shopGenerateCardOffers(g.shopCardPool(), 3, false)
+	classOffers := g.shopGenerateCardOffers(g.shopCardPool(), 5, false)
 	colorlessOffers := g.shopGenerateCardOffers(g.catalog.Colorless, 2, true)
 	potionOffers := g.shopGeneratePotionOffers(3)
 	relicOffer, hasRelic := g.shopGenerateRelicOffer()
