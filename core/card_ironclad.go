@@ -1,6 +1,9 @@
 package core
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 func resolveIroncladCardEffect(name string) CardEffect {
 	switch name {
@@ -463,7 +466,10 @@ func resolveIroncladCardEffect(name string) CardEffect {
 					amt = 4
 				}
 				r.ApplyBuff(r, BuffStrength, amt)
+				fmt.Printf("  Spot Weakness grants %d Strength. (%d)\n", amt, r.Strength)
+				return
 			}
+			fmt.Println("  Spot Weakness finds no attacking target.")
 		}
 	case "Uppercut":
 		return func(g GameState, r, target *Role, card *Card) {

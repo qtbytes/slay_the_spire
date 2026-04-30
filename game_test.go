@@ -264,6 +264,47 @@ func TestPrintCombatState_ShowsTurnCounter(t *testing.T) {
 	}
 }
 
+func TestSpotWeakness_LogsSuccessAndFailure(t *testing.T) {
+	t.Run("success against attacking enemy", func(t *testing.T) {
+		g, catalog := newTestGame(t)
+		spot := mustIroncladCard(t, catalog, "Spot Weakness")
+		jaw := en.NewJawWorm(core.NewRng(1))
+		jaw.TakeTurn(g.player, g.rng)
+		g.foes = []*en.Enemy{jaw}
+
+		out := captureStdout(t, func() {
+			spot.Effect(g, g.player, &jaw.Role, spot)
+		})
+
+		if !strings.Contains(out, "Spot Weakness grants 3 Strength. (3)") {
+			t.Fatalf("expected successful Spot Weakness log, got %q", out)
+		}
+		if got := g.player.Strength; got != 3 {
+			t.Fatalf("expected Spot Weakness to grant 3 Strength, got %d", got)
+		}
+	})
+
+	t.Run("failure against non-attacking enemy", func(t *testing.T) {
+		g, catalog := newTestGame(t)
+		spot := mustIroncladCard(t, catalog, "Spot Weakness")
+		jaw := en.NewJawWorm(core.NewRng(1))
+		g.foes = []*en.Enemy{jaw}
+		g.player.Hand = []*core.Card{spot}
+		g.player.Energy = 3
+
+		out := captureStdout(t, func() {
+			g.playCard(0)
+		})
+
+		if !strings.Contains(out, "Spot Weakness finds no attacking target.") {
+			t.Fatalf("expected failed Spot Weakness log, got %q", out)
+		}
+		if got := g.player.Strength; got != 0 {
+			t.Fatalf("expected failed Spot Weakness not to grant Strength, got %d", got)
+		}
+	})
+}
+
 func TestFlameBarrier_DealsRawReflectedDamageThroughBlock(t *testing.T) {
 	g, _ := newTestGame(t)
 	attacker := newDummyEnemy(20)
