@@ -183,8 +183,11 @@ func TestRemoveDead_LooterRefundsStolenGoldOnDeath(t *testing.T) {
 
 	g.removeDead()
 
-	if got := g.player.Gold; got != 130 {
-		t.Fatalf("expected looter death to refund stolen gold to 130, got %d", got)
+	if got := g.player.Gold; got != 100 {
+		t.Fatalf("expected looter refund to be deferred until combat rewards, got %d", got)
+	}
+	if got := g.pendingCombatGold; got != 30 {
+		t.Fatalf("expected looter refund to be queued as 30 pending combat gold, got %d", got)
 	}
 	if looter.GoldStolen != 0 {
 		t.Fatalf("expected looter stolen gold tracker reset to 0, got %d", looter.GoldStolen)

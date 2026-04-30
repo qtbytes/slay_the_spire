@@ -385,6 +385,7 @@ type Game struct {
 	potionDropChance    int
 	lastNormalEncounter string
 	seenRelicPools      map[string]bool
+	pendingCombatGold   int
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {

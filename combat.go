@@ -1326,7 +1326,7 @@ func (g *Game) removeDead() {
 			}
 			if e.Name == "Looter" && e.GoldStolen > 0 {
 				fmt.Printf("  You recover %d stolen gold from the Looter!\n", e.GoldStolen)
-				g.GainGold(e.GoldStolen)
+				g.pendingCombatGold += e.GoldStolen
 				e.GoldStolen = 0
 			}
 			if e.OnDeath != nil {
@@ -1387,6 +1387,8 @@ func (g *Game) grantCombatRewards() {
 		goldMin, goldMax = 25, 35
 	}
 	gold := goldMin + g.rng.Intn(goldMax-goldMin+1)
+	looterRefund := g.pendingCombatGold
+	g.pendingCombatGold = 0
 	if core.HasRelic(g.player.Relics, "Golden Idol") {
 		bonus := gold / 4
 		gold += bonus
@@ -1455,7 +1457,7 @@ func (g *Game) grantCombatRewards() {
 		options := make([]string, 0, 4)
 		fmt.Println("\n  Combat rewards:")
 		idx := uint8(1)
-		goldOption, potionOption, relicOption := uint8(0), uint8(0), uint8(0)
+		goldOption, refundOption, potionOption, relicOption := uint8(0), uint8(0), uint8(0), uint8(0)
 		cardOptions := make(map[uint8]int)
 		claimAllOption := uint8(0)
 		skipCardsOption := uint8(0)
@@ -1464,6 +1466,12 @@ func (g *Game) grantCombatRewards() {
 			fmt.Printf("    %d. Claim gold (%d)\n", idx, gold)
 			idx++
 			options = append(options, "gold")
+		}
+		if looterRefund > 0 {
+			refundOption = idx
+			fmt.Printf("    %d. Claim recovered gold (%d)\n", idx, looterRefund)
+			idx++
+			options = append(options, "refund")
 		}
 		if hasPotionReward {
 			potionOption = idx
@@ -1507,6 +1515,10 @@ func (g *Game) grantCombatRewards() {
 				g.GainGold(gold)
 				gold = 0
 			}
+			if looterRefund > 0 {
+				g.GainGold(looterRefund)
+				looterRefund = 0
+			}
 			if hasPotionReward {
 				if forcePotionReward {
 					fmt.Println("  White Beast Statue adds a potion reward.")
@@ -1531,6 +1543,11 @@ func (g *Game) grantCombatRewards() {
 		if choice == goldOption {
 			g.GainGold(gold)
 			gold = 0
+			continue
+		}
+		if choice == refundOption {
+			g.GainGold(looterRefund)
+			looterRefund = 0
 			continue
 		}
 		if choice == potionOption {
