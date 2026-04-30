@@ -1443,7 +1443,10 @@ func (g *Game) grantCombatRewards() {
 			fmt.Printf("    %d. %s (%s) [%d] %s\n", i+1, c.Name, c.Type, c.Cost, c.Desc)
 		}
 		fmt.Printf("    %d. Skip\n", len(rewards)+1)
-		choice := g.Read(uint8(len(rewards) + 1))
+		choice := uint(len(rewards) + 1)
+		if !g.skipInteractiveRewards {
+			choice = g.Read(uint8(len(rewards) + 1))
+		}
 		if choice >= 1 && choice <= uint(len(rewards)) {
 			card := rewards[choice-1]
 			g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
@@ -1453,8 +1456,39 @@ func (g *Game) grantCombatRewards() {
 		fmt.Println("  Skipped card reward.")
 	}
 
+	autoResolveNonInteractiveRewards := func() {
+		if gold > 0 {
+			g.GainGold(gold)
+			gold = 0
+		}
+		if looterRefund > 0 {
+			g.GainGold(looterRefund)
+			looterRefund = 0
+		}
+		if hasPotionReward {
+			if forcePotionReward {
+				fmt.Println("  White Beast Statue adds a potion reward.")
+			}
+			g.AddPotion(potionReward)
+			hasPotionReward = false
+		}
+		if hasRelicReward {
+			fmt.Printf("  You obtain %s.\n", relicReward.Name)
+			g.obtainRelic(relicReward)
+			hasRelicReward = false
+		}
+		for len(cardRewards) > 0 {
+			claimCardReward(cardRewards[0])
+			cardRewards = cardRewards[1:]
+		}
+	}
+	if g.skipInteractiveRewards {
+		autoResolveNonInteractiveRewards()
+		return
+	}
+
 	for {
-		options := make([]string, 0, 4)
+		options := make([]string, 0, 5)
 		fmt.Println("\n  Combat rewards:")
 		idx := uint8(1)
 		goldOption, refundOption, potionOption, relicOption := uint8(0), uint8(0), uint8(0), uint8(0)
