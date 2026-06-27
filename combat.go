@@ -1521,7 +1521,7 @@ func (g *Game) grantCombatRewards() {
 		}
 		for i, rewards := range cardRewards {
 			cardOptions[idx] = i
-			fmt.Printf("    %d. Open card reward %d (%d choices)\n", idx, i+1, len(rewards))
+			fmt.Printf("    %d. Open card reward(%d choices)\n", idx, len(rewards))
 			idx++
 			options = append(options, "card")
 		}
