@@ -359,7 +359,10 @@ func (g *Game) runShop() {
 
 		fmt.Println("  Cards:")
 		for _, offer := range classOffers {
-			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, offer.card.Name, offer.price, offer.card.Desc)
+			cardInfo := fmt.Sprintf("%s (%s) [%d]", offer.card.Name, offer.card.Type, offer.card.Cost)
+			// After add type and cost for card, maybe 24 char is not enough
+			// use a var to replace hard-coded 24: fmt.Printf("%-*s", width, cardInfo)
+			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, cardInfo, offer.price, offer.card.Desc)
 			cardOptions[option] = offer
 			option++
 		}
