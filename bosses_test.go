@@ -343,3 +343,18 @@ func TestGuardianSharpHideHookExistsOnlyInDefensiveMode(t *testing.T) {
 		t.Fatalf("expected Sharp Hide hook not to trigger on Skill in current implementation")
 	}
 }
+
+func TestMadGremlingGainStrengthWhenHit(t *testing.T) {
+	madGremlin := en.NewMadGremlin(core.NewRng(1))
+	player := &core.Role{Name: "Ironclad", HP: 50, MAX_HP: 50}
+	beforeHP := madGremlin.HP
+	beforeStr := madGremlin.Strength
+	player.DealDamage(&madGremlin.Role, 3)
+
+	if madGremlin.HP != beforeHP-3 {
+		t.Fatalf("expected raw damage to reduce HP by 3, got HP %d -> %d", beforeHP, madGremlin.HP)
+	}
+	if madGremlin.Strength != beforeStr+1 {
+		t.Fatalf("expected strength increase 1, got Str %d -> %d", beforeStr, madGremlin.Strength)
+	}
+}
