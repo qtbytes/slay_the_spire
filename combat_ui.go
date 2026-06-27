@@ -59,6 +59,12 @@ func (g *Game) printCombatState() {
 				}
 			}
 			desc = fmt.Sprintf("Deal %d damage. Deals %d additional damage for ALL your cards containing \"Strike\".", 6+count*perStrike, perStrike)
+		} else if c.Name == "Rampage" {
+			combatMisc := 5
+			if c.Upgraded || c.CombatUpgrade {
+				combatMisc = 8
+			}
+			desc = fmt.Sprintf("Deal %d damage. Increase this card's damage by %d this combat.", 8+c.TotalMisc(), combatMisc)
 		}
 		if c.Upgraded || c.CombatUpgrade {
 			name += "+"
