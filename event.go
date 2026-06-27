@@ -40,19 +40,34 @@ func (e Event) String() string {
 }
 
 type AddMaxHP struct {
-	amount uint
+	amount  uint
+	percent uint
+}
+
+func (a AddMaxHP) value(player *core.Role) uint {
+	if player == nil {
+		return a.amount
+	}
+	if a.percent > 0 {
+		return max(uint(1), player.MAX_HP*a.percent/100)
+	}
+	return a.amount
 }
 
 func (a AddMaxHP) String() string {
-	return fmt.Sprintf("Max HP +%v.", a.amount)
+	if a.percent > 0 {
+		return fmt.Sprintf("Gain %d%% Max HP.", a.percent)
+	}
+	return fmt.Sprintf("Gain %d HP.", a.amount)
 }
 
 func (a AddMaxHP) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	g.player.MAX_HP += a.amount
-	g.player.HP = min(g.player.HP+a.amount, g.player.MAX_HP)
+	amount := a.value(g.player)
+	g.player.MAX_HP += amount
+	g.player.HP = min(g.player.HP+amount, g.player.MAX_HP)
 	fmt.Println(g.player)
 }
 
@@ -1383,7 +1398,7 @@ func NewWindingHallsEvent() Act1EventDef {
 						DescPlus: "A random card in your hand costs 0 for the rest of combat. Exhaust.",
 						Exhaust:  true,
 					}},
-					LoseHP{percent: 12},
+					LoseMaxHP{percent: 12},
 				},
 			},
 			{
@@ -1496,6 +1511,6 @@ func EasyAct1Events() []Act1EventDef {
 		NewJoustEvent(),
 		NewDivineFountainEvent(),
 		NewDuplicatorEvent(),
-		NewWindingHallsEvent(),
+		// NewWindingHallsEvent(), Act 3 Only
 	}
 }

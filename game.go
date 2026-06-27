@@ -539,7 +539,7 @@ func (g *Game) start_event() {
 	fmt.Println("Select a start option:")
 	var startEvent []Event
 	if !g.successd {
-		startEvent = append(startEvent, Event{Actions: []EventAction{AddMaxHP{g.player.MAX_HP / 10}}})
+		startEvent = append(startEvent, Event{Actions: []EventAction{AddMaxHP{percent: 10}}})
 		startEvent = append(startEvent, Event{Actions: []EventAction{NeowsBlessing{}}})
 	}
 	for i, event := range startEvent {
