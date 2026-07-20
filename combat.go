@@ -111,13 +111,9 @@ func (g *Game) initCombat() {
 	g.player.CannotDrawThisTurn = false
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
-	g.player.DarkEmbrace = 0
-	g.player.FeelNoPain = 0
-	g.player.FireBreathing = 0
 	g.player.FlameBarrier = 0
 	g.player.Rage = 0
 	g.player.Rupture = 0
-	g.player.Evolve = 0
 	g.player.Juggernaut = 0
 	g.player.DoubleTapCharges = 0
 	g.player.Barricade = false
@@ -166,34 +162,9 @@ func (g *Game) initCombat() {
 
 // installCombatHooks wires player-side combat hooks used by Ironclad cards.
 func (g *Game) installCombatHooks() {
-	g.player.OnCardExhausted = func() {
-		if g.player.FeelNoPain > 0 {
-			g.player.GainBlock(uint(g.player.FeelNoPain))
-			fmt.Printf("  Feel No Pain grants %d Block.\n", g.player.FeelNoPain)
-		}
-		if g.player.DarkEmbrace > 0 {
-			g.drawCards(g.player.DarkEmbrace)
-			fmt.Printf("  Dark Embrace draws %d card(s).\n", g.player.DarkEmbrace)
-		}
-	}
-
-	g.player.OnCardDrawn = func(c *core.Card) {
-		if c == nil {
-			return
-		}
-		if c.Type == core.TypeStatus && g.player.Evolve > 0 {
-			g.drawCards(g.player.Evolve)
-			fmt.Printf("  Evolve draws %d card(s).\n", g.player.Evolve)
-		}
-		if (c.Type == core.TypeStatus || c.Type == core.TypeCurse) && g.player.FireBreathing > 0 {
-			for _, foe := range g.foes {
-				g.dealRawDamageToEnemy(&foe.Role, g.player.FireBreathing)
-			}
-			fmt.Printf("  Fire Breathing deals %d damage to all enemies.\n", g.player.FireBreathing)
-			g.checkSplits()
-			g.removeDead()
-		}
-	}
+	// Dark Embrace, Feel No Pain (on exhaust) and Fire Breathing, Evolve (on
+	// draw) are Powers now; they broadcast via TriggerCardExhausted /
+	// TriggerCardDrawn instead of being hand-checked in a single closure.
 
 	g.player.OnGainBlock = func(amount uint) {
 		if g.player.Juggernaut > 0 {
@@ -224,24 +195,6 @@ func (g *Game) installCombatHooks() {
 		fmt.Printf("  Sadistic Nature deals %d damage to all enemies.\n", g.player.SadisticNature)
 		g.checkSplits()
 		g.removeDead()
-	}
-
-	g.player.OnCardDrawn = func(c *core.Card) {
-		if c == nil {
-			return
-		}
-		if c.Type == core.TypeStatus && g.player.Evolve > 0 {
-			g.drawCards(g.player.Evolve)
-			fmt.Printf("  Evolve draws %d card(s).\n", g.player.Evolve)
-		}
-		if (c.Type == core.TypeStatus || c.Type == core.TypeCurse) && g.player.FireBreathing > 0 {
-			for _, foe := range g.foes {
-				g.dealRawDamageToEnemy(&foe.Role, g.player.FireBreathing)
-			}
-			fmt.Printf("  Fire Breathing deals %d damage to all enemies.\n", g.player.FireBreathing)
-			g.checkSplits()
-			g.removeDead()
-		}
 	}
 
 	g.player.OnAttacked = func(damage int) {
@@ -277,6 +230,7 @@ func (g *Game) drawCards(n int) {
 		if g.player.OnCardDrawn != nil {
 			g.player.OnCardDrawn(card)
 		}
+		g.player.TriggerCardDrawn(g, card)
 	}
 }
 
@@ -580,6 +534,7 @@ func (g *Game) RecordCardExhausted(card *core.Card) {
 	if g.player.OnCardExhausted != nil {
 		g.player.OnCardExhausted()
 	}
+	g.player.TriggerCardExhausted(g)
 }
 
 func (g *Game) RecordLoseHPFromCard(amount int) {

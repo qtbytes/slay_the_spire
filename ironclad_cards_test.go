@@ -52,15 +52,15 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g.player.CannotDrawThisTurn = true
 	g.player.HPDamageTakenThisCombat = 11
 	g.player.ArmamentsAllThisCombat = true
-	g.player.DarkEmbrace = 1
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
 	g.player.AddPower(core.PowerCombust, 5)
 	g.player.AddPower(core.PowerMetallicize, 4)
-	g.player.FeelNoPain = 3
-	g.player.FireBreathing = 6
+	g.player.AddPower(core.PowerFeelNoPain, 3)
+	g.player.AddPower(core.PowerFireBreathing, 6)
 	g.player.FlameBarrier = 4
 	g.player.Rage = 3
 	g.player.Rupture = 2
-	g.player.Evolve = 1
+	g.player.AddPower(core.PowerEvolve, 1)
 	g.player.Juggernaut = 7
 	g.player.AddPower(core.PowerDemonForm, 2)
 	g.player.AddPower(core.PowerBerserk, 1)
@@ -94,14 +94,14 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.HPDamageTakenThisCombat != 0 || g.player.ArmamentsAllThisCombat {
 		t.Fatalf("expected combat bookkeeping reset, got hpTaken=%d armamentsAll=%v", g.player.HPDamageTakenThisCombat, g.player.ArmamentsAllThisCombat)
 	}
-	if g.player.DarkEmbrace != 0 || g.player.PowerAmount(core.PowerCombust) != 0 || g.player.PowerAmount(core.PowerMetallicize) != 0 {
-		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.player.DarkEmbrace, g.player.PowerAmount(core.PowerCombust), g.player.PowerAmount(core.PowerMetallicize))
+	if g.player.PowerAmount(core.PowerDarkEmbrace) != 0 || g.player.PowerAmount(core.PowerCombust) != 0 || g.player.PowerAmount(core.PowerMetallicize) != 0 {
+		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.player.PowerAmount(core.PowerDarkEmbrace), g.player.PowerAmount(core.PowerCombust), g.player.PowerAmount(core.PowerMetallicize))
 	}
-	if g.player.FeelNoPain != 0 || g.player.FireBreathing != 0 || g.player.FlameBarrier != 0 {
-		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.player.FeelNoPain, g.player.FireBreathing, g.player.FlameBarrier)
+	if g.player.PowerAmount(core.PowerFeelNoPain) != 0 || g.player.PowerAmount(core.PowerFireBreathing) != 0 || g.player.FlameBarrier != 0 {
+		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.player.PowerAmount(core.PowerFeelNoPain), g.player.PowerAmount(core.PowerFireBreathing), g.player.FlameBarrier)
 	}
-	if g.player.Rage != 0 || g.player.Rupture != 0 || g.player.Evolve != 0 || g.player.Juggernaut != 0 {
-		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.player.Rage, g.player.Rupture, g.player.Evolve, g.player.Juggernaut)
+	if g.player.Rage != 0 || g.player.Rupture != 0 || g.player.PowerAmount(core.PowerEvolve) != 0 || g.player.Juggernaut != 0 {
+		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.player.Rage, g.player.Rupture, g.player.PowerAmount(core.PowerEvolve), g.player.Juggernaut)
 	}
 	if g.player.PowerAmount(core.PowerDemonForm) != 0 || g.player.PowerAmount(core.PowerBerserk) != 0 || g.player.DoubleTapCharges != 0 {
 		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.player.PowerAmount(core.PowerDemonForm), g.player.PowerAmount(core.PowerBerserk), g.player.DoubleTapCharges)
@@ -112,7 +112,7 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.Barricade || g.player.HasPower(core.PowerBrutality) || g.player.Corruption {
 		t.Fatalf("expected stance booleans reset, got barricade=%v brutality=%v corruption=%v", g.player.Barricade, g.player.HasPower(core.PowerBrutality), g.player.Corruption)
 	}
-	if g.player.OnCardExhausted == nil || g.player.OnCardDrawn == nil || g.player.OnGainBlock == nil || g.player.OnLoseHP == nil || g.player.OnAttacked == nil {
+	if g.player.OnGainBlock == nil || g.player.OnLoseHP == nil || g.player.OnAttacked == nil {
 		t.Fatalf("expected combat hooks reinstalled after initCombat")
 	}
 }
@@ -395,8 +395,8 @@ func TestDarkEmbraceAndFeelNoPain_TriggerWhenCardExhausts(t *testing.T) {
 	defend := mustIroncladCard(t, catalog, "Defend")
 	bash := mustIroncladCard(t, catalog, "Bash")
 
-	g.player.DarkEmbrace = 1
-	g.player.FeelNoPain = 3
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
+	g.player.AddPower(core.PowerFeelNoPain, 3)
 	g.player.Hand = []*core.Card{strike}
 	g.player.DrawPile = []*core.Card{defend, defend, bash}
 	g.queuedInputs = []uint{1}

@@ -93,23 +93,11 @@ func (g *Game) activePowerSummary() string {
 	var parts []string
 	// Migrated powers render themselves via Describe().
 	parts = append(parts, g.player.PowerSummaries()...)
-	if g.player.DarkEmbrace > 0 {
-		parts = append(parts, fmt.Sprintf("Dark Embrace %d", g.player.DarkEmbrace))
-	}
-	if g.player.FeelNoPain > 0 {
-		parts = append(parts, fmt.Sprintf("Feel No Pain %d", g.player.FeelNoPain))
-	}
-	if g.player.FireBreathing > 0 {
-		parts = append(parts, fmt.Sprintf("Fire Breathing %d", g.player.FireBreathing))
-	}
 	if g.player.Rage > 0 {
 		parts = append(parts, fmt.Sprintf("Rage %d", g.player.Rage))
 	}
 	if g.player.Rupture > 0 {
 		parts = append(parts, fmt.Sprintf("Rupture %d", g.player.Rupture))
-	}
-	if g.player.Evolve > 0 {
-		parts = append(parts, fmt.Sprintf("Evolve %d", g.player.Evolve))
 	}
 	if g.player.Juggernaut > 0 {
 		parts = append(parts, fmt.Sprintf("Juggernaut %d", g.player.Juggernaut))

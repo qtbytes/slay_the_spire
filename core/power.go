@@ -6,11 +6,15 @@ import "fmt"
 type PowerID string
 
 const (
-	PowerDemonForm   PowerID = "Demon Form"
-	PowerMetallicize PowerID = "Metallicize"
-	PowerCombust     PowerID = "Combust"
-	PowerBerserk     PowerID = "Berserk"
-	PowerBrutality   PowerID = "Brutality"
+	PowerDemonForm     PowerID = "Demon Form"
+	PowerMetallicize   PowerID = "Metallicize"
+	PowerCombust       PowerID = "Combust"
+	PowerBerserk       PowerID = "Berserk"
+	PowerBrutality     PowerID = "Brutality"
+	PowerDarkEmbrace   PowerID = "Dark Embrace"
+	PowerFeelNoPain    PowerID = "Feel No Pain"
+	PowerFireBreathing PowerID = "Fire Breathing"
+	PowerEvolve        PowerID = "Evolve"
 )
 
 // PowerContext exposes the combat operations a power's hooks may need. The
@@ -39,6 +43,11 @@ type Power interface {
 	OnStartOfTurn(owner *Role, ctx PowerContext)
 	// OnEndOfTurn fires at the end of the owner's turn.
 	OnEndOfTurn(owner *Role, ctx PowerContext)
+	// OnCardExhausted fires whenever the owner exhausts a card. Multiple powers
+	// may respond to the same event — this is a broadcast, not a single slot.
+	OnCardExhausted(owner *Role, ctx PowerContext)
+	// OnCardDrawn fires whenever the owner draws a card.
+	OnCardDrawn(owner *Role, ctx PowerContext, card *Card)
 }
 
 // BasePower supplies amount storage and no-op hook defaults. Embed it in a
@@ -48,12 +57,14 @@ type BasePower struct {
 	Stacks  int
 }
 
-func (b *BasePower) ID() PowerID                       { return b.PowerID }
-func (b *BasePower) Amount() int                       { return b.Stacks }
-func (b *BasePower) AddAmount(delta int)               { b.Stacks += delta }
-func (b *BasePower) Describe() string                  { return fmt.Sprintf("%s %d", b.PowerID, b.Stacks) }
-func (b *BasePower) OnStartOfTurn(*Role, PowerContext) {}
-func (b *BasePower) OnEndOfTurn(*Role, PowerContext)   {}
+func (b *BasePower) ID() PowerID                            { return b.PowerID }
+func (b *BasePower) Amount() int                            { return b.Stacks }
+func (b *BasePower) AddAmount(delta int)                    { b.Stacks += delta }
+func (b *BasePower) Describe() string                       { return fmt.Sprintf("%s %d", b.PowerID, b.Stacks) }
+func (b *BasePower) OnStartOfTurn(*Role, PowerContext)      {}
+func (b *BasePower) OnEndOfTurn(*Role, PowerContext)        {}
+func (b *BasePower) OnCardExhausted(*Role, PowerContext)    {}
+func (b *BasePower) OnCardDrawn(*Role, PowerContext, *Card) {}
 
 // ── Concrete powers ───────────────────────────────────────────────────────────
 
@@ -99,6 +110,44 @@ func (p *combustPower) OnEndOfTurn(_ *Role, ctx PowerContext) {
 	ctx.DealRawDamageToAllEnemies(p.Stacks)
 }
 
+// Dark Embrace: whenever a card is exhausted, draw Stacks card(s).
+type darkEmbracePower struct{ BasePower }
+
+func (p *darkEmbracePower) OnCardExhausted(_ *Role, ctx PowerContext) {
+	ctx.DrawCards(p.Stacks)
+	fmt.Printf("  Dark Embrace draws %d card(s).\n", p.Stacks)
+}
+
+// Feel No Pain: whenever a card is exhausted, gain Stacks Block.
+type feelNoPainPower struct{ BasePower }
+
+func (p *feelNoPainPower) OnCardExhausted(owner *Role, _ PowerContext) {
+	owner.GainBlock(uint(p.Stacks))
+	fmt.Printf("  Feel No Pain grants %d Block.\n", p.Stacks)
+}
+
+// Fire Breathing: whenever a Status or Curse is drawn, deal Stacks damage to all enemies.
+type fireBreathingPower struct{ BasePower }
+
+func (p *fireBreathingPower) OnCardDrawn(_ *Role, ctx PowerContext, card *Card) {
+	if card == nil || (card.Type != TypeStatus && card.Type != TypeCurse) {
+		return
+	}
+	ctx.DealRawDamageToAllEnemies(p.Stacks)
+	fmt.Printf("  Fire Breathing deals %d damage to all enemies.\n", p.Stacks)
+}
+
+// Evolve: whenever a Status card is drawn, draw Stacks card(s).
+type evolvePower struct{ BasePower }
+
+func (p *evolvePower) OnCardDrawn(_ *Role, ctx PowerContext, card *Card) {
+	if card == nil || card.Type != TypeStatus {
+		return
+	}
+	ctx.DrawCards(p.Stacks)
+	fmt.Printf("  Evolve draws %d card(s).\n", p.Stacks)
+}
+
 // newPower constructs a fresh power of the given ID seeded with amount stacks.
 func newPower(id PowerID, amount int) Power {
 	base := BasePower{PowerID: id, Stacks: amount}
@@ -113,6 +162,14 @@ func newPower(id PowerID, amount int) Power {
 		return &brutalityPower{base}
 	case PowerCombust:
 		return &combustPower{base}
+	case PowerDarkEmbrace:
+		return &darkEmbracePower{base}
+	case PowerFeelNoPain:
+		return &feelNoPainPower{base}
+	case PowerFireBreathing:
+		return &fireBreathingPower{base}
+	case PowerEvolve:
+		return &evolvePower{base}
 	default:
 		return &base
 	}

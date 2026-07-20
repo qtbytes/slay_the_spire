@@ -225,7 +225,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Dark Embrace":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.DarkEmbrace = 1
+			r.AddPower(PowerDarkEmbrace, 1)
 		}
 	case "Disarm":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -270,24 +270,15 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Evolve":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.Evolve = 1
-			if card != nil && card.Upgraded {
-				r.Evolve = 2
-			}
+			r.AddPower(PowerEvolve, upgradedValue(card, 1, 2))
 		}
 	case "Feel No Pain":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.FeelNoPain = 3
-			if card != nil && card.Upgraded {
-				r.FeelNoPain = 4
-			}
+			r.AddPower(PowerFeelNoPain, upgradedValue(card, 3, 4))
 		}
 	case "Fire Breathing":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.FireBreathing = 6
-			if card != nil && card.Upgraded {
-				r.FireBreathing = 10
-			}
+			r.AddPower(PowerFireBreathing, upgradedValue(card, 6, 10))
 		}
 	case "Flame Barrier":
 		return func(g GameState, r, _ *Role, card *Card) {

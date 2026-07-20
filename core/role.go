@@ -57,18 +57,15 @@ type Role struct {
 	CannotDrawThisTurn      bool // Battle Trance
 	HPDamageTakenThisCombat int  // Blood for Blood
 	ArmamentsAllThisCombat  bool // Armaments+
-	DarkEmbrace             int  // Draw this many cards whenever a card is exhausted
-	FeelNoPain              int  // Gain this much Block whenever a card is exhausted
-	FireBreathing           int  // Deal this much to all enemies when drawing Status/Curse
 	FlameBarrier            int  // Deal this much back when attacked this turn
 	Rage                    int  // Gain this much Block when playing an Attack this turn
 	Rupture                 int  // Gain this much Strength when losing HP from a card
-	Evolve                  int  // Draw this many cards when drawing a Status
 	Juggernaut              int  // Deal this much to a random enemy when gaining Block
 	DoubleTapCharges        int  // Next N Attacks are played twice
 	Barricade               bool // Block is not removed at start of turn
 	Corruption              bool // Skills cost 0 and exhaust when played
-	// Demon Form, Metallicize, Combust, Berserk, Brutality now live in Powers.
+	// Migrated to Powers: Demon Form, Metallicize, Combust, Berserk, Brutality,
+	// Dark Embrace, Feel No Pain, Fire Breathing, Evolve.
 	NoBlockFromCardsTurns int // Cannot gain Block from cards for N turns
 
 	MagnetismCount     int  // Start of turn add this many random Colorless cards to hand
@@ -170,6 +167,20 @@ func (r *Role) TickPowersStartOfTurn(ctx PowerContext) {
 func (r *Role) TickPowersEndOfTurn(ctx PowerContext) {
 	for _, p := range r.Powers {
 		p.OnEndOfTurn(r, ctx)
+	}
+}
+
+// TriggerCardExhausted broadcasts a card-exhaust event to every power.
+func (r *Role) TriggerCardExhausted(ctx PowerContext) {
+	for _, p := range r.Powers {
+		p.OnCardExhausted(r, ctx)
+	}
+}
+
+// TriggerCardDrawn broadcasts a card-drawn event to every power.
+func (r *Role) TriggerCardDrawn(ctx PowerContext, card *Card) {
+	for _, p := range r.Powers {
+		p.OnCardDrawn(r, ctx, card)
 	}
 }
 

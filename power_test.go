@@ -25,6 +25,28 @@ func TestPowerStacksAndTurnHooks(t *testing.T) {
 	}
 }
 
+// TestExhaustBroadcastsToMultiplePowers proves the hook bus lets more than one
+// power react to the same event — the single-slot OnCardExhausted closure could
+// not scale to a second class's exhaust-reactive power without being edited.
+func TestExhaustBroadcastsToMultiplePowers(t *testing.T) {
+	g, catalog := newTestGame(t)
+
+	g.player.AddPower(core.PowerDarkEmbrace, 1) // draw 1 on exhaust
+	g.player.AddPower(core.PowerFeelNoPain, 3)  // gain 3 Block on exhaust
+	g.player.Block = 0
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+
+	handBefore := len(g.player.Hand)
+	g.player.TriggerCardExhausted(g)
+
+	if g.player.Block != 3 {
+		t.Fatalf("expected Feel No Pain to grant 3 Block on exhaust, got %d", g.player.Block)
+	}
+	if got := len(g.player.Hand) - handBefore; got != 1 {
+		t.Fatalf("expected Dark Embrace to draw 1 card on the same exhaust event, got %d", got)
+	}
+}
+
 // TestCombustDamageStacks proves the migration fixed the old overwrite bug:
 // two Combusts now deal summed damage to all enemies at end of turn.
 func TestCombustDamageStacks(t *testing.T) {
