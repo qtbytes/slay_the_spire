@@ -93,12 +93,6 @@ func (g *Game) activePowerSummary() string {
 	var parts []string
 	// Migrated powers render themselves via Describe().
 	parts = append(parts, g.player.PowerSummaries()...)
-	if g.player.Rage > 0 {
-		parts = append(parts, fmt.Sprintf("Rage %d", g.player.Rage))
-	}
-	if g.player.Rupture > 0 {
-		parts = append(parts, fmt.Sprintf("Rupture %d", g.player.Rupture))
-	}
 	if g.player.DoubleTapCharges > 0 {
 		parts = append(parts, fmt.Sprintf("Double Tap %d", g.player.DoubleTapCharges))
 	}

@@ -58,14 +58,11 @@ type Role struct {
 	HPDamageTakenThisCombat int  // Blood for Blood
 	ArmamentsAllThisCombat  bool // Armaments+
 	FlameBarrier            int  // Deal this much back when attacked this turn
-	Rage                    int  // Gain this much Block when playing an Attack this turn
-	Rupture                 int  // Gain this much Strength when losing HP from a card
-	Juggernaut              int  // Deal this much to a random enemy when gaining Block
 	DoubleTapCharges        int  // Next N Attacks are played twice
 	Barricade               bool // Block is not removed at start of turn
 	Corruption              bool // Skills cost 0 and exhaust when played
 	// Migrated to Powers: Demon Form, Metallicize, Combust, Berserk, Brutality,
-	// Dark Embrace, Feel No Pain, Fire Breathing, Evolve.
+	// Dark Embrace, Feel No Pain, Fire Breathing, Evolve, Juggernaut, Rupture, Rage.
 	NoBlockFromCardsTurns int // Cannot gain Block from cards for N turns
 
 	MagnetismCount     int  // Start of turn add this many random Colorless cards to hand
@@ -169,10 +166,37 @@ func (r *Role) TickPowersStartOfTurn(ctx PowerContext) {
 	}
 }
 
-// TickPowersEndOfTurn fires every power's end-of-turn hook in application order.
+// TickPowersEndOfTurn fires every power's end-of-turn hook, then prunes powers
+// that have dropped to zero stacks (turn-scoped powers zero themselves here).
 func (r *Role) TickPowersEndOfTurn(ctx PowerContext) {
 	for _, p := range r.Powers {
 		p.OnEndOfTurn(r, ctx)
+	}
+	r.pruneZeroPowers()
+}
+
+// pruneZeroPowers drops any power with a non-positive stack count.
+func (r *Role) pruneZeroPowers() {
+	kept := r.Powers[:0]
+	for _, p := range r.Powers {
+		if p.Amount() > 0 {
+			kept = append(kept, p)
+		}
+	}
+	r.Powers = kept
+}
+
+// TriggerCardPlayed broadcasts a card-played event to every power.
+func (r *Role) TriggerCardPlayed(ctx PowerContext, cardType CardType) {
+	for _, p := range r.Powers {
+		p.OnCardPlayed(r, ctx, cardType)
+	}
+}
+
+// TriggerLoseHPFromCard broadcasts a card-caused HP loss to every power.
+func (r *Role) TriggerLoseHPFromCard(ctx PowerContext) {
+	for _, p := range r.Powers {
+		p.OnLoseHPFromCard(r, ctx)
 	}
 }
 

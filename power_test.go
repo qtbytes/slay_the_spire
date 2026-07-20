@@ -63,6 +63,42 @@ func TestJuggernautFiresFromCoreGainBlock(t *testing.T) {
 	}
 }
 
+// TestRuptureFiresOncePerCardHPLoss verifies Rupture grants Strength exactly
+// once per card-caused HP loss (the old dual-path implementation double-fired).
+func TestRuptureFiresOncePerCardHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerRupture, 2)
+
+	before := g.player.Strength
+	g.RecordLoseHPFromCard(3) // the single "lost HP from a card" signal
+
+	if got := g.player.Strength - before; got != 2 {
+		t.Fatalf("expected Rupture to grant 2 Strength once, got %d", got)
+	}
+}
+
+// TestRageIsTurnScoped verifies Rage grants Block per Attack played and then
+// expires at end of turn via the zero-and-prune mechanism.
+func TestRageIsTurnScoped(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerRage, 3)
+	g.player.Block = 0
+
+	g.player.TriggerCardPlayed(g, core.TypeAttack)
+	if g.player.Block != 3 {
+		t.Fatalf("expected Rage to grant 3 Block on an Attack, got %d", g.player.Block)
+	}
+	g.player.TriggerCardPlayed(g, core.TypeSkill)
+	if g.player.Block != 3 {
+		t.Fatalf("expected Rage not to trigger on a Skill, got %d", g.player.Block)
+	}
+
+	g.player.TickPowersEndOfTurn(g)
+	if g.player.HasPower(core.PowerRage) {
+		t.Fatalf("expected Rage to expire (be pruned) at end of turn")
+	}
+}
+
 // TestCombustDamageStacks proves the migration fixed the old overwrite bug:
 // two Combusts now deal summed damage to all enemies at end of turn.
 func TestCombustDamageStacks(t *testing.T) {

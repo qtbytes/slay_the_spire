@@ -112,8 +112,6 @@ func (g *Game) initCombat() {
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
 	g.player.FlameBarrier = 0
-	g.player.Rage = 0
-	g.player.Rupture = 0
 	g.player.DoubleTapCharges = 0
 	g.player.Barricade = false
 	g.player.Corruption = false
@@ -168,12 +166,9 @@ func (g *Game) installCombatHooks() {
 	// a single closure: Dark Embrace / Feel No Pain (exhaust), Fire Breathing /
 	// Evolve (draw), Juggernaut (gain Block).
 
-	g.player.OnLoseHP = func(amount int) {
-		if g.player.LastPlayedCard != nil && g.player.Rupture > 0 {
-			g.player.ApplyBuff(g.player, core.BuffStrength, g.player.Rupture)
-			fmt.Printf("  Rupture grants %d Strength.\n", g.player.Rupture)
-		}
-	}
+	// Rupture is a Power now: it reacts to card-caused HP loss via
+	// TriggerLoseHPFromCard in RecordLoseHPFromCard, not to every HP loss (the
+	// old OnLoseHP closure fired on enemy attacks too, and double-fired).
 
 	g.player.OnDebuffApplied = func(source, target *core.Role, buff core.BuffType, stacks int) {
 		if source != g.player || target == nil || g.player.SadisticNature <= 0 {
@@ -532,10 +527,7 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 		return
 	}
 	g.player.HPDamageTakenThisCombat += amount
-	if g.player.Rupture > 0 {
-		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.Rupture)
-		fmt.Printf("  Rupture grants %d Strength.\n", g.player.Rupture)
-	}
+	g.player.TriggerLoseHPFromCard(g)
 	for _, c := range g.player.Hand {
 		if c.Name == "Blood for Blood" {
 			next := max(0, c.Cost-g.player.HPDamageTakenThisCombat)
@@ -775,12 +767,11 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		}
 	}
 
+	g.player.TriggerCardPlayed(g, card.Type)
+
 	switch card.Type {
 	case core.TypeAttack:
 		g.player.PlayedAttackThisTurn = true
-		if g.player.Rage > 0 {
-			g.player.GainBlock(uint(g.player.Rage))
-		}
 		if core.HasRelic(g.player.Relics, "Nunchaku") {
 			g.player.NunchakuCounter++
 			if g.player.NunchakuCounter >= 10 {
@@ -963,7 +954,6 @@ func (g *Game) endPlayerTurn() {
 		g.player.TempStrengthLoss = 0
 	}
 	g.player.CannotDrawThisTurn = false
-	g.player.Rage = 0
 	g.player.FlameBarrier = 0
 
 	g.player.TickPowersEndOfTurn(g)

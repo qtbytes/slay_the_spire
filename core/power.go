@@ -16,6 +16,8 @@ const (
 	PowerFireBreathing PowerID = "Fire Breathing"
 	PowerEvolve        PowerID = "Evolve"
 	PowerJuggernaut    PowerID = "Juggernaut"
+	PowerRupture       PowerID = "Rupture"
+	PowerRage          PowerID = "Rage"
 )
 
 // PowerContext exposes the combat operations a power's hooks may need. The
@@ -53,6 +55,10 @@ type Power interface {
 	// OnGainBlock fires whenever the owner gains Block. Dispatched from core, so
 	// it uses the owner's stored PowerContext (see Role.SetPowerContext).
 	OnGainBlock(owner *Role, ctx PowerContext, amount int)
+	// OnCardPlayed fires whenever the owner plays a card, with its type.
+	OnCardPlayed(owner *Role, ctx PowerContext, cardType CardType)
+	// OnLoseHPFromCard fires when the owner loses HP as a result of a card.
+	OnLoseHPFromCard(owner *Role, ctx PowerContext)
 }
 
 // BasePower supplies amount storage and no-op hook defaults. Embed it in a
@@ -62,15 +68,17 @@ type BasePower struct {
 	Stacks  int
 }
 
-func (b *BasePower) ID() PowerID                            { return b.PowerID }
-func (b *BasePower) Amount() int                            { return b.Stacks }
-func (b *BasePower) AddAmount(delta int)                    { b.Stacks += delta }
-func (b *BasePower) Describe() string                       { return fmt.Sprintf("%s %d", b.PowerID, b.Stacks) }
-func (b *BasePower) OnStartOfTurn(*Role, PowerContext)      {}
-func (b *BasePower) OnEndOfTurn(*Role, PowerContext)        {}
-func (b *BasePower) OnCardExhausted(*Role, PowerContext)    {}
-func (b *BasePower) OnCardDrawn(*Role, PowerContext, *Card) {}
-func (b *BasePower) OnGainBlock(*Role, PowerContext, int)   {}
+func (b *BasePower) ID() PowerID                                { return b.PowerID }
+func (b *BasePower) Amount() int                                { return b.Stacks }
+func (b *BasePower) AddAmount(delta int)                        { b.Stacks += delta }
+func (b *BasePower) Describe() string                           { return fmt.Sprintf("%s %d", b.PowerID, b.Stacks) }
+func (b *BasePower) OnStartOfTurn(*Role, PowerContext)          {}
+func (b *BasePower) OnEndOfTurn(*Role, PowerContext)            {}
+func (b *BasePower) OnCardExhausted(*Role, PowerContext)        {}
+func (b *BasePower) OnCardDrawn(*Role, PowerContext, *Card)     {}
+func (b *BasePower) OnGainBlock(*Role, PowerContext, int)       {}
+func (b *BasePower) OnCardPlayed(*Role, PowerContext, CardType) {}
+func (b *BasePower) OnLoseHPFromCard(*Role, PowerContext)       {}
 
 // ── Concrete powers ───────────────────────────────────────────────────────────
 
@@ -166,6 +174,25 @@ func (p *juggernautPower) OnGainBlock(_ *Role, ctx PowerContext, _ int) {
 	fmt.Printf("  Juggernaut deals %d damage.\n", p.Stacks)
 }
 
+// Rupture: whenever the owner loses HP from a card, gain Stacks Strength.
+type rupturePower struct{ BasePower }
+
+func (p *rupturePower) OnLoseHPFromCard(owner *Role, _ PowerContext) {
+	owner.ApplyBuff(owner, BuffStrength, p.Stacks)
+	fmt.Printf("  Rupture grants %d Strength.\n", p.Stacks)
+}
+
+// Rage: whenever the owner plays an Attack, gain Stacks Block. Turn-scoped — it
+// zeroes itself at end of turn and is pruned (see Role.TickPowersEndOfTurn).
+type ragePower struct{ BasePower }
+
+func (p *ragePower) OnCardPlayed(owner *Role, _ PowerContext, cardType CardType) {
+	if cardType == TypeAttack {
+		owner.GainBlock(uint(p.Stacks))
+	}
+}
+func (p *ragePower) OnEndOfTurn(_ *Role, _ PowerContext) { p.Stacks = 0 }
+
 // newPower constructs a fresh power of the given ID seeded with amount stacks.
 func newPower(id PowerID, amount int) Power {
 	base := BasePower{PowerID: id, Stacks: amount}
@@ -190,6 +217,10 @@ func newPower(id PowerID, amount int) Power {
 		return &evolvePower{base}
 	case PowerJuggernaut:
 		return &juggernautPower{base}
+	case PowerRupture:
+		return &rupturePower{base}
+	case PowerRage:
+		return &ragePower{base}
 	default:
 		return &base
 	}

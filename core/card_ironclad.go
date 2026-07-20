@@ -354,10 +354,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Rage":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.Rage = 3
-			if card != nil && card.Upgraded {
-				r.Rage = 5
-			}
+			r.AddPower(PowerRage, upgradedValue(card, 3, 5))
 		}
 	case "Rampage":
 		return func(g GameState, r, target *Role, card *Card) {
@@ -387,10 +384,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Rupture":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.Rupture = 1
-			if card != nil && card.Upgraded {
-				r.Rupture = 2
-			}
+			r.AddPower(PowerRupture, upgradedValue(card, 1, 2))
 		}
 	case "Searing Blow":
 		return func(g GameState, r, target *Role, card *Card) {

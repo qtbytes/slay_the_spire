@@ -443,8 +443,6 @@ func (g *Game) resetPlayerPostCombatState() {
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
 	g.player.FlameBarrier = 0
-	g.player.Rage = 0
-	g.player.Rupture = 0
 	g.player.DoubleTapCharges = 0
 	g.player.Barricade = false
 	g.player.Corruption = false
