@@ -1,5 +1,7 @@
 package core
 
+func init() { RegisterCardEffectResolver(resolveStatusCardEffect) }
+
 func resolveStatusCardEffect(name string) CardEffect {
 	switch name {
 	case "Slimed", "Daze", "Wound", "Burn":

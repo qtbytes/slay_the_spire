@@ -58,8 +58,6 @@ type Role struct {
 	HPDamageTakenThisCombat int  // Blood for Blood
 	ArmamentsAllThisCombat  bool // Armaments+
 	DarkEmbrace             int  // Draw this many cards whenever a card is exhausted
-	CombustDamage           int  // End of turn: lose 1 HP and deal this much to all enemies
-	Metallicize             int  // End of turn gain this much Block
 	FeelNoPain              int  // Gain this much Block whenever a card is exhausted
 	FireBreathing           int  // Deal this much to all enemies when drawing Status/Curse
 	FlameBarrier            int  // Deal this much back when attacked this turn
@@ -67,13 +65,11 @@ type Role struct {
 	Rupture                 int  // Gain this much Strength when losing HP from a card
 	Evolve                  int  // Draw this many cards when drawing a Status
 	Juggernaut              int  // Deal this much to a random enemy when gaining Block
-	DemonForm               int  // Start of turn gain this much Strength
-	Berserk                 int  // Start of turn gain this much Energy
 	DoubleTapCharges        int  // Next N Attacks are played twice
 	Barricade               bool // Block is not removed at start of turn
-	Brutality               bool // Start of turn lose 1 HP and draw 1
 	Corruption              bool // Skills cost 0 and exhaust when played
-	NoBlockFromCardsTurns   int  // Cannot gain Block from cards for N turns
+	// Demon Form, Metallicize, Combust, Berserk, Brutality now live in Powers.
+	NoBlockFromCardsTurns int // Cannot gain Block from cards for N turns
 
 	MagnetismCount     int  // Start of turn add this many random Colorless cards to hand
 	PanacheDamage      int  // Every 5 cards played, deal this much damage to all enemies
@@ -126,6 +122,64 @@ type Role struct {
 	OnAttackSequenceLoseHP  func(amount int) // Called once after an attack sequence finishes dealing HP damage
 	attackSequenceDepth     int
 	attackSequenceHPLossAcc int
+
+	// Powers holds stackable status effects with lifecycle hooks. New mechanics
+	// live here as Power implementations instead of as dedicated Role fields.
+	Powers []Power
+}
+
+// AddPower applies amount stacks of a power, stacking with any existing
+// instance of the same ID.
+func (r *Role) AddPower(id PowerID, amount int) {
+	if p := r.GetPower(id); p != nil {
+		p.AddAmount(amount)
+		return
+	}
+	r.Powers = append(r.Powers, newPower(id, amount))
+}
+
+// GetPower returns the active power with the given ID, or nil.
+func (r *Role) GetPower(id PowerID) Power {
+	for _, p := range r.Powers {
+		if p.ID() == id {
+			return p
+		}
+	}
+	return nil
+}
+
+// PowerAmount returns the stack count of a power, or 0 if absent.
+func (r *Role) PowerAmount(id PowerID) int {
+	if p := r.GetPower(id); p != nil {
+		return p.Amount()
+	}
+	return 0
+}
+
+// HasPower reports whether the role currently has the given power.
+func (r *Role) HasPower(id PowerID) bool { return r.GetPower(id) != nil }
+
+// TickPowersStartOfTurn fires every power's start-of-turn hook in application order.
+func (r *Role) TickPowersStartOfTurn(ctx PowerContext) {
+	for _, p := range r.Powers {
+		p.OnStartOfTurn(r, ctx)
+	}
+}
+
+// TickPowersEndOfTurn fires every power's end-of-turn hook in application order.
+func (r *Role) TickPowersEndOfTurn(ctx PowerContext) {
+	for _, p := range r.Powers {
+		p.OnEndOfTurn(r, ctx)
+	}
+}
+
+// PowerSummaries returns each power's display string, for the combat status line.
+func (r *Role) PowerSummaries() []string {
+	out := make([]string, 0, len(r.Powers))
+	for _, p := range r.Powers {
+		out = append(out, p.Describe())
+	}
+	return out
 }
 
 // AddCard appends a card to the role's deck.

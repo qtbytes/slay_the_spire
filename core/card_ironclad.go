@@ -5,6 +5,8 @@ import (
 	"strings"
 )
 
+func init() { RegisterCardEffectResolver(resolveIroncladCardEffect) }
+
 func resolveIroncladCardEffect(name string) CardEffect {
 	switch name {
 	case "Strike":
@@ -219,7 +221,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 			if card != nil && card.Upgraded {
 				amt = 7
 			}
-			r.CombustDamage = amt
+			r.AddPower(PowerCombust, amt)
 		}
 	case "Dark Embrace":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -335,10 +337,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Metallicize":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.Metallicize = 3
-			if card != nil && card.Upgraded {
-				r.Metallicize = 4
-			}
+			r.AddPower(PowerMetallicize, upgradedValue(card, 3, 4))
 		}
 	case "Power Through":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -513,13 +512,13 @@ func resolveIroncladCardEffect(name string) CardEffect {
 				vuln = 1
 			}
 			r.ApplyBuff(r, BuffVulnerable, vuln)
-			r.Berserk = 1
+			r.AddPower(PowerBerserk, 1)
 		}
 	case "Bludgeon":
 		return MakeAttackEffect(32, 42)
 	case "Brutality":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.Brutality = true
+			r.AddPower(PowerBrutality, 1)
 		}
 	case "Corruption":
 		return func(g GameState, r, _ *Role, card *Card) {
@@ -527,10 +526,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		}
 	case "Demon Form":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.DemonForm = 2
-			if card != nil && card.Upgraded {
-				r.DemonForm = 3
-			}
+			r.AddPower(PowerDemonForm, upgradedValue(card, 2, 3))
 		}
 	case "Double Tap":
 		return func(g GameState, r, _ *Role, card *Card) {

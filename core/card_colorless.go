@@ -77,6 +77,8 @@ func shuffleRandomCardsIntoDraw(g PileMutationState, cards []*Card, combatCost *
 	shuffleRandomCardsIntoDrawAtCombatCost(g, cards, combatCost)
 }
 
+func init() { RegisterCardEffectResolver(resolveColorlessCardEffect) }
+
 func resolveColorlessCardEffect(name string) CardEffect {
 	switch name {
 	case "Madness":

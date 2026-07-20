@@ -91,14 +91,10 @@ func (g *Game) printCombatState() {
 
 func (g *Game) activePowerSummary() string {
 	var parts []string
-	if g.player.CombustDamage > 0 {
-		parts = append(parts, fmt.Sprintf("Combust %d", g.player.CombustDamage))
-	}
+	// Migrated powers render themselves via Describe().
+	parts = append(parts, g.player.PowerSummaries()...)
 	if g.player.DarkEmbrace > 0 {
 		parts = append(parts, fmt.Sprintf("Dark Embrace %d", g.player.DarkEmbrace))
-	}
-	if g.player.Metallicize > 0 {
-		parts = append(parts, fmt.Sprintf("Metallicize %d", g.player.Metallicize))
 	}
 	if g.player.FeelNoPain > 0 {
 		parts = append(parts, fmt.Sprintf("Feel No Pain %d", g.player.FeelNoPain))
@@ -118,20 +114,11 @@ func (g *Game) activePowerSummary() string {
 	if g.player.Juggernaut > 0 {
 		parts = append(parts, fmt.Sprintf("Juggernaut %d", g.player.Juggernaut))
 	}
-	if g.player.DemonForm > 0 {
-		parts = append(parts, fmt.Sprintf("Demon Form %d", g.player.DemonForm))
-	}
-	if g.player.Berserk > 0 {
-		parts = append(parts, fmt.Sprintf("Berserk %d", g.player.Berserk))
-	}
 	if g.player.DoubleTapCharges > 0 {
 		parts = append(parts, fmt.Sprintf("Double Tap %d", g.player.DoubleTapCharges))
 	}
 	if g.player.Barricade {
 		parts = append(parts, "Barricade")
-	}
-	if g.player.Brutality {
-		parts = append(parts, "Brutality")
 	}
 	if g.player.Corruption {
 		parts = append(parts, "Corruption")

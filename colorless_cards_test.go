@@ -44,16 +44,7 @@ func runStartOfTurnEffects(g *Game) {
 	g.player.PrevFrailCount = g.player.FrailCount
 	g.player.PrevEntangleCount = g.player.EntangleCount
 	g.player.Energy = g.player.MaxEnergy
-	if g.player.Berserk > 0 {
-		g.player.Energy += g.player.Berserk
-	}
-	if g.player.DemonForm > 0 {
-		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.DemonForm)
-	}
-	if g.player.Brutality {
-		g.LoseHP(1)
-		g.drawCards(1)
-	}
+	g.player.TickPowersStartOfTurn(g)
 	drawCount := 5
 	if len(g.player.DrawPile) > 0 {
 		drawCount = min(drawCount, len(g.player.DrawPile)-1)

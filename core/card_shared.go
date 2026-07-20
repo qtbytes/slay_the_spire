@@ -503,18 +503,23 @@ func MakeNoOpEffect() CardEffect {
 	return func(g GameState, r, target *Role, card *Card) {}
 }
 
+// cardEffectResolvers holds one lookup function per card source (Ironclad,
+// Colorless, Status, Curse, and future classes). Each source registers itself
+// via RegisterCardEffectResolver in an init() in its own file, so adding a new
+// class means adding a file — no edits to this shared dispatch.
+var cardEffectResolvers []func(string) CardEffect
+
+// RegisterCardEffectResolver adds a name→effect lookup to the dispatch chain.
+// Card names are unique across sources, so registration order does not matter.
+func RegisterCardEffectResolver(resolve func(string) CardEffect) {
+	cardEffectResolvers = append(cardEffectResolvers, resolve)
+}
+
 func resolveCardEffectByName(name string) CardEffect {
-	if effect := resolveIroncladCardEffect(name); effect != nil {
-		return effect
-	}
-	if effect := resolveColorlessCardEffect(name); effect != nil {
-		return effect
-	}
-	if effect := resolveStatusCardEffect(name); effect != nil {
-		return effect
-	}
-	if effect := resolveCurseCardEffect(name); effect != nil {
-		return effect
+	for _, resolve := range cardEffectResolvers {
+		if effect := resolve(name); effect != nil {
+			return effect
+		}
 	}
 	return nil
 }

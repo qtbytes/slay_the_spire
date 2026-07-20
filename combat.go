@@ -112,8 +112,6 @@ func (g *Game) initCombat() {
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
 	g.player.DarkEmbrace = 0
-	g.player.CombustDamage = 0
-	g.player.Metallicize = 0
 	g.player.FeelNoPain = 0
 	g.player.FireBreathing = 0
 	g.player.FlameBarrier = 0
@@ -121,12 +119,10 @@ func (g *Game) initCombat() {
 	g.player.Rupture = 0
 	g.player.Evolve = 0
 	g.player.Juggernaut = 0
-	g.player.DemonForm = 0
-	g.player.Berserk = 0
 	g.player.DoubleTapCharges = 0
 	g.player.Barricade = false
-	g.player.Brutality = false
 	g.player.Corruption = false
+	g.player.Powers = nil
 	g.player.NoBlockFromCardsTurns = 0
 
 	g.player.OnCardExhausted = nil
@@ -761,6 +757,22 @@ func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
 	}
 }
 
+// DealRawDamageToAllEnemies applies unblockable-by-Vulnerable, non-attack raw
+// damage (block-absorbed) to every living enemy, then resolves splits/deaths.
+// Satisfies core.PowerContext for powers like Combust.
+func (g *Game) DealRawDamageToAllEnemies(amount int) {
+	if amount <= 0 {
+		return
+	}
+	for _, foe := range g.foes {
+		if foe != nil && foe.HP > 0 {
+			g.dealRawDamageToEnemy(&foe.Role, amount)
+		}
+	}
+	g.checkSplits()
+	g.removeDead()
+}
+
 // playCard plays the card at handIdx: deducts energy, resolves targeting,
 // runs the card effect, then moves the card to the discard or exhaust pile.
 func (g *Game) playCard(handIdx int) {
@@ -993,15 +1005,7 @@ func (g *Game) endPlayerTurn() {
 	g.player.Rage = 0
 	g.player.FlameBarrier = 0
 
-	if g.player.CombustDamage > 0 {
-		g.LoseHP(1)
-		fmt.Printf("  Combust deals %d damage to all enemies.\n", g.player.CombustDamage)
-		for _, foe := range g.foes {
-			g.dealRawDamageToEnemy(&foe.Role, g.player.CombustDamage)
-		}
-		g.checkSplits()
-		g.removeDead()
-	}
+	g.player.TickPowersEndOfTurn(g)
 	if g.player.TheBombTurns > 0 {
 		g.player.TheBombTurns--
 		if g.player.TheBombTurns == 0 && g.player.TheBombDamage > 0 {
@@ -1012,10 +1016,6 @@ func (g *Game) endPlayerTurn() {
 			g.checkSplits()
 			g.removeDead()
 		}
-	}
-	if g.player.Metallicize > 0 {
-		g.player.GainBlock(uint(g.player.Metallicize))
-		fmt.Printf("  Metallicize grants %d Block.\n", g.player.Metallicize)
 	}
 	if core.HasRelic(g.player.Relics, "Orichalcum") && g.player.Block == 0 {
 		g.player.GainRawBlock(6)
@@ -1098,16 +1098,7 @@ func (g *Game) HandleUserTurn() {
 		g.player.GainRawBlock(18)
 		fmt.Println("  Captain's Wheel grants 18 Block.")
 	}
-	if g.player.Berserk > 0 {
-		g.player.Energy += g.player.Berserk
-	}
-	if g.player.DemonForm > 0 {
-		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.DemonForm)
-	}
-	if g.player.Brutality {
-		g.LoseHP(1)
-		g.drawCards(1)
-	}
+	g.player.TickPowersStartOfTurn(g)
 	g.drawCards(5)
 	if core.HasRelic(g.player.Relics, "Mercury Hourglass") {
 		for _, foe := range g.foes {

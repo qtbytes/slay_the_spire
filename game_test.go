@@ -101,9 +101,9 @@ func TestShouldUseFirstThreeEncounterPool_EventBeforeCombatKeepsFirstThreeEligib
 func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
 	g, _ := newTestGame(t)
 
-	g.player.CombustDamage = 5
+	g.player.AddPower(core.PowerCombust, 5)
 	g.player.DarkEmbrace = 1
-	g.player.Metallicize = 3
+	g.player.AddPower(core.PowerMetallicize, 3)
 	g.player.Juggernaut = 5
 	g.player.Barricade = true
 	g.player.Corruption = true

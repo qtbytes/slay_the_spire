@@ -53,8 +53,8 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g.player.HPDamageTakenThisCombat = 11
 	g.player.ArmamentsAllThisCombat = true
 	g.player.DarkEmbrace = 1
-	g.player.CombustDamage = 5
-	g.player.Metallicize = 4
+	g.player.AddPower(core.PowerCombust, 5)
+	g.player.AddPower(core.PowerMetallicize, 4)
 	g.player.FeelNoPain = 3
 	g.player.FireBreathing = 6
 	g.player.FlameBarrier = 4
@@ -62,11 +62,11 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g.player.Rupture = 2
 	g.player.Evolve = 1
 	g.player.Juggernaut = 7
-	g.player.DemonForm = 2
-	g.player.Berserk = 1
+	g.player.AddPower(core.PowerDemonForm, 2)
+	g.player.AddPower(core.PowerBerserk, 1)
 	g.player.DoubleTapCharges = 1
 	g.player.Barricade = true
-	g.player.Brutality = true
+	g.player.AddPower(core.PowerBrutality, 1)
 	g.player.Corruption = true
 	g.player.OnCardExhausted = func() {}
 	g.player.OnCardDrawn = func(*core.Card) {}
@@ -94,8 +94,8 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.HPDamageTakenThisCombat != 0 || g.player.ArmamentsAllThisCombat {
 		t.Fatalf("expected combat bookkeeping reset, got hpTaken=%d armamentsAll=%v", g.player.HPDamageTakenThisCombat, g.player.ArmamentsAllThisCombat)
 	}
-	if g.player.DarkEmbrace != 0 || g.player.CombustDamage != 0 || g.player.Metallicize != 0 {
-		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.player.DarkEmbrace, g.player.CombustDamage, g.player.Metallicize)
+	if g.player.DarkEmbrace != 0 || g.player.PowerAmount(core.PowerCombust) != 0 || g.player.PowerAmount(core.PowerMetallicize) != 0 {
+		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.player.DarkEmbrace, g.player.PowerAmount(core.PowerCombust), g.player.PowerAmount(core.PowerMetallicize))
 	}
 	if g.player.FeelNoPain != 0 || g.player.FireBreathing != 0 || g.player.FlameBarrier != 0 {
 		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.player.FeelNoPain, g.player.FireBreathing, g.player.FlameBarrier)
@@ -103,11 +103,14 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.Rage != 0 || g.player.Rupture != 0 || g.player.Evolve != 0 || g.player.Juggernaut != 0 {
 		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.player.Rage, g.player.Rupture, g.player.Evolve, g.player.Juggernaut)
 	}
-	if g.player.DemonForm != 0 || g.player.Berserk != 0 || g.player.DoubleTapCharges != 0 {
-		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.player.DemonForm, g.player.Berserk, g.player.DoubleTapCharges)
+	if g.player.PowerAmount(core.PowerDemonForm) != 0 || g.player.PowerAmount(core.PowerBerserk) != 0 || g.player.DoubleTapCharges != 0 {
+		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.player.PowerAmount(core.PowerDemonForm), g.player.PowerAmount(core.PowerBerserk), g.player.DoubleTapCharges)
 	}
-	if g.player.Barricade || g.player.Brutality || g.player.Corruption {
-		t.Fatalf("expected stance booleans reset, got barricade=%v brutality=%v corruption=%v", g.player.Barricade, g.player.Brutality, g.player.Corruption)
+	if len(g.player.Powers) != 0 {
+		t.Fatalf("expected all powers cleared on reset, got %d", len(g.player.Powers))
+	}
+	if g.player.Barricade || g.player.HasPower(core.PowerBrutality) || g.player.Corruption {
+		t.Fatalf("expected stance booleans reset, got barricade=%v brutality=%v corruption=%v", g.player.Barricade, g.player.HasPower(core.PowerBrutality), g.player.Corruption)
 	}
 	if g.player.OnCardExhausted == nil || g.player.OnCardDrawn == nil || g.player.OnGainBlock == nil || g.player.OnLoseHP == nil || g.player.OnAttacked == nil {
 		t.Fatalf("expected combat hooks reinstalled after initCombat")

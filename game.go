@@ -443,8 +443,6 @@ func (g *Game) resetPlayerPostCombatState() {
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
 	g.player.DarkEmbrace = 0
-	g.player.CombustDamage = 0
-	g.player.Metallicize = 0
 	g.player.FeelNoPain = 0
 	g.player.FireBreathing = 0
 	g.player.FlameBarrier = 0
@@ -452,12 +450,10 @@ func (g *Game) resetPlayerPostCombatState() {
 	g.player.Rupture = 0
 	g.player.Evolve = 0
 	g.player.Juggernaut = 0
-	g.player.DemonForm = 0
-	g.player.Berserk = 0
 	g.player.DoubleTapCharges = 0
 	g.player.Barricade = false
-	g.player.Brutality = false
 	g.player.Corruption = false
+	g.player.Powers = nil
 	g.player.NoBlockFromCardsTurns = 0
 	g.player.OnCardExhausted = nil
 	g.player.OnCardDrawn = nil
