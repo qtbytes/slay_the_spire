@@ -580,10 +580,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 		return MakeBlockEffect(30, 40)
 	case "Juggernaut":
 		return func(g GameState, r, _ *Role, card *Card) {
-			r.Juggernaut = 5
-			if card != nil && card.Upgraded {
-				r.Juggernaut = 7
-			}
+			r.AddPower(PowerJuggernaut, upgradedValue(card, 5, 7))
 		}
 	case "Limit Break":
 		return func(g GameState, r, _ *Role, card *Card) {

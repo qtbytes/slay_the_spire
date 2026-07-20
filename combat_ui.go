@@ -99,9 +99,6 @@ func (g *Game) activePowerSummary() string {
 	if g.player.Rupture > 0 {
 		parts = append(parts, fmt.Sprintf("Rupture %d", g.player.Rupture))
 	}
-	if g.player.Juggernaut > 0 {
-		parts = append(parts, fmt.Sprintf("Juggernaut %d", g.player.Juggernaut))
-	}
 	if g.player.DoubleTapCharges > 0 {
 		parts = append(parts, fmt.Sprintf("Double Tap %d", g.player.DoubleTapCharges))
 	}

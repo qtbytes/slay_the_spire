@@ -61,7 +61,7 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g.player.Rage = 3
 	g.player.Rupture = 2
 	g.player.AddPower(core.PowerEvolve, 1)
-	g.player.Juggernaut = 7
+	g.player.AddPower(core.PowerJuggernaut, 7)
 	g.player.AddPower(core.PowerDemonForm, 2)
 	g.player.AddPower(core.PowerBerserk, 1)
 	g.player.DoubleTapCharges = 1
@@ -100,8 +100,8 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.PowerAmount(core.PowerFeelNoPain) != 0 || g.player.PowerAmount(core.PowerFireBreathing) != 0 || g.player.FlameBarrier != 0 {
 		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.player.PowerAmount(core.PowerFeelNoPain), g.player.PowerAmount(core.PowerFireBreathing), g.player.FlameBarrier)
 	}
-	if g.player.Rage != 0 || g.player.Rupture != 0 || g.player.PowerAmount(core.PowerEvolve) != 0 || g.player.Juggernaut != 0 {
-		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.player.Rage, g.player.Rupture, g.player.PowerAmount(core.PowerEvolve), g.player.Juggernaut)
+	if g.player.Rage != 0 || g.player.Rupture != 0 || g.player.PowerAmount(core.PowerEvolve) != 0 || g.player.PowerAmount(core.PowerJuggernaut) != 0 {
+		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.player.Rage, g.player.Rupture, g.player.PowerAmount(core.PowerEvolve), g.player.PowerAmount(core.PowerJuggernaut))
 	}
 	if g.player.PowerAmount(core.PowerDemonForm) != 0 || g.player.PowerAmount(core.PowerBerserk) != 0 || g.player.DoubleTapCharges != 0 {
 		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.player.PowerAmount(core.PowerDemonForm), g.player.PowerAmount(core.PowerBerserk), g.player.DoubleTapCharges)
@@ -112,8 +112,11 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.Barricade || g.player.HasPower(core.PowerBrutality) || g.player.Corruption {
 		t.Fatalf("expected stance booleans reset, got barricade=%v brutality=%v corruption=%v", g.player.Barricade, g.player.HasPower(core.PowerBrutality), g.player.Corruption)
 	}
-	if g.player.OnGainBlock == nil || g.player.OnLoseHP == nil || g.player.OnAttacked == nil {
+	if g.player.OnLoseHP == nil || g.player.OnAttacked == nil {
 		t.Fatalf("expected combat hooks reinstalled after initCombat")
+	}
+	if g.player.PowerAmount(core.PowerJuggernaut) != 0 {
+		t.Fatalf("expected Juggernaut power cleared on reset, got %d", g.player.PowerAmount(core.PowerJuggernaut))
 	}
 }
 

@@ -169,6 +169,43 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 	}
 }
 
+// TestGuardianShiftsFromAttackSequence covers the real combat path: a player
+// attack wraps the target in an attack sequence, so HP loss is accumulated and
+// OnLoseHP must fire at EndAttackSequence. Previously it never fired here, so
+// the Guardian never entered Defensive Mode from your attacks.
+func TestGuardianShiftsFromAttackSequence(t *testing.T) {
+	boss := en.NewGuardian(core.NewRng(1))
+	player := &core.Role{Name: "Ironclad", HP: 80, MAX_HP: 80}
+
+	beforeBlock := boss.Block
+	boss.BeginAttackSequence()
+	player.DealDamage(&boss.Role, 30) // 30 unblocked damage == shift threshold
+	boss.EndAttackSequence()
+
+	if boss.Block != beforeBlock+20 {
+		t.Fatalf("expected Guardian to shift and gain 20 Block via attack sequence, got %d -> %d", beforeBlock, boss.Block)
+	}
+	if got := boss.Intent(&core.Role{}); got != "Close Up (Buff)" {
+		t.Fatalf("expected Guardian in Defensive Mode after attack-sequence damage, got %q", got)
+	}
+}
+
+// TestMadGremlinAngryFromAttackSequence verifies Mad Gremlin's Angry gains
+// Strength when hit through the real attack-sequence path.
+func TestMadGremlinAngryFromAttackSequence(t *testing.T) {
+	mad := en.NewMadGremlin(core.NewRng(1))
+	player := &core.Role{Name: "Ironclad", HP: 80, MAX_HP: 80}
+	beforeStr := mad.Strength
+
+	mad.BeginAttackSequence()
+	player.DealDamage(&mad.Role, 3)
+	mad.EndAttackSequence()
+
+	if mad.Strength != beforeStr+1 {
+		t.Fatalf("expected Mad Gremlin to gain 1 Strength from attack-sequence damage, got %d -> %d", beforeStr, mad.Strength)
+	}
+}
+
 func TestGuardianShiftsToDefensiveModeAtThreshold(t *testing.T) {
 	boss := en.NewGuardian(core.NewRng(1))
 

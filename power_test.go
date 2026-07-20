@@ -47,6 +47,22 @@ func TestExhaustBroadcastsToMultiplePowers(t *testing.T) {
 	}
 }
 
+// TestJuggernautFiresFromCoreGainBlock proves a core-fired hook (OnGainBlock,
+// dispatched from Role.GainRawBlock) reaches combat ops via the stored
+// PowerContext — installCombatHooks called SetPowerContext.
+func TestJuggernautFiresFromCoreGainBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	target := newDummyEnemy(20)
+	g.foes = []*en.Enemy{target}
+
+	g.player.AddPower(core.PowerJuggernaut, 5)
+	g.player.GainRawBlock(1) // any Block gain should trigger Juggernaut
+
+	if target.HP != 15 {
+		t.Fatalf("expected Juggernaut to deal 5 damage on Block gain (20 -> 15), got HP %d", target.HP)
+	}
+}
+
 // TestCombustDamageStacks proves the migration fixed the old overwrite bug:
 // two Combusts now deal summed damage to all enemies at end of turn.
 func TestCombustDamageStacks(t *testing.T) {

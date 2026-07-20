@@ -15,6 +15,7 @@ const (
 	PowerFeelNoPain    PowerID = "Feel No Pain"
 	PowerFireBreathing PowerID = "Fire Breathing"
 	PowerEvolve        PowerID = "Evolve"
+	PowerJuggernaut    PowerID = "Juggernaut"
 )
 
 // PowerContext exposes the combat operations a power's hooks may need. The
@@ -25,6 +26,7 @@ type PowerContext interface {
 	DrawCards(n int)
 	GainEnergy(n int)
 	DealRawDamageToAllEnemies(amount int)
+	DealRawDamageToRandomEnemy(amount int)
 }
 
 // Power is a stackable status effect attached to a Role. Concrete powers embed
@@ -48,6 +50,9 @@ type Power interface {
 	OnCardExhausted(owner *Role, ctx PowerContext)
 	// OnCardDrawn fires whenever the owner draws a card.
 	OnCardDrawn(owner *Role, ctx PowerContext, card *Card)
+	// OnGainBlock fires whenever the owner gains Block. Dispatched from core, so
+	// it uses the owner's stored PowerContext (see Role.SetPowerContext).
+	OnGainBlock(owner *Role, ctx PowerContext, amount int)
 }
 
 // BasePower supplies amount storage and no-op hook defaults. Embed it in a
@@ -65,6 +70,7 @@ func (b *BasePower) OnStartOfTurn(*Role, PowerContext)      {}
 func (b *BasePower) OnEndOfTurn(*Role, PowerContext)        {}
 func (b *BasePower) OnCardExhausted(*Role, PowerContext)    {}
 func (b *BasePower) OnCardDrawn(*Role, PowerContext, *Card) {}
+func (b *BasePower) OnGainBlock(*Role, PowerContext, int)   {}
 
 // ── Concrete powers ───────────────────────────────────────────────────────────
 
@@ -148,6 +154,18 @@ func (p *evolvePower) OnCardDrawn(_ *Role, ctx PowerContext, card *Card) {
 	fmt.Printf("  Evolve draws %d card(s).\n", p.Stacks)
 }
 
+// Juggernaut: whenever the owner gains Block, deal Stacks damage to a random
+// enemy. Fired from core via the owner's stored PowerContext.
+type juggernautPower struct{ BasePower }
+
+func (p *juggernautPower) OnGainBlock(_ *Role, ctx PowerContext, _ int) {
+	if ctx == nil {
+		return
+	}
+	ctx.DealRawDamageToRandomEnemy(p.Stacks)
+	fmt.Printf("  Juggernaut deals %d damage.\n", p.Stacks)
+}
+
 // newPower constructs a fresh power of the given ID seeded with amount stacks.
 func newPower(id PowerID, amount int) Power {
 	base := BasePower{PowerID: id, Stacks: amount}
@@ -170,6 +188,8 @@ func newPower(id PowerID, amount int) Power {
 		return &fireBreathingPower{base}
 	case PowerEvolve:
 		return &evolvePower{base}
+	case PowerJuggernaut:
+		return &juggernautPower{base}
 	default:
 		return &base
 	}

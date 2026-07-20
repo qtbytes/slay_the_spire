@@ -123,7 +123,13 @@ type Role struct {
 	// Powers holds stackable status effects with lifecycle hooks. New mechanics
 	// live here as Power implementations instead of as dedicated Role fields.
 	Powers []Power
+	// powerCtx lets hooks fired from within core (e.g. OnGainBlock in
+	// GainRawBlock) reach combat operations. Set once per combat by the driver.
+	powerCtx PowerContext
 }
+
+// SetPowerContext stores the combat context used by core-fired power hooks.
+func (r *Role) SetPowerContext(ctx PowerContext) { r.powerCtx = ctx }
 
 // AddPower applies amount stacks of a power, stacking with any existing
 // instance of the same ID.
@@ -181,6 +187,14 @@ func (r *Role) TriggerCardExhausted(ctx PowerContext) {
 func (r *Role) TriggerCardDrawn(ctx PowerContext, card *Card) {
 	for _, p := range r.Powers {
 		p.OnCardDrawn(r, ctx, card)
+	}
+}
+
+// TriggerGainBlock broadcasts a Block-gained event to every power, using the
+// stored PowerContext (this event originates inside core).
+func (r *Role) TriggerGainBlock(amount int) {
+	for _, p := range r.Powers {
+		p.OnGainBlock(r, r.powerCtx, amount)
 	}
 }
 
@@ -326,6 +340,7 @@ func (r *Role) GainRawBlock(block uint) {
 	if r.OnGainBlock != nil {
 		r.OnGainBlock(block)
 	}
+	r.TriggerGainBlock(int(block))
 }
 
 func (r *Role) GainBlock(block uint) {
@@ -355,8 +370,19 @@ func (r *Role) EndAttackSequence() {
 	if r.attackSequenceDepth > 0 {
 		return
 	}
-	if r.attackSequenceHPLossAcc > 0 && r.OnAttackSequenceLoseHP != nil {
-		r.OnAttackSequenceLoseHP(r.attackSequenceHPLossAcc)
+	if r.attackSequenceHPLossAcc > 0 {
+		// Fire the general HP-loss hook once with the sequence total. Without
+		// this, enemies whose triggers use OnLoseHP (Guardian mode-shift, Mad
+		// Gremlin's Angry, Lagavulin's wake) never react to player attacks,
+		// since every player attack runs inside an attack sequence.
+		if r.OnLoseHP != nil {
+			r.OnLoseHP(r.attackSequenceHPLossAcc)
+		}
+		// OnAttackSequenceLoseHP fires once per sequence (e.g. Louse Curl Up),
+		// independent of OnLoseHP so multi-hit attacks trigger it exactly once.
+		if r.OnAttackSequenceLoseHP != nil {
+			r.OnAttackSequenceLoseHP(r.attackSequenceHPLossAcc)
+		}
 	}
 	r.attackSequenceHPLossAcc = 0
 }

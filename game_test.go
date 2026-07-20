@@ -104,7 +104,7 @@ func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
 	g.player.AddPower(core.PowerCombust, 5)
 	g.player.AddPower(core.PowerDarkEmbrace, 1)
 	g.player.AddPower(core.PowerMetallicize, 3)
-	g.player.Juggernaut = 5
+	g.player.AddPower(core.PowerJuggernaut, 5)
 	g.player.Barricade = true
 	g.player.Corruption = true
 

@@ -114,7 +114,6 @@ func (g *Game) initCombat() {
 	g.player.FlameBarrier = 0
 	g.player.Rage = 0
 	g.player.Rupture = 0
-	g.player.Juggernaut = 0
 	g.player.DoubleTapCharges = 0
 	g.player.Barricade = false
 	g.player.Corruption = false
@@ -162,21 +161,12 @@ func (g *Game) initCombat() {
 
 // installCombatHooks wires player-side combat hooks used by Ironclad cards.
 func (g *Game) installCombatHooks() {
-	// Dark Embrace, Feel No Pain (on exhaust) and Fire Breathing, Evolve (on
-	// draw) are Powers now; they broadcast via TriggerCardExhausted /
-	// TriggerCardDrawn instead of being hand-checked in a single closure.
+	// Let core-fired power hooks (e.g. Juggernaut's OnGainBlock) reach combat ops.
+	g.player.SetPowerContext(g)
 
-	g.player.OnGainBlock = func(amount uint) {
-		if g.player.Juggernaut > 0 {
-			target := g.RandomEnemy()
-			if target != nil {
-				g.dealRawDamageToEnemy(target, g.player.Juggernaut)
-				fmt.Printf("  Juggernaut deals %d damage.\n", g.player.Juggernaut)
-				g.checkSplits()
-				g.removeDead()
-			}
-		}
-	}
+	// Reactive powers broadcast to every Power instead of being hand-checked in
+	// a single closure: Dark Embrace / Feel No Pain (exhaust), Fire Breathing /
+	// Evolve (draw), Juggernaut (gain Block).
 
 	g.player.OnLoseHP = func(amount int) {
 		if g.player.LastPlayedCard != nil && g.player.Rupture > 0 {
@@ -724,6 +714,22 @@ func (g *Game) DealRawDamageToAllEnemies(amount int) {
 			g.dealRawDamageToEnemy(&foe.Role, amount)
 		}
 	}
+	g.checkSplits()
+	g.removeDead()
+}
+
+// DealRawDamageToRandomEnemy applies raw (block-absorbed) damage to one random
+// living enemy, then resolves splits/deaths. Satisfies core.PowerContext for
+// powers like Juggernaut.
+func (g *Game) DealRawDamageToRandomEnemy(amount int) {
+	if amount <= 0 {
+		return
+	}
+	target := g.RandomEnemy()
+	if target == nil {
+		return
+	}
+	g.dealRawDamageToEnemy(target, amount)
 	g.checkSplits()
 	g.removeDead()
 }
