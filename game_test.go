@@ -459,11 +459,13 @@ func TestTransmogrifierTransformsChosenCard(t *testing.T) {
 	if got := len(g.player.Deck); got != 2 {
 		t.Fatalf("expected Transmogrifier to keep deck size 2, got %d", got)
 	}
-	if got := g.player.Deck[0].Name; got == "Bash" {
-		t.Fatalf("expected Transmogrifier to replace Bash with a different card")
+	// Bash (chosen) is removed and the new card is appended at the end; the
+	// unchosen Strike shifts to the front.
+	if got := g.player.Deck[0].Name; got != "Strike" {
+		t.Fatalf("expected unchosen Strike to shift to the front, got %q", got)
 	}
-	if got := g.player.Deck[1].Name; got != "Strike" {
-		t.Fatalf("expected Transmogrifier to leave unchosen Strike unchanged, got %q", got)
+	if got := g.player.Deck[1].Name; got == "Bash" {
+		t.Fatalf("expected Bash to be transformed into a different card, got %q", got)
 	}
 }
 

@@ -233,7 +233,10 @@ func (g *Game) transformDeckCard(idx int) bool {
 	if !ok {
 		return false
 	}
-	g.player.Deck[idx] = newCard
+	// Remove the original card and append the transformed card at the end of
+	// the deck, rather than replacing it in place.
+	g.player.Deck = append(g.player.Deck[:idx], g.player.Deck[idx+1:]...)
+	g.player.Deck = append(g.player.Deck, newCard)
 	fmt.Printf("  Transformed %s into %s.\n", oldCard.Name, newCard.Name)
 	return true
 }

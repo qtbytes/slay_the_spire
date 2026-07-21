@@ -671,3 +671,32 @@ func TestRampage_CombatMiscClearsOnCombatResetAndPreservesPermanentMisc(t *testi
 		t.Fatalf("expected Rampage permanent misc to be preserved after combat reset, got %d", got)
 	}
 }
+
+func TestTransformDeckCard_RemovesOriginalAndAppendsAtEnd(t *testing.T) {
+	g, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Deck = []*core.Card{strike, defend, bash}
+
+	if !g.transformDeckCard(1) { // transform the middle card (Defend)
+		t.Fatal("expected transform to succeed")
+	}
+
+	if len(g.player.Deck) != 3 {
+		t.Fatalf("expected deck size unchanged at 3, got %d", len(g.player.Deck))
+	}
+	if g.player.Deck[0] != strike || g.player.Deck[1] != bash {
+		t.Fatalf("expected surviving cards to keep order [Strike, Bash], got [%s, %s]",
+			g.player.Deck[0].Name, g.player.Deck[1].Name)
+	}
+	last := g.player.Deck[2]
+	if last == strike || last == bash {
+		t.Fatal("expected the transformed card to be a new card appended at the end")
+	}
+	for _, c := range g.player.Deck {
+		if c.Name == "Defend" {
+			t.Fatal("expected the original Defend to be removed by the transform")
+		}
+	}
+}
