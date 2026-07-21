@@ -86,7 +86,7 @@ func (g *Game) printCombatState() {
 		fmt.Printf("  %s%d. [%s] %-20s %s\n", affordable, i+1, costLabel, name, desc)
 	}
 
-	fmt.Printf("\n  [1-%d] play card   [E] end turn   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
+	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
 }
 
 func (g *Game) activePowerSummary() string {

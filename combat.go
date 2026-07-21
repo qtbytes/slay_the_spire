@@ -1050,7 +1050,7 @@ func (g *Game) HandleUserTurn() {
 		case key == keyQuit:
 			g.player.HP = 0
 			return
-		case key == 'z':
+		case key == keyPotion:
 			if len(g.player.Potions) == 0 {
 				fmt.Println("  You have no potions.")
 				continue
@@ -1116,6 +1116,9 @@ func (g *Game) HandleUserTurn() {
 // runCombat executes a full combat loop using whatever is in g.foes.
 // Returns when the player or all enemies are dead.
 func (g *Game) runCombat() {
+	g.inCombat = true
+	defer func() { g.inCombat = false }()
+
 	// Wire the gold-steal callback so Looter's Thievery deducts from player gold.
 	g.player.OnGoldStolen = func(amount int) {
 		if amount > g.player.Gold {

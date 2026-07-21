@@ -366,6 +366,7 @@ type Game struct {
 	strangeSpoonOverride *bool
 
 	// combat bookkeeping
+	inCombat             bool
 	currentEnemyAttacker *en.Enemy
 	attackCards          []core.CardData
 	skipCombatLoop       bool
@@ -572,31 +573,15 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
 		}
 	}
 
-	for {
-		fmt.Printf("\n  Choose your path to Floor %d:\n", floor+1)
-		for i, n := range options {
-			fmt.Printf("    %d. %s\n", i+1, n.Type)
-		}
-		potionOpt := 0
-		if g.hasOutOfCombatPotion() {
-			potionOpt = len(options) + 1
-			fmt.Printf("    %d. Use a potion\n", potionOpt)
-		}
-
-		limit := len(options)
-		if potionOpt > 0 {
-			limit = potionOpt
-		}
-		choice := int(g.Read(uint8(limit)))
-		if potionOpt > 0 && choice == potionOpt {
-			g.useOutOfCombatPotion()
-			continue
-		}
-		if choice >= 1 && choice <= len(options) {
-			return options[choice-1]
-		}
-		return options[0] // degenerate input (e.g. no interactive input in tests)
+	fmt.Printf("\n  Choose your path to Floor %d:\n", floor+1)
+	for i, n := range options {
+		fmt.Printf("    %d. %s\n", i+1, n.Type)
 	}
+	if g.hasOutOfCombatPotion() {
+		fmt.Println("    [V] use a potion")
+	}
+	choice := g.Read(uint8(len(options)))
+	return options[choice-1]
 }
 
 // enterRoom dispatches to the correct handler for the node's room type.

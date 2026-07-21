@@ -1150,13 +1150,13 @@ func TestAddPotion_FullBeltSwapAndKeep(t *testing.T) {
 	}
 }
 
-func TestBloodPotion_Heals25Percent(t *testing.T) {
+func TestBloodPotion_Heals20Percent(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.MAX_HP, g.player.HP = 80, 20
 	g.player.Potions = []core.Potion{{Name: "Blood Potion"}}
 	g.usePotion(0, true)
-	if g.player.HP != 40 { // 25% of 80 = 20
-		t.Fatalf("expected Blood Potion to heal 25%% (20 -> 40), got %d", g.player.HP)
+	if g.player.HP != 36 { // 20% of 80 = 16
+		t.Fatalf("expected Blood Potion to heal 20%% (20 -> 36), got %d", g.player.HP)
 	}
 }
 
@@ -1204,5 +1204,27 @@ func TestFirePotion_AutoTargetsLoneEnemy(t *testing.T) {
 	}
 	if enemy.HP != 10 { // 20 damage, no block
 		t.Fatalf("expected Fire Potion to deal 20 (30 -> 10), got %d", enemy.HP)
+	}
+}
+
+func TestPotionKey_HandledOnlyOutOfCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP, g.player.HP = 80, 20
+	g.player.Potions = []core.Potion{{Name: "Blood Potion"}}
+
+	// In combat, the turn loop owns potions; the global handler ignores the key.
+	g.inCombat = true
+	if g.handleGlobalKey(keyPotion) {
+		t.Fatal("expected the potion key not to be handled globally during combat")
+	}
+
+	// On the map, the global key opens the out-of-combat potion menu.
+	g.inCombat = false
+	g.queuedInputs = []uint{1} // pick Blood Potion
+	if !g.handleGlobalKey(keyPotion) {
+		t.Fatal("expected the potion key to be handled on the map")
+	}
+	if g.player.HP != 36 {
+		t.Fatalf("expected pressing the potion key to drink Blood Potion (20 -> 36), got %d", g.player.HP)
 	}
 }

@@ -222,6 +222,7 @@ func (g *Game) useOutOfCombatPotion() {
 		}
 	}
 	if len(usable) == 0 {
+		fmt.Println("  You have no potions you can use here.")
 		return
 	}
 	fmt.Println("  Use a potion:")
@@ -255,7 +256,7 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		used = true
 
 	case "Blood Potion":
-		g.Heal(max(1, int(g.player.MAX_HP)*25/100))
+		g.Heal(max(1, int(g.player.MAX_HP)/5)) // heal 20% of Max HP
 		used = true
 
 	case "Dexterity Potion":

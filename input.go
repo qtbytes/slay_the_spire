@@ -16,6 +16,7 @@ const keyDeck = 'd'
 const keyDrawPile = 'p'
 const keyDiscardPile = 'i'
 const keyExhaustPile = 'x'
+const keyPotion = 'v'
 const keyEsc = 27
 
 // ReadKey puts stdin into raw mode, reads exactly one byte, restores the terminal,
@@ -62,6 +63,11 @@ func (g *Game) handleGlobalKey(key byte) bool {
 		return true
 	case key == keyExhaustPile:
 		g.printPileView("Exhaust Pile", g.player.ExhaustPile, true)
+		return true
+	case key == keyPotion && !g.inCombat:
+		// In combat the turn loop handles potions itself (full menu); this
+		// path serves the map, where only out-of-combat potions apply.
+		g.useOutOfCombatPotion()
 		return true
 	default:
 		return false
