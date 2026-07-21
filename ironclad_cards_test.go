@@ -475,6 +475,50 @@ func TestFeed_FatalRaisesMaxHP(t *testing.T) {
 	}
 }
 
+// TestFeed_NonFatalAfterPriorKillDoesNotRaiseMaxHP guards the stale-flag bug:
+// after a prior fatal attack, playing Feed on a target it does NOT kill must not
+// raise Max HP. It records its own hit rather than reading LastAttackFatal.
+func TestFeed_NonFatalAfterPriorKillDoesNotRaiseMaxHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	feed := mustIroncladCard(t, catalog, "Feed")
+
+	// Kill a first enemy so LastAttackFatal is left true.
+	dead := newDummyEnemy(6)
+	g.foes = []*en.Enemy{dead}
+	hpBefore, blockBefore := dead.HP, dead.Block
+	g.player.DealDamage(&dead.Combatant, 10)
+	g.RecordAttackResult(&dead.Combatant, hpBefore, dead.HP, blockBefore)
+	if !g.LastAttackWasFatal() {
+		t.Fatal("setup: expected the first kill to leave a fatal flag")
+	}
+
+	// Feed a healthy enemy it cannot kill.
+	tanky := newDummyEnemy(100)
+	g.foes = []*en.Enemy{tanky}
+	beforeMax := g.player.MAX_HP
+	feed.Effect(g, g.player, &tanky.Combatant, feed)
+
+	if g.player.MAX_HP != beforeMax {
+		t.Fatalf("expected no Max HP gain when Feed does not kill, got %d -> %d", beforeMax, g.player.MAX_HP)
+	}
+}
+
+// TestHeavyBlade_ScalesStrengthByThree pins the fix for the double-count: the
+// reference is 14 + 3×Strength (unupgraded), not 14 + 4×Strength.
+func TestHeavyBlade_ScalesStrengthByThree(t *testing.T) {
+	g, catalog := newTestGame(t)
+	heavyBlade := mustIroncladCard(t, catalog, "Heavy Blade")
+	enemy := newDummyEnemy(100)
+	g.foes = []*en.Enemy{enemy}
+	g.player.Strength = 4
+
+	heavyBlade.Effect(g, g.player, &enemy.Combatant, heavyBlade)
+
+	if got := enemy.HP; got != 100-(14+3*4) {
+		t.Fatalf("expected Heavy Blade to deal 14 + 3*Str = 26 (HP -> 74), got %d", got)
+	}
+}
+
 func TestReaper_HealsOnlyUnblockedDamage(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Reaper")

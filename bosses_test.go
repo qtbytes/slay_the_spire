@@ -372,11 +372,16 @@ func TestGuardianSharpHideHookExistsOnlyInDefensiveMode(t *testing.T) {
 		t.Fatalf("expected Sharp Hide hook in defensive mode")
 	}
 
-	player := &core.Combatant{Name: "Ironclad", HP: 50, MAX_HP: 50}
+	player := &core.Role{Combatant: core.Combatant{Name: "Ironclad", HP: 50, MAX_HP: 50}}
 	before := player.HP
-	boss.OnPlayerCardPlayed(boss, core.TypeSkill)
+	boss.OnPlayerCardPlayed(boss, player, core.TypeSkill)
 	if player.HP != before {
-		t.Fatalf("expected Sharp Hide hook not to trigger on Skill in current implementation")
+		t.Fatalf("expected Sharp Hide not to trigger on a Skill, HP %d -> %d", before, player.HP)
+	}
+
+	boss.OnPlayerCardPlayed(boss, player, core.TypeAttack)
+	if player.HP != before-3 {
+		t.Fatalf("expected Sharp Hide to deal 3 damage on an Attack, HP %d -> %d", before, player.HP)
 	}
 }
 

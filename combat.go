@@ -1101,7 +1101,7 @@ func (g *Game) HandleUserTurn() {
 			g.playCard(idx)
 			for _, foe := range g.foes {
 				if foe.OnPlayerCardPlayed != nil {
-					foe.OnPlayerCardPlayed(foe, card.Type)
+					foe.OnPlayerCardPlayed(foe, g.player, card.Type)
 				}
 			}
 			g.checkSplits()

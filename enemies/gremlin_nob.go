@@ -71,7 +71,7 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
 					// Set up Anger 2: gain 2 Strength whenever player plays a Skill.
-					e.OnPlayerCardPlayed = func(e *Enemy, ct core.CardType) {
+					e.OnPlayerCardPlayed = func(e *Enemy, _ *core.Role, ct core.CardType) {
 						if ct == core.TypeSkill {
 							e.Strength += 2
 							fmt.Printf("%v enrages at your Skill! (Strength: %d)\n", e.Name, e.Strength)

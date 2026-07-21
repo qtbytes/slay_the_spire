@@ -322,6 +322,25 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 	}
 }
 
+// TakeRawDamage applies unmitigated damage (no Strength/Weak/Vulnerable) that is
+// still absorbed by Block, then fires OnLoseHP for any HP actually lost. Used
+// for thorns-like reflected damage (Thorns, Flame Barrier, Guardian Sharp Hide).
+func (r *Combatant) TakeRawDamage(amount int) {
+	if amount <= 0 {
+		return
+	}
+	absorbed := min(r.Block, uint(amount))
+	r.Block -= absorbed
+	if remaining := amount - int(absorbed); remaining > 0 {
+		r.HP = uint(max(0, int(r.HP)-remaining))
+		r.HPDamageTakenThisCombat += remaining
+		fmt.Printf("  %v loses %d HP. (%d/%d)\n", r.Name, remaining, r.HP, r.MAX_HP)
+		if r.OnLoseHP != nil {
+			r.OnLoseHP(remaining)
+		}
+	}
+}
+
 func (r *Combatant) GainRawBlock(block uint) {
 	if block == 0 {
 		return

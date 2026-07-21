@@ -76,7 +76,9 @@ func init() {
 			if card != nil && card.Upgraded {
 				mult = 5
 			}
-			dmg := max(0, base+r.Strength*mult)
+			// DealDamage -> CalcDamage already adds Strength once, so add only
+			// the remaining (mult-1) copies to land on 14 + Strength*mult.
+			dmg := max(0, base+r.Strength*(mult-1))
 			r.DealDamage(target, uint(dmg))
 		},
 		"Iron Wave": func(g GameState, r *Role, target *Combatant, card *Card) {
@@ -458,8 +460,12 @@ func init() {
 			if card != nil && card.Upgraded {
 				dmg = 12
 			}
+			hpBefore := target.HP
+			blockBefore := target.Block
 			r.DealDamage(target, uint(dmg))
-			if g != nil && g.LastAttackWasFatal() {
+			// Record this attack so the fatal check reflects Feed's own hit,
+			// not whatever a prior card left in LastAttackFatal.
+			if recordAttackResultAndCheckFatal(g, target, hpBefore, target.HP, blockBefore) {
 				amt := uint(3)
 				if card != nil && card.Upgraded {
 					amt = 4

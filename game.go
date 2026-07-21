@@ -163,7 +163,7 @@ func (g *Game) randomChestRelic() (core.Relic, bool) {
 func (g *Game) randomFaceRelic() core.Relic {
 	faces := []core.Relic{
 		{Name: "Cultist Headpiece", Desc: "You feel more talkative."},
-		{Name: "Face of Cleric", Desc: "The face smiles benevolently."},
+		{Name: "Face Of Cleric", Desc: "The face smiles benevolently."},
 		{Name: "Gremlin Visage", Desc: "Start each combat with 1 Weak."},
 		{Name: "N'Loth's Hungry Face", Desc: "The face looks hungry."},
 		{Name: "Ssserpent Head", Desc: "Whenever you enter a ? room, gain 50 Gold."},

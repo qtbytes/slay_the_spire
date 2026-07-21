@@ -21,7 +21,7 @@ func makeBurn(upgraded bool) *core.Card {
 //   - When at 50% HP or below, splits into one Spike Slime (L) and one Acid Slime (L).
 //   - Each child inherits the boss's current HP.
 func NewSlimeBoss(rng *core.Rng) *Enemy {
-	hp := uint(140 + rng.Intn(11)) // 140-150
+	hp := uint(140) // fixed (A9: 150)
 
 	sb := &Enemy{
 		Combatant: core.Combatant{
@@ -81,6 +81,11 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 
 		spike.HP, spike.MAX_HP = childHP, childHP
 		acid.HP, acid.MAX_HP = childHP, childHP
+		// Re-key each child's split threshold off its inherited HP; otherwise it
+		// keeps the value computed from its own construction RNG and re-splits at
+		// the wrong HP.
+		spike.SplitHP = childHP / 2
+		acid.SplitHP = childHP / 2
 
 		return []*Enemy{spike, acid}
 	}
@@ -99,7 +104,7 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 //   - Inferno adds 3 Burn to the discard and empowers future Sear burns.
 //   - Sear adds Burn+ after Inferno has been used.
 func NewHexaghost(rng *core.Rng) *Enemy {
-	hp := uint(250 + rng.Intn(15)) // 250-264
+	hp := uint(250) // fixed (A9: 264)
 
 	seq := []int{1, 3, 4, 3, 2, 4, 3, 5} // Divider, Sear, Tackle, Sear, Inflame, Tackle, Sear, Inferno
 	pos := 0
@@ -193,6 +198,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 					for range 6 {
 						e.DealDamage(&target.Combatant, 2)
 					}
+					upgradeBurnsInPile(target.Hand)
 					upgradeBurnsInPile(target.DrawPile)
 					upgradeBurnsInPile(target.DiscardPile)
 					target.DiscardPile = append(target.DiscardPile,
@@ -222,7 +228,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 //   - Threshold starts at 30 and increases by 10 after each mode shift.
 //   - Sharp Hide deals 3 damage whenever the player attacks while Guardian is defensive.
 func NewGuardian(rng *core.Rng) *Enemy {
-	hp := uint(240 + rng.Intn(11)) // 240-250
+	hp := uint(240) // fixed (A9: 250)
 
 	offensive := true
 	threshold := 30
@@ -339,9 +345,10 @@ func NewGuardian(rng *core.Rng) *Enemy {
 			g.currentIdx = 4 // Close Up
 			g.GainBlock(20)
 			g.InnateDesc = "Sharp Hide 3 (damages you when you play Attack cards)"
-			g.OnPlayerCardPlayed = func(e *Enemy, cardType core.CardType) {
-				if cardType == core.TypeAttack {
+			g.OnPlayerCardPlayed = func(e *Enemy, target *core.Role, cardType core.CardType) {
+				if cardType == core.TypeAttack && target != nil {
 					fmt.Printf("%v's Sharp Hide lashes out for 3 damage.\n", e.Name)
+					target.TakeRawDamage(3)
 				}
 			}
 			fmt.Printf("%v shifts into Defensive Mode and gains 20 Block!\n", g.Name)
