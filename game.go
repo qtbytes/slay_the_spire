@@ -459,16 +459,6 @@ func (g *Game) resetPlayerPostCombatState() {
 	g.player.Energy = 0
 }
 
-func (g *Game) applyEndOfCombatRelics() {
-	if g == nil || g.player == nil {
-		return
-	}
-	if core.HasRelic(g.player.Relics, "Face Of Cleric") {
-		g.player.MAX_HP++
-		fmt.Printf("  Face Of Cleric raises your Max HP to %d.\n", g.player.MAX_HP)
-	}
-}
-
 func (g *Game) select_role() {
 	fmt.Println("Select a role:\n  1. Ironclad  2. Silent  3. Defect  4. Watcher")
 	roleID := g.Read(4)

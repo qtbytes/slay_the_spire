@@ -24,6 +24,10 @@ type RelicBehavior interface {
 	OnPlayerTurnStart(ctx RelicContext)
 	OnPlayerTurnEnd(ctx RelicContext)
 	OnCardPlayed(ctx RelicContext, cardType CardType)
+	// OnEnemyKilled fires once for each enemy slain (not for escapes).
+	OnEnemyKilled(ctx RelicContext)
+	// OnCombatEnd fires once as combat is won, during reward granting.
+	OnCombatEnd(ctx RelicContext)
 }
 
 // BaseRelicBehavior supplies no-op defaults. Embed it in every concrete
@@ -34,6 +38,8 @@ func (BaseRelicBehavior) OnCombatStart(RelicContext)          {}
 func (BaseRelicBehavior) OnPlayerTurnStart(RelicContext)      {}
 func (BaseRelicBehavior) OnPlayerTurnEnd(RelicContext)        {}
 func (BaseRelicBehavior) OnCardPlayed(RelicContext, CardType) {}
+func (BaseRelicBehavior) OnEnemyKilled(RelicContext)          {}
+func (BaseRelicBehavior) OnCombatEnd(RelicContext)            {}
 
 // relicBehaviorCtors maps a relic name to a constructor for its behavior.
 // Behaviors self-register from init(); see RegisterRelicBehavior.
@@ -318,7 +324,32 @@ func (artOfWarBehavior) OnPlayerTurnEnd(ctx RelicContext) {
 	}
 }
 
+// --- Enemy-killed relics -------------------------------------------------
+
+// gremlinHornBehavior grants 1 Energy and draws 1 card whenever an enemy dies.
+type gremlinHornBehavior struct{ BaseRelicBehavior }
+
+func (gremlinHornBehavior) OnEnemyKilled(ctx RelicContext) {
+	ctx.GainEnergy(1)
+	ctx.DrawCards(1)
+	fmt.Println("  Gremlin Horn grants 1 Energy and draws 1 card.")
+}
+
+// --- Combat-end relics ---------------------------------------------------
+
+// faceOfClericBehavior raises Max HP by 1 each time combat is won.
+type faceOfClericBehavior struct{ BaseRelicBehavior }
+
+func (faceOfClericBehavior) OnCombatEnd(ctx RelicContext) {
+	p := ctx.Player()
+	p.MAX_HP++
+	fmt.Printf("  Face Of Cleric raises your Max HP to %d.\n", p.MAX_HP)
+}
+
 func init() {
+	RegisterRelicBehavior("Gremlin Horn", func() RelicBehavior { return gremlinHornBehavior{} })
+	RegisterRelicBehavior("Face Of Cleric", func() RelicBehavior { return faceOfClericBehavior{} })
+
 	RegisterRelicBehavior("Clockwork Souvenir", func() RelicBehavior { return clockworkSouvenirBehavior{} })
 	RegisterRelicBehavior("Gremlin Visage", func() RelicBehavior { return gremlinVisageBehavior{} })
 	RegisterRelicBehavior("Sling of Courage", func() RelicBehavior { return slingOfCourageBehavior{} })

@@ -1205,10 +1205,8 @@ func (g *Game) removeDead() {
 			if !escaped {
 				fmt.Printf("\n  %v has been slain!\n", e.Name)
 			}
-			if !escaped && core.HasRelic(g.player.Relics, "Gremlin Horn") {
-				g.GainEnergy(1)
-				g.drawCards(1)
-				fmt.Println("  Gremlin Horn grants 1 Energy and draws 1 card.")
+			if !escaped {
+				g.fireRelicHook(func(b core.RelicBehavior) { b.OnEnemyKilled(g) })
 			}
 			if e.Name == "Looter" && e.GoldStolen > 0 {
 				fmt.Printf("  You recover %d stolen gold from the Looter!\n", e.GoldStolen)
@@ -1253,6 +1251,11 @@ func (g *Game) checkSplits() {
 
 // grantCombatRewards gives post-combat healing, then lets the player claim rewards in any order.
 func (g *Game) grantCombatRewards() {
+	// Burning Blood and Meat on the Bone are a coupled pair kept inline: Meat's
+	// "at or below 50% HP" test is snapshotted here, before Burning Blood heals,
+	// so the two are order-dependent and do not fit independent OnCombatEnd
+	// hooks. Order-independent combat-end relics (e.g. Face Of Cleric) run via
+	// the OnCombatEnd hook fired just below.
 	meatOnTheBoneActive := core.HasRelic(g.player.Relics, "Meat on the Bone") && g.player.HP*2 <= g.player.MAX_HP
 
 	if core.HasRelic(g.player.Relics, "Burning Blood") {
@@ -1265,7 +1268,7 @@ func (g *Game) grantCombatRewards() {
 		g.player.HP = min(g.player.HP+12, g.player.MAX_HP)
 		fmt.Printf("  Meat on the Bone heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
 	}
-	g.applyEndOfCombatRelics()
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCombatEnd(g) })
 	g.resetPlayerPostCombatState()
 
 	goldMin, goldMax := 10, 20
