@@ -73,9 +73,8 @@ type Role struct {
 	TheBombTurns       int  // Countdown until The Bomb triggers
 	TheBombDamage      int  // Damage dealt by The Bomb
 
-	CombatTurnCount  int  // Current player turn number within this combat
-	ArtOfWarReady    bool // Gain 1 extra Energy next turn if no Attacks were played this turn
-	OrichalcumActive bool // Gain 6 Block at end of turn if ending with no Block
+	CombatTurnCount int  // Current player turn number within this combat
+	ArtOfWarReady   bool // Gain 1 extra Energy next turn if no Attacks were played this turn
 
 	CombatStartBlock      int // Start each combat with this much Block
 	CombatStartStrength   int // Start each combat with this much Strength

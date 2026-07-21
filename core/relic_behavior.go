@@ -8,6 +8,10 @@ import "fmt"
 type RelicContext interface {
 	PowerContext
 	Player() *Role
+	// ApplyBuffToAllEnemies applies a buff/debuff to every living enemy.
+	ApplyBuffToAllEnemies(buff BuffType, amount int)
+	// LastCombatWasElite reports whether the previous combat was an elite.
+	LastCombatWasElite() bool
 }
 
 // RelicBehavior is the reactive logic behind a relic. The plain Relic struct
@@ -195,7 +199,143 @@ func (b *inkBottleBehavior) OnCardPlayed(ctx RelicContext, _ CardType) {
 	}
 }
 
+// --- Combat-start relics -------------------------------------------------
+//
+// These fire once as combat begins. Most feed the CombatStart* accumulators
+// on the player, which the combat driver consumes right after; a few apply a
+// buff directly to the player or to the enemies.
+
+// clockworkSouvenirBehavior starts combat with 1 Artifact.
+type clockworkSouvenirBehavior struct{ BaseRelicBehavior }
+
+func (clockworkSouvenirBehavior) OnCombatStart(ctx RelicContext) {
+	ctx.Player().ApplyBuff(ctx.Player(), BuffArtifact, 1)
+}
+
+// gremlinVisageBehavior starts combat with 1 Weak.
+type gremlinVisageBehavior struct{ BaseRelicBehavior }
+
+func (gremlinVisageBehavior) OnCombatStart(ctx RelicContext) {
+	ctx.Player().ApplyBuff(ctx.Player(), BuffWeak, 1)
+}
+
+// slingOfCourageBehavior grants 2 Strength at the start of elite combats.
+type slingOfCourageBehavior struct{ BaseRelicBehavior }
+
+func (slingOfCourageBehavior) OnCombatStart(ctx RelicContext) {
+	if ctx.LastCombatWasElite() {
+		ctx.Player().ApplyBuff(ctx.Player(), BuffStrength, 2)
+	}
+}
+
+// anchorBehavior starts combat with 10 Block.
+type anchorBehavior struct{ BaseRelicBehavior }
+
+func (anchorBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().CombatStartBlock += 10 }
+
+// bagOfMarblesBehavior applies 1 Vulnerable to all enemies at combat start.
+type bagOfMarblesBehavior struct{ BaseRelicBehavior }
+
+func (bagOfMarblesBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().CombatStartVulnerable += 1 }
+
+// bloodVialBehavior heals 2 HP at combat start.
+type bloodVialBehavior struct{ BaseRelicBehavior }
+
+func (bloodVialBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().CombatStartHeal += 2 }
+
+// bronzeScalesBehavior starts combat with 3 Thorns.
+type bronzeScalesBehavior struct{ BaseRelicBehavior }
+
+func (bronzeScalesBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().CombatStartThorns += 3 }
+
+// lanternBehavior grants 1 extra Energy on the first turn.
+type lanternBehavior struct{ BaseRelicBehavior }
+
+func (lanternBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().CombatStartEnergy += 1 }
+
+// oddlySmoothStoneBehavior starts combat with 1 Dexterity.
+type oddlySmoothStoneBehavior struct{ BaseRelicBehavior }
+
+func (oddlySmoothStoneBehavior) OnCombatStart(ctx RelicContext) {
+	ctx.Player().CombatStartDexterity += 1
+}
+
+// vajraBehavior starts combat with 1 Strength.
+type vajraBehavior struct{ BaseRelicBehavior }
+
+func (vajraBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().CombatStartStrength += 1 }
+
+// redMaskBehavior applies 1 Weak to all enemies at combat start.
+type redMaskBehavior struct{ BaseRelicBehavior }
+
+func (redMaskBehavior) OnCombatStart(ctx RelicContext) { ctx.ApplyBuffToAllEnemies(BuffWeak, 1) }
+
+// toolboxBehavior lets the player pick a colorless card on the first turn.
+type toolboxBehavior struct{ BaseRelicBehavior }
+
+func (toolboxBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().ToolboxPending = true }
+
+// --- Turn-start relics ---------------------------------------------------
+
+// hornCleatBehavior grants 14 Block at the start of the 2nd turn.
+type hornCleatBehavior struct{ BaseRelicBehavior }
+
+func (hornCleatBehavior) OnPlayerTurnStart(ctx RelicContext) {
+	if ctx.Player().CombatTurnCount == 2 {
+		ctx.Player().GainRawBlock(14)
+		fmt.Println("  Horn Cleat grants 14 Block.")
+	}
+}
+
+// captainsWheelBehavior grants 18 Block at the start of the 3rd turn.
+type captainsWheelBehavior struct{ BaseRelicBehavior }
+
+func (captainsWheelBehavior) OnPlayerTurnStart(ctx RelicContext) {
+	if ctx.Player().CombatTurnCount == 3 {
+		ctx.Player().GainRawBlock(18)
+		fmt.Println("  Captain's Wheel grants 18 Block.")
+	}
+}
+
+// --- Turn-end relics -----------------------------------------------------
+
+// orichalcumBehavior grants 6 Block at end of turn if ending with no Block.
+type orichalcumBehavior struct{ BaseRelicBehavior }
+
+func (orichalcumBehavior) OnPlayerTurnEnd(ctx RelicContext) {
+	if ctx.Player().Block == 0 {
+		ctx.Player().GainRawBlock(6)
+		fmt.Println("  Orichalcum grants 6 Block.")
+	}
+}
+
+// artOfWarBehavior readies 1 extra Energy next turn if no Attack was played.
+type artOfWarBehavior struct{ BaseRelicBehavior }
+
+func (artOfWarBehavior) OnPlayerTurnEnd(ctx RelicContext) {
+	if !ctx.Player().PlayedAttackThisTurn {
+		ctx.Player().ArtOfWarReady = true
+	}
+}
+
 func init() {
+	RegisterRelicBehavior("Clockwork Souvenir", func() RelicBehavior { return clockworkSouvenirBehavior{} })
+	RegisterRelicBehavior("Gremlin Visage", func() RelicBehavior { return gremlinVisageBehavior{} })
+	RegisterRelicBehavior("Sling of Courage", func() RelicBehavior { return slingOfCourageBehavior{} })
+	RegisterRelicBehavior("Anchor", func() RelicBehavior { return anchorBehavior{} })
+	RegisterRelicBehavior("Bag of Marbles", func() RelicBehavior { return bagOfMarblesBehavior{} })
+	RegisterRelicBehavior("Blood Vial", func() RelicBehavior { return bloodVialBehavior{} })
+	RegisterRelicBehavior("Bronze Scales", func() RelicBehavior { return bronzeScalesBehavior{} })
+	RegisterRelicBehavior("Lantern", func() RelicBehavior { return lanternBehavior{} })
+	RegisterRelicBehavior("Oddly Smooth Stone", func() RelicBehavior { return oddlySmoothStoneBehavior{} })
+	RegisterRelicBehavior("Vajra", func() RelicBehavior { return vajraBehavior{} })
+	RegisterRelicBehavior("Red Mask", func() RelicBehavior { return redMaskBehavior{} })
+	RegisterRelicBehavior("Toolbox", func() RelicBehavior { return toolboxBehavior{} })
+	RegisterRelicBehavior("Horn Cleat", func() RelicBehavior { return hornCleatBehavior{} })
+	RegisterRelicBehavior("Captain's Wheel", func() RelicBehavior { return captainsWheelBehavior{} })
+	RegisterRelicBehavior("Orichalcum", func() RelicBehavior { return orichalcumBehavior{} })
+	RegisterRelicBehavior("Art of War", func() RelicBehavior { return artOfWarBehavior{} })
+
 	RegisterRelicBehavior("Happy Flower", func() RelicBehavior { return &happyFlowerBehavior{} })
 	RegisterRelicBehavior("Nunchaku", func() RelicBehavior { return &nunchakuBehavior{} })
 	RegisterRelicBehavior("Kunai", func() RelicBehavior { return &kunaiBehavior{} })

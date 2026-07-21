@@ -45,7 +45,7 @@ func (g *Game) initCombat() {
 	g.player.PlayedAttackThisTurn = false
 	g.player.PlayedSkillThisTurn = false
 	g.player.PlayedPowerThisTurn = false
-	g.player.ToolboxPending = core.HasRelic(g.player.Relics, "Toolbox")
+	g.player.ToolboxPending = false
 	g.player.LastAttackFatal = false
 	g.player.LastAttackUnblockedDamage = 0
 	g.player.LastPlayedCard = nil
@@ -64,9 +64,7 @@ func (g *Game) initCombat() {
 	g.player.TheBombTurns = 0
 	g.player.TheBombDamage = 0
 	g.player.CombatTurnCount = 0
-	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCombatStart(g) })
 	g.player.ArtOfWarReady = false
-	g.player.OrichalcumActive = false
 	g.player.CombatStartBlock = 0
 	g.player.CombatStartStrength = 0
 	g.player.CombatStartDexterity = 0
@@ -118,7 +116,7 @@ func (g *Game) initCombat() {
 	g.player.OnAttackSequenceLoseHP = nil
 	g.player.OnAttacked = nil
 
-	g.applyCombatStartRelics()
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCombatStart(g) })
 
 	if g.player.CombatStartHeal > 0 {
 		before := g.player.HP
@@ -218,6 +216,20 @@ func (g *Game) GainEnergy(n int) {
 
 // Player exposes the player Role to relic behaviors via RelicContext.
 func (g *Game) Player() *core.Role { return g.player }
+
+// ApplyBuffToAllEnemies applies a buff/debuff to every living enemy. Used by
+// combat-start relics such as Red Mask.
+func (g *Game) ApplyBuffToAllEnemies(buff core.BuffType, amount int) {
+	for _, foe := range g.foes {
+		if foe != nil && foe.HP > 0 {
+			g.player.ApplyBuff(&foe.Role, buff, amount)
+		}
+	}
+}
+
+// LastCombatWasElite reports whether the previous combat was an elite fight,
+// for relics like Sling of Courage.
+func (g *Game) LastCombatWasElite() bool { return g.lastCombatWasElite }
 
 // fireRelicHook invokes fn for every owned relic's behavior, in relic order.
 // This is the single dispatch point that replaces the scattered inline
@@ -926,14 +938,7 @@ func (g *Game) endPlayerTurn() {
 			g.removeDead()
 		}
 	}
-	if core.HasRelic(g.player.Relics, "Orichalcum") && g.player.Block == 0 {
-		g.player.GainRawBlock(6)
-		fmt.Println("  Orichalcum grants 6 Block.")
-	}
-	if core.HasRelic(g.player.Relics, "Art of War") && !g.player.PlayedAttackThisTurn {
-		g.player.ArtOfWarReady = true
-	}
-
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) })
 }
 
 // HandleUserTurn runs the player's full turn:
@@ -988,14 +993,6 @@ func (g *Game) HandleUserTurn() {
 		fmt.Printf("  Art of War grants 1 Energy. (%d/%d)\n", g.player.Energy, g.player.MaxEnergy)
 	}
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnStart(g) })
-	if core.HasRelic(g.player.Relics, "Horn Cleat") && g.player.CombatTurnCount == 2 {
-		g.player.GainRawBlock(14)
-		fmt.Println("  Horn Cleat grants 14 Block.")
-	}
-	if core.HasRelic(g.player.Relics, "Captain's Wheel") && g.player.CombatTurnCount == 3 {
-		g.player.GainRawBlock(18)
-		fmt.Println("  Captain's Wheel grants 18 Block.")
-	}
 	g.player.TickPowersStartOfTurn(g)
 	g.drawCards(5)
 	if core.HasRelic(g.player.Relics, "Mercury Hourglass") {
