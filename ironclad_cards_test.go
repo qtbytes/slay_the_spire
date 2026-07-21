@@ -700,3 +700,61 @@ func TestTransformDeckCard_RemovesOriginalAndAppendsAtEnd(t *testing.T) {
 		}
 	}
 }
+
+func TestAttackDamageTag_StrengthWeakHitsAndSpecials(t *testing.T) {
+	catalog := loadTestCatalog(t)
+
+	tag := func(setup func(*Game), cardName string) string {
+		g := &Game{rng: core.NewRng(1), catalog: catalog, testNoInput: true}
+		g.player = NewIronclad(catalog)
+		g.initCombat()
+		if setup != nil {
+			setup(g)
+		}
+		return g.attackDamageTag(mustIroncladCard(t, catalog, cardName))
+	}
+
+	cases := []struct {
+		name  string
+		setup func(*Game)
+		card  string
+		want  string
+	}{
+		{"strength adds to Strike", func(g *Game) { g.player.Strength = 3 }, "Strike", "  → 9 dmg"},
+		{"weak reduces Strike", func(g *Game) { g.player.AddPower(core.PowerWeak, 1) }, "Strike", "  → 4 dmg"},
+		{"multi-hit", nil, "Twin Strike", "  → 5×2 dmg"},
+		{"aoe", nil, "Cleave", "  → 8 dmg to all"},
+		{"body slam uses block", func(g *Game) { g.player.Block = 15 }, "Body Slam", "  → 15 dmg"},
+		{"whirlwind hits = energy", func(g *Game) { g.player.Energy = 3 }, "Whirlwind", "  → 5×3 dmg to all"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tag(tc.setup, tc.card); got != tc.want {
+				t.Fatalf("expected %q, got %q", tc.want, got)
+			}
+		})
+	}
+}
+
+func TestAttackDamageTag_PerfectedStrikeScalesWithDeck(t *testing.T) {
+	catalog := loadTestCatalog(t)
+	g := &Game{rng: core.NewRng(1), catalog: catalog, testNoInput: true}
+	g.player = NewIronclad(catalog)
+	g.initCombat()
+	// Deck: 3 cards containing "Strike" (2 Strike + Perfected Strike itself).
+	strike := mustIroncladCard(t, catalog, "Strike")
+	ps := mustIroncladCard(t, catalog, "Perfected Strike")
+	g.player.Deck = []*core.Card{strike, mustIroncladCard(t, catalog, "Strike"), ps}
+
+	// 6 + 3 * 2 = 12
+	if got := g.attackDamageTag(ps); got != "  → 12 dmg" {
+		t.Fatalf("expected Perfected Strike to scale with deck (12), got %q", got)
+	}
+}
+
+func TestAttackDamageTag_NonAttackRendersNothing(t *testing.T) {
+	g, catalog := newTestGame(t)
+	if got := g.attackDamageTag(mustIroncladCard(t, catalog, "Defend")); got != "" {
+		t.Fatalf("expected no damage tag for a non-attack, got %q", got)
+	}
+}

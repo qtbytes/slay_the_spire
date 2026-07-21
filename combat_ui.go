@@ -47,25 +47,6 @@ func (g *Game) printCombatState() {
 	fmt.Println()
 	for i, c := range g.player.Hand {
 		name, cost, desc := c.Name, c.EffectiveCost(), c.Desc
-		if c.Name == "Perfected Strike" {
-			perStrike := 2
-			if c.Upgraded || c.CombatUpgrade {
-				perStrike = 3
-			}
-			count := 0
-			for _, deckCard := range g.player.Deck {
-				if deckCard != nil && strings.Contains(deckCard.Name, "Strike") {
-					count++
-				}
-			}
-			desc = fmt.Sprintf("Deal %d damage. Deals %d additional damage for ALL your cards containing \"Strike\".", 6+count*perStrike, perStrike)
-		} else if c.Name == "Rampage" {
-			combatMisc := 5
-			if c.Upgraded || c.CombatUpgrade {
-				combatMisc = 8
-			}
-			desc = fmt.Sprintf("Deal %d damage. Increase this card's damage by %d this combat.", 8+c.TotalMisc(), combatMisc)
-		}
 		if c.Upgraded || c.CombatUpgrade {
 			name += "+"
 			if c.DescPlus != "" {
@@ -83,10 +64,30 @@ func (g *Game) printCombatState() {
 		if c.Type == core.TypeCurse || c.Unplayable || clashBlocked || (cost != CostX && cost > g.player.Energy) {
 			affordable = "!"
 		}
-		fmt.Printf("  %s%d. [%s] %-20s %s\n", affordable, i+1, costLabel, name, desc)
+		fmt.Printf("  %s%d. [%s] %-20s %s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c))
 	}
 
 	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
+}
+
+// attackDamageTag renders an attack card's live damage, after the player's
+// Strength and Weak, for the hand display. Non-attacks render nothing.
+// Examples: "  → 9 dmg", "  → 5×2 dmg", "  → 8 dmg to all".
+func (g *Game) attackDamageTag(c *core.Card) string {
+	info, ok := core.AttackPreview(g.player, c)
+	if !ok {
+		return ""
+	}
+	perHit := g.player.CalcDamage(&core.Combatant{}, info.PerHit)
+	tag := fmt.Sprintf("  → %d", perHit)
+	if info.Hits > 1 {
+		tag += fmt.Sprintf("×%d", info.Hits)
+	}
+	tag += " dmg"
+	if info.AOE {
+		tag += " to all"
+	}
+	return tag
 }
 
 func (g *Game) activePowerSummary() string {
