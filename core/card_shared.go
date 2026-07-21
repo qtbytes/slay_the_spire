@@ -503,25 +503,37 @@ func MakeNoOpEffect() CardEffect {
 	return func(g GameState, r *Role, target *Combatant, card *Card) {}
 }
 
-// cardEffectResolvers holds one lookup function per card source (Ironclad,
-// Colorless, Status, Curse, and future classes). Each source registers itself
-// via RegisterCardEffectResolver in an init() in its own file, so adding a new
-// class means adding a file — no edits to this shared dispatch.
-var cardEffectResolvers []func(string) CardEffect
+// cardEffects is the single registry mapping a card name to its effect. Each
+// card source (the basics, Ironclad, Colorless, statuses, curses, and future
+// classes) populates it from an init() in its own file via RegisterCardEffects,
+// so a card is a self-contained entry and adding a class means adding a file —
+// no giant switch, no ordering fall-through.
+var cardEffects = map[string]CardEffect{}
 
-// RegisterCardEffectResolver adds a name→effect lookup to the dispatch chain.
-// Card names are unique across sources, so registration order does not matter.
-func RegisterCardEffectResolver(resolve func(string) CardEffect) {
-	cardEffectResolvers = append(cardEffectResolvers, resolve)
+// RegisterCardEffects merges a name→effect map into the registry. It panics on a
+// duplicate name so a collision (e.g. two files claiming the same card) is
+// caught at startup rather than silently shadowed.
+func RegisterCardEffects(m map[string]CardEffect) {
+	for name, effect := range m {
+		if _, dup := cardEffects[name]; dup {
+			panic("duplicate card effect registered: " + name)
+		}
+		cardEffects[name] = effect
+	}
+}
+
+// registerNoOpCards registers cards whose play does nothing (statuses, curses):
+// their real behavior, if any, lives elsewhere (e.g. Burn's end-of-turn damage).
+func registerNoOpCards(names ...string) {
+	m := make(map[string]CardEffect, len(names))
+	for _, name := range names {
+		m[name] = MakeNoOpEffect()
+	}
+	RegisterCardEffects(m)
 }
 
 func resolveCardEffectByName(name string) CardEffect {
-	for _, resolve := range cardEffectResolvers {
-		if effect := resolve(name); effect != nil {
-			return effect
-		}
-	}
-	return nil
+	return cardEffects[name] // nil if the name is not registered
 }
 
 func ResolveCardEffect(name string) CardEffect {

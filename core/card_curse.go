@@ -1,14 +1,9 @@
 package core
 
-func init() { RegisterCardEffectResolver(resolveCurseCardEffect) }
-
-func resolveCurseCardEffect(name string) CardEffect {
-	switch name {
-	case "Ascender's Bane", "Clumsy", "Curse of the Bell", "Decay", "Doubt", "Injury", "Necronomicurse", "Normality", "Pain", "Parasite", "Pride", "Regret", "Shame", "Writhe":
-		return MakeNoOpEffect()
-	default:
-		return nil
-	}
+func init() {
+	registerNoOpCards("Ascender's Bane", "Clumsy", "Curse of the Bell", "Decay",
+		"Doubt", "Injury", "Necronomicurse", "Normality", "Pain", "Parasite",
+		"Pride", "Regret", "Shame", "Writhe")
 }
 
 func MakeInjury() *Card {

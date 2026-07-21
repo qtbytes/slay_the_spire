@@ -77,12 +77,9 @@ func shuffleRandomCardsIntoDraw(g PileMutationState, cards []*Card, combatCost *
 	shuffleRandomCardsIntoDrawAtCombatCost(g, cards, combatCost)
 }
 
-func init() { RegisterCardEffectResolver(resolveColorlessCardEffect) }
-
-func resolveColorlessCardEffect(name string) CardEffect {
-	switch name {
-	case "Madness":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+func init() {
+	RegisterCardEffects(map[string]CardEffect{
+		"Madness": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil || len(g.CurrentHand()) == 0 {
 				return
 			}
@@ -98,9 +95,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 
 			target := candidates[g.RandomIndex(len(candidates))]
 			target.SetCombatCost(0)
-		}
-	case "Bandage Up":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Bandage Up": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -109,9 +105,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				heal = 6
 			}
 			g.Heal(heal)
-		}
-	case "Blind":
-		return func(g GameState, r *Role, target *Combatant, card *Card) {
+		},
+		"Blind": func(g GameState, r *Role, target *Combatant, card *Card) {
 			if target == nil {
 				return
 			}
@@ -120,9 +115,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				amt = 3
 			}
 			r.ApplyBuff(target, BuffWeak, amt)
-		}
-	case "Dark Shackles":
-		return func(g GameState, r *Role, target *Combatant, card *Card) {
+		},
+		"Dark Shackles": func(g GameState, r *Role, target *Combatant, card *Card) {
 			if target == nil {
 				return
 			}
@@ -132,9 +126,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			}
 			r.ApplyBuff(target, BuffStrength, amt)
 			target.TempStrengthLoss -= amt
-		}
-	case "Deep Breath":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Deep Breath": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -145,18 +138,16 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				draw = 2
 			}
 			g.DrawCards(draw)
-		}
-	case "Discovery":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Discovery": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			switch chooser := g.(type) {
 			case interface {
 				ChooseCardFromSlice(string, []*Card, bool) int
 			}:
 				chooseOneOfThreeRandomColorlessToHand(g, chooser, card)
 			}
-		}
-	case "Dramatic Entrance":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Dramatic Entrance": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -167,18 +158,16 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			g.ForEachEnemy(func(e *Combatant) {
 				r.DealDamage(e, uint(dmg))
 			})
-		}
-	case "Chrysalis":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Chrysalis": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			count := 3
 			if card != nil && card.Upgraded {
 				count = 5
 			}
 			zero := 0
 			shuffleRandomCardsIntoDraw(g, g.RandomCardsByType(TypeSkill, count), &zero)
-		}
-	case "Forethought":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Forethought": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil || len(g.CurrentHand()) == 0 {
 				return
 			}
@@ -193,9 +182,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if idx >= 0 {
 				moveHandCardToDrawBottomAtZeroCost(g, idx)
 			}
-		}
-	case "Impatience":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Impatience": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -209,9 +197,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				draw = 3
 			}
 			g.DrawCards(draw)
-		}
-	case "Enlightenment":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Enlightenment": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -228,25 +215,22 @@ func resolveColorlessCardEffect(name string) CardEffect {
 					}
 				}
 			}
-		}
-	case "Finesse":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Finesse": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if r != nil {
 				r.GainBlock(2)
 			}
 			if g != nil {
 				g.DrawCards(1)
 			}
-		}
-	case "Flash of Steel":
-		return func(g GameState, r *Role, target *Combatant, card *Card) {
+		},
+		"Flash of Steel": func(g GameState, r *Role, target *Combatant, card *Card) {
 			r.DealDamage(target, 3)
 			if g != nil {
 				g.DrawCards(1)
 			}
-		}
-	case "Good Instincts":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Good Instincts": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			block := 6
 			if card != nil && card.Upgraded {
 				block = 9
@@ -254,9 +238,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if r != nil {
 				r.GainBlock(uint(block))
 			}
-		}
-	case "Jack of All Trades":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Jack of All Trades": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -271,9 +254,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				}
 				g.AddCardToHand(random)
 			}
-		}
-	case "Hand of Greed":
-		return func(g GameState, r *Role, target *Combatant, card *Card) {
+		},
+		"Hand of Greed": func(g GameState, r *Role, target *Combatant, card *Card) {
 			if target == nil {
 				return
 			}
@@ -293,37 +275,32 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if g.LastAttackWasFatal() {
 				g.GainGold(reward)
 			}
-		}
-	case "Magnetism":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Magnetism": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.MagnetismCount = 1
 			if card != nil && card.Upgraded {
 				r.MagnetismCount = 2
 			}
-		}
-	case "Panacea":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Panacea": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			amt := 1
 			if card != nil && card.Upgraded {
 				amt = 2
 			}
 			r.ApplyBuff(&r.Combatant, BuffArtifact, amt)
-		}
-	case "Panic Button":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Panic Button": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			block := 30
 			if card != nil && card.Upgraded {
 				block = 40
 			}
 			r.GainBlock(uint(block))
 			r.NoBlockFromCardsTurns = 2
-		}
-	case "Purity":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Purity": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			exhaustChosenHandCards(g, "Choose cards to Exhaust.", upgradedValue(card, 3, 5))
-		}
-	case "Panache":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Panache": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.PanacheDamage = 10
 			if card != nil && card.Upgraded {
 				r.PanacheDamage = 14
@@ -331,18 +308,15 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if r.PanacheDamage == 0 {
 				r.PanacheCardsPlayed = 0
 			}
-		}
-	case "Sadistic Nature":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Sadistic Nature": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.SadisticNature = 5
 			if card != nil && card.Upgraded {
 				r.SadisticNature = 7
 			}
-		}
-	case "Swift Strike":
-		return MakeAttackEffect(7, 10)
-	case "Trip":
-		return func(g GameState, r *Role, target *Combatant, card *Card) {
+		},
+		"Swift Strike": MakeAttackEffect(7, 10),
+		"Trip": func(g GameState, r *Role, target *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -356,9 +330,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				return
 			}
 			r.ApplyBuff(target, BuffVulnerable, 2)
-		}
-	case "Apotheosis":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Apotheosis": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -380,9 +353,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			for _, c := range g.CurrentExhaust() {
 				upgradeIfPlayable(c)
 			}
-		}
-	case "Master of Strategy":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Master of Strategy": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -391,30 +363,26 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				draw = 4
 			}
 			g.DrawCards(draw)
-		}
-	case "Mayhem":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Mayhem": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.MayhemActive = true
-		}
-	case "Metamorphosis":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Metamorphosis": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			count := 3
 			if card != nil && card.Upgraded {
 				count = 5
 			}
 			zero := 0
 			shuffleRandomCardsIntoDraw(g, g.RandomCardsByType(TypeAttack, count), &zero)
-		}
-	case "The Bomb":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"The Bomb": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.TheBombTurns = 3
 			r.TheBombDamage = 40
 			if card != nil && card.Upgraded {
 				r.TheBombDamage = 50
 			}
-		}
-	case "Thinking Ahead":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Thinking Ahead": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -426,9 +394,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 			if idx >= 0 {
 				g.MoveHandToDrawTop(idx)
 			}
-		}
-	case "Transmutation":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Transmutation": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -446,9 +413,8 @@ func resolveColorlessCardEffect(name string) CardEffect {
 				return
 			}
 			addRandomCardsToHand(g, g.RandomColorlessCards(count), &zero)
-		}
-	case "Violence":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Violence": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
 				return
 			}
@@ -489,24 +455,20 @@ func resolveColorlessCardEffect(name string) CardEffect {
 					g.AddCardToHand(selected)
 				}
 			}
-		}
-	case "Secret Technique":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Secret Technique": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			selected := chooseDrawPileCardByType(g, "Choose a Skill from your draw pile:", true, TypeSkill)
 			if selected == nil {
 				return
 			}
 			g.AddCardToHand(selected)
-		}
-	case "Secret Weapon":
-		return func(g GameState, r *Role, _ *Combatant, card *Card) {
+		},
+		"Secret Weapon": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			selected := chooseDrawPileCardByType(g, "Choose an Attack from your draw pile:", true, TypeAttack)
 			if selected == nil {
 				return
 			}
 			g.AddCardToHand(selected)
-		}
-	default:
-		return nil
-	}
+		},
+	})
 }
