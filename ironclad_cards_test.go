@@ -57,7 +57,7 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g.player.AddPower(core.PowerMetallicize, 4)
 	g.player.AddPower(core.PowerFeelNoPain, 3)
 	g.player.AddPower(core.PowerFireBreathing, 6)
-	g.player.FlameBarrier = 4
+	g.player.AddPower(core.PowerFlameBarrier, 4)
 	g.player.AddPower(core.PowerRage, 3)
 	g.player.AddPower(core.PowerRupture, 2)
 	g.player.AddPower(core.PowerEvolve, 1)
@@ -97,8 +97,8 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.PowerAmount(core.PowerDarkEmbrace) != 0 || g.player.PowerAmount(core.PowerCombust) != 0 || g.player.PowerAmount(core.PowerMetallicize) != 0 {
 		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.player.PowerAmount(core.PowerDarkEmbrace), g.player.PowerAmount(core.PowerCombust), g.player.PowerAmount(core.PowerMetallicize))
 	}
-	if g.player.PowerAmount(core.PowerFeelNoPain) != 0 || g.player.PowerAmount(core.PowerFireBreathing) != 0 || g.player.FlameBarrier != 0 {
-		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.player.PowerAmount(core.PowerFeelNoPain), g.player.PowerAmount(core.PowerFireBreathing), g.player.FlameBarrier)
+	if g.player.PowerAmount(core.PowerFeelNoPain) != 0 || g.player.PowerAmount(core.PowerFireBreathing) != 0 || g.player.PowerAmount(core.PowerFlameBarrier) != 0 {
+		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.player.PowerAmount(core.PowerFeelNoPain), g.player.PowerAmount(core.PowerFireBreathing), g.player.PowerAmount(core.PowerFlameBarrier))
 	}
 	if g.player.PowerAmount(core.PowerRage) != 0 || g.player.PowerAmount(core.PowerRupture) != 0 || g.player.PowerAmount(core.PowerEvolve) != 0 || g.player.PowerAmount(core.PowerJuggernaut) != 0 {
 		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.player.PowerAmount(core.PowerRage), g.player.PowerAmount(core.PowerRupture), g.player.PowerAmount(core.PowerEvolve), g.player.PowerAmount(core.PowerJuggernaut))
@@ -112,7 +112,7 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.Barricade || g.player.HasPower(core.PowerBrutality) || g.player.Corruption {
 		t.Fatalf("expected stance booleans reset, got barricade=%v brutality=%v corruption=%v", g.player.Barricade, g.player.HasPower(core.PowerBrutality), g.player.Corruption)
 	}
-	if g.player.OnAttacked == nil || g.player.OnDebuffApplied == nil {
+	if g.player.OnDebuffApplied == nil {
 		t.Fatalf("expected combat hooks reinstalled after initCombat")
 	}
 	if g.player.PowerAmount(core.PowerJuggernaut) != 0 {
@@ -505,15 +505,15 @@ func TestFlameBarrier_ReflectsWhenAttackedEvenIfFullyBlocked(t *testing.T) {
 	g.currentEnemyAttacker = enemy
 
 	card.Effect(g, g.player, nil, card)
-	if g.player.FlameBarrier != 4 {
-		t.Fatalf("expected Flame Barrier thorns 4, got %d", g.player.FlameBarrier)
+	if g.player.PowerAmount(core.PowerFlameBarrier) != 4 {
+		t.Fatalf("expected Flame Barrier thorns 4, got %d", g.player.PowerAmount(core.PowerFlameBarrier))
 	}
 
 	// Flame Barrier should trigger on being attacked, even if all damage is blocked.
 	g.player.Block = 999
 	beforeEnemyHP := enemy.HP
 	beforePlayerHP := g.player.HP
-	g.player.OnAttacked(10)
+	g.player.TriggerAttacked(&enemy.Role)
 	if enemy.HP >= beforeEnemyHP {
 		t.Fatalf("expected reflected damage on blocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
 	}
@@ -524,7 +524,7 @@ func TestFlameBarrier_ReflectsWhenAttackedEvenIfFullyBlocked(t *testing.T) {
 	// It should also reflect when the attack deals HP damage.
 	g.player.Block = 0
 	beforeEnemyHP = enemy.HP
-	g.player.OnAttacked(10)
+	g.player.TriggerAttacked(&enemy.Role)
 	if enemy.HP >= beforeEnemyHP {
 		t.Fatalf("expected reflected damage after unblocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
 	}

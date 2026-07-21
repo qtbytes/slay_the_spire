@@ -442,7 +442,6 @@ func (g *Game) resetPlayerPostCombatState() {
 	g.player.CannotDrawThisTurn = false
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
-	g.player.FlameBarrier = 0
 	g.player.DoubleTapCharges = 0
 	g.player.Barricade = false
 	g.player.Corruption = false

@@ -1441,7 +1441,7 @@ func TestInitCombat_BronzeScalesAddsCombatThorns(t *testing.T) {
 
 	g.initCombat()
 
-	if got := g.player.FlameBarrier; got != 3 {
+	if got := g.player.PowerAmount(core.PowerThorns); got != 3 {
 		t.Fatalf("expected Bronze Scales to grant 3 combat thorns, got %d", got)
 	}
 }

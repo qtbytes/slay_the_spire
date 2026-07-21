@@ -314,9 +314,9 @@ func TestFlameBarrier_DealsRawReflectedDamageThroughBlock(t *testing.T) {
 	attacker.Block = 3
 	g.foes = []*en.Enemy{attacker}
 	g.currentEnemyAttacker = attacker
-	g.player.FlameBarrier = 4
+	g.player.AddPower(core.PowerFlameBarrier, 4)
 
-	g.player.OnAttacked(10)
+	g.player.TriggerAttacked(&attacker.Role)
 
 	if got := attacker.Block; got != 0 {
 		t.Fatalf("expected Flame Barrier to remove attacker block first, got %d", got)

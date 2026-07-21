@@ -57,12 +57,12 @@ type Role struct {
 	CannotDrawThisTurn      bool // Battle Trance
 	HPDamageTakenThisCombat int  // Blood for Blood
 	ArmamentsAllThisCombat  bool // Armaments+
-	FlameBarrier            int  // Deal this much back when attacked this turn
 	DoubleTapCharges        int  // Next N Attacks are played twice
 	Barricade               bool // Block is not removed at start of turn
 	Corruption              bool // Skills cost 0 and exhaust when played
 	// Migrated to Powers: Demon Form, Metallicize, Combust, Berserk, Brutality,
-	// Dark Embrace, Feel No Pain, Fire Breathing, Evolve, Juggernaut, Rupture, Rage.
+	// Dark Embrace, Feel No Pain, Fire Breathing, Evolve, Juggernaut, Rupture,
+	// Rage, Thorns, Flame Barrier.
 	NoBlockFromCardsTurns int // Cannot gain Block from cards for N turns
 
 	MagnetismCount     int  // Start of turn add this many random Colorless cards to hand
@@ -159,11 +159,15 @@ func (r *Role) PowerAmount(id PowerID) int {
 // HasPower reports whether the role currently has the given power.
 func (r *Role) HasPower(id PowerID) bool { return r.GetPower(id) != nil }
 
-// TickPowersStartOfTurn fires every power's start-of-turn hook in application order.
+// TickPowersStartOfTurn fires every power's start-of-turn hook, then prunes
+// powers that have dropped to zero stacks. Powers that expire at the start of
+// the owner's next turn (e.g. Flame Barrier) zero themselves here, so they
+// remain active through the preceding enemy turn.
 func (r *Role) TickPowersStartOfTurn(ctx PowerContext) {
 	for _, p := range r.Powers {
 		p.OnStartOfTurn(r, ctx)
 	}
+	r.pruneZeroPowers()
 }
 
 // TickPowersEndOfTurn fires every power's end-of-turn hook, then prunes powers
@@ -197,6 +201,14 @@ func (r *Role) TriggerCardPlayed(ctx PowerContext, cardType CardType) {
 func (r *Role) TriggerLoseHPFromCard(ctx PowerContext) {
 	for _, p := range r.Powers {
 		p.OnLoseHPFromCard(r, ctx)
+	}
+}
+
+// TriggerAttacked broadcasts an incoming attack (from attacker) to every power,
+// using the stored PowerContext (this event originates inside core).
+func (r *Role) TriggerAttacked(attacker *Role) {
+	for _, p := range r.Powers {
+		p.OnAttacked(r, r.powerCtx, attacker)
 	}
 }
 
@@ -332,8 +344,11 @@ func (r *Role) CalcDamage(target *Role, baseDmg int) int {
 func (r *Role) DealDamage(target *Role, dmg uint) {
 	d := r.CalcDamage(target, int(dmg))
 	fmt.Printf("  %v deals %d damage.\n", r.Name, d)
-	if d > 0 && target.OnAttacked != nil {
-		target.OnAttacked(d)
+	if d > 0 {
+		if target.OnAttacked != nil {
+			target.OnAttacked(d)
+		}
+		target.TriggerAttacked(r)
 	}
 	blockBefore := target.Block
 	absorbed := min(target.Block, uint(d))

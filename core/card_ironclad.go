@@ -287,7 +287,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 				block, thorns = 16, 6
 			}
 			r.GainBlock(uint(block))
-			r.FlameBarrier = thorns
+			r.AddPower(PowerFlameBarrier, thorns)
 		}
 	case "Ghostly Armor":
 		return MakeBlockEffect(10, 13)

@@ -111,7 +111,6 @@ func (g *Game) initCombat() {
 	g.player.CannotDrawThisTurn = false
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
-	g.player.FlameBarrier = 0
 	g.player.DoubleTapCharges = 0
 	g.player.Barricade = false
 	g.player.Corruption = false
@@ -142,7 +141,7 @@ func (g *Game) initCombat() {
 		g.player.ApplyBuff(g.player, core.BuffDexterity, g.player.CombatStartDexterity)
 	}
 	if g.player.CombatStartThorns > 0 {
-		g.player.FlameBarrier += g.player.CombatStartThorns
+		g.player.AddPower(core.PowerThorns, g.player.CombatStartThorns)
 	}
 	if g.player.CombatStartVulnerable > 0 {
 		for _, foe := range g.foes {
@@ -182,14 +181,9 @@ func (g *Game) installCombatHooks() {
 		g.removeDead()
 	}
 
-	g.player.OnAttacked = func(damage int) {
-		if g.player.FlameBarrier > 0 && g.currentEnemyAttacker != nil {
-			g.dealRawDamageToEnemy(&g.currentEnemyAttacker.Role, g.player.FlameBarrier)
-			fmt.Printf("  Flame Barrier deals %d damage back to %s.\n", g.player.FlameBarrier, g.currentEnemyAttacker.Name)
-			g.checkSplits()
-			g.removeDead()
-		}
-	}
+	// Flame Barrier and Thorns are Powers now; they reflect via TriggerAttacked
+	// (broadcast from core DealDamage), so they correctly fire during the enemy
+	// turn instead of being reset beforehand.
 }
 
 // drawCards draws up to n cards from the draw pile into the hand.
@@ -726,6 +720,18 @@ func (g *Game) DealRawDamageToRandomEnemy(amount int) {
 	g.removeDead()
 }
 
+// DealRawDamageToRole applies raw (block-absorbed) damage to a specific Role
+// (e.g. thorns hitting the attacker), then resolves splits/deaths. Satisfies
+// core.PowerContext for Thorns and Flame Barrier.
+func (g *Game) DealRawDamageToRole(target *core.Role, amount int) {
+	if target == nil || amount <= 0 {
+		return
+	}
+	g.dealRawDamageToEnemy(target, amount)
+	g.checkSplits()
+	g.removeDead()
+}
+
 // playCard plays the card at handIdx: deducts energy, resolves targeting,
 // runs the card effect, then moves the card to the discard or exhaust pile.
 func (g *Game) playCard(handIdx int) {
@@ -954,7 +960,6 @@ func (g *Game) endPlayerTurn() {
 		g.player.TempStrengthLoss = 0
 	}
 	g.player.CannotDrawThisTurn = false
-	g.player.FlameBarrier = 0
 
 	g.player.TickPowersEndOfTurn(g)
 	if g.player.TheBombTurns > 0 {

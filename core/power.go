@@ -18,6 +18,8 @@ const (
 	PowerJuggernaut    PowerID = "Juggernaut"
 	PowerRupture       PowerID = "Rupture"
 	PowerRage          PowerID = "Rage"
+	PowerThorns        PowerID = "Thorns"
+	PowerFlameBarrier  PowerID = "Flame Barrier"
 )
 
 // PowerContext exposes the combat operations a power's hooks may need. The
@@ -29,6 +31,7 @@ type PowerContext interface {
 	GainEnergy(n int)
 	DealRawDamageToAllEnemies(amount int)
 	DealRawDamageToRandomEnemy(amount int)
+	DealRawDamageToRole(target *Role, amount int)
 }
 
 // Power is a stackable status effect attached to a Role. Concrete powers embed
@@ -59,6 +62,9 @@ type Power interface {
 	OnCardPlayed(owner *Role, ctx PowerContext, cardType CardType)
 	// OnLoseHPFromCard fires when the owner loses HP as a result of a card.
 	OnLoseHPFromCard(owner *Role, ctx PowerContext)
+	// OnAttacked fires when the owner is targeted by an attack (before block),
+	// with the attacking Role. Dispatched from core via the stored PowerContext.
+	OnAttacked(owner *Role, ctx PowerContext, attacker *Role)
 }
 
 // BasePower supplies amount storage and no-op hook defaults. Embed it in a
@@ -79,6 +85,7 @@ func (b *BasePower) OnCardDrawn(*Role, PowerContext, *Card)     {}
 func (b *BasePower) OnGainBlock(*Role, PowerContext, int)       {}
 func (b *BasePower) OnCardPlayed(*Role, PowerContext, CardType) {}
 func (b *BasePower) OnLoseHPFromCard(*Role, PowerContext)       {}
+func (b *BasePower) OnAttacked(*Role, PowerContext, *Role)      {}
 
 // ── Concrete powers ───────────────────────────────────────────────────────────
 
@@ -193,6 +200,33 @@ func (p *ragePower) OnCardPlayed(owner *Role, _ PowerContext, cardType CardType)
 }
 func (p *ragePower) OnEndOfTurn(_ *Role, _ PowerContext) { p.Stacks = 0 }
 
+// reflectThorns deals amount raw damage back to an attacker, shared by the
+// Thorns and Flame Barrier powers.
+func reflectThorns(ctx PowerContext, attacker *Role, amount int, id PowerID) {
+	if ctx == nil || attacker == nil || amount <= 0 {
+		return
+	}
+	ctx.DealRawDamageToRole(attacker, amount)
+	fmt.Printf("  %s deals %d damage back to %s.\n", id, amount, attacker.Name)
+}
+
+// Thorns: whenever the owner is attacked, deal Stacks damage back. Permanent.
+type thornsPower struct{ BasePower }
+
+func (p *thornsPower) OnAttacked(_ *Role, ctx PowerContext, attacker *Role) {
+	reflectThorns(ctx, attacker, p.Stacks, p.PowerID)
+}
+
+// Flame Barrier: like Thorns, but turn-scoped. It expires at the START of the
+// owner's next turn (zero-in-OnStartOfTurn + prune) so it still reflects during
+// the enemy turn that follows the turn it was played.
+type flameBarrierPower struct{ BasePower }
+
+func (p *flameBarrierPower) OnAttacked(_ *Role, ctx PowerContext, attacker *Role) {
+	reflectThorns(ctx, attacker, p.Stacks, p.PowerID)
+}
+func (p *flameBarrierPower) OnStartOfTurn(_ *Role, _ PowerContext) { p.Stacks = 0 }
+
 // newPower constructs a fresh power of the given ID seeded with amount stacks.
 func newPower(id PowerID, amount int) Power {
 	base := BasePower{PowerID: id, Stacks: amount}
@@ -221,6 +255,10 @@ func newPower(id PowerID, amount int) Power {
 		return &rupturePower{base}
 	case PowerRage:
 		return &ragePower{base}
+	case PowerThorns:
+		return &thornsPower{base}
+	case PowerFlameBarrier:
+		return &flameBarrierPower{base}
 	default:
 		return &base
 	}

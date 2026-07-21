@@ -115,3 +115,38 @@ func TestCombustDamageStacks(t *testing.T) {
 		t.Fatalf("expected Combust to deal 10 stacked damage (20 -> 10), got HP %d", target.HP)
 	}
 }
+
+// TestFlameBarrierIsTurnScopedButThornsIsPermanent proves the timing fix:
+// Flame Barrier reflects for the whole enemy turn (it must survive to the
+// start of the player's next turn, where it then expires), whereas Thorns
+// from Bronze Scales persists across turns.
+func TestFlameBarrierIsTurnScopedButThornsIsPermanent(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(20)
+	g.foes = []*en.Enemy{attacker}
+	g.currentEnemyAttacker = attacker
+
+	g.player.AddPower(core.PowerFlameBarrier, 4)
+	g.player.AddPower(core.PowerThorns, 3)
+
+	// Enemy attacks during its turn: both reflect (4 + 3 = 7).
+	g.player.TriggerAttacked(&attacker.Role)
+	if got := attacker.HP; got != 13 {
+		t.Fatalf("expected Flame Barrier + Thorns to reflect 7 (20 -> 13), got HP %d", got)
+	}
+
+	// Player's next turn begins: Flame Barrier expires, Thorns stays.
+	g.player.TickPowersStartOfTurn(g)
+	if g.player.HasPower(core.PowerFlameBarrier) {
+		t.Fatalf("expected Flame Barrier to expire at start of next turn")
+	}
+	if got := g.player.PowerAmount(core.PowerThorns); got != 3 {
+		t.Fatalf("expected Thorns to persist across turns, got %d", got)
+	}
+
+	// A later attack now reflects only the permanent Thorns (3).
+	g.player.TriggerAttacked(&attacker.Role)
+	if got := attacker.HP; got != 10 {
+		t.Fatalf("expected only Thorns (3) to reflect after Flame Barrier expiry (13 -> 10), got HP %d", got)
+	}
+}
