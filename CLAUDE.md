@@ -1,0 +1,81 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+A terminal (TUI) reimplementation of Slay the Spire in Go. Current scope: **Act 1** and the **Ironclad** class. The other three classes (Silent, Defect, Watcher) have card *data* but no card *effects* yet.
+
+## Commands
+
+```bash
+go build ./...            # build everything
+go run .                  # play (interactive; prints a replayable seed)
+go test ./...             # run all tests
+go test ./core/           # test one package
+go test . -run TestName   # run a single test (main package holds most tests)
+go test . -run 'Debuff'   # run tests matching a regex
+gofmt -l .                # list unformatted files (must be empty)
+gofmt -w .                # format
+go vet ./...              # vet
+```
+
+Standard verification cadence before committing: `gofmt -l . && go vet ./... && go build ./... && go test ./...`.
+
+Note: most `*_test.go` files live in the **main** package (they exercise the full game via `newTestGame`), even for logic that lives in `core`.
+
+## Architecture
+
+Three packages with a strict dependency direction: `core` ← `enemies` ← `main`. `core` is the engine and never imports the driver.
+
+- **`core/`** — the rules engine: combatants, cards, powers, relics, potions, RNG. No game loop, no I/O beyond `fmt.Print`.
+- **`enemies/`** — enemy definitions (one file per enemy family). Imports `core`.
+- **`main`** (repo root) — the `Game` driver: combat loop, act map, events, shop, rewards, input. Owns all interactive I/O.
+
+### core ↔ driver decoupling: the `GameState` interface
+
+`core` card effects must reach driver operations (draw a card, choose a target, add to a pile) without importing `main`. This is bridged by the **`GameState` interface** (`core/card_shared.go`), a composite of small role interfaces (`CardSelectionState`, `PileMutationState`, `CombatState`, …). `*Game` satisfies it. A `CardEffect` is `func(g GameState, r *Role, target *Combatant, card *Card)`.
+
+The same pattern recurs: `*Game` also satisfies `core.PowerContext` (what power hooks may call) and `core.RelicContext` (what relic behaviors may call). When a power/relic hook needs a new driver capability, add a method to that context interface and implement it on `*Game`.
+
+### Combatant / Role / Enemy
+
+`core.Combatant` (`core/combatant.go`) is the shared combat surface: HP, Block, stat modifiers, energy, the power system, and all combat math (`DealDamage`, `CalcDamage`, `ApplyBuff`, `GainBlock`, attack sequences). Both `core.Role` (the player — `Combatant` + deck/piles/relics/energy economy) and `enemies.Enemy` (`Combatant` + AI) embed it.
+
+Consequences to remember:
+- Attack/target-facing methods take `*Combatant`, so either side can be source or target. Pass `&x.Combatant` when you have a `*Role` or `*Enemy`.
+- Enemy **actions** receive the player as `*core.Role` (their effects touch player piles: Slimed/Burn/Daze, gold theft). Player card effects take the enemy as `*core.Combatant`.
+
+### Power / status system — the extensibility spine
+
+Every stackable status (Weak, Vulnerable, Frail, Entangle, Ritual, Artifact, and all Ironclad powers like Demon Form / Metallicize / Combust) is a **`Power`** (`core/power.go`), not a `Role` field. A `Power` is a struct embedding `BasePower` (no-op hook defaults) that overrides only the hooks it uses (`OnStartOfTurn`, `OnCardPlayed`, `OnAttacked`, …). `newPower` maps a `PowerID` to its struct.
+
+- Add a status = one `Power` struct + a `newPower` case. No `Role` field, no `ApplyBuff` case, no combat-loop edit.
+- Hooks are **broadcasts**: every power on a combatant sees each event (`TriggerAttacked`, `TriggerCardPlayed`, etc.).
+- Duration debuffs (Weak/Vulnerable/Frail/Entangle) use an **asymmetric tick** that must be preserved: the player decrements at *start* of turn with "arming" (a debuff is not spent the turn it lands — `TickDebuffDurationsPlayer`), enemies decrement *plainly* at *end* of their turn (`TickDebuffDurationsEnemy`). Collapsing this changes game balance.
+- `ApplyBuff` routes named buffs to the power system; `statusLinePowerIDs` controls which render inline in `Combatant.String()` vs. the separate powers list.
+
+### Relic behavior system
+
+Reactive relic logic lives in **`RelicBehavior`** (`core/relic_behavior.go`), self-registered by name via `RegisterRelicBehavior` in `init()`, dispatched by `g.fireRelicHook(...)` at lifecycle points (`OnCombatStart`, `OnPlayerTurnStart/End`, `OnCardPlayed`, `OnEnemyKilled`, `OnCombatEnd`). The plain `Relic{Name, Desc}` struct stays pure data.
+
+Not every relic is a behavior: passive queries read at a decision point (shop pricing, reward shaping, enemy-HP scaling, pile view) and a few order-coupled/flow-entangled relics stay as inline `HasRelic("...")` checks. The doc comment at the top of `relic_behavior.go` lists these deliberate exceptions — read it before deciding where a new relic goes.
+
+### Card effects: name→effect registry
+
+Card effects are a single **`map[string]CardEffect` registry** (`core/card_shared.go`), populated from `init()` in each source file via `RegisterCardEffects(map[...])` — Ironclad (`card_ironclad.go`), Colorless (`card_colorless.go`), the universal Strike/Defend basics (`card_basic.go`), and no-op statuses/curses (`registerNoOpCards`). `RegisterCardEffects` panics on a duplicate name. Effects are built from helpers like `MakeAttackEffect` / `MakeBlockEffect` / `upgradedValue`; `ResolveCardEffect` falls back to a no-op for unregistered names.
+
+Card **data** (name, cost, description, rarity) is separate: embedded JSON in `data/*.json`, loaded by `loader.go` into a `CardCatalog`. A card = catalog data + a registry effect, joined in `core.NewCard`.
+
+### Characters (classes)
+
+`Character` (`character.go`) is a **declarative class definition** (stats, starter relic, catalog pool selector, starting deck), listed in `allCharacters()`. Ironclad is `Implemented: true`; the others are `false` (their cards resolve to no-ops) so role selection shows them as "coming soon" and falls back to Ironclad. Completing a class = write its card-effect resolver file, fill in effects, flip `Implemented`.
+
+### Enemy AI
+
+An `Enemy` (`enemies/enemy.go`) is a `Combatant` + a list of `EnemyAction`s + a `selectNext` function (fixed sequences or weighted-random patterns). `TakeTurn` runs the current action and advances; `Intent` previews the next action's damage (via `Combatant.CalcDamage`). Death/split/on-hit behavior is wired through fields (`OnDeath`, `OnSplit`, `OnLoseHP`, `PostTurn`).
+
+## Conventions
+
+- **The recurring design invariant:** adding content (a status, a relic, a card, a class, an enemy) should be a new self-contained unit — a new struct + one registry/constructor entry — not an edit to the combat loop or a shared switch. Follow this when extending; it is the whole point of the current structure.
+- Refactors are expected to be **behavior-preserving and test-verified** at each step; the suite is the regression guard.
+- `data/` JSON is extracted from `Slay the Spire Reference.xlsx` (see `data/extract.py`); treat the spreadsheet/JSON as the source of truth for card/enemy/relic numbers.
+- `fixme.md` and `todo.md` are working notes and audit findings; some entries are already resolved — verify against the current code before acting on them.
