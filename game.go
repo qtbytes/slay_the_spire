@@ -460,17 +460,25 @@ func (g *Game) resetPlayerPostCombatState() {
 }
 
 func (g *Game) select_role() {
-	fmt.Println("Select a role:\n  1. Ironclad  2. Silent  3. Defect  4. Watcher")
-	roleID := g.Read(4)
-	switch roleID {
-	case 1:
-		ic := NewIronclad(g.catalog)
-		g.player = &ic.Role
-	default:
-		fmt.Println("Only Ironclad is currently supported.")
-		ic := NewIronclad(g.catalog)
-		g.player = &ic.Role
+	chars := allCharacters()
+
+	fmt.Print("Select a role:\n ")
+	for _, c := range chars {
+		label := c.Name
+		if !c.Implemented {
+			label += " (coming soon)"
+		}
+		fmt.Printf(" %d. %s ", c.ID, label)
 	}
+	fmt.Println()
+
+	roleID := g.Read(uint8(len(chars)))
+	pick := chars[roleID-1]
+	if !pick.Implemented {
+		fmt.Printf("%s is not yet playable — starting as Ironclad.\n", pick.Name)
+		pick = ironcladCharacter
+	}
+	g.player = pick.build(g.catalog)
 	fmt.Printf("You selected %v\n", g.player)
 }
 

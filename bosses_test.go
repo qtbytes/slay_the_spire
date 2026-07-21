@@ -19,8 +19,7 @@ func newBossTestGame(t *testing.T) *Game {
 	g := &Game{
 		rng: core.NewRng(1),
 	}
-	ic := NewIronclad(catalog)
-	g.player = &ic.Role
+	g.player = NewIronclad(catalog)
 	g.initCombat()
 	return g
 }

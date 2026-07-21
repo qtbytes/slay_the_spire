@@ -30,8 +30,7 @@ func newTestGame(t *testing.T) (*Game, *CardCatalog) {
 		catalog:     catalog,
 		testNoInput: true,
 	}
-	ic := NewIronclad(catalog)
-	g.player = &ic.Role
+	g.player = NewIronclad(catalog)
 	g.initCombat()
 	return g, catalog
 }
