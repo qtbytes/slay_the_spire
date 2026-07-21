@@ -280,7 +280,7 @@ func (r GainRandomRelic) Apply(g *Game) {
 		return
 	}
 	g.obtainRelic(relic)
-	fmt.Printf("  You obtain %s.\n", relic.Name)
+	fmt.Printf("  You obtain %v.\n", relic)
 }
 
 type GainRandomFaceRelic struct{}
@@ -295,7 +295,7 @@ func (r GainRandomFaceRelic) Apply(g *Game) {
 	}
 	relic := g.randomFaceRelic()
 	g.obtainRelic(relic)
-	fmt.Printf("  You obtain %s.\n", relic.Name)
+	fmt.Printf("  You obtain %v.\n", relic)
 }
 
 type GainRandomPotions struct {
@@ -456,7 +456,7 @@ func (r GainRandomRelicFromMeeting) Apply(g *Game) {
 		return
 	}
 	g.obtainRelic(relic)
-	fmt.Printf("  You obtain %s.\n", relic.Name)
+	fmt.Printf("  You obtain %v.\n", relic)
 }
 
 type LoseRandomMeetingGold struct{}
@@ -777,7 +777,7 @@ func (r GainSpecificRelic) Apply(g *Game) {
 		return
 	}
 	g.obtainRelic(r.relic)
-	fmt.Printf("  You obtain %s.\n", r.relic.Name)
+	fmt.Printf("  You obtain %v.\n", r.relic)
 }
 
 type GainSpecificCard struct {

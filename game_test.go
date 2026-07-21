@@ -1228,3 +1228,21 @@ func TestPotionKey_HandledOnlyOutOfCombat(t *testing.T) {
 		t.Fatalf("expected pressing the potion key to drink Blood Potion (20 -> 36), got %d", g.player.HP)
 	}
 }
+
+func TestObtainMessages_IncludeDescription(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	potionOut := captureStdout(t, func() {
+		g.AddPotion(core.Potion{Name: "Fire Potion", Desc: "Deal 20 damage to target enemy."})
+	})
+	if !strings.Contains(potionOut, "Fire Potion — Deal 20 damage to target enemy.") {
+		t.Fatalf("expected potion obtain message to include description, got %q", potionOut)
+	}
+
+	relicOut := captureStdout(t, func() {
+		GainSpecificRelic{relic: core.Relic{Name: "Bag of Marbles", Desc: "At the start of each combat, apply 1 Vulnerable to ALL enemies."}}.Apply(g)
+	})
+	if !strings.Contains(relicOut, "Bag of Marbles — At the start of each combat") {
+		t.Fatalf("expected relic obtain message to include description, got %q", relicOut)
+	}
+}

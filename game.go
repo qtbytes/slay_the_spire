@@ -980,7 +980,7 @@ func (g *Game) runTreasure() {
 		fmt.Println("  The chest is empty.")
 		return
 	}
-	fmt.Printf("  You pry open a chest and find %s.\n", relic.Name)
+	fmt.Printf("  You pry open a chest and find %v.\n", relic)
 	g.obtainRelic(relic)
 }
 

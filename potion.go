@@ -61,7 +61,7 @@ func (g *Game) AddPotion(potion core.Potion) bool {
 		return g.offerPotionSwap(potion)
 	}
 	g.player.Potions = append(g.player.Potions, potion)
-	fmt.Printf("  Obtained potion: %s.\n", potion.Name)
+	fmt.Printf("  Obtained potion: %v.\n", potion)
 	return true
 }
 
@@ -83,7 +83,7 @@ func (g *Game) offerPotionSwap(incoming core.Potion) bool {
 	}
 	discarded := g.player.Potions[choice-1]
 	g.player.Potions[choice-1] = incoming
-	fmt.Printf("  Discarded %s and obtained %s.\n", discarded.Name, incoming.Name)
+	fmt.Printf("  Discarded %s and obtained %v.\n", discarded.Name, incoming)
 	return true
 }
 

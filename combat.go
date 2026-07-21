@@ -1338,7 +1338,7 @@ func (g *Game) grantCombatRewards() {
 			hasPotionReward = false
 		}
 		if hasRelicReward {
-			fmt.Printf("  You obtain %s.\n", relicReward.Name)
+			fmt.Printf("  You obtain %v.\n", relicReward)
 			g.obtainRelic(relicReward)
 			hasRelicReward = false
 		}
@@ -1426,7 +1426,7 @@ func (g *Game) grantCombatRewards() {
 				hasPotionReward = false
 			}
 			if hasRelicReward {
-				fmt.Printf("  You obtain %s.\n", relicReward.Name)
+				fmt.Printf("  You obtain %v.\n", relicReward)
 				g.obtainRelic(relicReward)
 				hasRelicReward = false
 			}
@@ -1458,7 +1458,7 @@ func (g *Game) grantCombatRewards() {
 			continue
 		}
 		if choice == relicOption {
-			fmt.Printf("  You obtain %s.\n", relicReward.Name)
+			fmt.Printf("  You obtain %v.\n", relicReward)
 			g.obtainRelic(relicReward)
 			hasRelicReward = false
 			continue
