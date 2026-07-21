@@ -1652,7 +1652,7 @@ func TestUsePotion_ToyOrnithopterHealsFiveHP(t *testing.T) {
 	g.player.HP = 60
 	g.player.Potions = []core.Potion{{Name: "Block Potion", Desc: "Gain 12 Block."}}
 
-	used := g.usePotion(0)
+	used := g.usePotion(0, true)
 	if !used {
 		t.Fatal("expected potion use to succeed")
 	}

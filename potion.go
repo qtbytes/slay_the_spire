@@ -24,11 +24,18 @@ func (g *Game) CurrentPotions() []core.Potion {
 	return g.player.Potions
 }
 
-func (g *Game) PotionSummary() string {
-	potions := g.CurrentPotions()
-	if len(potions) == 0 {
-		return "0/3"
+// maxPotionSlots is the potion belt capacity: 3, plus 2 with the Potion Belt relic.
+func (g *Game) maxPotionSlots() int {
+	slots := 3
+	if g != nil && g.player != nil && core.HasRelic(g.player.Relics, "Potion Belt") {
+		slots += 2
 	}
+	return slots
+}
+
+func (g *Game) PotionSummary() string {
+	slots := g.maxPotionSlots()
+	potions := g.CurrentPotions()
 
 	parts := make([]string, 0, len(potions))
 	for _, potion := range potions {
@@ -38,21 +45,45 @@ func (g *Game) PotionSummary() string {
 		parts = append(parts, potion.Name)
 	}
 	if len(parts) == 0 {
-		return "0/3"
+		return fmt.Sprintf("0/%d", slots)
 	}
-	return fmt.Sprintf("%d/3 [%s]", len(potions), strings.Join(parts, ", "))
+	return fmt.Sprintf("%d/%d [%s]", len(potions), slots, strings.Join(parts, ", "))
 }
 
+// AddPotion adds a potion to the belt. If the belt is full it offers to discard
+// an existing potion to make room (across all gain sources: rewards, events,
+// shops); declining skips the new potion.
 func (g *Game) AddPotion(potion core.Potion) bool {
 	if g == nil || g.player == nil || potion.Name == "" {
 		return false
 	}
-	if len(g.player.Potions) >= 3 {
-		fmt.Printf("  Potion belt is full. Could not obtain %s.\n", potion.Name)
-		return false
+	if len(g.player.Potions) >= g.maxPotionSlots() {
+		return g.offerPotionSwap(potion)
 	}
 	g.player.Potions = append(g.player.Potions, potion)
 	fmt.Printf("  Obtained potion: %s.\n", potion.Name)
+	return true
+}
+
+// offerPotionSwap prompts the player to discard a held potion to make room for
+// incoming, or keep their current belt (skipping incoming). Returns whether
+// incoming was taken.
+func (g *Game) offerPotionSwap(incoming core.Potion) bool {
+	fmt.Printf("  Potion belt is full. Discard a potion to make room for %s?\n", incoming.Name)
+	for i, potion := range g.player.Potions {
+		fmt.Printf("    %d. Discard %s\n", i+1, potion.Name)
+	}
+	keep := len(g.player.Potions) + 1
+	fmt.Printf("    %d. Keep current potions (skip %s)\n", keep, incoming.Name)
+
+	choice := int(g.Read(uint8(keep)))
+	if choice < 1 || choice > len(g.player.Potions) {
+		fmt.Printf("  Left %s behind.\n", incoming.Name)
+		return false
+	}
+	discarded := g.player.Potions[choice-1]
+	g.player.Potions[choice-1] = incoming
+	fmt.Printf("  Discarded %s and obtained %s.\n", discarded.Name, incoming.Name)
 	return true
 }
 
@@ -158,12 +189,63 @@ func (g *Game) choosePotionFromInventory(prompt string, allowSkip bool) int {
 	return choice
 }
 
-func (g *Game) usePotion(idx int) bool {
+// potionUsableOutsideCombat reports whether a potion can be used on the map /
+// rest sites. Only Blood Potion (plus Fruit Juice and Entropic Brew, which are
+// not in the basic pool) qualify; every other potion is combat-only.
+func potionUsableOutsideCombat(name string) bool {
+	switch name {
+	case "Blood Potion", "Fruit Juice", "Entropic Brew":
+		return true
+	}
+	return false
+}
+
+// hasOutOfCombatPotion reports whether any held potion can be used on the map.
+func (g *Game) hasOutOfCombatPotion() bool {
+	if g == nil || g.player == nil {
+		return false
+	}
+	for _, p := range g.player.Potions {
+		if potionUsableOutsideCombat(p.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+// useOutOfCombatPotion lets the player pick and drink a map-usable potion.
+func (g *Game) useOutOfCombatPotion() {
+	usable := make([]int, 0, len(g.player.Potions))
+	for i, p := range g.player.Potions {
+		if potionUsableOutsideCombat(p.Name) {
+			usable = append(usable, i)
+		}
+	}
+	if len(usable) == 0 {
+		return
+	}
+	fmt.Println("  Use a potion:")
+	for n, idx := range usable {
+		fmt.Printf("    %d. %s\n", n+1, g.player.Potions[idx])
+	}
+	fmt.Printf("    %d. Cancel\n", len(usable)+1)
+	choice := int(g.Read(uint8(len(usable) + 1)))
+	if choice < 1 || choice > len(usable) {
+		return
+	}
+	g.usePotion(usable[choice-1], false)
+}
+
+func (g *Game) usePotion(idx int, inCombat bool) bool {
 	if g == nil || g.player == nil || idx < 0 || idx >= len(g.player.Potions) {
 		return false
 	}
 
 	potion := g.player.Potions[idx]
+	if !inCombat && !potionUsableOutsideCombat(potion.Name) {
+		fmt.Printf("  %s can only be used in combat.\n", potion.Name)
+		return false
+	}
 	used := false
 
 	switch potion.Name {
@@ -173,7 +255,7 @@ func (g *Game) usePotion(idx int) bool {
 		used = true
 
 	case "Blood Potion":
-		g.Heal(max(1, int(g.player.MAX_HP)/5))
+		g.Heal(max(1, int(g.player.MAX_HP)*25/100))
 		used = true
 
 	case "Dexterity Potion":

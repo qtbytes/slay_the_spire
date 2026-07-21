@@ -1111,3 +1111,98 @@ func TestNewAct1Events_Registered(t *testing.T) {
 		}
 	}
 }
+
+func TestPotionBelt_RelicAddsTwoSlots(t *testing.T) {
+	g, _ := newTestGame(t)
+	if got := g.maxPotionSlots(); got != 3 {
+		t.Fatalf("expected 3 base potion slots, got %d", got)
+	}
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Potion Belt"})
+	if got := g.maxPotionSlots(); got != 5 {
+		t.Fatalf("expected 5 slots with Potion Belt, got %d", got)
+	}
+}
+
+func TestAddPotion_FullBeltSwapAndKeep(t *testing.T) {
+	g, _ := newTestGame(t)
+	fill := func() {
+		g.player.Potions = []core.Potion{{Name: "Block Potion"}, {Name: "Energy Potion"}, {Name: "Swift Potion"}}
+	}
+
+	// Discard the first potion to make room.
+	fill()
+	g.queuedInputs = []uint{1}
+	if !g.AddPotion(core.Potion{Name: "Fire Potion"}) {
+		t.Fatal("expected swap to take the incoming potion")
+	}
+	if g.player.Potions[0].Name != "Fire Potion" || len(g.player.Potions) != 3 {
+		t.Fatalf("expected Fire Potion to replace slot 0, got %v", g.player.Potions)
+	}
+
+	// Keep current belt (option after the 3 potions) skips the incoming.
+	fill()
+	g.queuedInputs = []uint{4}
+	if g.AddPotion(core.Potion{Name: "Fire Potion"}) {
+		t.Fatal("expected keeping the belt to skip the incoming potion")
+	}
+	if len(g.player.Potions) != 3 || g.player.Potions[0].Name != "Block Potion" {
+		t.Fatalf("expected belt unchanged when keeping, got %v", g.player.Potions)
+	}
+}
+
+func TestBloodPotion_Heals25Percent(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP, g.player.HP = 80, 20
+	g.player.Potions = []core.Potion{{Name: "Blood Potion"}}
+	g.usePotion(0, true)
+	if g.player.HP != 40 { // 25% of 80 = 20
+		t.Fatalf("expected Blood Potion to heal 25%% (20 -> 40), got %d", g.player.HP)
+	}
+}
+
+func TestPotion_PhaseGating(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	// Combat-only potion is refused (and not consumed) outside combat.
+	g.player.Potions = []core.Potion{{Name: "Fire Potion"}}
+	if g.usePotion(0, false) {
+		t.Fatal("expected Fire Potion to be blocked outside combat")
+	}
+	if len(g.player.Potions) != 1 {
+		t.Fatal("expected a blocked potion not to be consumed")
+	}
+
+	// Blood Potion may be used outside combat.
+	g.player.MAX_HP, g.player.HP = 80, 20
+	g.player.Potions = []core.Potion{{Name: "Blood Potion"}}
+	if !g.usePotion(0, false) {
+		t.Fatal("expected Blood Potion to be usable outside combat")
+	}
+}
+
+func TestAttackPotion_OffersZeroCostAttackCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	c := g.RandomAttackCard()
+	if c == nil {
+		t.Fatal("expected a random attack card")
+	}
+	if c.Type != core.TypeAttack {
+		t.Fatalf("expected an Attack card, got %s", c.Type)
+	}
+	if c.EffectiveCost() != 0 {
+		t.Fatalf("expected a potion-generated card to cost 0 this turn, got %d", c.EffectiveCost())
+	}
+}
+
+func TestFirePotion_AutoTargetsLoneEnemy(t *testing.T) {
+	g, _ := newTestGame(t)
+	enemy := newDummyEnemy(30)
+	g.foes = []*en.Enemy{enemy}
+	g.player.Potions = []core.Potion{{Name: "Fire Potion"}}
+	if !g.usePotion(0, true) {
+		t.Fatal("expected Fire Potion to resolve against the lone enemy")
+	}
+	if enemy.HP != 10 { // 20 damage, no block
+		t.Fatalf("expected Fire Potion to deal 20 (30 -> 10), got %d", enemy.HP)
+	}
+}

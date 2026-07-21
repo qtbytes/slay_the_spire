@@ -1064,7 +1064,7 @@ func (g *Game) HandleUserTurn() {
 			if choice < 0 || choice >= len(g.player.Potions) {
 				continue
 			}
-			if g.usePotion(choice) && (len(g.foes) == 0 || g.player.HP == 0) {
+			if g.usePotion(choice, true) && (len(g.foes) == 0 || g.player.HP == 0) {
 				return
 			}
 		case key >= '1' && key <= '9':
