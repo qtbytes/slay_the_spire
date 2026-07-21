@@ -55,9 +55,37 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 	relicBehaviorCtors[name] = ctor
 }
 
+// Scope of the relic behavior system
+//
+// This bus owns the combat lifecycle, where relics react to events and where
+// new-class relics will attach: OnCombatStart, OnPlayerTurnStart/End,
+// OnCardPlayed, OnEnemyKilled, OnCombatEnd. Adding such a relic is one behavior
+// struct plus one RegisterRelicBehavior call.
+//
+// Some relics deliberately stay as inline HasRelic checks in the game loop
+// because a fire-and-forget hook is the wrong shape for them:
+//
+//   - Passive queries read at a decision point, not reactions to an event:
+//     Frozen Eye (pile view), Question Card / Prismatic Shard / Prayer Wheel /
+//     Golden Idol / White Beast Statue (reward shaping), Medical Kit /
+//     Strange Spoon / Chemical X / Hand Drill (card handling), shop pricing
+//     (Membership Card, Smiling Mask, The Courier), room shaping (Tiny Chest,
+//     Juzu Bracelet), enemy-HP scaling (Preserved Insect, Neow's Lament),
+//     potion heal (Toy Ornithopter).
+//   - Order-coupled effects: Burning Blood + Meat on the Bone (Meat's <=50%
+//     test is snapshotted before Burning Blood heals) and The Abacus (a shuffle
+//     event); Mercury Hourglass / Warped Tongs need hand access and turn
+//     control-flow.
+//   - Scattered map/rest/shop economy relics that each fire at a distinct
+//     one-off moment (Bloody Idol on gold gain, Ceramic Fish on deck-add,
+//     Regal Pillow / Dream Catcher on rest, Meal Ticket on shop entry,
+//     Maw Bank on floor entry, Ssserpent Head on ? rooms). These live inline
+//     next to the flow they modify; promote one to a hook only when a second
+//     relic wants the same moment.
+
 // newRelicBehavior builds the behavior for a relic name, or nil if the relic
-// has no reactive behavior (pure-data relics, or passive-query relics whose
-// effect is read at a decision point rather than fired on an event).
+// has no reactive behavior (pure-data relics, or the inline relics described
+// above).
 func newRelicBehavior(name string) RelicBehavior {
 	if ctor := relicBehaviorCtors[name]; ctor != nil {
 		return ctor()
