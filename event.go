@@ -5,7 +5,15 @@ import (
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
+	en "github.com/qtbytes/slay_the_spire/enemies"
 )
+
+// minFloor gates an event to floors at or above n (1-indexed, matching g.floor).
+func minFloor(n uint8) EventPrereq {
+	return func(g *Game) bool {
+		return g != nil && g.floor >= n
+	}
+}
 
 type CardRewardSource interface {
 	GenCardReward(rng *core.Rng, n int) []core.CardData
@@ -1484,6 +1492,274 @@ func NewWeMeetAgainEvent() Act1EventDef {
 	}
 }
 
+// ── Combat events ─────────────────────────────────────────────────────────────
+
+// EnterEventCombat is an event choice that spawns a fight. Rewards on victory
+// are granted by the normal combat flow.
+type EnterEventCombat struct {
+	label string
+	elite bool
+	spawn func(*Game) []*en.Enemy
+}
+
+func (e EnterEventCombat) String() string { return e.label }
+
+func (e EnterEventCombat) Apply(g *Game) {
+	if g == nil || e.spawn == nil {
+		return
+	}
+	g.runEventCombat(e.spawn(g), e.elite)
+}
+
+// NewMushroomsEvent (floor 7+): stomp the mushrooms for a fight, or eat them.
+func NewMushroomsEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Mushrooms",
+		CanShow: minFloor(7),
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Stomp",
+				Description: "Enter combat with 3 Fungi Beasts.",
+				Actions: []EventAction{EnterEventCombat{
+					label: "Fight 3 Fungi Beasts.",
+					spawn: func(g *Game) []*en.Enemy {
+						return []*en.Enemy{en.NewFungiBeast(g.rng), en.NewFungiBeast(g.rng), en.NewFungiBeast(g.rng)}
+					},
+				}},
+			},
+			{
+				Label:       "Eat",
+				Description: "Heal 25% of your Max HP.",
+				Actions:     []EventAction{Heal{percent: 25}},
+			},
+		},
+	}
+}
+
+// deadAdventurerSearch runs the escalating search-or-flee loop: each search has
+// a growing chance the lurking elite ambushes you; a successful search grants a
+// random remaining reward (30 gold / nothing / a relic), and you may leave once
+// you have searched at least once. Three successful searches ends the event.
+type deadAdventurerSearch struct{}
+
+func (deadAdventurerSearch) String() string {
+	return "Search the body — escalating risk of an ambush."
+}
+
+func (deadAdventurerSearch) Apply(g *Game) {
+	if g == nil || g.rng == nil {
+		return
+	}
+	type encounter struct {
+		desc    string
+		chances []int
+		spawn   func(*Game) []*en.Enemy
+	}
+	encounters := []encounter{
+		{"Giant Claws mark the corpse.", []int{35, 60, 85}, func(g *Game) []*en.Enemy { return []*en.Enemy{en.NewLagavulin(g.rng)} }},
+		{"Scorch marks surround the corpse.", []int{25, 50, 75}, func(g *Game) []*en.Enemy { return en.NewThreeSentries(g.rng) }},
+		{"A horned beast's tracks lead away.", []int{25, 50, 75}, func(g *Game) []*en.Enemy { return []*en.Enemy{en.NewGremlinNob(g.rng)} }},
+	}
+	enc := encounters[g.rng.Intn(len(encounters))]
+	fmt.Printf("  %s\n", enc.desc)
+
+	rewards := []string{"gold", "nothing", "relic"}
+	next := 0 // index into rewards, granted in a shuffled order
+	core.Shuffle(g.rng, rewards)
+
+	grantReward := func() {
+		if next >= len(rewards) {
+			return
+		}
+		switch rewards[next] {
+		case "gold":
+			GainGold{amount: 30}.Apply(g)
+		case "relic":
+			GainRandomRelic{}.Apply(g)
+		default:
+			fmt.Println("  You find nothing of use.")
+		}
+		next++
+	}
+
+	for search := 0; search < 3; search++ {
+		if search > 0 {
+			fmt.Println("\n  1. Keep searching  2. Leave")
+			if g.Read(2) == 2 {
+				return
+			}
+		}
+		if g.rng.Intn(100) < enc.chances[search] {
+			fmt.Println("  The adventurer's killer ambushes you!")
+			for next < len(rewards) { // failing the search still yields the remaining rewards
+				grantReward()
+			}
+			g.runEventCombat(enc.spawn(g), true)
+			return
+		}
+		grantReward()
+	}
+	fmt.Println("  You have picked the body clean.")
+}
+
+// NewDeadAdventurerEvent (floor 7+).
+func NewDeadAdventurerEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Dead Adventurer",
+		CanShow: minFloor(7),
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Search",
+				Description: "Search the corpse, risking an ambush by its killer for its loot.",
+				Actions:     []EventAction{deadAdventurerSearch{}},
+			},
+			{
+				Label:       "Leave",
+				Description: "Move on without disturbing the body.",
+			},
+		},
+	}
+}
+
+// ── Shrine events ─────────────────────────────────────────────────────────────
+
+// bonfireOffer removes a chosen card and grants a reward scaled to its rarity.
+type bonfireOffer struct{}
+
+func (bonfireOffer) String() string {
+	return "Offer a card to the flames for a reward based on its rarity."
+}
+
+func (bonfireOffer) Apply(g *Game) {
+	if g == nil || g.player == nil || len(g.player.Deck) == 0 {
+		return
+	}
+	idx := g.chooseDeckCard("  Offer a card to the bonfire:", true, false)
+	if idx < 0 || idx >= len(g.player.Deck) {
+		return
+	}
+	card := g.player.Deck[idx]
+	rarity, ctype := card.Rarity, card.Type
+	g.removeDeckCardAt(idx)
+
+	switch {
+	case ctype == core.TypeCurse:
+		g.obtainRelic(core.Relic{Name: "Spirit Poop", Desc: "It's smelly and gross."})
+		fmt.Println("  The flames roar. You obtain Spirit Poop.")
+	case rarity == core.RarityBasic:
+		fmt.Println("  The flames flicker weakly. Nothing happens.")
+	case rarity == core.RarityCommon || ctype == core.TypeStatus:
+		Heal{amount: 5}.Apply(g)
+	case rarity == core.RarityUncommon:
+		Heal{percent: 100}.Apply(g)
+	case rarity == core.RarityRare:
+		AddMaxHP{amount: 10}.Apply(g)
+		Heal{percent: 100}.Apply(g)
+	}
+}
+
+// NewBonfireSpiritsEvent (shrine).
+func NewBonfireSpiritsEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Bonfire Spirits",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Offer",
+				Description: "Remove a card; the reward scales with its rarity (Basic: nothing, Common/Status: heal 5, Uncommon: heal fully, Rare: +10 Max HP and heal, Curse: a relic).",
+				Actions:     []EventAction{bonfireOffer{}},
+			},
+			{
+				Label:       "Leave",
+				Description: "Leave the spirits undisturbed.",
+			},
+		},
+	}
+}
+
+// wheelOfChangeSpin applies one random outcome of the wheel (X = 100 in Act 1).
+type wheelOfChangeSpin struct{}
+
+func (wheelOfChangeSpin) String() string { return "Spin the wheel for a random outcome." }
+
+func (wheelOfChangeSpin) Apply(g *Game) {
+	if g == nil || g.rng == nil {
+		return
+	}
+	switch g.rng.Intn(6) {
+	case 0:
+		fmt.Println("  The wheel lands on riches!")
+		GainGold{amount: 100}.Apply(g)
+	case 1:
+		fmt.Println("  The wheel lands on treasure!")
+		GainRandomRelic{}.Apply(g)
+	case 2:
+		fmt.Println("  The wheel lands on renewal!")
+		Heal{percent: 100}.Apply(g)
+	case 3:
+		fmt.Println("  The wheel lands on rot!")
+		AddCurse{name: "Decay"}.Apply(g)
+	case 4:
+		fmt.Println("  The wheel lands on release!")
+		RemoveChosenDeckCard{}.Apply(g)
+	default:
+		fmt.Println("  The wheel lands on ruin!")
+		LoseHP{percent: 10}.Apply(g)
+	}
+}
+
+// NewWheelOfChangeEvent (shrine).
+func NewWheelOfChangeEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "Wheel of Change",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Spin the wheel!",
+				Description: "Gold, a relic, healing, a curse, a card removal, or damage — one at random.",
+				Actions:     []EventAction{wheelOfChangeSpin{}},
+			},
+		},
+	}
+}
+
+// GainCardByName adds a named card from the Ironclad pool to the deck.
+type GainCardByName struct{ name string }
+
+func (c GainCardByName) String() string { return fmt.Sprintf("Obtain %s.", c.name) }
+
+func (c GainCardByName) Apply(g *Game) {
+	if g == nil || g.catalog == nil {
+		return
+	}
+	data, ok := core.FindCard(g.catalog.Ironclad, c.name)
+	if !ok {
+		return
+	}
+	g.AddCardToDeck(core.NewCard(data, core.ResolveCardEffect(data.Name)))
+	fmt.Printf("  Added %s to your deck.\n", data.Name)
+}
+
+// NewNoteForYourselfEvent (shrine): take a stored card in exchange for removing
+// one of yours. The stored card is Iron Wave for the Ironclad.
+func NewNoteForYourselfEvent() Act1EventDef {
+	return Act1EventDef{
+		Name:    "A Note For Yourself",
+		CanShow: alwaysAvailable,
+		Choices: []Act1EventChoice{
+			{
+				Label:       "Take and Give",
+				Description: "Obtain Iron Wave, then remove a card from your deck.",
+				Actions:     []EventAction{GainCardByName{name: "Iron Wave"}, RemoveChosenDeckCard{}},
+			},
+			{
+				Label:       "Ignore",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
 func EasyAct1Events() []Act1EventDef {
 	return []Act1EventDef{
 		NewBigFishEvent(),
@@ -1511,6 +1787,11 @@ func EasyAct1Events() []Act1EventDef {
 		NewJoustEvent(),
 		NewDivineFountainEvent(),
 		NewDuplicatorEvent(),
+		NewMushroomsEvent(),
+		NewDeadAdventurerEvent(),
+		NewBonfireSpiritsEvent(),
+		NewWheelOfChangeEvent(),
+		NewNoteForYourselfEvent(),
 		// NewWindingHallsEvent(), Act 3 Only
 	}
 }

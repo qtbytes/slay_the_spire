@@ -729,6 +729,28 @@ func (g *Game) runMonsterRoom(elite bool) {
 	g.runCombat()
 }
 
+// runEventCombat starts a combat spawned by an event (Mushrooms, Dead
+// Adventurer), then returns control to the map. runCombat grants rewards on
+// victory. elite selects elite reward scaling.
+func (g *Game) runEventCombat(foes []*en.Enemy, elite bool) {
+	if len(foes) == 0 {
+		return
+	}
+	g.lastCombatWasElite = elite
+	g.foes = foes
+	if len(g.foes) > 1 {
+		for _, foe := range g.foes {
+			foe.Allies = &g.foes
+		}
+	}
+	g.combatCount++
+	g.initCombat()
+	if g.skipCombatLoop {
+		return
+	}
+	g.runCombat()
+}
+
 // ── Encounter spawners ────────────────────────────────────────────────────────
 
 // spawnFirstThreeEncounter picks from the First Three Encounters pool.

@@ -1038,3 +1038,76 @@ func TestOminousForgeForgeUpgradesChosenCard(t *testing.T) {
 		t.Fatal("expected Ominous Forge Forge to upgrade chosen Strike")
 	}
 }
+
+func TestMushrooms_EatHeals25Percent(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 40
+
+	ev := NewMushroomsEvent()
+	for _, a := range ev.Choices[1].Actions { // "Eat"
+		a.Apply(g)
+	}
+	if g.player.HP != 60 {
+		t.Fatalf("expected Eat to heal 25%% of 80 (40 -> 60), got %d", g.player.HP)
+	}
+}
+
+func TestMushroomsAndDeadAdventurer_GatedToFloor7(t *testing.T) {
+	g, _ := newTestGame(t)
+	for _, ev := range []Act1EventDef{NewMushroomsEvent(), NewDeadAdventurerEvent()} {
+		g.floor = 6
+		if ev.CanShow(g) {
+			t.Fatalf("expected %q not to show on floor 6", ev.Name)
+		}
+		g.floor = 7
+		if !ev.CanShow(g) {
+			t.Fatalf("expected %q to show on floor 7", ev.Name)
+		}
+	}
+}
+
+func TestNoteForYourself_GainCardByNameAddsIronWave(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Deck)
+	GainCardByName{name: "Iron Wave"}.Apply(g)
+	if len(g.player.Deck) != before+1 {
+		t.Fatalf("expected deck to grow by 1, got %d -> %d", before, len(g.player.Deck))
+	}
+	if g.player.Deck[len(g.player.Deck)-1].Name != "Iron Wave" {
+		t.Fatalf("expected Iron Wave added, got %q", g.player.Deck[len(g.player.Deck)-1].Name)
+	}
+}
+
+func TestBonfireSpirits_CurseYieldsRelic_BasicYieldsNothing(t *testing.T) {
+	g, catalog := newTestGame(t)
+
+	// Offering a Curse grants Spirit Poop.
+	g.player.Deck = []*core.Card{core.MakeInjury()}
+	g.queuedInputs = []uint{1}
+	bonfireOffer{}.Apply(g)
+	if !core.HasRelic(g.player.Relics, "Spirit Poop") {
+		t.Fatal("expected offering a Curse to grant Spirit Poop")
+	}
+
+	// Offering a Basic card (Strike) heals nothing.
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.player.MAX_HP, g.player.HP = 80, 40
+	g.queuedInputs = []uint{1}
+	bonfireOffer{}.Apply(g)
+	if g.player.HP != 40 {
+		t.Fatalf("expected offering a Basic card to heal nothing, HP changed to %d", g.player.HP)
+	}
+}
+
+func TestNewAct1Events_Registered(t *testing.T) {
+	names := map[string]bool{}
+	for _, ev := range EasyAct1Events() {
+		names[ev.Name] = true
+	}
+	for _, want := range []string{"Mushrooms", "Dead Adventurer", "Bonfire Spirits", "Wheel of Change", "A Note For Yourself"} {
+		if !names[want] {
+			t.Fatalf("expected %q to be registered in EasyAct1Events", want)
+		}
+	}
+}
