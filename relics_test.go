@@ -835,7 +835,7 @@ func TestInitCombat_ClockworkSouvenirGrantsArtifact(t *testing.T) {
 
 	g.initCombat()
 
-	if got := g.player.ArtifactCount; got != 1 {
+	if got := g.player.PowerAmount(core.PowerArtifact); got != 1 {
 		t.Fatalf("expected Clockwork Souvenir to grant 1 Artifact, got %d", got)
 	}
 }
@@ -1371,7 +1371,7 @@ func TestFaceRelics_AreFlavorOnlyDuringCombatInit(t *testing.T) {
 	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
 		t.Fatalf("expected face relics not to apply Weak, got %d", got)
 	}
-	if got := g.player.ArtifactCount; got != 0 {
+	if got := g.player.PowerAmount(core.PowerArtifact); got != 0 {
 		t.Fatalf("expected face relics not to grant Artifact, got %d", got)
 	}
 	if got := g.player.Strength; got != 0 {

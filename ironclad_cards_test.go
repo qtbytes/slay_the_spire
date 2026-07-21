@@ -42,7 +42,7 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g.player.AddPower(core.PowerFrail, 2)
 	g.player.AddPower(core.PowerWeak, 3)
 	g.player.AddPower(core.PowerVulnerable, 4)
-	g.player.Ritual = 5
+	g.player.AddPower(core.PowerRitual, 5)
 	g.player.AddPower(core.PowerEntangle, 1)
 	g.player.Strength = 7
 	g.player.Dexterity = 2
@@ -81,8 +81,8 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.PowerAmount(core.PowerFrail) != 0 || g.player.PowerAmount(core.PowerWeak) != 0 || g.player.PowerAmount(core.PowerVulnerable) != 0 {
 		t.Fatalf("expected Frail/Weak/Vulnerable reset, got frail=%d weak=%d vulnerable=%d", g.player.PowerAmount(core.PowerFrail), g.player.PowerAmount(core.PowerWeak), g.player.PowerAmount(core.PowerVulnerable))
 	}
-	if g.player.Ritual != 0 || g.player.PowerAmount(core.PowerEntangle) != 0 {
-		t.Fatalf("expected Ritual/Entangle reset, got ritual=%d entangle=%d", g.player.Ritual, g.player.PowerAmount(core.PowerEntangle))
+	if g.player.PowerAmount(core.PowerRitual) != 0 || g.player.PowerAmount(core.PowerEntangle) != 0 {
+		t.Fatalf("expected Ritual/Entangle reset, got ritual=%d entangle=%d", g.player.PowerAmount(core.PowerRitual), g.player.PowerAmount(core.PowerEntangle))
 	}
 	if g.player.Strength != 0 || g.player.Dexterity != 0 || g.player.Focus != 0 {
 		t.Fatalf("expected Strength/Dexterity/Focus reset, got str=%d dex=%d focus=%d", g.player.Strength, g.player.Dexterity, g.player.Focus)

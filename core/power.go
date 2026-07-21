@@ -26,6 +26,11 @@ const (
 	PowerVulnerable PowerID = "Vulnerable"
 	PowerFrail      PowerID = "Frail"
 	PowerEntangle   PowerID = "Entangle"
+
+	// Ritual (enemy: gain Strength each end of turn) and Artifact (charge that
+	// negates the next debuff) are counters read where they apply.
+	PowerRitual   PowerID = "Ritual"
+	PowerArtifact PowerID = "Artifact"
 )
 
 // statusLinePowerIDs are rendered inline by Role.String() (the compact status
@@ -35,6 +40,8 @@ var statusLinePowerIDs = map[PowerID]bool{
 	PowerVulnerable: true,
 	PowerFrail:      true,
 	PowerEntangle:   true,
+	PowerRitual:     true,
+	PowerArtifact:   true,
 }
 
 // PowerContext exposes the combat operations a power's hooks may need. The

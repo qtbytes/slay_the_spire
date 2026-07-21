@@ -113,14 +113,14 @@ func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
 	}
 
 	a := e.actions[e.currentIdx]
-	prevRitual := e.Ritual
+	prevRitual := e.PowerAmount(core.PowerRitual)
 
 	fmt.Printf("%v uses %v!\n", e.Name, a.Name)
 	a.Effect(e, target)
 
 	// Ritual triggers at the end of every turn, but not on the same turn it is gained.
 	if prevRitual > 0 {
-		e.Strength += int(prevRitual)
+		e.Strength += prevRitual
 		fmt.Printf("%v gains %d Strength from Ritual. (Strength: %d)\n",
 			e.Name, prevRitual, e.Strength)
 	}

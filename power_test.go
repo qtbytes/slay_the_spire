@@ -214,3 +214,47 @@ func TestDebuffPowersModifyDamageAndBlock(t *testing.T) {
 		t.Fatalf("expected Frail to cut 8 block to 6, got %d", got)
 	}
 }
+
+// TestArtifactNegatesNextDebuff proves Artifact (now a power) is consumed to
+// block the next debuff application, then lets later debuffs through.
+func TestArtifactNegatesNextDebuff(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerArtifact, 1)
+
+	// First debuff is negated and consumes the Artifact charge.
+	g.player.ApplyBuff(g.player, core.BuffWeak, 2)
+	if g.player.HasPower(core.PowerWeak) {
+		t.Fatalf("expected Artifact to negate Weak, got %d", g.player.PowerAmount(core.PowerWeak))
+	}
+	if g.player.HasPower(core.PowerArtifact) {
+		t.Fatalf("expected Artifact charge to be consumed, got %d", g.player.PowerAmount(core.PowerArtifact))
+	}
+
+	// With no charge left, the next debuff applies.
+	g.player.ApplyBuff(g.player, core.BuffWeak, 2)
+	if got := g.player.PowerAmount(core.PowerWeak); got != 2 {
+		t.Fatalf("expected Weak to apply once Artifact is gone, got %d", got)
+	}
+}
+
+// TestCultistRitualGrantsStrength proves the enemy Ritual path still works
+// through the power: Cultist's Incantation grants 3 Ritual on turn 1 (no
+// Strength that turn), then gains 3 Strength at the end of each later turn.
+func TestCultistRitualGrantsStrength(t *testing.T) {
+	rng := core.NewRng(1)
+	cultist := en.NewCultist(rng)
+	target := &core.Role{Name: "Tester", HP: 100, MAX_HP: 100}
+
+	cultist.TakeTurn(target, rng) // Incantation: gain 3 Ritual
+	if got := cultist.PowerAmount(core.PowerRitual); got != 3 {
+		t.Fatalf("expected Cultist to gain 3 Ritual, got %d", got)
+	}
+	if cultist.Strength != 0 {
+		t.Fatalf("expected no Strength on the turn Ritual is gained, got %d", cultist.Strength)
+	}
+
+	cultist.TakeTurn(target, rng) // Ritual triggers: +3 Strength
+	if cultist.Strength != 3 {
+		t.Fatalf("expected Cultist to gain 3 Strength from Ritual next turn, got %d", cultist.Strength)
+	}
+}

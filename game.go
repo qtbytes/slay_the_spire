@@ -429,9 +429,7 @@ func (g *Game) resetPlayerPostCombatState() {
 	}
 
 	g.player.Block = 0
-	g.player.ClearDurationDebuffs()
-	g.player.Ritual = 0
-	g.player.ArtifactCount = 0
+	g.player.Powers = nil // no powers persist between combats
 	g.player.Strength = 0
 	g.player.Dexterity = 0
 	g.player.Focus = 0

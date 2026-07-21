@@ -29,9 +29,7 @@ type Role struct {
 	Dexterity int // Increases block given by cards.
 	Focus     int
 
-	Block         uint
-	Ritual        uint // At end of turn, gain Ritual Strength
-	ArtifactCount uint // Negates the next debuff application
+	Block uint
 
 	Relics         []Relic
 	Potions        []Potion
@@ -229,15 +227,15 @@ func (r *Role) TickDebuffDurationsEnemy() {
 	r.pruneZeroPowers()
 }
 
-// applyDurationDebuff adjusts a stacking duration debuff by stacks and reports
-// whether it increased (a real debuff application, for OnDebuffApplied). A
-// non-positive resulting count removes the power, matching the old max(0, …).
-func (r *Role) applyDurationDebuff(id PowerID, stacks int) bool {
-	if stacks == 0 {
+// adjustPowerStacks changes a stacking counter power by delta and reports
+// whether its amount increased (a real debuff application, for OnDebuffApplied).
+// A non-positive resulting count removes the power, matching the old max(0, …).
+func (r *Role) adjustPowerStacks(id PowerID, delta int) bool {
+	if delta == 0 {
 		return false
 	}
 	before := r.PowerAmount(id)
-	r.AddPower(id, stacks)
+	r.AddPower(id, delta)
 	if r.PowerAmount(id) <= 0 {
 		r.removePower(id)
 	}
@@ -400,14 +398,14 @@ func (r Role) String() string {
 	if f := r.PowerAmount(PowerFrail); f > 0 {
 		parts = append(parts, fmt.Sprintf("Frail %d", f))
 	}
-	if r.Ritual > 0 {
-		parts = append(parts, fmt.Sprintf("Ritual %d", r.Ritual))
+	if rit := r.PowerAmount(PowerRitual); rit > 0 {
+		parts = append(parts, fmt.Sprintf("Ritual %d", rit))
 	}
 	if r.PowerAmount(PowerEntangle) > 0 {
 		parts = append(parts, "Entangled")
 	}
-	if r.ArtifactCount > 0 {
-		parts = append(parts, fmt.Sprintf("Artifact %d", r.ArtifactCount))
+	if art := r.PowerAmount(PowerArtifact); art > 0 {
+		parts = append(parts, fmt.Sprintf("Artifact %d", art))
 	}
 	if r.CannotDrawThisTurn {
 		parts = append(parts, "No Draw")
@@ -524,10 +522,10 @@ func (r *Role) ApplyBuff(target *Role, buff BuffType, stacks int) {
 	if target == nil {
 		return
 	}
-	if stacks > 0 && target.ArtifactCount > 0 {
+	if stacks > 0 && target.PowerAmount(PowerArtifact) > 0 {
 		switch buff {
 		case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle:
-			target.ArtifactCount--
+			target.adjustPowerStacks(PowerArtifact, -1) // consume one charge
 			return
 		}
 	}
@@ -535,13 +533,13 @@ func (r *Role) ApplyBuff(target *Role, buff BuffType, stacks int) {
 	appliedDebuff := false
 	switch buff {
 	case BuffVulnerable:
-		appliedDebuff = target.applyDurationDebuff(PowerVulnerable, stacks)
+		appliedDebuff = target.adjustPowerStacks(PowerVulnerable, stacks)
 	case BuffWeak:
-		appliedDebuff = target.applyDurationDebuff(PowerWeak, stacks)
+		appliedDebuff = target.adjustPowerStacks(PowerWeak, stacks)
 	case BuffFrail:
-		appliedDebuff = target.applyDurationDebuff(PowerFrail, stacks)
+		appliedDebuff = target.adjustPowerStacks(PowerFrail, stacks)
 	case BuffRitual:
-		target.Ritual = uint(max(0, int(target.Ritual)+stacks))
+		target.adjustPowerStacks(PowerRitual, stacks)
 	case BuffStrength:
 		before := target.Strength
 		target.Strength += stacks
@@ -560,7 +558,7 @@ func (r *Role) ApplyBuff(target *Role, buff BuffType, stacks int) {
 			appliedDebuff = target.PowerAmount(PowerEntangle) > before
 		}
 	case BuffArtifact:
-		target.ArtifactCount = uint(max(0, int(target.ArtifactCount)+stacks))
+		target.adjustPowerStacks(PowerArtifact, stacks)
 	}
 
 	if appliedDebuff && r != nil && r.OnDebuffApplied != nil {
