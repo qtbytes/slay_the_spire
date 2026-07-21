@@ -29,13 +29,9 @@ type Role struct {
 	Dexterity int // Increases block given by cards.
 	Focus     int
 
-	Block           uint
-	FrailCount      uint
-	WeakCount       uint
-	VulnerableCount uint
-	Ritual          uint // At end of turn, gain Ritual Strength
-	EntangleCount   uint // Cannot play Attack cards (permanent for combat)
-	ArtifactCount   uint // Negates the next debuff application
+	Block         uint
+	Ritual        uint // At end of turn, gain Ritual Strength
+	ArtifactCount uint // Negates the next debuff application
 
 	Relics         []Relic
 	Potions        []Potion
@@ -83,11 +79,6 @@ type Role struct {
 	CombatStartHeal       int // Heal this much HP at combat start
 	CombatStartThorns     int // Start each combat with this much Thorns
 	CombatStartEnergy     int // Gain this much extra Energy on the first turn of combat
-
-	PrevWeakCount       uint
-	PrevVulnerableCount uint
-	PrevFrailCount      uint
-	PrevEntangleCount   uint
 
 	PlayedAttackThisTurn bool
 	PlayedSkillThisTurn  bool
@@ -215,6 +206,68 @@ func (r *Role) TickPowersEndOfTurn(ctx PowerContext) {
 	r.pruneZeroPowers()
 }
 
+// TickDebuffDurationsPlayer counts down the owner's duration debuffs at the
+// start of the player's turn, using the armed decrement so a debuff is not
+// spent on the turn it lands. Replaces the old Prev*Count gate.
+func (r *Role) TickDebuffDurationsPlayer() {
+	for _, p := range r.Powers {
+		if d, ok := p.(durationDebuff); ok {
+			d.tickArmed()
+		}
+	}
+	r.pruneZeroPowers()
+}
+
+// TickDebuffDurationsEnemy counts down the owner's duration debuffs at the end
+// of the enemy's turn, after it has acted (plain decrement, no arming).
+func (r *Role) TickDebuffDurationsEnemy() {
+	for _, p := range r.Powers {
+		if d, ok := p.(durationDebuff); ok {
+			d.tickPlain()
+		}
+	}
+	r.pruneZeroPowers()
+}
+
+// applyDurationDebuff adjusts a stacking duration debuff by stacks and reports
+// whether it increased (a real debuff application, for OnDebuffApplied). A
+// non-positive resulting count removes the power, matching the old max(0, …).
+func (r *Role) applyDurationDebuff(id PowerID, stacks int) bool {
+	if stacks == 0 {
+		return false
+	}
+	before := r.PowerAmount(id)
+	r.AddPower(id, stacks)
+	if r.PowerAmount(id) <= 0 {
+		r.removePower(id)
+	}
+	return r.PowerAmount(id) > before
+}
+
+// ClearDurationDebuffs removes all duration debuffs (Weak, Vulnerable, Frail,
+// Entangle), e.g. for the Orange Pellets relic.
+func (r *Role) ClearDurationDebuffs() {
+	kept := r.Powers[:0]
+	for _, p := range r.Powers {
+		if _, ok := p.(durationDebuff); ok {
+			continue
+		}
+		kept = append(kept, p)
+	}
+	r.Powers = kept
+}
+
+// removePower drops the power with the given ID, if present.
+func (r *Role) removePower(id PowerID) {
+	kept := r.Powers[:0]
+	for _, p := range r.Powers {
+		if p.ID() != id {
+			kept = append(kept, p)
+		}
+	}
+	r.Powers = kept
+}
+
 // pruneZeroPowers drops any power with a non-positive stack count.
 func (r *Role) pruneZeroPowers() {
 	kept := r.Powers[:0]
@@ -274,6 +327,9 @@ func (r *Role) TriggerGainBlock(amount int) {
 func (r *Role) PowerSummaries() []string {
 	out := make([]string, 0, len(r.Powers))
 	for _, p := range r.Powers {
+		if statusLinePowerIDs[p.ID()] {
+			continue // rendered inline by Role.String()
+		}
 		out = append(out, p.Describe())
 	}
 	return out
@@ -335,19 +391,19 @@ func (r Role) String() string {
 	if r.Focus != 0 {
 		parts = append(parts, fmt.Sprintf("Focus %d", r.Focus))
 	}
-	if r.VulnerableCount > 0 {
-		parts = append(parts, fmt.Sprintf("Vulnerable %d", r.VulnerableCount))
+	if v := r.PowerAmount(PowerVulnerable); v > 0 {
+		parts = append(parts, fmt.Sprintf("Vulnerable %d", v))
 	}
-	if r.WeakCount > 0 {
-		parts = append(parts, fmt.Sprintf("Weak %d", r.WeakCount))
+	if w := r.PowerAmount(PowerWeak); w > 0 {
+		parts = append(parts, fmt.Sprintf("Weak %d", w))
 	}
-	if r.FrailCount > 0 {
-		parts = append(parts, fmt.Sprintf("Frail %d", r.FrailCount))
+	if f := r.PowerAmount(PowerFrail); f > 0 {
+		parts = append(parts, fmt.Sprintf("Frail %d", f))
 	}
 	if r.Ritual > 0 {
 		parts = append(parts, fmt.Sprintf("Ritual %d", r.Ritual))
 	}
-	if r.EntangleCount > 0 {
+	if r.PowerAmount(PowerEntangle) > 0 {
 		parts = append(parts, "Entangled")
 	}
 	if r.ArtifactCount > 0 {
@@ -365,11 +421,11 @@ func (r Role) String() string {
 func (r *Role) CalcDamage(target *Role, baseDmg int) int {
 	d := max(0, baseDmg+r.Strength)
 	// Weak: attacker deals 25% less damage (floor)
-	if r.WeakCount > 0 {
+	if r.PowerAmount(PowerWeak) > 0 {
 		d = int(float64(d) * 0.75)
 	}
 	// Vulnerable: target takes 50% more damage (floor)
-	if target.VulnerableCount > 0 {
+	if target.PowerAmount(PowerVulnerable) > 0 {
 		d = int(float64(d) * 1.5)
 	}
 	return d
@@ -427,7 +483,7 @@ func (r *Role) GainBlock(block uint) {
 		return
 	}
 	block = uint(b)
-	if r.FrailCount > 0 {
+	if r.PowerAmount(PowerFrail) > 0 {
 		block = uint(float64(block) * 0.75)
 	}
 	r.GainRawBlock(block)
@@ -479,17 +535,11 @@ func (r *Role) ApplyBuff(target *Role, buff BuffType, stacks int) {
 	appliedDebuff := false
 	switch buff {
 	case BuffVulnerable:
-		before := target.VulnerableCount
-		target.VulnerableCount = uint(max(0, int(target.VulnerableCount)+stacks))
-		appliedDebuff = stacks > 0 && target.VulnerableCount > before
+		appliedDebuff = target.applyDurationDebuff(PowerVulnerable, stacks)
 	case BuffWeak:
-		before := target.WeakCount
-		target.WeakCount = uint(max(0, int(target.WeakCount)+stacks))
-		appliedDebuff = stacks > 0 && target.WeakCount > before
+		appliedDebuff = target.applyDurationDebuff(PowerWeak, stacks)
 	case BuffFrail:
-		before := target.FrailCount
-		target.FrailCount = uint(max(0, int(target.FrailCount)+stacks))
-		appliedDebuff = stacks > 0 && target.FrailCount > before
+		appliedDebuff = target.applyDurationDebuff(PowerFrail, stacks)
 	case BuffRitual:
 		target.Ritual = uint(max(0, int(target.Ritual)+stacks))
 	case BuffStrength:
@@ -501,11 +551,14 @@ func (r *Role) ApplyBuff(target *Role, buff BuffType, stacks int) {
 		target.Dexterity += stacks
 		appliedDebuff = stacks < 0 && target.Dexterity < before
 	case BuffEntangle:
-		before := target.EntangleCount
+		// Entangle does not stack: applying it sets the count to 1.
 		if stacks > 0 {
-			target.EntangleCount = 1 // permanent for combat, not ticked each turn
+			before := target.PowerAmount(PowerEntangle)
+			if before == 0 {
+				target.AddPower(PowerEntangle, 1)
+			}
+			appliedDebuff = target.PowerAmount(PowerEntangle) > before
 		}
-		appliedDebuff = stacks > 0 && target.EntangleCount > before
 	case BuffArtifact:
 		target.ArtifactCount = uint(max(0, int(target.ArtifactCount)+stacks))
 	}

@@ -77,7 +77,7 @@ func TestCurseDoubt_AppliesWeakAtEndOfTurn(t *testing.T) {
 
 	g.endPlayerTurn()
 
-	if got := g.player.WeakCount; got != 1 {
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
 		t.Fatalf("expected Doubt to apply 1 Weak at end of turn and persist into next turn, got %d", got)
 	}
 	if got := len(g.player.DiscardPile); got != 1 {
@@ -91,7 +91,7 @@ func TestCurseShame_AppliesFrailAtEndOfTurn(t *testing.T) {
 
 	g.endPlayerTurn()
 
-	if got := g.player.FrailCount; got != 1 {
+	if got := g.player.PowerAmount(core.PowerFrail); got != 1 {
 		t.Fatalf("expected Shame to apply 1 Frail at end of turn and persist into next turn, got %d", got)
 	}
 	if got := len(g.player.DiscardPile); got != 1 {
@@ -127,10 +127,10 @@ func TestCurseInjury_HasNoEndOfTurnEffect(t *testing.T) {
 	if got := g.player.HP; got != 20 {
 		t.Fatalf("expected Injury to have no end-of-turn HP effect, got HP %d", got)
 	}
-	if got := g.player.WeakCount; got != 0 {
+	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
 		t.Fatalf("expected Injury to apply no Weak, got %d", got)
 	}
-	if got := g.player.FrailCount; got != 0 {
+	if got := g.player.PowerAmount(core.PowerFrail); got != 0 {
 		t.Fatalf("expected Injury to apply no Frail, got %d", got)
 	}
 }
@@ -145,10 +145,10 @@ func TestCurseWrithe_HasNoEndOfTurnEffect(t *testing.T) {
 	if got := g.player.HP; got != 20 {
 		t.Fatalf("expected Writhe to have no end-of-turn HP effect, got HP %d", got)
 	}
-	if got := g.player.WeakCount; got != 0 {
+	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
 		t.Fatalf("expected Writhe to apply no Weak, got %d", got)
 	}
-	if got := g.player.FrailCount; got != 0 {
+	if got := g.player.PowerAmount(core.PowerFrail); got != 0 {
 		t.Fatalf("expected Writhe to apply no Frail, got %d", got)
 	}
 }

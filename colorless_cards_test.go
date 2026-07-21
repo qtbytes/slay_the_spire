@@ -27,22 +27,7 @@ func runStartOfTurnEffects(g *Game) {
 	if g.player.NoBlockFromCardsTurns > 0 {
 		g.player.NoBlockFromCardsTurns--
 	}
-	if g.player.PrevWeakCount > 0 && g.player.WeakCount > 0 {
-		g.player.WeakCount--
-	}
-	if g.player.PrevVulnerableCount > 0 && g.player.VulnerableCount > 0 {
-		g.player.VulnerableCount--
-	}
-	if g.player.PrevFrailCount > 0 && g.player.FrailCount > 0 {
-		g.player.FrailCount--
-	}
-	if g.player.PrevEntangleCount > 0 && g.player.EntangleCount > 0 {
-		g.player.EntangleCount--
-	}
-	g.player.PrevWeakCount = g.player.WeakCount
-	g.player.PrevVulnerableCount = g.player.VulnerableCount
-	g.player.PrevFrailCount = g.player.FrailCount
-	g.player.PrevEntangleCount = g.player.EntangleCount
+	g.player.TickDebuffDurationsPlayer()
 	g.player.Energy = g.player.MaxEnergy
 	g.player.TickPowersStartOfTurn(g)
 	drawCount := 5
@@ -216,10 +201,10 @@ func TestTripPlus_AppliesVulnerableToAllEnemies(t *testing.T) {
 
 	card.Effect(g, g.player, &e1.Role, card)
 
-	if got := e1.VulnerableCount; got != 2 {
+	if got := e1.PowerAmount(core.PowerVulnerable); got != 2 {
 		t.Fatalf("expected upgraded Trip to apply 2 Vulnerable to first enemy, got %d", got)
 	}
-	if got := e2.VulnerableCount; got != 2 {
+	if got := e2.PowerAmount(core.PowerVulnerable); got != 2 {
 		t.Fatalf("expected upgraded Trip to apply 2 Vulnerable to second enemy, got %d", got)
 	}
 }
@@ -733,7 +718,7 @@ func TestSadisticNature_TriggersWhenPlayerAppliesDebuff(t *testing.T) {
 	if !strings.Contains(out, "Sadistic Nature deals 5 damage to all enemies.") {
 		t.Fatalf("expected Sadistic Nature trigger log, got %q", out)
 	}
-	if got := target1.VulnerableCount; got != 2 {
+	if got := target1.PowerAmount(core.PowerVulnerable); got != 2 {
 		t.Fatalf("expected Trip to apply 2 Vulnerable to target, got %d", got)
 	}
 	if got := target1.HP; got != 15 {

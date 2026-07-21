@@ -68,7 +68,7 @@ func TestGremlinVisage_AppliesWeakAtCombatStart(t *testing.T) {
 
 	g.initCombat()
 
-	if got := g.player.WeakCount; got != 1 {
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
 		t.Fatalf("expected Gremlin Visage to apply 1 Weak at combat start, got %d", got)
 	}
 }
@@ -897,7 +897,7 @@ func TestDealDamage_HandDrillAppliesVulnerableOnBlockBreak(t *testing.T) {
 
 	g.player.DealDamage(&enemy.Role, 5)
 
-	if got := enemy.VulnerableCount; got != 2 {
+	if got := enemy.PowerAmount(core.PowerVulnerable); got != 2 {
 		t.Fatalf("expected Hand Drill to apply 2 Vulnerable after breaking Block, got %d", got)
 	}
 	if got := enemy.Block; got != 0 {
@@ -982,10 +982,10 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 		Desc: "Whenever you play a Power, Attack, and Skill in the same turn, remove all of your debuffs.",
 	})
 
-	g.player.WeakCount = 2
-	g.player.VulnerableCount = 3
-	g.player.FrailCount = 1
-	g.player.EntangleCount = 1
+	g.player.AddPower(core.PowerWeak, 2)
+	g.player.AddPower(core.PowerVulnerable, 3)
+	g.player.AddPower(core.PowerFrail, 1)
+	g.player.AddPower(core.PowerEntangle, 1)
 
 	g.player.PlayedPowerThisTurn = true
 	g.player.PlayedAttackThisTurn = true
@@ -1007,9 +1007,9 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 
 	g.playCard(0)
 
-	if g.player.WeakCount != 0 || g.player.VulnerableCount != 0 || g.player.FrailCount != 0 || g.player.EntangleCount != 0 {
+	if g.player.PowerAmount(core.PowerWeak) != 0 || g.player.PowerAmount(core.PowerVulnerable) != 0 || g.player.PowerAmount(core.PowerFrail) != 0 || g.player.PowerAmount(core.PowerEntangle) != 0 {
 		t.Fatalf("expected Orange Pellets to clear debuffs, got weak=%d vulnerable=%d frail=%d entangle=%d",
-			g.player.WeakCount, g.player.VulnerableCount, g.player.FrailCount, g.player.EntangleCount)
+			g.player.PowerAmount(core.PowerWeak), g.player.PowerAmount(core.PowerVulnerable), g.player.PowerAmount(core.PowerFrail), g.player.PowerAmount(core.PowerEntangle))
 	}
 }
 
@@ -1020,10 +1020,10 @@ func TestOrangePellets_DoesNotTriggerWithoutAllThreeCardTypes(t *testing.T) {
 		Desc: "Whenever you play a Power, Attack, and Skill in the same turn, remove all of your debuffs.",
 	})
 
-	g.player.WeakCount = 2
-	g.player.VulnerableCount = 3
-	g.player.FrailCount = 1
-	g.player.EntangleCount = 1
+	g.player.AddPower(core.PowerWeak, 2)
+	g.player.AddPower(core.PowerVulnerable, 3)
+	g.player.AddPower(core.PowerFrail, 1)
+	g.player.AddPower(core.PowerEntangle, 1)
 
 	g.player.PlayedPowerThisTurn = true
 	g.player.PlayedAttackThisTurn = false
@@ -1045,9 +1045,9 @@ func TestOrangePellets_DoesNotTriggerWithoutAllThreeCardTypes(t *testing.T) {
 
 	g.playCard(0)
 
-	if g.player.WeakCount != 2 || g.player.VulnerableCount != 3 || g.player.FrailCount != 1 || g.player.EntangleCount != 1 {
+	if g.player.PowerAmount(core.PowerWeak) != 2 || g.player.PowerAmount(core.PowerVulnerable) != 3 || g.player.PowerAmount(core.PowerFrail) != 1 || g.player.PowerAmount(core.PowerEntangle) != 1 {
 		t.Fatalf("expected Orange Pellets not to trigger early, got weak=%d vulnerable=%d frail=%d entangle=%d",
-			g.player.WeakCount, g.player.VulnerableCount, g.player.FrailCount, g.player.EntangleCount)
+			g.player.PowerAmount(core.PowerWeak), g.player.PowerAmount(core.PowerVulnerable), g.player.PowerAmount(core.PowerFrail), g.player.PowerAmount(core.PowerEntangle))
 	}
 }
 
@@ -1368,7 +1368,7 @@ func TestFaceRelics_AreFlavorOnlyDuringCombatInit(t *testing.T) {
 
 	g.initCombat()
 
-	if got := g.player.WeakCount; got != 0 {
+	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
 		t.Fatalf("expected face relics not to apply Weak, got %d", got)
 	}
 	if got := g.player.ArtifactCount; got != 0 {
@@ -1408,10 +1408,10 @@ func TestInitCombat_BagOfMarblesAppliesVulnerableToAllEnemies(t *testing.T) {
 
 	g.initCombat()
 
-	if got := e1.VulnerableCount; got != 1 {
+	if got := e1.PowerAmount(core.PowerVulnerable); got != 1 {
 		t.Fatalf("expected Bag of Marbles to apply 1 Vulnerable to first enemy, got %d", got)
 	}
-	if got := e2.VulnerableCount; got != 1 {
+	if got := e2.PowerAmount(core.PowerVulnerable); got != 1 {
 		t.Fatalf("expected Bag of Marbles to apply 1 Vulnerable to second enemy, got %d", got)
 	}
 }
@@ -2406,7 +2406,7 @@ func TestInitCombat_RedMaskAppliesWeakToAllEnemies(t *testing.T) {
 	g.initCombat()
 
 	for i, foe := range g.foes {
-		if got := foe.WeakCount; got != 1 {
+		if got := foe.PowerAmount(core.PowerWeak); got != 1 {
 			t.Fatalf("expected Red Mask to apply 1 Weak to enemy %d, got %d", i, got)
 		}
 	}

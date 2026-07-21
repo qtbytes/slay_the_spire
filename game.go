@@ -429,11 +429,8 @@ func (g *Game) resetPlayerPostCombatState() {
 	}
 
 	g.player.Block = 0
-	g.player.FrailCount = 0
-	g.player.WeakCount = 0
-	g.player.VulnerableCount = 0
+	g.player.ClearDurationDebuffs()
 	g.player.Ritual = 0
-	g.player.EntangleCount = 0
 	g.player.ArtifactCount = 0
 	g.player.Strength = 0
 	g.player.Dexterity = 0

@@ -51,10 +51,6 @@ func (g *Game) initCombat() {
 	g.player.LastPlayedCard = nil
 	g.player.LastCardExhausted = nil
 	g.currentEnemyAttacker = nil
-	g.player.PrevWeakCount = 0
-	g.player.PrevVulnerableCount = 0
-	g.player.PrevFrailCount = 0
-	g.player.PrevEntangleCount = 0
 	g.player.Energy = 0
 	g.player.MagnetismCount = 0
 	g.player.PanacheDamage = 0
@@ -90,11 +86,7 @@ func (g *Game) initCombat() {
 	}
 
 	g.player.Block = 0
-	g.player.FrailCount = 0
-	g.player.WeakCount = 0
-	g.player.VulnerableCount = 0
 	g.player.Ritual = 0
-	g.player.EntangleCount = 0
 	g.player.ArtifactCount = 0
 	g.player.Strength = 0
 	g.player.Dexterity = 0
@@ -797,10 +789,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 
 	if core.HasRelic(g.player.Relics, "Orange Pellets") &&
 		g.player.PlayedAttackThisTurn && g.player.PlayedSkillThisTurn && g.player.PlayedPowerThisTurn {
-		g.player.FrailCount = 0
-		g.player.WeakCount = 0
-		g.player.VulnerableCount = 0
-		g.player.EntangleCount = 0
+		g.player.ClearDurationDebuffs()
 		fmt.Println("  Orange Pellets removes your debuffs.")
 		g.player.PlayedAttackThisTurn = false
 		g.player.PlayedSkillThisTurn = false
@@ -969,22 +958,7 @@ func (g *Game) HandleUserTurn() {
 	if g.player.NoBlockFromCardsTurns > 0 {
 		g.player.NoBlockFromCardsTurns--
 	}
-	if g.player.PrevWeakCount > 0 && g.player.WeakCount > 0 {
-		g.player.WeakCount--
-	}
-	if g.player.PrevVulnerableCount > 0 && g.player.VulnerableCount > 0 {
-		g.player.VulnerableCount--
-	}
-	if g.player.PrevFrailCount > 0 && g.player.FrailCount > 0 {
-		g.player.FrailCount--
-	}
-	if g.player.PrevEntangleCount > 0 && g.player.EntangleCount > 0 {
-		g.player.EntangleCount--
-	}
-	g.player.PrevWeakCount = g.player.WeakCount
-	g.player.PrevVulnerableCount = g.player.VulnerableCount
-	g.player.PrevFrailCount = g.player.FrailCount
-	g.player.PrevEntangleCount = g.player.EntangleCount
+	g.player.TickDebuffDurationsPlayer()
 	g.player.Energy = g.player.MaxEnergy + g.player.CombatStartEnergy
 	g.player.CombatStartEnergy = 0
 	if g.player.ArtOfWarReady {
@@ -1113,7 +1087,7 @@ func (g *Game) HandleUserTurn() {
 				fmt.Println("  Clash can only be played if every card in your hand is an Attack.")
 				continue
 			}
-			if card.Type == core.TypeAttack && g.player.EntangleCount > 0 {
+			if card.Type == core.TypeAttack && g.player.PowerAmount(core.PowerEntangle) > 0 {
 				fmt.Println("  You are Entangled! Cannot play Attack cards.")
 				continue
 			}
@@ -1172,15 +1146,7 @@ func (g *Game) runCombat() {
 
 		// Tick enemy status durations at end of their turn.
 		for _, e := range g.foes {
-			if e.WeakCount > 0 {
-				e.WeakCount--
-			}
-			if e.VulnerableCount > 0 {
-				e.VulnerableCount--
-			}
-			if e.FrailCount > 0 {
-				e.FrailCount--
-			}
+			e.TickDebuffDurationsEnemy()
 			if e.Block > 0 {
 				if e.Name == "Lagavulin" && strings.Contains(e.InnateDesc, "Metallicize 8 (while asleep)") {
 					continue

@@ -150,3 +150,67 @@ func TestFlameBarrierIsTurnScopedButThornsIsPermanent(t *testing.T) {
 		t.Fatalf("expected only Thorns (3) to reflect after Flame Barrier expiry (13 -> 10), got HP %d", got)
 	}
 }
+
+// TestDebuffDurationArmedVsPlain locks in the asymmetric countdown that the
+// debuff→power migration had to preserve. A player-owned debuff is "armed": it
+// is not spent on the first turn-start after it lands (replacing the old
+// Prev*Count gate), so Weak 2 stays active for two of the player's turns. An
+// enemy-owned debuff ticks plainly at the end of the enemy's turn.
+func TestDebuffDurationArmedVsPlain(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	// Player side: armed decrement.
+	g.player.AddPower(core.PowerWeak, 2)
+	g.player.TickDebuffDurationsPlayer() // turn it lands: not spent
+	if got := g.player.PowerAmount(core.PowerWeak); got != 2 {
+		t.Fatalf("expected Weak to survive the first turn-start (armed), got %d", got)
+	}
+	g.player.TickDebuffDurationsPlayer()
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected Weak to decrement to 1 on the next turn, got %d", got)
+	}
+	g.player.TickDebuffDurationsPlayer()
+	if g.player.HasPower(core.PowerWeak) {
+		t.Fatalf("expected Weak to expire and be pruned, got %d", g.player.PowerAmount(core.PowerWeak))
+	}
+
+	// Enemy side: plain decrement, immediately at end of its turn.
+	enemy := newDummyEnemy(30)
+	enemy.AddPower(core.PowerVulnerable, 2)
+	enemy.TickDebuffDurationsEnemy()
+	if got := enemy.PowerAmount(core.PowerVulnerable); got != 1 {
+		t.Fatalf("expected enemy Vulnerable to decrement plainly to 1, got %d", got)
+	}
+	enemy.TickDebuffDurationsEnemy()
+	if enemy.HasPower(core.PowerVulnerable) {
+		t.Fatalf("expected enemy Vulnerable to expire, got %d", enemy.PowerAmount(core.PowerVulnerable))
+	}
+}
+
+// TestDebuffPowersModifyDamageAndBlock proves the calc sites read the debuff
+// powers: Weak cuts the attacker's damage 25%, Vulnerable raises the target's
+// damage taken 50%, and Frail cuts block from cards 25%.
+func TestDebuffPowersModifyDamageAndBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	enemy := newDummyEnemy(100)
+
+	// Vulnerable on target: 10 -> 15.
+	enemy.AddPower(core.PowerVulnerable, 1)
+	if got := g.player.CalcDamage(&enemy.Role, 10); got != 15 {
+		t.Fatalf("expected Vulnerable to raise 10 damage to 15, got %d", got)
+	}
+	// Weak on attacker as well. Weak applies before Vulnerable:
+	// floor(floor(10 * 0.75) * 1.5) = floor(7 * 1.5) = 10.
+	g.player.AddPower(core.PowerWeak, 1)
+	if got := g.player.CalcDamage(&enemy.Role, 10); got != 10 {
+		t.Fatalf("expected Weak+Vulnerable to yield 10, got %d", got)
+	}
+
+	// Frail cuts block from cards: floor(8 * 0.75) = 6.
+	g.player.Block = 0
+	g.player.AddPower(core.PowerFrail, 1)
+	g.player.GainBlock(8)
+	if got := g.player.Block; got != 6 {
+		t.Fatalf("expected Frail to cut 8 block to 6, got %d", got)
+	}
+}

@@ -238,7 +238,7 @@ func resolveIroncladCardEffect(name string) CardEffect {
 	case "Dropkick":
 		return func(g GameState, r, target *Role, card *Card) {
 			r.DealDamage(target, uint(upgradedValue(card, 5, 8)))
-			if g != nil && target.VulnerableCount > 0 {
+			if g != nil && target.PowerAmount(PowerVulnerable) > 0 {
 				gainEnergyIfPresent(g, 1)
 				drawCardsIfPresent(g, 1)
 			}

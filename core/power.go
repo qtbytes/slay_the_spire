@@ -20,7 +20,22 @@ const (
 	PowerRage          PowerID = "Rage"
 	PowerThorns        PowerID = "Thorns"
 	PowerFlameBarrier  PowerID = "Flame Barrier"
+
+	// Duration debuffs: stack counts that tick down over turns.
+	PowerWeak       PowerID = "Weak"
+	PowerVulnerable PowerID = "Vulnerable"
+	PowerFrail      PowerID = "Frail"
+	PowerEntangle   PowerID = "Entangle"
 )
+
+// statusLinePowerIDs are rendered inline by Role.String() (the compact status
+// line), so PowerSummaries omits them to avoid displaying them twice.
+var statusLinePowerIDs = map[PowerID]bool{
+	PowerWeak:       true,
+	PowerVulnerable: true,
+	PowerFrail:      true,
+	PowerEntangle:   true,
+}
 
 // PowerContext exposes the combat operations a power's hooks may need. The
 // combat driver (*Game) satisfies it; keeping the surface minimal keeps powers
@@ -86,6 +101,44 @@ func (b *BasePower) OnGainBlock(*Role, PowerContext, int)       {}
 func (b *BasePower) OnCardPlayed(*Role, PowerContext, CardType) {}
 func (b *BasePower) OnLoseHPFromCard(*Role, PowerContext)       {}
 func (b *BasePower) OnAttacked(*Role, PowerContext, *Role)      {}
+
+// durationDebuff is a status that counts down over turns. The two tick modes
+// preserve the game's asymmetric timing: a player-owned debuff ticks at the
+// START of the player's turn with "arming" so it is not spent on the turn it
+// lands (the old Prev*Count gate), while an enemy-owned debuff ticks plainly at
+// the END of the enemy's turn, after the enemy has acted.
+type durationDebuff interface {
+	Power
+	tickArmed() // player: start-of-turn, armed decrement
+	tickPlain() // enemy: end-of-turn, plain decrement
+}
+
+// durationDebuffPower is the shared implementation for Weak, Vulnerable, Frail,
+// and Entangle. It carries no combat hooks — damage/block calculation and the
+// entangle check read its Amount directly — only the countdown behavior.
+type durationDebuffPower struct {
+	BasePower
+	armed bool
+}
+
+func (p *durationDebuffPower) tickArmed() {
+	if p.armed && p.Stacks > 0 {
+		p.Stacks--
+	}
+	p.armed = p.Stacks > 0
+}
+
+func (p *durationDebuffPower) tickPlain() {
+	if p.Stacks > 0 {
+		p.Stacks--
+	}
+}
+
+// entanglePower is a duration debuff that renders as "Entangled" (no count) and
+// does not stack — applying it sets the count to 1 (see Role.ApplyBuff).
+type entanglePower struct{ durationDebuffPower }
+
+func (p *entanglePower) Describe() string { return "Entangled" }
 
 // ── Concrete powers ───────────────────────────────────────────────────────────
 
@@ -259,6 +312,10 @@ func newPower(id PowerID, amount int) Power {
 		return &thornsPower{base}
 	case PowerFlameBarrier:
 		return &flameBarrierPower{base}
+	case PowerWeak, PowerVulnerable, PowerFrail:
+		return &durationDebuffPower{BasePower: base}
+	case PowerEntangle:
+		return &entanglePower{durationDebuffPower{BasePower: base}}
 	default:
 		return &base
 	}
