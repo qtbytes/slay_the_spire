@@ -13,7 +13,7 @@ import (
 func NewSpikeSlimeS(rng *core.Rng) *Enemy {
 	hp := uint(10 + rng.Intn(5)) // 10–14
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Spike Slime (S)",
 			HP:     hp,
 			MAX_HP: hp,
@@ -26,10 +26,10 @@ func NewSpikeSlimeS(rng *core.Rng) *Enemy {
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 5)
+					e.DealDamage(&target.Combatant, 5)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 5)
+					return e.CalcDamage(&target.Combatant, 5)
 				},
 			},
 		},
@@ -46,7 +46,7 @@ func NewSpikeSlimeS(rng *core.Rng) *Enemy {
 func NewAcidSlimeS(rng *core.Rng) *Enemy {
 	hp := uint(8 + rng.Intn(5)) // 8–12
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Acid Slime (S)",
 			HP:     hp,
 			MAX_HP: hp,
@@ -59,10 +59,10 @@ func NewAcidSlimeS(rng *core.Rng) *Enemy {
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 3)
+					e.DealDamage(&target.Combatant, 3)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 3)
+					return e.CalcDamage(&target.Combatant, 3)
 				},
 			},
 			{
@@ -70,7 +70,7 @@ func NewAcidSlimeS(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(target, core.BuffWeak, 1)
+					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
 					fmt.Printf("%v licks %v: applies 1 Weak.\n", e.Name, target.Name)
 				},
 			},
@@ -91,7 +91,7 @@ func NewSpikeSlimeM(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Spike Slime (M)",
 			HP:     hp,
 			MAX_HP: hp,
@@ -120,12 +120,12 @@ func NewSpikeSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Flame Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 8)
+					e.DealDamage(&target.Combatant, 8)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed())
 					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 8)
+					return e.CalcDamage(&target.Combatant, 8)
 				},
 			},
 			{
@@ -133,7 +133,7 @@ func NewSpikeSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(target, core.BuffFrail, 1)
+					e.ApplyBuff(&target.Combatant, core.BuffFrail, 1)
 					fmt.Printf("%v licks %v: applies 1 Frail.\n", e.Name, target.Name)
 				},
 			},
@@ -156,7 +156,7 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Acid Slime (M)",
 			HP:     hp,
 			MAX_HP: hp,
@@ -189,12 +189,12 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Corrosive Spit",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 7)
+					e.DealDamage(&target.Combatant, 7)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed())
 					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 7)
+					return e.CalcDamage(&target.Combatant, 7)
 				},
 			},
 			{
@@ -202,10 +202,10 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 10)
+					e.DealDamage(&target.Combatant, 10)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 10)
+					return e.CalcDamage(&target.Combatant, 10)
 				},
 			},
 			{
@@ -213,7 +213,7 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(target, core.BuffWeak, 1)
+					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
 					fmt.Printf("%v licks %v: applies 1 Weak.\n", e.Name, target.Name)
 				},
 			},
@@ -235,7 +235,7 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 
 	sl := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Spike Slime (L)",
 			HP:     hp,
 			MAX_HP: hp,
@@ -265,12 +265,12 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Flame Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 16)
+					e.DealDamage(&target.Combatant, 16)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed(), core.MakeSlimed())
 					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 16)
+					return e.CalcDamage(&target.Combatant, 16)
 				},
 			},
 			{
@@ -278,7 +278,7 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(target, core.BuffFrail, 2)
+					e.ApplyBuff(&target.Combatant, core.BuffFrail, 2)
 					fmt.Printf("%v licks %v: applies 2 Frail.\n", e.Name, target.Name)
 				},
 			},
@@ -313,7 +313,7 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 
 	al := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Acid Slime (L)",
 			HP:     hp,
 			MAX_HP: hp,
@@ -347,12 +347,12 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Corrosive Spit",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 11)
+					e.DealDamage(&target.Combatant, 11)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed(), core.MakeSlimed())
 					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 11)
+					return e.CalcDamage(&target.Combatant, 11)
 				},
 			},
 			{
@@ -360,10 +360,10 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 16)
+					e.DealDamage(&target.Combatant, 16)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 16)
+					return e.CalcDamage(&target.Combatant, 16)
 				},
 			},
 			{
@@ -371,7 +371,7 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 				Name:   "Lick",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(target, core.BuffWeak, 2)
+					e.ApplyBuff(&target.Combatant, core.BuffWeak, 2)
 					fmt.Printf("%v licks %v: applies 2 Weak.\n", e.Name, target.Name)
 				},
 			},

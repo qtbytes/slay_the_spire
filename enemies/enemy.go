@@ -41,7 +41,7 @@ type EnemyAction struct {
 // This supports both fixed sequences (Cultist: Incantation → Dark Strike forever)
 // and weighted random patterns (Jaw Worm: 45/30/25 weighted roll each turn).
 type Enemy struct {
-	core.Role
+	core.Combatant
 	actions    []EnemyAction
 	currentIdx int
 	selectNext func(rng *core.Rng, currentIdx int) int

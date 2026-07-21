@@ -121,7 +121,7 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 
 func newDummyEnemy(hp uint) *en.Enemy {
 	return &en.Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Dummy",
 			HP:     hp,
 			MAX_HP: hp,
@@ -356,7 +356,7 @@ func TestHeadbutt_PutsChosenDiscardOnTrueTopOfDrawPile(t *testing.T) {
 	g.player.DiscardPile = []*core.Card{strike}
 	g.player.DrawPile = []*core.Card{defend}
 
-	headbutt.Effect(g, g.player, &enemy.Role, headbutt)
+	headbutt.Effect(g, g.player, &enemy.Combatant, headbutt)
 
 	if got := len(g.player.DrawPile); got != 2 {
 		t.Fatalf("expected Headbutt to add one card to draw pile, got %d cards", got)
@@ -440,7 +440,7 @@ func TestPerfectedStrike_CountsStrikeCardsOnceAcrossCombatPiles(t *testing.T) {
 	g.player.DiscardPile = []*core.Card{strike4}
 	g.player.ExhaustPile = []*core.Card{strike5}
 
-	card.Effect(g, g.player, &enemy.Role, card)
+	card.Effect(g, g.player, &enemy.Combatant, card)
 
 	if got := enemy.HP; got != 32 {
 		t.Fatalf("expected Perfected Strike to deal 18 damage with 6 Strike cards total, got enemy HP %d", got)
@@ -457,15 +457,15 @@ func TestFeed_FatalRaisesMaxHP(t *testing.T) {
 	beforeHP := g.player.HP
 
 	hpBefore, blockBefore := enemy.HP, enemy.Block
-	g.player.DealDamage(&enemy.Role, 10)
-	g.RecordAttackResult(&enemy.Role, hpBefore, enemy.HP, blockBefore)
+	g.player.DealDamage(&enemy.Combatant, 10)
+	g.RecordAttackResult(&enemy.Combatant, hpBefore, enemy.HP, blockBefore)
 	if !g.LastAttackWasFatal() {
 		t.Fatal("expected fatal attack bookkeeping to be true")
 	}
 
 	enemy = newDummyEnemy(10)
 	g.foes = []*en.Enemy{enemy}
-	card.Effect(g, g.player, &enemy.Role, card)
+	card.Effect(g, g.player, &enemy.Combatant, card)
 
 	if g.player.MAX_HP != beforeMax+3 {
 		t.Fatalf("expected Feed to raise max HP by 3, got %d -> %d", beforeMax, g.player.MAX_HP)
@@ -512,7 +512,7 @@ func TestFlameBarrier_ReflectsWhenAttackedEvenIfFullyBlocked(t *testing.T) {
 	g.player.Block = 999
 	beforeEnemyHP := enemy.HP
 	beforePlayerHP := g.player.HP
-	g.player.TriggerAttacked(&enemy.Role)
+	g.player.TriggerAttacked(&enemy.Combatant)
 	if enemy.HP >= beforeEnemyHP {
 		t.Fatalf("expected reflected damage on blocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
 	}
@@ -523,7 +523,7 @@ func TestFlameBarrier_ReflectsWhenAttackedEvenIfFullyBlocked(t *testing.T) {
 	// It should also reflect when the attack deals HP damage.
 	g.player.Block = 0
 	beforeEnemyHP = enemy.HP
-	g.player.TriggerAttacked(&enemy.Role)
+	g.player.TriggerAttacked(&enemy.Combatant)
 	if enemy.HP >= beforeEnemyHP {
 		t.Fatalf("expected reflected damage after unblocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
 	}
@@ -558,8 +558,8 @@ func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
 	baseDamage := 12
 	expectedDamage := baseDamage + card.Misc
 	hpBefore, blockBefore := enemy.HP, enemy.Block
-	g.player.DealDamage(&enemy.Role, uint(expectedDamage))
-	g.RecordAttackResult(&enemy.Role, hpBefore, enemy.HP, blockBefore)
+	g.player.DealDamage(&enemy.Combatant, uint(expectedDamage))
+	g.RecordAttackResult(&enemy.Combatant, hpBefore, enemy.HP, blockBefore)
 
 	actualDamage := int(hpBefore - enemy.HP)
 	if actualDamage != expectedDamage {
@@ -573,7 +573,7 @@ func TestRampage_UpdatesDisplayedDamageAfterUse(t *testing.T) {
 	enemy := newDummyEnemy(40)
 	g.foes = []*en.Enemy{enemy}
 
-	card.Effect(g, g.player, &enemy.Role, card)
+	card.Effect(g, g.player, &enemy.Combatant, card)
 
 	if got := enemy.HP; got != 32 {
 		t.Fatalf("expected Rampage to deal 8 damage on first use, got enemy HP %d", got)
@@ -585,7 +585,7 @@ func TestRampage_UpdatesDisplayedDamageAfterUse(t *testing.T) {
 		t.Fatalf("expected Rampage not to gain permanent misc after first use, got %d", got)
 	}
 
-	card.Effect(g, g.player, &enemy.Role, card)
+	card.Effect(g, g.player, &enemy.Combatant, card)
 
 	if got := enemy.HP; got != 19 {
 		t.Fatalf("expected Rampage to deal 13 damage on second use, got enemy HP %d", got)
@@ -606,7 +606,7 @@ func TestRampage_CombatMiscClearsOnCombatResetAndPreservesPermanentMisc(t *testi
 	g.foes = []*en.Enemy{enemy}
 	g.player.Hand = []*core.Card{card}
 
-	card.Effect(g, g.player, &enemy.Role, card)
+	card.Effect(g, g.player, &enemy.Combatant, card)
 
 	if got := enemy.HP; got != 45 {
 		t.Fatalf("expected Rampage to deal 15 damage with permanent misc, got enemy HP %d", got)

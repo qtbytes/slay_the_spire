@@ -24,7 +24,7 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 	hp := uint(140 + rng.Intn(11)) // 140-150
 
 	sb := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Slime Boss",
 			HP:     hp,
 			MAX_HP: hp,
@@ -62,10 +62,10 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 				Name:   "Slam",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 35)
+					e.DealDamage(&target.Combatant, 35)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 35)
+					return e.CalcDamage(&target.Combatant, 35)
 				},
 			},
 		},
@@ -110,7 +110,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 	}
 
 	hg := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Hexaghost",
 			HP:     hp,
 			MAX_HP: hp,
@@ -140,12 +140,12 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					h := int(target.HP)/12 + 1
 					for range 6 {
-						e.DealDamage(target, uint(h))
+						e.DealDamage(&target.Combatant, uint(h))
 					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					h := int(target.HP)/12 + 1
-					return e.CalcDamage(target, h)
+					return e.CalcDamage(&target.Combatant, h)
 				},
 				Hits: 6,
 			},
@@ -153,7 +153,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Name:   "Inflame",
 				Intent: IntentBuffDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ApplyBuff(&e.Role, core.BuffStrength, 2)
+					e.ApplyBuff(&e.Combatant, core.BuffStrength, 2)
 					e.GainBlock(12)
 					fmt.Printf("%v inflames itself: gains 2 Strength and 12 Block.\n", e.Name)
 				},
@@ -162,7 +162,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Name:   "Sear",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 6)
+					e.DealDamage(&target.Combatant, 6)
 					target.DiscardPile = append(target.DiscardPile, makeBurn(infernoUsed))
 					if infernoUsed {
 						fmt.Printf("%v sears you: adds 1 Burn+ to your discard.\n", e.Name)
@@ -171,18 +171,18 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 6)
+					return e.CalcDamage(&target.Combatant, 6)
 				},
 			},
 			{
 				Name:   "Tackle",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 5)
-					e.DealDamage(target, 5)
+					e.DealDamage(&target.Combatant, 5)
+					e.DealDamage(&target.Combatant, 5)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 5)
+					return e.CalcDamage(&target.Combatant, 5)
 				},
 				Hits: 2,
 			},
@@ -191,7 +191,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					for range 6 {
-						e.DealDamage(target, 2)
+						e.DealDamage(&target.Combatant, 2)
 					}
 					upgradeBurnsInPile(target.DrawPile)
 					upgradeBurnsInPile(target.DiscardPile)
@@ -201,7 +201,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 					fmt.Printf("%v unleashes Inferno: upgrades Burns in your draw/discard piles, adds 3 Burn to your discard, and empowers future burns.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 2)
+					return e.CalcDamage(&target.Combatant, 2)
 				},
 				Hits: 6,
 			},
@@ -231,7 +231,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 	offPos := 0
 
 	g := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "The Guardian",
 			HP:     hp,
 			MAX_HP: hp,
@@ -250,18 +250,18 @@ func NewGuardian(rng *core.Rng) *Enemy {
 				Name:   "Fierce Bash",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 32)
+					e.DealDamage(&target.Combatant, 32)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 32)
+					return e.CalcDamage(&target.Combatant, 32)
 				},
 			},
 			{
 				Name:   "Vent Steam",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(target, core.BuffWeak, 2)
-					e.ApplyBuff(target, core.BuffVulnerable, 2)
+					e.ApplyBuff(&target.Combatant, core.BuffWeak, 2)
+					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 2)
 					fmt.Printf("%v vents steam: applies 2 Weak and 2 Vulnerable.\n", e.Name)
 				},
 			},
@@ -270,11 +270,11 @@ func NewGuardian(rng *core.Rng) *Enemy {
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
 					for range 4 {
-						e.DealDamage(target, 5)
+						e.DealDamage(&target.Combatant, 5)
 					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 5)
+					return e.CalcDamage(&target.Combatant, 5)
 				},
 				Hits: 4,
 			},
@@ -289,18 +289,18 @@ func NewGuardian(rng *core.Rng) *Enemy {
 				Name:   "Roll Attack",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 9)
+					e.DealDamage(&target.Combatant, 9)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 9)
+					return e.CalcDamage(&target.Combatant, 9)
 				},
 			},
 			{
 				Name:   "Twin Slam",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 8)
-					e.DealDamage(target, 8)
+					e.DealDamage(&target.Combatant, 8)
+					e.DealDamage(&target.Combatant, 8)
 					offensive = true
 					offPos = 2 // next selectNext returns Whirlwind
 					e.InnateDesc = ""
@@ -308,7 +308,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 					fmt.Printf("%v breaks out of Defensive Mode!\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 8)
+					return e.CalcDamage(&target.Combatant, 8)
 				},
 				Hits: 2,
 			},
@@ -326,7 +326,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 		return order[defPos]
 	}
 
-	g.Role.OnLoseHP = func(hpLost int) {
+	g.OnLoseHP = func(hpLost int) {
 		if !offensive || hpLost <= 0 {
 			return
 		}

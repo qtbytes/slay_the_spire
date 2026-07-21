@@ -351,7 +351,7 @@ func TestRitualDaggerFatalIncreasesMiscByThree(t *testing.T) {
 	enemy := newDummyEnemy(15)
 	g.foes = []*en.Enemy{enemy}
 
-	card.Effect(g, g.player, &enemy.Role, card)
+	card.Effect(g, g.player, &enemy.Combatant, card)
 
 	if got := enemy.HP; got != 0 {
 		t.Fatalf("expected Ritual Dagger to kill 15 HP enemy, got HP %d", got)
@@ -367,7 +367,7 @@ func TestRitualDaggerNonFatalDoesNotIncreaseMisc(t *testing.T) {
 	enemy := newDummyEnemy(20)
 	g.foes = []*en.Enemy{enemy}
 
-	card.Effect(g, g.player, &enemy.Role, card)
+	card.Effect(g, g.player, &enemy.Combatant, card)
 
 	if got := enemy.HP; got != 5 {
 		t.Fatalf("expected Ritual Dagger to leave 20 HP enemy at 5 HP, got %d", got)
@@ -895,7 +895,7 @@ func TestDealDamage_HandDrillAppliesVulnerableOnBlockBreak(t *testing.T) {
 	enemy := newDummyEnemy(40)
 	enemy.Block = 5
 
-	g.player.DealDamage(&enemy.Role, 5)
+	g.player.DealDamage(&enemy.Combatant, 5)
 
 	if got := enemy.PowerAmount(core.PowerVulnerable); got != 2 {
 		t.Fatalf("expected Hand Drill to apply 2 Vulnerable after breaking Block, got %d", got)

@@ -19,7 +19,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 
 	step := 0
 	looter := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Looter",
 			HP:     hp,
 			MAX_HP: hp,
@@ -52,14 +52,14 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Name:   "Lunge",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 12)
+					e.DealDamage(&target.Combatant, 12)
 					if target.OnGoldStolen != nil {
 						target.OnGoldStolen(15)
 						e.GoldStolen += 15
 					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 12)
+					return e.CalcDamage(&target.Combatant, 12)
 				},
 			},
 			{
@@ -67,14 +67,14 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Name:   "Mug",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 10)
+					e.DealDamage(&target.Combatant, 10)
 					if target.OnGoldStolen != nil {
 						target.OnGoldStolen(15)
 						e.GoldStolen += 15
 					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 10)
+					return e.CalcDamage(&target.Combatant, 10)
 				},
 			},
 			{

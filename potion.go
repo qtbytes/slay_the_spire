@@ -177,7 +177,7 @@ func (g *Game) usePotion(idx int) bool {
 		used = true
 
 	case "Dexterity Potion":
-		g.player.ApplyBuff(g.player, core.BuffDexterity, 2)
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffDexterity, 2)
 		fmt.Println("  Dexterity Potion grants 2 Dexterity.")
 		used = true
 
@@ -187,7 +187,7 @@ func (g *Game) usePotion(idx int) bool {
 
 	case "Explosive Potion":
 		for _, foe := range g.foes {
-			g.dealRawDamageToEnemy(&foe.Role, 10)
+			g.dealRawDamageToEnemy(&foe.Combatant, 10)
 		}
 		fmt.Println("  Explosive Potion deals 10 damage to all enemies.")
 		g.checkSplits()
@@ -217,13 +217,13 @@ func (g *Game) usePotion(idx int) bool {
 		used = true
 
 	case "Flex Potion":
-		g.player.ApplyBuff(g.player, core.BuffStrength, 5)
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, 5)
 		g.player.TempStrengthLoss += 5
 		fmt.Println("  Flex Potion grants 5 Strength this turn.")
 		used = true
 
 	case "Strength Potion":
-		g.player.ApplyBuff(g.player, core.BuffStrength, 2)
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, 2)
 		fmt.Println("  Strength Potion grants 2 Strength.")
 		used = true
 

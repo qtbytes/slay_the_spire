@@ -199,7 +199,7 @@ func TestTripPlus_AppliesVulnerableToAllEnemies(t *testing.T) {
 	e2 := newDummyEnemy(20)
 	g.foes = []*en.Enemy{e1, e2}
 
-	card.Effect(g, g.player, &e1.Role, card)
+	card.Effect(g, g.player, &e1.Combatant, card)
 
 	if got := e1.PowerAmount(core.PowerVulnerable); got != 2 {
 		t.Fatalf("expected upgraded Trip to apply 2 Vulnerable to first enemy, got %d", got)
@@ -475,7 +475,7 @@ func TestHandOfGreed_GainsGoldOnlyOnFatalHit(t *testing.T) {
 		g.foes = []*en.Enemy{target}
 		g.player.Gold = 10
 
-		card.Effect(g, g.player, &target.Role, card)
+		card.Effect(g, g.player, &target.Combatant, card)
 
 		if got := target.HP; got != 0 {
 			t.Fatalf("expected Hand of Greed to kill 20 HP target, got %d HP", got)
@@ -492,7 +492,7 @@ func TestHandOfGreed_GainsGoldOnlyOnFatalHit(t *testing.T) {
 		g.foes = []*en.Enemy{target}
 		g.player.Gold = 10
 
-		card.Effect(g, g.player, &target.Role, card)
+		card.Effect(g, g.player, &target.Combatant, card)
 
 		if got := target.HP; got != 5 {
 			t.Fatalf("expected Hand of Greed to leave 25 HP target at 5 HP, got %d", got)
@@ -712,7 +712,7 @@ func TestSadisticNature_TriggersWhenPlayerAppliesDebuff(t *testing.T) {
 	}
 
 	out := captureStdout(t, func() {
-		trip.Effect(g, g.player, &target1.Role, trip)
+		trip.Effect(g, g.player, &target1.Combatant, trip)
 	})
 
 	if !strings.Contains(out, "Sadistic Nature deals 5 damage to all enemies.") {

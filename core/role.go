@@ -19,7 +19,12 @@ const (
 	BuffArtifact   BuffType = "Artifact"
 )
 
-type Role struct {
+// Combatant is the shared combat surface of any fighter — the player or an
+// enemy. It owns health, the stat modifiers, Block, the status/power system,
+// and the combat math (DealDamage, ApplyBuff, GainBlock, …). Both Role (the
+// player) and enemies.Enemy embed it, so an enemy no longer carries the
+// player-only state (piles, relics, deck, energy bookkeeping, card fields).
+type Combatant struct {
 	ID     uint
 	Name   string
 	HP     uint
@@ -30,6 +35,42 @@ type Role struct {
 	Focus     int
 
 	Block uint
+
+	Energy    int
+	MaxEnergy int
+
+	// TempStrengthLoss, HPDamageTakenThisCombat and NoBlockFromCardsTurns are
+	// read or written by the shared combat methods, so they live here even
+	// though only the player uses them today.
+	TempStrengthLoss        int // Strength to lose at end of turn (e.g. Flex)
+	HPDamageTakenThisCombat int // Blood for Blood
+	NoBlockFromCardsTurns   int // Cannot gain Block from cards for N turns
+
+	// Combat hooks fired by the shared methods. Nil unless installed; both the
+	// player and enemies set some of these (e.g. curl-up on OnLoseHP).
+	OnAttacked             func(damage int) // Called when attacked, before block/HP resolution
+	OnGoldStolen           func(amount int) // Called when an enemy steals gold from this combatant
+	OnGainBlock            func(amount uint)
+	OnLoseHP               func(amount int)
+	OnDebuffApplied        func(source, target *Combatant, buff BuffType, stacks int)
+	OnAttackSequenceLoseHP func(amount int)        // Called once after an attack sequence finishes dealing HP damage
+	OnBrokeBlock           func(target *Combatant) // Fired on the attacker when it breaks the target's Block (e.g. Hand Drill)
+
+	attackSequenceDepth     int
+	attackSequenceHPLossAcc int
+
+	// Powers holds stackable status effects with lifecycle hooks. New mechanics
+	// live here as Power implementations instead of as dedicated fields.
+	Powers []Power
+	// powerCtx lets hooks fired from within core (e.g. OnGainBlock in
+	// GainRawBlock) reach combat operations. Set once per combat by the driver.
+	powerCtx PowerContext
+}
+
+// Role is the player: a Combatant plus the deck, piles, relics, energy economy,
+// and the Ironclad card-effect bookkeeping that only the player needs.
+type Role struct {
+	Combatant
 
 	Relics         []Relic
 	Potions        []Potion
@@ -44,20 +85,14 @@ type Role struct {
 	DiscardPile []*Card
 	ExhaustPile []*Card
 
-	Energy    int
-	MaxEnergy int
-
-	TempStrengthLoss        int  // Strength to lose at end of turn (e.g. Flex)
-	CannotDrawThisTurn      bool // Battle Trance
-	HPDamageTakenThisCombat int  // Blood for Blood
-	ArmamentsAllThisCombat  bool // Armaments+
-	DoubleTapCharges        int  // Next N Attacks are played twice
-	Barricade               bool // Block is not removed at start of turn
-	Corruption              bool // Skills cost 0 and exhaust when played
+	CannotDrawThisTurn     bool // Battle Trance
+	ArmamentsAllThisCombat bool // Armaments+
+	DoubleTapCharges       int  // Next N Attacks are played twice
+	Barricade              bool // Block is not removed at start of turn
+	Corruption             bool // Skills cost 0 and exhaust when played
 	// Migrated to Powers: Demon Form, Metallicize, Combust, Berserk, Brutality,
 	// Dark Embrace, Feel No Pain, Fire Breathing, Evolve, Juggernaut, Rupture,
 	// Rage, Thorns, Flame Barrier.
-	NoBlockFromCardsTurns int // Cannot gain Block from cards for N turns
 
 	MagnetismCount     int  // Start of turn add this many random Colorless cards to hand
 	PanacheDamage      int  // Every 5 cards played, deal this much damage to all enemies
@@ -87,23 +122,8 @@ type Role struct {
 	LastPlayedCard            *Card
 	LastCardExhausted         *Card
 
-	OnAttacked              func(damage int) // Called when this role is attacked, before block/HP resolution
-	OnGoldStolen            func(amount int) // Called when an enemy steals gold from this role
-	OnCardExhausted         func()           // Called when a card is exhausted
-	OnCardDrawn             func(c *Card)    // Called when a card is drawn
-	OnGainBlock             func(amount uint)
-	OnLoseHP                func(amount int)
-	OnDebuffApplied         func(source, target *Role, buff BuffType, stacks int)
-	OnAttackSequenceLoseHP  func(amount int) // Called once after an attack sequence finishes dealing HP damage
-	attackSequenceDepth     int
-	attackSequenceHPLossAcc int
-
-	// Powers holds stackable status effects with lifecycle hooks. New mechanics
-	// live here as Power implementations instead of as dedicated Role fields.
-	Powers []Power
-	// powerCtx lets hooks fired from within core (e.g. OnGainBlock in
-	// GainRawBlock) reach combat operations. Set once per combat by the driver.
-	powerCtx PowerContext
+	OnCardExhausted func()        // Called when the player exhausts a card
+	OnCardDrawn     func(c *Card) // Called when the player draws a card
 
 	// relicBehaviors holds the reactive behavior instance for each owned relic
 	// that has one, keyed by relic name. Instances persist for the run so their
@@ -151,11 +171,11 @@ func (r *Role) RelicBehaviors() []RelicBehavior {
 }
 
 // SetPowerContext stores the combat context used by core-fired power hooks.
-func (r *Role) SetPowerContext(ctx PowerContext) { r.powerCtx = ctx }
+func (r *Combatant) SetPowerContext(ctx PowerContext) { r.powerCtx = ctx }
 
 // AddPower applies amount stacks of a power, stacking with any existing
 // instance of the same ID.
-func (r *Role) AddPower(id PowerID, amount int) {
+func (r *Combatant) AddPower(id PowerID, amount int) {
 	if p := r.GetPower(id); p != nil {
 		p.AddAmount(amount)
 		return
@@ -164,7 +184,7 @@ func (r *Role) AddPower(id PowerID, amount int) {
 }
 
 // GetPower returns the active power with the given ID, or nil.
-func (r *Role) GetPower(id PowerID) Power {
+func (r *Combatant) GetPower(id PowerID) Power {
 	for _, p := range r.Powers {
 		if p.ID() == id {
 			return p
@@ -174,7 +194,7 @@ func (r *Role) GetPower(id PowerID) Power {
 }
 
 // PowerAmount returns the stack count of a power, or 0 if absent.
-func (r *Role) PowerAmount(id PowerID) int {
+func (r *Combatant) PowerAmount(id PowerID) int {
 	if p := r.GetPower(id); p != nil {
 		return p.Amount()
 	}
@@ -182,13 +202,13 @@ func (r *Role) PowerAmount(id PowerID) int {
 }
 
 // HasPower reports whether the role currently has the given power.
-func (r *Role) HasPower(id PowerID) bool { return r.GetPower(id) != nil }
+func (r *Combatant) HasPower(id PowerID) bool { return r.GetPower(id) != nil }
 
 // TickPowersStartOfTurn fires every power's start-of-turn hook, then prunes
 // powers that have dropped to zero stacks. Powers that expire at the start of
 // the owner's next turn (e.g. Flame Barrier) zero themselves here, so they
 // remain active through the preceding enemy turn.
-func (r *Role) TickPowersStartOfTurn(ctx PowerContext) {
+func (r *Combatant) TickPowersStartOfTurn(ctx PowerContext) {
 	for _, p := range r.Powers {
 		p.OnStartOfTurn(r, ctx)
 	}
@@ -197,7 +217,7 @@ func (r *Role) TickPowersStartOfTurn(ctx PowerContext) {
 
 // TickPowersEndOfTurn fires every power's end-of-turn hook, then prunes powers
 // that have dropped to zero stacks (turn-scoped powers zero themselves here).
-func (r *Role) TickPowersEndOfTurn(ctx PowerContext) {
+func (r *Combatant) TickPowersEndOfTurn(ctx PowerContext) {
 	for _, p := range r.Powers {
 		p.OnEndOfTurn(r, ctx)
 	}
@@ -207,7 +227,7 @@ func (r *Role) TickPowersEndOfTurn(ctx PowerContext) {
 // TickDebuffDurationsPlayer counts down the owner's duration debuffs at the
 // start of the player's turn, using the armed decrement so a debuff is not
 // spent on the turn it lands. Replaces the old Prev*Count gate.
-func (r *Role) TickDebuffDurationsPlayer() {
+func (r *Combatant) TickDebuffDurationsPlayer() {
 	for _, p := range r.Powers {
 		if d, ok := p.(durationDebuff); ok {
 			d.tickArmed()
@@ -218,7 +238,7 @@ func (r *Role) TickDebuffDurationsPlayer() {
 
 // TickDebuffDurationsEnemy counts down the owner's duration debuffs at the end
 // of the enemy's turn, after it has acted (plain decrement, no arming).
-func (r *Role) TickDebuffDurationsEnemy() {
+func (r *Combatant) TickDebuffDurationsEnemy() {
 	for _, p := range r.Powers {
 		if d, ok := p.(durationDebuff); ok {
 			d.tickPlain()
@@ -230,7 +250,7 @@ func (r *Role) TickDebuffDurationsEnemy() {
 // adjustPowerStacks changes a stacking counter power by delta and reports
 // whether its amount increased (a real debuff application, for OnDebuffApplied).
 // A non-positive resulting count removes the power, matching the old max(0, …).
-func (r *Role) adjustPowerStacks(id PowerID, delta int) bool {
+func (r *Combatant) adjustPowerStacks(id PowerID, delta int) bool {
 	if delta == 0 {
 		return false
 	}
@@ -244,7 +264,7 @@ func (r *Role) adjustPowerStacks(id PowerID, delta int) bool {
 
 // ClearDurationDebuffs removes all duration debuffs (Weak, Vulnerable, Frail,
 // Entangle), e.g. for the Orange Pellets relic.
-func (r *Role) ClearDurationDebuffs() {
+func (r *Combatant) ClearDurationDebuffs() {
 	kept := r.Powers[:0]
 	for _, p := range r.Powers {
 		if _, ok := p.(durationDebuff); ok {
@@ -256,7 +276,7 @@ func (r *Role) ClearDurationDebuffs() {
 }
 
 // removePower drops the power with the given ID, if present.
-func (r *Role) removePower(id PowerID) {
+func (r *Combatant) removePower(id PowerID) {
 	kept := r.Powers[:0]
 	for _, p := range r.Powers {
 		if p.ID() != id {
@@ -267,7 +287,7 @@ func (r *Role) removePower(id PowerID) {
 }
 
 // pruneZeroPowers drops any power with a non-positive stack count.
-func (r *Role) pruneZeroPowers() {
+func (r *Combatant) pruneZeroPowers() {
 	kept := r.Powers[:0]
 	for _, p := range r.Powers {
 		if p.Amount() > 0 {
@@ -278,14 +298,14 @@ func (r *Role) pruneZeroPowers() {
 }
 
 // TriggerCardPlayed broadcasts a card-played event to every power.
-func (r *Role) TriggerCardPlayed(ctx PowerContext, cardType CardType) {
+func (r *Combatant) TriggerCardPlayed(ctx PowerContext, cardType CardType) {
 	for _, p := range r.Powers {
 		p.OnCardPlayed(r, ctx, cardType)
 	}
 }
 
 // TriggerLoseHPFromCard broadcasts a card-caused HP loss to every power.
-func (r *Role) TriggerLoseHPFromCard(ctx PowerContext) {
+func (r *Combatant) TriggerLoseHPFromCard(ctx PowerContext) {
 	for _, p := range r.Powers {
 		p.OnLoseHPFromCard(r, ctx)
 	}
@@ -293,21 +313,21 @@ func (r *Role) TriggerLoseHPFromCard(ctx PowerContext) {
 
 // TriggerAttacked broadcasts an incoming attack (from attacker) to every power,
 // using the stored PowerContext (this event originates inside core).
-func (r *Role) TriggerAttacked(attacker *Role) {
+func (r *Combatant) TriggerAttacked(attacker *Combatant) {
 	for _, p := range r.Powers {
 		p.OnAttacked(r, r.powerCtx, attacker)
 	}
 }
 
 // TriggerCardExhausted broadcasts a card-exhaust event to every power.
-func (r *Role) TriggerCardExhausted(ctx PowerContext) {
+func (r *Combatant) TriggerCardExhausted(ctx PowerContext) {
 	for _, p := range r.Powers {
 		p.OnCardExhausted(r, ctx)
 	}
 }
 
 // TriggerCardDrawn broadcasts a card-drawn event to every power.
-func (r *Role) TriggerCardDrawn(ctx PowerContext, card *Card) {
+func (r *Combatant) TriggerCardDrawn(ctx PowerContext, card *Card) {
 	for _, p := range r.Powers {
 		p.OnCardDrawn(r, ctx, card)
 	}
@@ -315,14 +335,14 @@ func (r *Role) TriggerCardDrawn(ctx PowerContext, card *Card) {
 
 // TriggerGainBlock broadcasts a Block-gained event to every power, using the
 // stored PowerContext (this event originates inside core).
-func (r *Role) TriggerGainBlock(amount int) {
+func (r *Combatant) TriggerGainBlock(amount int) {
 	for _, p := range r.Powers {
 		p.OnGainBlock(r, r.powerCtx, amount)
 	}
 }
 
 // PowerSummaries returns each power's display string, for the combat status line.
-func (r *Role) PowerSummaries() []string {
+func (r *Combatant) PowerSummaries() []string {
 	out := make([]string, 0, len(r.Powers))
 	for _, p := range r.Powers {
 		if statusLinePowerIDs[p.ID()] {
@@ -374,7 +394,8 @@ func (r *Role) GenCardReward(rng *Rng, n int) []CardData {
 
 // String returns a compact status line: Name HP: x/max, then any non-zero
 // stats separated by " │ " so it composes cleanly into the combat header.
-func (r Role) String() string {
+// This is the shared combatant render, used for enemies and by Role.String.
+func (r Combatant) String() string {
 	parts := []string{fmt.Sprintf("%s HP: %d/%d", r.Name, r.HP, r.MAX_HP)}
 	if r.Block > 0 {
 		parts = append(parts, fmt.Sprintf("Block %d", r.Block))
@@ -407,16 +428,23 @@ func (r Role) String() string {
 	if art := r.PowerAmount(PowerArtifact); art > 0 {
 		parts = append(parts, fmt.Sprintf("Artifact %d", art))
 	}
-	if r.CannotDrawThisTurn {
-		parts = append(parts, "No Draw")
-	}
 	return strings.Join(parts, " │ ")
+}
+
+// String renders the player status line: the shared combatant render plus the
+// player-only "No Draw" marker.
+func (r Role) String() string {
+	s := r.Combatant.String()
+	if r.CannotDrawThisTurn {
+		s += " │ No Draw"
+	}
+	return s
 }
 
 // CalcDamage computes the final damage r would deal to target for the given
 // base damage value, applying Strength, Weak (attacker), and Vulnerable (target).
 // It does NOT modify any state; use it for intent display or inside DealDemage.
-func (r *Role) CalcDamage(target *Role, baseDmg int) int {
+func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	d := max(0, baseDmg+r.Strength)
 	// Weak: attacker deals 25% less damage (floor)
 	if r.PowerAmount(PowerWeak) > 0 {
@@ -431,7 +459,7 @@ func (r *Role) CalcDamage(target *Role, baseDmg int) int {
 
 // DealDamage applies damage from r to target, accounting for Weak (attacker),
 // Vulnerable (target), and Block absorption.
-func (r *Role) DealDamage(target *Role, dmg uint) {
+func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 	d := r.CalcDamage(target, int(dmg))
 	fmt.Printf("  %v deals %d damage.\n", r.Name, d)
 	if d > 0 {
@@ -443,9 +471,8 @@ func (r *Role) DealDamage(target *Role, dmg uint) {
 	blockBefore := target.Block
 	absorbed := min(target.Block, uint(d))
 	target.Block -= absorbed
-	if HasRelic(r.Relics, "Hand Drill") && blockBefore > 0 && target.Block == 0 && target.HP > 0 {
-		r.ApplyBuff(target, BuffVulnerable, 2)
-		fmt.Printf("  Hand Drill applies 2 Vulnerable to %s.\n", target.Name)
+	if blockBefore > 0 && target.Block == 0 && target.HP > 0 && r.OnBrokeBlock != nil {
+		r.OnBrokeBlock(target)
 	}
 	hpLost := 0
 	if remaining := uint(d) - absorbed; remaining > 0 {
@@ -461,7 +488,7 @@ func (r *Role) DealDamage(target *Role, dmg uint) {
 	}
 }
 
-func (r *Role) GainRawBlock(block uint) {
+func (r *Combatant) GainRawBlock(block uint) {
 	if block == 0 {
 		return
 	}
@@ -472,7 +499,7 @@ func (r *Role) GainRawBlock(block uint) {
 	r.TriggerGainBlock(int(block))
 }
 
-func (r *Role) GainBlock(block uint) {
+func (r *Combatant) GainBlock(block uint) {
 	if r.NoBlockFromCardsTurns > 0 {
 		return
 	}
@@ -487,11 +514,11 @@ func (r *Role) GainBlock(block uint) {
 	r.GainRawBlock(block)
 }
 
-func (r *Role) BeginAttackSequence() {
+func (r *Combatant) BeginAttackSequence() {
 	r.attackSequenceDepth++
 }
 
-func (r *Role) EndAttackSequence() {
+func (r *Combatant) EndAttackSequence() {
 	if r.attackSequenceDepth <= 0 {
 		return
 	}
@@ -518,7 +545,7 @@ func (r *Role) EndAttackSequence() {
 
 // ApplyBuff applies stacks of the given buff from source to target.
 // stacks may be negative to reduce a buff (clamped at 0 for unsigned fields).
-func (r *Role) ApplyBuff(target *Role, buff BuffType, stacks int) {
+func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) {
 	if target == nil {
 		return
 	}

@@ -117,17 +117,17 @@ func (g *Game) initCombat() {
 		g.player.GainRawBlock(uint(g.player.CombatStartBlock))
 	}
 	if g.player.CombatStartStrength > 0 {
-		g.player.ApplyBuff(g.player, core.BuffStrength, g.player.CombatStartStrength)
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, g.player.CombatStartStrength)
 	}
 	if g.player.CombatStartDexterity > 0 {
-		g.player.ApplyBuff(g.player, core.BuffDexterity, g.player.CombatStartDexterity)
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffDexterity, g.player.CombatStartDexterity)
 	}
 	if g.player.CombatStartThorns > 0 {
 		g.player.AddPower(core.PowerThorns, g.player.CombatStartThorns)
 	}
 	if g.player.CombatStartVulnerable > 0 {
 		for _, foe := range g.foes {
-			g.player.ApplyBuff(&foe.Role, core.BuffVulnerable, g.player.CombatStartVulnerable)
+			g.player.ApplyBuff(&foe.Combatant, core.BuffVulnerable, g.player.CombatStartVulnerable)
 		}
 	}
 
@@ -143,6 +143,15 @@ func (g *Game) installCombatHooks() {
 	// Let core-fired power hooks (e.g. Juggernaut's OnGainBlock) reach combat ops.
 	g.player.SetPowerContext(g)
 
+	// Hand Drill: when the player's attack breaks an enemy's Block, apply 2
+	// Vulnerable. Lives here as a relic hook rather than in core.DealDamage.
+	g.player.OnBrokeBlock = func(target *core.Combatant) {
+		if core.HasRelic(g.player.Relics, "Hand Drill") {
+			g.player.ApplyBuff(target, core.BuffVulnerable, 2)
+			fmt.Printf("  Hand Drill applies 2 Vulnerable to %s.\n", target.Name)
+		}
+	}
+
 	// Reactive powers broadcast to every Power instead of being hand-checked in
 	// a single closure: Dark Embrace / Feel No Pain (exhaust), Fire Breathing /
 	// Evolve (draw), Juggernaut (gain Block).
@@ -151,12 +160,12 @@ func (g *Game) installCombatHooks() {
 	// TriggerLoseHPFromCard in RecordLoseHPFromCard, not to every HP loss (the
 	// old OnLoseHP closure fired on enemy attacks too, and double-fired).
 
-	g.player.OnDebuffApplied = func(source, target *core.Role, buff core.BuffType, stacks int) {
-		if source != g.player || target == nil || g.player.SadisticNature <= 0 {
+	g.player.OnDebuffApplied = func(source, target *core.Combatant, buff core.BuffType, stacks int) {
+		if source != &g.player.Combatant || target == nil || g.player.SadisticNature <= 0 {
 			return
 		}
 		for _, foe := range g.foes {
-			g.dealRawDamageToEnemy(&foe.Role, g.player.SadisticNature)
+			g.dealRawDamageToEnemy(&foe.Combatant, g.player.SadisticNature)
 		}
 		fmt.Printf("  Sadistic Nature deals %d damage to all enemies.\n", g.player.SadisticNature)
 		g.checkSplits()
@@ -212,7 +221,7 @@ func (g *Game) Player() *core.Role { return g.player }
 func (g *Game) ApplyBuffToAllEnemies(buff core.BuffType, amount int) {
 	for _, foe := range g.foes {
 		if foe != nil && foe.HP > 0 {
-			g.player.ApplyBuff(&foe.Role, buff, amount)
+			g.player.ApplyBuff(&foe.Combatant, buff, amount)
 		}
 	}
 }
@@ -439,19 +448,19 @@ func (g *Game) UpgradeDeckCard(idx int) {
 	fmt.Printf("  Upgraded %s in your deck.\n", g.player.Deck[idx].Name)
 }
 
-func (g *Game) ForEachEnemy(fn func(*core.Role)) {
+func (g *Game) ForEachEnemy(fn func(*core.Combatant)) {
 	for _, foe := range g.foes {
 		if foe.HP > 0 {
-			fn(&foe.Role)
+			fn(&foe.Combatant)
 		}
 	}
 }
 
-func (g *Game) RandomEnemy() *core.Role {
-	living := make([]*core.Role, 0, len(g.foes))
+func (g *Game) RandomEnemy() *core.Combatant {
+	living := make([]*core.Combatant, 0, len(g.foes))
 	for _, foe := range g.foes {
 		if foe.HP > 0 {
-			living = append(living, &foe.Role)
+			living = append(living, &foe.Combatant)
 		}
 	}
 	if len(living) == 0 {
@@ -470,9 +479,9 @@ func (g *Game) EnemyCount() int {
 	return count
 }
 
-func (g *Game) EnemyIntendsToAttack(target *core.Role) bool {
+func (g *Game) EnemyIntendsToAttack(target *core.Combatant) bool {
 	for _, foe := range g.foes {
-		if &foe.Role == target {
+		if &foe.Combatant == target {
 			intent := foe.Intent(g.player)
 			return len(intent) >= 6 && intent[len(intent)-3:] == "dmg"
 		}
@@ -564,7 +573,7 @@ func (g *Game) LastAttackUnblockedDamage() int {
 	return g.player.LastAttackUnblockedDamage
 }
 
-func (g *Game) RecordAttackResult(target *core.Role, hpBefore, hpAfter, blockBefore uint) {
+func (g *Game) RecordAttackResult(target *core.Combatant, hpBefore, hpAfter, blockBefore uint) {
 	if target == nil {
 		g.player.LastAttackFatal = false
 		g.player.LastAttackUnblockedDamage = 0
@@ -680,7 +689,7 @@ func (g *Game) randomCardFromPoolByType(pool []core.CardData, cardType core.Card
 	return card
 }
 
-func (g *Game) dealRawDamageToEnemy(target *core.Role, dmg int) {
+func (g *Game) dealRawDamageToEnemy(target *core.Combatant, dmg int) {
 	if target == nil || dmg <= 0 {
 		return
 	}
@@ -705,7 +714,7 @@ func (g *Game) DealRawDamageToAllEnemies(amount int) {
 	}
 	for _, foe := range g.foes {
 		if foe != nil && foe.HP > 0 {
-			g.dealRawDamageToEnemy(&foe.Role, amount)
+			g.dealRawDamageToEnemy(&foe.Combatant, amount)
 		}
 	}
 	g.checkSplits()
@@ -731,7 +740,7 @@ func (g *Game) DealRawDamageToRandomEnemy(amount int) {
 // DealRawDamageToRole applies raw (block-absorbed) damage to a specific Role
 // (e.g. thorns hitting the attacker), then resolves splits/deaths. Satisfies
 // core.PowerContext for Thorns and Flame Barrier.
-func (g *Game) DealRawDamageToRole(target *core.Role, amount int) {
+func (g *Game) DealRawDamageToRole(target *core.Combatant, amount int) {
 	if target == nil || amount <= 0 {
 		return
 	}
@@ -766,7 +775,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	if g.player.PanacheDamage > 0 && g.player.PanacheCardsPlayed >= 5 {
 		g.player.PanacheCardsPlayed = 0
 		for _, foe := range g.foes {
-			g.dealRawDamageToEnemy(&foe.Role, g.player.PanacheDamage)
+			g.dealRawDamageToEnemy(&foe.Combatant, g.player.PanacheDamage)
 		}
 		fmt.Printf("  Panache deals %d damage to all enemies.\n", g.player.PanacheDamage)
 		g.checkSplits()
@@ -797,7 +806,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	resolve := func() bool {
 		if card.Type == core.TypeAttack {
 			if !card.AOE && !card.Random {
-				var target *core.Role
+				var target *core.Combatant
 				if randomSingleTarget && len(g.foes) > 1 {
 					target = g.RandomEnemy()
 				} else {
@@ -887,9 +896,9 @@ func (g *Game) endPlayerTurn() {
 			case "Decay":
 				g.LoseHP(2)
 			case "Doubt":
-				g.player.ApplyBuff(g.player, core.BuffWeak, 1)
+				g.player.ApplyBuff(&g.player.Combatant, core.BuffWeak, 1)
 			case "Shame":
-				g.player.ApplyBuff(g.player, core.BuffFrail, 1)
+				g.player.ApplyBuff(&g.player.Combatant, core.BuffFrail, 1)
 			case "Regret":
 				g.LoseHP(len(g.player.Hand))
 			case "Pride":
@@ -908,7 +917,7 @@ func (g *Game) endPlayerTurn() {
 	g.player.Hand = nil
 
 	if g.player.TempStrengthLoss > 0 {
-		g.player.ApplyBuff(g.player, core.BuffStrength, -g.player.TempStrengthLoss)
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, -g.player.TempStrengthLoss)
 		g.player.TempStrengthLoss = 0
 	}
 	g.player.CannotDrawThisTurn = false
@@ -918,7 +927,7 @@ func (g *Game) endPlayerTurn() {
 		g.player.TheBombTurns--
 		if g.player.TheBombTurns == 0 && g.player.TheBombDamage > 0 {
 			for _, foe := range g.foes {
-				g.dealRawDamageToEnemy(&foe.Role, g.player.TheBombDamage)
+				g.dealRawDamageToEnemy(&foe.Combatant, g.player.TheBombDamage)
 			}
 			fmt.Printf("  The Bomb deals %d damage to all enemies.\n", g.player.TheBombDamage)
 			g.checkSplits()
@@ -970,7 +979,7 @@ func (g *Game) HandleUserTurn() {
 	if core.HasRelic(g.player.Relics, "Mercury Hourglass") {
 		for _, foe := range g.foes {
 			if foe != nil && foe.HP > 0 {
-				g.dealRawDamageToEnemy(&foe.Role, 3)
+				g.dealRawDamageToEnemy(&foe.Combatant, 3)
 			}
 		}
 		fmt.Println("  Mercury Hourglass deals 3 damage to all enemies.")

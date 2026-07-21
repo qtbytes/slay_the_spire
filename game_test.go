@@ -222,13 +222,13 @@ func TestLagavulin_WakeUpClearsSleepMetallicizeState(t *testing.T) {
 		t.Fatalf("expected sleeping Lagavulin to gain 8 Block, got %d", got)
 	}
 
-	g.player.DealDamage(&lagavulin.Role, 1)
+	g.player.DealDamage(&lagavulin.Combatant, 1)
 
 	if got := lagavulin.Block; got != 7 {
 		t.Fatalf("expected Lagavulin to take the triggering hit before sleep metallicize state is cleared, got %d", got)
 	}
 
-	g.player.DealDamage(&lagavulin.Role, 11)
+	g.player.DealDamage(&lagavulin.Combatant, 11)
 	if got := lagavulin.InnateDesc; got != "" {
 		t.Fatalf("expected Lagavulin wake-up to clear sleep metallicize text, got %q", got)
 	}
@@ -276,7 +276,7 @@ func TestSpotWeakness_LogsSuccessAndFailure(t *testing.T) {
 		g.foes = []*en.Enemy{jaw}
 
 		out := captureStdout(t, func() {
-			spot.Effect(g, g.player, &jaw.Role, spot)
+			spot.Effect(g, g.player, &jaw.Combatant, spot)
 		})
 
 		if !strings.Contains(out, "Spot Weakness grants 3 Strength. (3)") {
@@ -316,7 +316,7 @@ func TestFlameBarrier_DealsRawReflectedDamageThroughBlock(t *testing.T) {
 	g.currentEnemyAttacker = attacker
 	g.player.AddPower(core.PowerFlameBarrier, 4)
 
-	g.player.TriggerAttacked(&attacker.Role)
+	g.player.TriggerAttacked(&attacker.Combatant)
 
 	if got := attacker.Block; got != 0 {
 		t.Fatalf("expected Flame Barrier to remove attacker block first, got %d", got)

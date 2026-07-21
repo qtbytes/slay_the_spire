@@ -14,7 +14,7 @@ import (
 func NewCultist(rng *core.Rng) *Enemy {
 	hp := uint(48 + rng.Intn(7)) // 48–54
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Cultist",
 			HP:     hp,
 			MAX_HP: hp,
@@ -29,7 +29,7 @@ func NewCultist(rng *core.Rng) *Enemy {
 				Name:   "Incantation",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ApplyBuff(&e.Role, core.BuffRitual, 3)
+					e.ApplyBuff(&e.Combatant, core.BuffRitual, 3)
 					fmt.Printf("%v gains 3 Ritual.\n", e.Name)
 				},
 			},
@@ -37,10 +37,10 @@ func NewCultist(rng *core.Rng) *Enemy {
 				Name:   "Dark Strike",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 6)
+					e.DealDamage(&target.Combatant, 6)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 6)
+					return e.CalcDamage(&target.Combatant, 6)
 				},
 			},
 		},

@@ -151,7 +151,7 @@ func (b *kunaiBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
 	if b.count >= 3 {
 		b.count = 0
 		p := ctx.Player()
-		p.ApplyBuff(p, BuffDexterity, 1)
+		p.ApplyBuff(&p.Combatant, BuffDexterity, 1)
 		fmt.Println("  Kunai grants 1 Dexterity.")
 	}
 }
@@ -172,7 +172,7 @@ func (b *shurikenBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
 	if b.count >= 3 {
 		b.count = 0
 		p := ctx.Player()
-		p.ApplyBuff(p, BuffStrength, 1)
+		p.ApplyBuff(&p.Combatant, BuffStrength, 1)
 		fmt.Println("  Shuriken grants 1 Strength.")
 	}
 }
@@ -243,14 +243,14 @@ func (b *inkBottleBehavior) OnCardPlayed(ctx RelicContext, _ CardType) {
 type clockworkSouvenirBehavior struct{ BaseRelicBehavior }
 
 func (clockworkSouvenirBehavior) OnCombatStart(ctx RelicContext) {
-	ctx.Player().ApplyBuff(ctx.Player(), BuffArtifact, 1)
+	ctx.Player().ApplyBuff(&ctx.Player().Combatant, BuffArtifact, 1)
 }
 
 // gremlinVisageBehavior starts combat with 1 Weak.
 type gremlinVisageBehavior struct{ BaseRelicBehavior }
 
 func (gremlinVisageBehavior) OnCombatStart(ctx RelicContext) {
-	ctx.Player().ApplyBuff(ctx.Player(), BuffWeak, 1)
+	ctx.Player().ApplyBuff(&ctx.Player().Combatant, BuffWeak, 1)
 }
 
 // slingOfCourageBehavior grants 2 Strength at the start of elite combats.
@@ -258,7 +258,7 @@ type slingOfCourageBehavior struct{ BaseRelicBehavior }
 
 func (slingOfCourageBehavior) OnCombatStart(ctx RelicContext) {
 	if ctx.LastCombatWasElite() {
-		ctx.Player().ApplyBuff(ctx.Player(), BuffStrength, 2)
+		ctx.Player().ApplyBuff(&ctx.Player().Combatant, BuffStrength, 2)
 	}
 }
 

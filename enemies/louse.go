@@ -36,7 +36,7 @@ func NewRedLouse(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 
 	e := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Red Louse",
 			HP:     hp,
 			MAX_HP: hp,
@@ -65,7 +65,7 @@ func NewRedLouse(rng *core.Rng) *Enemy {
 				Name:   "Grow",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ApplyBuff(&e.Role, core.BuffStrength, 3)
+					e.ApplyBuff(&e.Combatant, core.BuffStrength, 3)
 					fmt.Printf("%v grows: gains 3 Strength. (Strength: %d)\n", e.Name, e.Strength)
 				},
 			},
@@ -74,10 +74,10 @@ func NewRedLouse(rng *core.Rng) *Enemy {
 				Name:   "Bite",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, uint(biteDmg))
+					e.DealDamage(&target.Combatant, uint(biteDmg))
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, biteDmg)
+					return e.CalcDamage(&target.Combatant, biteDmg)
 				},
 			},
 		},
@@ -101,7 +101,7 @@ func NewGreenLouse(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 
 	e := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Green Louse",
 			HP:     hp,
 			MAX_HP: hp,
@@ -130,7 +130,7 @@ func NewGreenLouse(rng *core.Rng) *Enemy {
 				Name:   "Spit Web",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(target, core.BuffWeak, 2)
+					e.ApplyBuff(&target.Combatant, core.BuffWeak, 2)
 					fmt.Printf("%v spits web at %v: applies 2 Weak.\n", e.Name, target.Name)
 				},
 			},
@@ -139,10 +139,10 @@ func NewGreenLouse(rng *core.Rng) *Enemy {
 				Name:   "Bite",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, uint(biteDmg))
+					e.DealDamage(&target.Combatant, uint(biteDmg))
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, biteDmg)
+					return e.CalcDamage(&target.Combatant, biteDmg)
 				},
 			},
 		},

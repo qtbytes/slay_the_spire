@@ -22,7 +22,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 	wakePos := 0
 
 	e := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Lagavulin",
 			HP:     hp,
 			MAX_HP: hp,
@@ -44,10 +44,10 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 				Name:   "Attack",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 18)
+					e.DealDamage(&target.Combatant, 18)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 18)
+					return e.CalcDamage(&target.Combatant, 18)
 				},
 			},
 			{
@@ -55,8 +55,8 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 				Name:   "Siphon Soul",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(target, core.BuffStrength, -1)
-					e.ApplyBuff(target, core.BuffDexterity, -1)
+					e.ApplyBuff(&target.Combatant, core.BuffStrength, -1)
+					e.ApplyBuff(&target.Combatant, core.BuffDexterity, -1)
 					fmt.Printf("%v siphons soul! Target loses 1 Strength and 1 Dexterity.\n", e.Name)
 				},
 			},
@@ -90,7 +90,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 	}
 
 	// Innate: if Lagavulin loses HP while asleep, wake it immediately.
-	e.Role.OnLoseHP = func(hpLost int) {
+	e.OnLoseHP = func(hpLost int) {
 		if !awake && hpLost > 0 {
 			awake = true
 			wakePos = 1

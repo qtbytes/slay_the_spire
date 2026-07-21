@@ -26,7 +26,7 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Jaw Worm",
 			HP:     hp,
 			MAX_HP: hp,
@@ -61,10 +61,10 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Name:   "Chomp",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 11)
+					e.DealDamage(&target.Combatant, 11)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 11)
+					return e.CalcDamage(&target.Combatant, 11)
 				},
 			},
 			{
@@ -72,11 +72,11 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Name:   "Thrash",
 				Intent: IntentAttackDefend,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 7)
+					e.DealDamage(&target.Combatant, 7)
 					e.GainBlock(5)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 7)
+					return e.CalcDamage(&target.Combatant, 7)
 				},
 			},
 			{
@@ -84,7 +84,7 @@ func NewJawWorm(rng *core.Rng) *Enemy {
 				Name:   "Bellow",
 				Intent: IntentBuffDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ApplyBuff(&e.Role, core.BuffStrength, 3)
+					e.ApplyBuff(&e.Combatant, core.BuffStrength, 3)
 					e.GainBlock(6)
 					fmt.Printf("%v bellows: gains 3 Strength and 6 Block. (Strength: %d, Block: %d)\n",
 						e.Name, e.Strength, e.Block)

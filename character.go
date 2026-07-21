@@ -35,12 +35,14 @@ type Character struct {
 // from the shared resolver chain).
 func (c Character) build(catalog *CardCatalog) *core.Role {
 	role := &core.Role{
-		ID:        c.ID,
-		Name:      c.Name,
-		HP:        c.MaxHP,
-		MAX_HP:    c.MaxHP,
-		MaxEnergy: c.StartEnergy,
-		Relics:    []core.Relic{c.StarterRelic},
+		Combatant: core.Combatant{
+			ID:        c.ID,
+			Name:      c.Name,
+			HP:        c.MaxHP,
+			MAX_HP:    c.MaxHP,
+			MaxEnergy: c.StartEnergy,
+		},
+		Relics: []core.Relic{c.StarterRelic},
 	}
 
 	cards := c.pool(catalog)

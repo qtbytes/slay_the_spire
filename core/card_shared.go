@@ -57,10 +57,10 @@ type CombatState interface {
 	LoseHP(amount int)
 	Heal(amount int)
 
-	ForEachEnemy(func(*Role))
-	RandomEnemy() *Role
+	ForEachEnemy(func(*Combatant))
+	RandomEnemy() *Combatant
 	EnemyCount() int
-	EnemyIntendsToAttack(target *Role) bool
+	EnemyIntendsToAttack(target *Combatant) bool
 
 	CurrentEnergy() int
 	SetCurrentEnergy(n int)
@@ -69,7 +69,7 @@ type CombatState interface {
 // CombatBookkeepingState covers attack/self-damage bookkeeping used by card effects.
 type CombatBookkeepingState interface {
 	RecordLoseHPFromCard(amount int)
-	RecordAttackResult(target *Role, hpBefore, hpAfter, blockBefore uint)
+	RecordAttackResult(target *Combatant, hpBefore, hpAfter, blockBefore uint)
 	LastAttackWasFatal() bool
 	LastAttackUnblockedDamage() int
 }
@@ -100,7 +100,7 @@ type GameState interface {
 }
 
 // CardEffect is game-aware so cards can manipulate piles, energy, hooks, and combat state.
-type CardEffect func(g GameState, r, target *Role, card *Card)
+type CardEffect func(g GameState, r *Role, target *Combatant, card *Card)
 
 type HandSelectionAndPileMutationState interface {
 	CardSelectionState
@@ -150,7 +150,7 @@ func dealDamageToAllEnemies(g CombatState, r *Role, dmg int) {
 	if g == nil || r == nil || dmg <= 0 {
 		return
 	}
-	g.ForEachEnemy(func(e *Role) {
+	g.ForEachEnemy(func(e *Combatant) {
 		r.DealDamage(e, uint(dmg))
 	})
 }
@@ -159,7 +159,7 @@ func applyBuffToAllEnemies(g CombatState, r *Role, buff BuffType, stacks int) {
 	if g == nil || r == nil || stacks == 0 {
 		return
 	}
-	g.ForEachEnemy(func(e *Role) {
+	g.ForEachEnemy(func(e *Combatant) {
 		r.ApplyBuff(e, buff, stacks)
 	})
 }
@@ -168,7 +168,7 @@ func dealDamageAndApplyBuffToAllEnemies(g CombatState, r *Role, dmg int, buff Bu
 	if g == nil || r == nil {
 		return
 	}
-	g.ForEachEnemy(func(e *Role) {
+	g.ForEachEnemy(func(e *Combatant) {
 		if dmg > 0 {
 			r.DealDamage(e, uint(dmg))
 		}
@@ -291,7 +291,7 @@ func shuffleRandomCardsIntoDrawAtCombatCost(g PileMutationState, cards []*Card, 
 	}
 }
 
-func recordAttackResultAndCheckFatal(g CombatBookkeepingState, target *Role, hpBefore, hpAfter, blockBefore uint) bool {
+func recordAttackResultAndCheckFatal(g CombatBookkeepingState, target *Combatant, hpBefore, hpAfter, blockBefore uint) bool {
 	if g == nil {
 		return false
 	}
@@ -432,13 +432,13 @@ func MakeRitualDagger() *Card {
 }
 
 func MakeAttackEffect(base, plus int) CardEffect {
-	return func(g GameState, r, target *Role, card *Card) {
+	return func(g GameState, r *Role, target *Combatant, card *Card) {
 		r.DealDamage(target, uint(upgradedValue(card, base, plus)))
 	}
 }
 
 func MakeBlockEffect(base, plus int) CardEffect {
-	return func(g GameState, r, _ *Role, card *Card) {
+	return func(g GameState, r *Role, _ *Combatant, card *Card) {
 		r.GainBlock(uint(upgradedValue(card, base, plus)))
 	}
 }
@@ -500,7 +500,7 @@ func chooseDrawPileCardByType(g GameState, prompt string, allowSkip bool, want C
 }
 
 func MakeNoOpEffect() CardEffect {
-	return func(g GameState, r, target *Role, card *Card) {}
+	return func(g GameState, r *Role, target *Combatant, card *Card) {}
 }
 
 // cardEffectResolvers holds one lookup function per card source (Ironclad,

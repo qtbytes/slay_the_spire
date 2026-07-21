@@ -130,7 +130,7 @@ func TestFlameBarrierIsTurnScopedButThornsIsPermanent(t *testing.T) {
 	g.player.AddPower(core.PowerThorns, 3)
 
 	// Enemy attacks during its turn: both reflect (4 + 3 = 7).
-	g.player.TriggerAttacked(&attacker.Role)
+	g.player.TriggerAttacked(&attacker.Combatant)
 	if got := attacker.HP; got != 13 {
 		t.Fatalf("expected Flame Barrier + Thorns to reflect 7 (20 -> 13), got HP %d", got)
 	}
@@ -145,7 +145,7 @@ func TestFlameBarrierIsTurnScopedButThornsIsPermanent(t *testing.T) {
 	}
 
 	// A later attack now reflects only the permanent Thorns (3).
-	g.player.TriggerAttacked(&attacker.Role)
+	g.player.TriggerAttacked(&attacker.Combatant)
 	if got := attacker.HP; got != 10 {
 		t.Fatalf("expected only Thorns (3) to reflect after Flame Barrier expiry (13 -> 10), got HP %d", got)
 	}
@@ -196,13 +196,13 @@ func TestDebuffPowersModifyDamageAndBlock(t *testing.T) {
 
 	// Vulnerable on target: 10 -> 15.
 	enemy.AddPower(core.PowerVulnerable, 1)
-	if got := g.player.CalcDamage(&enemy.Role, 10); got != 15 {
+	if got := g.player.CalcDamage(&enemy.Combatant, 10); got != 15 {
 		t.Fatalf("expected Vulnerable to raise 10 damage to 15, got %d", got)
 	}
 	// Weak on attacker as well. Weak applies before Vulnerable:
 	// floor(floor(10 * 0.75) * 1.5) = floor(7 * 1.5) = 10.
 	g.player.AddPower(core.PowerWeak, 1)
-	if got := g.player.CalcDamage(&enemy.Role, 10); got != 10 {
+	if got := g.player.CalcDamage(&enemy.Combatant, 10); got != 10 {
 		t.Fatalf("expected Weak+Vulnerable to yield 10, got %d", got)
 	}
 
@@ -222,7 +222,7 @@ func TestArtifactNegatesNextDebuff(t *testing.T) {
 	g.player.AddPower(core.PowerArtifact, 1)
 
 	// First debuff is negated and consumes the Artifact charge.
-	g.player.ApplyBuff(g.player, core.BuffWeak, 2)
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffWeak, 2)
 	if g.player.HasPower(core.PowerWeak) {
 		t.Fatalf("expected Artifact to negate Weak, got %d", g.player.PowerAmount(core.PowerWeak))
 	}
@@ -231,7 +231,7 @@ func TestArtifactNegatesNextDebuff(t *testing.T) {
 	}
 
 	// With no charge left, the next debuff applies.
-	g.player.ApplyBuff(g.player, core.BuffWeak, 2)
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffWeak, 2)
 	if got := g.player.PowerAmount(core.PowerWeak); got != 2 {
 		t.Fatalf("expected Weak to apply once Artifact is gone, got %d", got)
 	}
@@ -243,7 +243,7 @@ func TestArtifactNegatesNextDebuff(t *testing.T) {
 func TestCultistRitualGrantsStrength(t *testing.T) {
 	rng := core.NewRng(1)
 	cultist := en.NewCultist(rng)
-	target := &core.Role{Name: "Tester", HP: 100, MAX_HP: 100}
+	target := &core.Role{Combatant: core.Combatant{Name: "Tester", HP: 100, MAX_HP: 100}}
 
 	cultist.TakeTurn(target, rng) // Incantation: gain 3 Ritual
 	if got := cultist.PowerAmount(core.PowerRitual); got != 3 {

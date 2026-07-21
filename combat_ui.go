@@ -178,9 +178,9 @@ func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
 // chooseTarget asks the player to pick one of the living enemies and
 // returns a pointer to its embedded Role. Skipped when only one enemy remains.
 // Press ESC to cancel target selection.
-func (g *Game) chooseTarget() *core.Role {
+func (g *Game) chooseTarget() *core.Combatant {
 	if len(g.foes) == 1 {
-		return &g.foes[0].Role
+		return &g.foes[0].Combatant
 	}
 	fmt.Println("  Choose target:")
 	for i, e := range g.foes {
@@ -198,13 +198,13 @@ func (g *Game) chooseTarget() *core.Role {
 			fmt.Fprintf(os.Stderr, "(press 1–%d, or ESC to cancel)\n", len(g.foes))
 			continue
 		default:
-			return &g.foes[int(key-'1')].Role
+			return &g.foes[int(key-'1')].Combatant
 		}
 	}
 }
 
 // ChooseTarget implements the card engine interface.
-func (g *Game) ChooseTarget() *core.Role {
+func (g *Game) ChooseTarget() *core.Combatant {
 	return g.chooseTarget()
 }
 

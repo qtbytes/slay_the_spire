@@ -12,7 +12,7 @@ import (
 func NewFatGremlin(rng *core.Rng) *Enemy {
 	hp := uint(13 + rng.Intn(5)) // 13–17
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Fat Gremlin",
 			HP:     hp,
 			MAX_HP: hp,
@@ -24,12 +24,12 @@ func NewFatGremlin(rng *core.Rng) *Enemy {
 				Name:   "Smash",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 4)
-					e.ApplyBuff(target, core.BuffWeak, 1)
+					e.DealDamage(&target.Combatant, 4)
+					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
 					fmt.Printf("%v applies 1 Weak.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 4)
+					return e.CalcDamage(&target.Combatant, 4)
 				},
 			},
 		},
@@ -42,7 +42,7 @@ func NewFatGremlin(rng *core.Rng) *Enemy {
 func NewSneakyGremlin(rng *core.Rng) *Enemy {
 	hp := uint(10 + rng.Intn(5)) // 10–14
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Sneaky Gremlin",
 			HP:     hp,
 			MAX_HP: hp,
@@ -54,10 +54,10 @@ func NewSneakyGremlin(rng *core.Rng) *Enemy {
 				Name:   "Puncture",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 9)
+					e.DealDamage(&target.Combatant, 9)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 9)
+					return e.CalcDamage(&target.Combatant, 9)
 				},
 			},
 		},
@@ -71,7 +71,7 @@ func NewSneakyGremlin(rng *core.Rng) *Enemy {
 func NewMadGremlin(rng *core.Rng) *Enemy {
 	hp := uint(20 + rng.Intn(5)) // 20–24
 	e := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Mad Gremlin",
 			HP:     hp,
 			MAX_HP: hp,
@@ -83,17 +83,17 @@ func NewMadGremlin(rng *core.Rng) *Enemy {
 				Name:   "Scratch",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 4)
+					e.DealDamage(&target.Combatant, 4)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 4)
+					return e.CalcDamage(&target.Combatant, 4)
 				},
 			},
 		},
 		InnateDesc: "Angry (gains 1 Strength when hit)",
 	}
 	// Innate: Angry — gain 1 Strength each time this enemy loses HP.
-	e.Role.OnLoseHP = func(hpLost int) {
+	e.OnLoseHP = func(hpLost int) {
 		if hpLost > 0 {
 			e.Strength++
 			fmt.Printf("%v gets angry and gains 1 Strength! (Strength: %d)\n", e.Name, e.Strength)
@@ -113,7 +113,7 @@ func NewGremlinWizard(rng *core.Rng) *Enemy {
 	chargesSinceBlast, firstCycle := 0, true
 
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Gremlin Wizard",
 			HP:     hp,
 			MAX_HP: hp,
@@ -150,10 +150,10 @@ func NewGremlinWizard(rng *core.Rng) *Enemy {
 				Name:   "Ultimate Blast",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 25)
+					e.DealDamage(&target.Combatant, 25)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 25)
+					return e.CalcDamage(&target.Combatant, 25)
 				},
 			},
 		},
@@ -169,7 +169,7 @@ func NewShieldGremlin(rng *core.Rng) *Enemy {
 	hp := uint(12 + rng.Intn(4)) // 12–15
 
 	sg := &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Shield Gremlin",
 			HP:     hp,
 			MAX_HP: hp,
@@ -204,10 +204,10 @@ func NewShieldGremlin(rng *core.Rng) *Enemy {
 				Name:   "Shield Bash",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 6)
+					e.DealDamage(&target.Combatant, 6)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 6)
+					return e.CalcDamage(&target.Combatant, 6)
 				},
 			},
 		},

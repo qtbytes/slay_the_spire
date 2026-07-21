@@ -18,7 +18,7 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Gremlin Nob",
 			HP:     hp,
 			MAX_HP: hp,
@@ -46,12 +46,12 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 				Name:   "Skull Bash",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 6)
-					e.ApplyBuff(target, core.BuffVulnerable, 2)
+					e.DealDamage(&target.Combatant, 6)
+					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 2)
 					fmt.Printf("%v applies 2 Vulnerable to %v.\n", e.Name, target.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 6)
+					return e.CalcDamage(&target.Combatant, 6)
 				},
 			},
 			{
@@ -59,10 +59,10 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 				Name:   "Rush",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 14)
+					e.DealDamage(&target.Combatant, 14)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 14)
+					return e.CalcDamage(&target.Combatant, 14)
 				},
 			},
 			{

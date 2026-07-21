@@ -89,7 +89,7 @@ func TestLargeSpikeSlimeSplitChildrenHaveNoIntentOnBirthTurn(t *testing.T) {
 	}
 
 	for i, child := range children {
-		if got := child.Intent(&core.Role{Name: "Ironclad"}); got != "No Intent" {
+		if got := child.Intent(&core.Role{Combatant: core.Combatant{Name: "Ironclad"}}); got != "No Intent" {
 			t.Fatalf("expected child %d to have no intent on birth turn, got %q", i, got)
 		}
 	}
@@ -174,11 +174,11 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 // the Guardian never entered Defensive Mode from your attacks.
 func TestGuardianShiftsFromAttackSequence(t *testing.T) {
 	boss := en.NewGuardian(core.NewRng(1))
-	player := &core.Role{Name: "Ironclad", HP: 80, MAX_HP: 80}
+	player := &core.Combatant{Name: "Ironclad", HP: 80, MAX_HP: 80}
 
 	beforeBlock := boss.Block
 	boss.BeginAttackSequence()
-	player.DealDamage(&boss.Role, 30) // 30 unblocked damage == shift threshold
+	player.DealDamage(&boss.Combatant, 30) // 30 unblocked damage == shift threshold
 	boss.EndAttackSequence()
 
 	if boss.Block != beforeBlock+20 {
@@ -193,11 +193,11 @@ func TestGuardianShiftsFromAttackSequence(t *testing.T) {
 // Strength when hit through the real attack-sequence path.
 func TestMadGremlinAngryFromAttackSequence(t *testing.T) {
 	mad := en.NewMadGremlin(core.NewRng(1))
-	player := &core.Role{Name: "Ironclad", HP: 80, MAX_HP: 80}
+	player := &core.Combatant{Name: "Ironclad", HP: 80, MAX_HP: 80}
 	beforeStr := mad.Strength
 
 	mad.BeginAttackSequence()
-	player.DealDamage(&mad.Role, 3)
+	player.DealDamage(&mad.Combatant, 3)
 	mad.EndAttackSequence()
 
 	if mad.Strength != beforeStr+1 {
@@ -276,7 +276,7 @@ func TestLouseCurlUpTriggersAfterDamageIsTaken(t *testing.T) {
 	}
 
 	louse.BeginAttackSequence()
-	g.player.DealDamage(&louse.Role, 6)
+	g.player.DealDamage(&louse.Combatant, 6)
 	louse.EndAttackSequence()
 
 	if louse.HP >= beforeHP {
@@ -323,8 +323,8 @@ func TestLouseCurlUpTriggersAfterMultiHitAttackSequence(t *testing.T) {
 	louse.MAX_HP = 13
 
 	louse.BeginAttackSequence()
-	g.player.DealDamage(&louse.Role, 5)
-	g.player.DealDamage(&louse.Role, 5)
+	g.player.DealDamage(&louse.Combatant, 5)
+	g.player.DealDamage(&louse.Combatant, 5)
 	louse.EndAttackSequence()
 
 	if louse.HP != 3 {
@@ -345,8 +345,8 @@ func TestLouseCurlUpDoesNotSaveItFromLethalMultiHitAttack(t *testing.T) {
 	louse.MAX_HP = 13
 
 	louse.BeginAttackSequence()
-	g.player.DealDamage(&louse.Role, 8)
-	g.player.DealDamage(&louse.Role, 8)
+	g.player.DealDamage(&louse.Combatant, 8)
+	g.player.DealDamage(&louse.Combatant, 8)
 	louse.EndAttackSequence()
 
 	if louse.HP != 0 {
@@ -372,7 +372,7 @@ func TestGuardianSharpHideHookExistsOnlyInDefensiveMode(t *testing.T) {
 		t.Fatalf("expected Sharp Hide hook in defensive mode")
 	}
 
-	player := &core.Role{Name: "Ironclad", HP: 50, MAX_HP: 50}
+	player := &core.Combatant{Name: "Ironclad", HP: 50, MAX_HP: 50}
 	before := player.HP
 	boss.OnPlayerCardPlayed(boss, core.TypeSkill)
 	if player.HP != before {
@@ -382,10 +382,10 @@ func TestGuardianSharpHideHookExistsOnlyInDefensiveMode(t *testing.T) {
 
 func TestMadGremlingGainStrengthWhenHit(t *testing.T) {
 	madGremlin := en.NewMadGremlin(core.NewRng(1))
-	player := &core.Role{Name: "Ironclad", HP: 50, MAX_HP: 50}
+	player := &core.Combatant{Name: "Ironclad", HP: 50, MAX_HP: 50}
 	beforeHP := madGremlin.HP
 	beforeStr := madGremlin.Strength
-	player.DealDamage(&madGremlin.Role, 3)
+	player.DealDamage(&madGremlin.Combatant, 3)
 
 	if madGremlin.HP != beforeHP-3 {
 		t.Fatalf("expected raw damage to reduce HP by 3, got HP %d -> %d", beforeHP, madGremlin.HP)

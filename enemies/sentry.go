@@ -23,7 +23,7 @@ func NewSentry(rng *core.Rng, startWithBolt bool) *Enemy {
 	}
 
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Sentry",
 			HP:     hp,
 			MAX_HP: hp,
@@ -38,10 +38,10 @@ func NewSentry(rng *core.Rng, startWithBolt bool) *Enemy {
 				Name:   "Beam",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 9)
+					e.DealDamage(&target.Combatant, 9)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 9)
+					return e.CalcDamage(&target.Combatant, 9)
 				},
 			},
 			{

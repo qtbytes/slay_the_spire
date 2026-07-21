@@ -19,7 +19,7 @@ func NewBlueSlaver(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Blue Slaver",
 			HP:     hp,
 			MAX_HP: hp,
@@ -48,12 +48,12 @@ func NewBlueSlaver(rng *core.Rng) *Enemy {
 				Name:   "Rake",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 7)
-					e.ApplyBuff(target, core.BuffWeak, 1)
+					e.DealDamage(&target.Combatant, 7)
+					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
 					fmt.Printf("%v rakes! (Weak 1 applied)\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 7)
+					return e.CalcDamage(&target.Combatant, 7)
 				},
 			},
 			{
@@ -61,10 +61,10 @@ func NewBlueSlaver(rng *core.Rng) *Enemy {
 				Name:   "Stab",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 12)
+					e.DealDamage(&target.Combatant, 12)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 12)
+					return e.CalcDamage(&target.Combatant, 12)
 				},
 			},
 		},
@@ -90,7 +90,7 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 	prevIdx2, streak2 := -1, 0
 
 	return &Enemy{
-		Role: core.Role{
+		Combatant: core.Combatant{
 			Name:   "Red Slaver",
 			HP:     hp,
 			MAX_HP: hp,
@@ -141,10 +141,10 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Name:   "Stab",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 13)
+					e.DealDamage(&target.Combatant, 13)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 13)
+					return e.CalcDamage(&target.Combatant, 13)
 				},
 			},
 			{
@@ -152,12 +152,12 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Name:   "Scrape",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.DealDamage(target, 8)
-					e.ApplyBuff(target, core.BuffVulnerable, 1)
+					e.DealDamage(&target.Combatant, 8)
+					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 1)
 					fmt.Printf("%v scrapes! (Vulnerable 1 applied)\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
-					return e.CalcDamage(target, 8)
+					return e.CalcDamage(&target.Combatant, 8)
 				},
 			},
 			{
@@ -165,7 +165,7 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Name:   "Entangle",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(target, core.BuffEntangle, 1)
+					e.ApplyBuff(&target.Combatant, core.BuffEntangle, 1)
 					fmt.Printf("%v entangles you! You cannot play Attack cards this combat.\n", e.Name)
 				},
 			},
