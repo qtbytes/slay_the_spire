@@ -1844,9 +1844,6 @@ func TestPlayCard_NunchakuGrantsEnergyAfterTenAttacks(t *testing.T) {
 	if got := g.player.Energy; got != 11 {
 		t.Fatalf("expected Nunchaku to refund 1 energy after 10 attacks, got %d", got)
 	}
-	if got := g.player.NunchakuCounter; got != 0 {
-		t.Fatalf("expected Nunchaku counter reset after trigger, got %d", got)
-	}
 }
 
 func TestPlayCard_KunaiGrantsDexterityAfterThreeAttacksInTurn(t *testing.T) {
@@ -1867,8 +1864,57 @@ func TestPlayCard_KunaiGrantsDexterityAfterThreeAttacksInTurn(t *testing.T) {
 	if got := g.player.Dexterity; got != 1 {
 		t.Fatalf("expected Kunai to grant 1 Dexterity after 3 attacks, got %d", got)
 	}
-	if got := g.player.KunaiCounter; got != 0 {
-		t.Fatalf("expected Kunai counter reset after trigger, got %d", got)
+}
+
+// TestRelicCounter_PerTurnResetsButCumulativePersists proves the two reset
+// cadences of the migrated counter relics: Kunai's per-turn counter is cleared
+// at each turn start (OnPlayerTurnStart), whereas Nunchaku's counter accumulates
+// across turns. Both react purely through the relic hook bus — no HasRelic check
+// remains in the play loop.
+func TestRelicCounter_PerTurnResetsButCumulativePersists(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Kunai", Desc: "Every 3 Attacks in a turn, gain 1 Dexterity."},
+		core.Relic{Name: "Nunchaku", Desc: "Every 10 Attacks, gain 1 Energy."},
+	)
+	target := newDummyEnemy(500)
+	g.foes = []*en.Enemy{target}
+	g.player.Energy = 100
+
+	playAttacks := func(n int) {
+		for range n {
+			g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+			g.playCard(0)
+		}
+	}
+
+	// Two attacks: Kunai at 2/3 (no Dexterity yet), Nunchaku at 2/10.
+	playAttacks(2)
+	if got := g.player.Dexterity; got != 0 {
+		t.Fatalf("expected no Dexterity after 2 attacks, got %d", got)
+	}
+
+	// Turn boundary resets Kunai's per-turn counter but not Nunchaku's.
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnStart(g) })
+
+	// Kunai now needs a fresh 3 attacks; after 2 it must still be dry.
+	playAttacks(2)
+	if got := g.player.Dexterity; got != 0 {
+		t.Fatalf("expected Kunai counter to reset at turn start (no Dexterity after 2+2 across turns), got %d", got)
+	}
+	// The 3rd attack this turn triggers Kunai.
+	playAttacks(1)
+	if got := g.player.Dexterity; got != 1 {
+		t.Fatalf("expected Kunai to grant 1 Dexterity on the 3rd attack of the new turn, got %d", got)
+	}
+
+	// Nunchaku has seen 5 attacks so far (2+2+1) and must not have fired yet;
+	// five more reach its cumulative 10th, proving the counter survived the
+	// turn boundary. Ten Strikes were played total (−1 energy each) starting
+	// from 100, and Nunchaku refunds exactly 1: 100 − 10 + 1 = 91.
+	playAttacks(5)
+	if got := g.player.Energy; got != 91 {
+		t.Fatalf("expected Nunchaku to fire once on the cumulative 10th attack (energy 91), got %d", got)
 	}
 }
 
@@ -1889,9 +1935,6 @@ func TestPlayCard_ShurikenGrantsStrengthAfterThreeAttacksInTurn(t *testing.T) {
 
 	if got := g.player.Strength; got != 1 {
 		t.Fatalf("expected Shuriken to grant 1 Strength after 3 attacks, got %d", got)
-	}
-	if got := g.player.ShurikenCounter; got != 0 {
-		t.Fatalf("expected Shuriken counter reset after trigger, got %d", got)
 	}
 }
 
@@ -1916,9 +1959,6 @@ func TestPlayCard_LetterOpenerDealsFiveDamageAfterThreeSkills(t *testing.T) {
 	}
 	if got := e2.HP; got != 23 {
 		t.Fatalf("expected Letter Opener to reduce second enemy to 23 HP, got %d", got)
-	}
-	if got := g.player.LetterOpenerCounter; got != 0 {
-		t.Fatalf("expected Letter Opener counter reset after trigger, got %d", got)
 	}
 }
 
@@ -2298,9 +2338,6 @@ func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	if got := len(g.player.Hand); got != 0 {
 		t.Fatalf("expected Ink Bottle not to draw before 10th card, got hand size %d", got)
 	}
-	if got := g.player.InkBottleCounter; got != 9 {
-		t.Fatalf("expected Ink Bottle counter to be 9 before trigger, got %d", got)
-	}
 
 	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
 	g.playCard(0)
@@ -2310,9 +2347,6 @@ func TestPlayCard_InkBottleDrawsOneCardAfterTenCardsPlayed(t *testing.T) {
 	}
 	if got := g.player.Hand[0].Name; got != "Bash" {
 		t.Fatalf("expected Ink Bottle to draw Bash, got %q", got)
-	}
-	if got := g.player.InkBottleCounter; got != 0 {
-		t.Fatalf("expected Ink Bottle counter reset after trigger, got %d", got)
 	}
 }
 
@@ -2333,9 +2367,6 @@ func TestPlayCard_OrnamentalFanGrantsFourBlockAfterThreeAttacks(t *testing.T) {
 
 	if got := g.player.Block; got != 4 {
 		t.Fatalf("expected Ornamental Fan to grant 4 Block after 3 attacks, got %d", got)
-	}
-	if got := g.player.OrnamentalFanCounter; got != 0 {
-		t.Fatalf("expected Ornamental Fan counter reset after trigger, got %d", got)
 	}
 }
 

@@ -73,16 +73,9 @@ type Role struct {
 	TheBombTurns       int  // Countdown until The Bomb triggers
 	TheBombDamage      int  // Damage dealt by The Bomb
 
-	CombatTurnCount      int  // Current player turn number within this combat
-	HappyFlowerCounter   int  // Every 3 turns, gain 1 Energy
-	NunchakuCounter      int  // Every 10 Attacks played, gain 1 Energy
-	KunaiCounter         int  // Every 3 Attacks played in a turn, gain 1 Dexterity
-	ShurikenCounter      int  // Every 3 Attacks played in a turn, gain 1 Strength
-	LetterOpenerCounter  int  // Every 3 Skills played in a turn, deal 5 damage to all enemies
-	InkBottleCounter     int  // Every 10 cards played, draw 1 card
-	OrnamentalFanCounter int  // Every 3 Attacks played in a turn, gain 4 Block
-	ArtOfWarReady        bool // Gain 1 extra Energy next turn if no Attacks were played this turn
-	OrichalcumActive     bool // Gain 6 Block at end of turn if ending with no Block
+	CombatTurnCount  int  // Current player turn number within this combat
+	ArtOfWarReady    bool // Gain 1 extra Energy next turn if no Attacks were played this turn
+	OrichalcumActive bool // Gain 6 Block at end of turn if ending with no Block
 
 	CombatStartBlock      int // Start each combat with this much Block
 	CombatStartStrength   int // Start each combat with this much Strength
@@ -123,6 +116,50 @@ type Role struct {
 	// powerCtx lets hooks fired from within core (e.g. OnGainBlock in
 	// GainRawBlock) reach combat operations. Set once per combat by the driver.
 	powerCtx PowerContext
+
+	// relicBehaviors holds the reactive behavior instance for each owned relic
+	// that has one, keyed by relic name. Instances persist for the run so their
+	// counters survive across the many hook fires; they are reconciled with the
+	// Relics slice by syncRelicBehaviors.
+	relicBehaviors map[string]RelicBehavior
+}
+
+// syncRelicBehaviors reconciles the behavior map with the owned relics:
+// it instantiates a behavior for any newly owned relic that has one, and drops
+// behaviors for relics no longer held. Existing instances are preserved so
+// their counters persist.
+func (r *Role) syncRelicBehaviors() {
+	if r.relicBehaviors == nil {
+		r.relicBehaviors = map[string]RelicBehavior{}
+	}
+	owned := make(map[string]bool, len(r.Relics))
+	for _, relic := range r.Relics {
+		owned[relic.Name] = true
+		if _, ok := r.relicBehaviors[relic.Name]; !ok {
+			if b := newRelicBehavior(relic.Name); b != nil {
+				r.relicBehaviors[relic.Name] = b
+			}
+		}
+	}
+	for name := range r.relicBehaviors {
+		if !owned[name] {
+			delete(r.relicBehaviors, name)
+		}
+	}
+}
+
+// RelicBehaviors returns the behaviors of owned relics in relic order, after
+// reconciling with the current relic list. Order matches the Relics slice so
+// hooks fire in a stable, deterministic sequence.
+func (r *Role) RelicBehaviors() []RelicBehavior {
+	r.syncRelicBehaviors()
+	out := make([]RelicBehavior, 0, len(r.Relics))
+	for _, relic := range r.Relics {
+		if b := r.relicBehaviors[relic.Name]; b != nil {
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 // SetPowerContext stores the combat context used by core-fired power hooks.

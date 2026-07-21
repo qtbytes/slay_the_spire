@@ -64,13 +64,7 @@ func (g *Game) initCombat() {
 	g.player.TheBombTurns = 0
 	g.player.TheBombDamage = 0
 	g.player.CombatTurnCount = 0
-	g.player.HappyFlowerCounter = 0
-	g.player.NunchakuCounter = 0
-	g.player.KunaiCounter = 0
-	g.player.ShurikenCounter = 0
-	g.player.LetterOpenerCounter = 0
-	g.player.InkBottleCounter = 0
-	g.player.OrnamentalFanCounter = 0
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCombatStart(g) })
 	g.player.ArtOfWarReady = false
 	g.player.OrichalcumActive = false
 	g.player.CombatStartBlock = 0
@@ -220,6 +214,18 @@ func (g *Game) DrawCards(n int) {
 func (g *Game) GainEnergy(n int) {
 	g.player.Energy += n
 	fmt.Printf("  Gained %d Energy. (%d/%d)\n", n, g.player.Energy, g.player.MaxEnergy)
+}
+
+// Player exposes the player Role to relic behaviors via RelicContext.
+func (g *Game) Player() *core.Role { return g.player }
+
+// fireRelicHook invokes fn for every owned relic's behavior, in relic order.
+// This is the single dispatch point that replaces the scattered inline
+// HasRelic("...") reaction checks throughout the combat and map loops.
+func (g *Game) fireRelicHook(fn func(core.RelicBehavior)) {
+	for _, b := range g.player.RelicBehaviors() {
+		fn(b)
+	}
 }
 
 func (g *Game) LoseHP(amount int) {
@@ -764,68 +770,15 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		g.checkSplits()
 		g.removeDead()
 	}
-	if core.HasRelic(g.player.Relics, "Ink Bottle") {
-		g.player.InkBottleCounter++
-		if g.player.InkBottleCounter >= 10 {
-			g.player.InkBottleCounter = 0
-			g.drawCards(1)
-			fmt.Println("  Ink Bottle draws 1 card.")
-		}
-	}
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardPlayed(g, card.Type) })
 
 	g.player.TriggerCardPlayed(g, card.Type)
 
 	switch card.Type {
 	case core.TypeAttack:
 		g.player.PlayedAttackThisTurn = true
-		if core.HasRelic(g.player.Relics, "Nunchaku") {
-			g.player.NunchakuCounter++
-			if g.player.NunchakuCounter >= 10 {
-				g.player.NunchakuCounter = 0
-				g.GainEnergy(1)
-				fmt.Println("  Nunchaku grants 1 Energy.")
-			}
-		}
-		if core.HasRelic(g.player.Relics, "Kunai") {
-			g.player.KunaiCounter++
-			if g.player.KunaiCounter >= 3 {
-				g.player.KunaiCounter = 0
-				g.player.ApplyBuff(g.player, core.BuffDexterity, 1)
-				fmt.Println("  Kunai grants 1 Dexterity.")
-			}
-		}
-		if core.HasRelic(g.player.Relics, "Shuriken") {
-			g.player.ShurikenCounter++
-			if g.player.ShurikenCounter >= 3 {
-				g.player.ShurikenCounter = 0
-				g.player.ApplyBuff(g.player, core.BuffStrength, 1)
-				fmt.Println("  Shuriken grants 1 Strength.")
-			}
-		}
-		if core.HasRelic(g.player.Relics, "Ornamental Fan") {
-			g.player.OrnamentalFanCounter++
-			if g.player.OrnamentalFanCounter >= 3 {
-				g.player.OrnamentalFanCounter = 0
-				g.player.GainRawBlock(4)
-				fmt.Println("  Ornamental Fan grants 4 Block.")
-			}
-		}
 	case core.TypeSkill:
 		g.player.PlayedSkillThisTurn = true
-		if core.HasRelic(g.player.Relics, "Letter Opener") {
-			g.player.LetterOpenerCounter++
-			if g.player.LetterOpenerCounter >= 3 {
-				g.player.LetterOpenerCounter = 0
-				for _, foe := range g.foes {
-					if foe != nil && foe.HP > 0 {
-						g.dealRawDamageToEnemy(&foe.Role, 5)
-					}
-				}
-				fmt.Println("  Letter Opener deals 5 damage to all enemies.")
-				g.checkSplits()
-				g.removeDead()
-			}
-		}
 	case core.TypePower:
 		g.player.PlayedPowerThisTurn = true
 	}
@@ -1004,10 +957,6 @@ func (g *Game) HandleUserTurn() {
 	g.player.PlayedAttackThisTurn = false
 	g.player.PlayedSkillThisTurn = false
 	g.player.PlayedPowerThisTurn = false
-	g.player.KunaiCounter = 0
-	g.player.ShurikenCounter = 0
-	g.player.LetterOpenerCounter = 0
-	g.player.OrnamentalFanCounter = 0
 	g.player.CombatTurnCount++
 	if !g.player.Barricade {
 		g.player.Block = 0
@@ -1038,14 +987,7 @@ func (g *Game) HandleUserTurn() {
 		g.player.ArtOfWarReady = false
 		fmt.Printf("  Art of War grants 1 Energy. (%d/%d)\n", g.player.Energy, g.player.MaxEnergy)
 	}
-	if core.HasRelic(g.player.Relics, "Happy Flower") {
-		g.player.HappyFlowerCounter++
-		if g.player.HappyFlowerCounter >= 3 {
-			g.player.HappyFlowerCounter = 0
-			g.player.Energy++
-			fmt.Printf("  Happy Flower grants 1 Energy. (%d/%d)\n", g.player.Energy, g.player.MaxEnergy)
-		}
-	}
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnStart(g) })
 	if core.HasRelic(g.player.Relics, "Horn Cleat") && g.player.CombatTurnCount == 2 {
 		g.player.GainRawBlock(14)
 		fmt.Println("  Horn Cleat grants 14 Block.")
