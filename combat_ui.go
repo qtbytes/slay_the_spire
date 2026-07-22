@@ -68,7 +68,7 @@ func (g *Game) printCombatState() {
 		if c.Type == core.TypeCurse || c.Unplayable || clashBlocked || (cost != CostX && cost > g.player.Energy) {
 			affordable = "!"
 		}
-		fmt.Printf("  %s%d. [%s] %-20s %s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c))
+		fmt.Printf("  %s%2d. [%s] %-20s %s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c))
 	}
 
 	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
