@@ -199,6 +199,58 @@ func TestSaveLoad_RewardsPhaseRestoresResumeState(t *testing.T) {
 	}
 }
 
+// checkpointMapChoice must keep the pre-room checkpoint after an event so a
+// quick restart at the map replays the event's choices instead of the map.
+func TestCheckpointMapChoice_EventKeepsRoomCheckpoint(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	node := g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0])
+	g.autosave(phaseRoom, node) // pre-room checkpoint, as the loop writes before enterRoom
+
+	// An event room sets this; the pre-choice autosave must be suppressed.
+	g.roomCheckpointActive = true
+	g.checkpointMapChoice()
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if loaded.resumePhase != phaseRoom {
+		t.Fatalf("resumePhase = %q, want %q (event checkpoint clobbered)", loaded.resumePhase, phaseRoom)
+	}
+}
+
+// Without an active reward/room checkpoint, checkpointMapChoice records the map
+// choice so a quit/resume lands back at the map.
+func TestCheckpointMapChoice_PlainRoomWritesChoose(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	node := g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0])
+	g.autosave(phaseRoom, node)
+
+	g.rewardsCheckpointActive = false
+	g.roomCheckpointActive = false
+	g.checkpointMapChoice()
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if loaded.resumePhase != phaseChoose {
+		t.Fatalf("resumePhase = %q, want %q", loaded.resumePhase, phaseChoose)
+	}
+}
+
 func TestQuickRestart_PanicsWhenSaveExists(t *testing.T) {
 	catalog, err := LoadCardCatalog()
 	if err != nil {

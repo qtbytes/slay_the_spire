@@ -427,6 +427,11 @@ type Game struct {
 	// it with a phaseChoose checkpoint — a quick restart at the map still returns
 	// to the reward screen rather than locking in the claimed reward.
 	rewardsCheckpointActive bool
+	// roomCheckpointActive is the event analogue: set for an event room so the
+	// following map-choice keeps the pre-room (phaseRoom) checkpoint instead of
+	// overwriting it with phaseChoose. A quick restart at the map then re-enters
+	// the event and replays its choices rather than locking in the outcome.
+	roomCheckpointActive bool
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
@@ -618,6 +623,7 @@ func (g *Game) runAct1Loop(current *MapNode) {
 		g.floor = uint8(current.Floor + 1)
 		g.currentRoomNode = current
 		g.rewardsCheckpointActive = false
+		g.roomCheckpointActive = false
 
 		// Mark current room as visited; pre-compute exits for mid-combat map view.
 		g.mapVisited[[2]int{current.Floor, current.Col}] = true
@@ -669,17 +675,25 @@ func (g *Game) runAct1Loop(current *MapNode) {
 
 		// Show updated map then let the player explicitly choose next room.
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
-		// After a combat, keep the reward-phase checkpoint active through this
-		// choice so a quick restart re-opens rewards; otherwise checkpoint the
-		// choice itself so a quit/resume lands back at the map.
-		if !g.rewardsCheckpointActive {
-			g.autosave(phaseChoose, nil)
-		}
+		g.checkpointMapChoice()
 		current = g.chooseNextRoom(current.Floor+1, nextCols)
 		if g.player.HP <= 0 {
 			return
 		}
 	}
+}
+
+// checkpointMapChoice writes the pre-choice (phaseChoose) autosave before the
+// player picks the next room — unless the room just played already holds a
+// restore checkpoint that should survive the choice: a combat's reward-phase
+// checkpoint (rewardsCheckpointActive) or an event's pre-room checkpoint
+// (roomCheckpointActive). Keeping those lets a quick restart at the map re-open
+// the rewards / replay the event instead of locking in the outcome.
+func (g *Game) checkpointMapChoice() {
+	if g.rewardsCheckpointActive || g.roomCheckpointActive {
+		return
+	}
+	g.autosave(phaseChoose, nil)
 }
 
 // chooseNextRoom shows the player the available nodes at `floor` limited to
@@ -761,6 +775,10 @@ func (g *Game) enterRoom(node *MapNode) {
 		fmt.Printf("\n  %v\n", g.player)
 		g.runTreasure()
 	case RoomEvent:
+		// Keep the pre-room (phaseRoom) checkpoint active through the following
+		// map choice so a quick restart replays the event's choices instead of
+		// locking in the outcome.
+		g.roomCheckpointActive = true
 		fmt.Printf("\n  %v │ Gold %d\n", g.player, g.player.Gold)
 		fmt.Printf("  Potions: %s\n", g.PotionSummary())
 		g.runAct1Event()
