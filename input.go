@@ -17,7 +17,33 @@ const keyDrawPile = 'p'
 const keyDiscardPile = 'i'
 const keyExhaustPile = 'x'
 const keyPotion = 'v'
+const keyRestart = 'r'
 const keyEsc = 27
+
+// restartSignal is panicked by quickRestart and recovered at the top-level run
+// driver (see runWithRestart), which then reloads the last checkpoint. Panic is
+// used deliberately: a quick restart must unwind an arbitrarily deep call stack
+// (mid-combat, mid-reward, inside a nested event) and the in-memory game is
+// discarded wholesale in favour of the on-disk save, so partial state left
+// behind by the unwind is irrelevant.
+type restartSignal struct{}
+
+// quickRestart abandons the current in-memory run and reloads the last
+// checkpoint. It is bound to 'r' at every prompt: a restart during combat
+// re-fights from the room start, while a restart during the reward screen
+// re-opens the rewards (the reward phase has its own checkpoint), so a misplayed
+// card or a misclicked reward can be taken back. It is a no-op before the first
+// checkpoint exists and in headless test games.
+func (g *Game) quickRestart() {
+	if g == nil || g.testNoInput {
+		return
+	}
+	if !HasSave() {
+		fmt.Println("  Nothing to restart to yet.")
+		return
+	}
+	panic(restartSignal{})
+}
 
 // ReadKey puts stdin into raw mode, reads exactly one byte, restores the terminal,
 // and returns the byte. Uppercase letters are normalised to lowercase.
@@ -62,6 +88,9 @@ func (g *Game) quitAndSave() {
 // waiting for menu input. It returns true if the key was handled.
 func (g *Game) handleGlobalKey(key byte) bool {
 	switch {
+	case key == keyRestart:
+		g.quickRestart()
+		return true
 	case key == keyMap && g.actMap != nil:
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		return true

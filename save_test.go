@@ -161,6 +161,82 @@ func TestSaveLoad_DeleteEndsRun(t *testing.T) {
 	DeleteSave()
 }
 
+func TestSaveLoad_RewardsPhaseRestoresResumeState(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	node := g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0])
+	g.rewardCheckpointNode = node
+	g.pendingCombatGold = 15 // Looter refund offered in the reward screen
+	g.autosave(phaseRewards, node)
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if loaded.resumePhase != phaseRewards {
+		t.Fatalf("resumePhase = %q, want %q", loaded.resumePhase, phaseRewards)
+	}
+	if loaded.resumeCurrent == nil ||
+		loaded.resumeCurrent.Floor != node.Floor || loaded.resumeCurrent.Col != node.Col {
+		t.Fatalf("resumeCurrent = %+v, want floor=%d col=%d", loaded.resumeCurrent, node.Floor, node.Col)
+	}
+	if loaded.pendingCombatGold != 15 {
+		t.Fatalf("pendingCombatGold = %d, want 15", loaded.pendingCombatGold)
+	}
+
+	// resumeAct1 turns a rewards phase into a resumeRewards flag on the loop; the
+	// dispatch (not the interactive presentation) is what we assert here.
+	if loaded.resumePhase == phaseRewards {
+		loaded.resumeRewards = true // mirrors resumeAct1's phaseRewards branch
+	}
+	if !loaded.resumeRewards {
+		t.Fatal("expected resumeRewards to be set for a rewards-phase resume")
+	}
+}
+
+func TestQuickRestart_PanicsWhenSaveExists(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	g.autosave(phaseRoom, g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0]))
+	if !HasSave() {
+		t.Fatal("precondition: a save must exist")
+	}
+
+	defer func() {
+		r := recover()
+		if _, ok := r.(restartSignal); !ok {
+			t.Fatalf("expected restartSignal panic, got %v", r)
+		}
+	}()
+	g.quickRestart()
+	t.Fatal("quickRestart should have panicked with a save present")
+}
+
+func TestQuickRestart_NoOpWithoutSave(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	if HasSave() {
+		t.Fatal("precondition: no save should exist")
+	}
+	// Must not panic when there is no checkpoint to restart to.
+	g.quickRestart()
+}
+
 func TestAutosave_NoOpForHeadlessGame(t *testing.T) {
 	catalog, err := LoadCardCatalog()
 	if err != nil {

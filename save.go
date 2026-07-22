@@ -33,9 +33,10 @@ func savePath() string { return filepath.Join(saveDir, saveFile) }
 
 // Resume phases: where in the act loop the saved run should continue.
 const (
-	phaseChoose = "choose" // about to choose the next room (mapNextFloor/mapNextCols)
-	phaseRoom   = "room"   // about to enter Current (a committed room)
-	phaseBoss   = "boss"   // about to fight the act boss
+	phaseChoose  = "choose"  // about to choose the next room (mapNextFloor/mapNextCols)
+	phaseRoom    = "room"    // about to enter Current (a committed room)
+	phaseRewards = "rewards" // combat won; about to open the reward screen for Current
+	phaseBoss    = "boss"    // about to fight the act boss
 )
 
 // nodeRef is a serializable (floor, col) map coordinate — JSON cannot key a map
@@ -93,6 +94,7 @@ type SaveState struct {
 	PotionDropChance    int
 	LastNormalEncounter string
 	LastCombatWasElite  bool
+	PendingCombatGold   int // Looter refund, offered in the reward screen
 	SeenRelicPools      map[string]bool
 	StrangeSpoonSet     bool
 	StrangeSpoonValue   bool
@@ -179,6 +181,7 @@ func (g *Game) snapshot(phase string, current *MapNode) (*SaveState, error) {
 		PotionDropChance:    g.potionDropChance,
 		LastNormalEncounter: g.lastNormalEncounter,
 		LastCombatWasElite:  g.lastCombatWasElite,
+		PendingCombatGold:   g.pendingCombatGold,
 		SeenRelicPools:      g.seenRelicPools,
 		ActMap:              g.actMap,
 		MapVisited:          visited,
@@ -228,6 +231,43 @@ func writeSave(st *SaveState) error {
 		return fmt.Errorf("commit save: %w", err)
 	}
 	return nil
+}
+
+// ── Quick restart driver ──────────────────────────────────────────────────────
+
+// runWithRestart runs the act and reports whether the player requested a quick
+// restart, which quickRestart signals by panicking with restartSignal. Any other
+// panic is a real fault and is re-raised.
+func (g *Game) runWithRestart() (restart bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, ok := r.(restartSignal); ok {
+				restart = true
+				return
+			}
+			panic(r)
+		}
+	}()
+	g.runAct1()
+	return false
+}
+
+// playRun drives a run to its end, reloading the last checkpoint each time the
+// player triggers a quick restart ('r'). The reloaded game resumes from its saved
+// phase — re-fighting a room, or re-opening a combat's reward screen.
+func playRun(g *Game) {
+	for {
+		if !g.runWithRestart() {
+			return
+		}
+		reloaded, err := LoadGame(g.catalog)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "quick restart could not load the save: %v\n", err)
+			return
+		}
+		g = reloaded
+		fmt.Println("\n↩  Restarted from the last checkpoint.")
+	}
 }
 
 // ── Load ──────────────────────────────────────────────────────────────────────
@@ -316,6 +356,7 @@ func LoadGame(catalog *CardCatalog) (*Game, error) {
 		potionDropChance:    st.PotionDropChance,
 		lastNormalEncounter: st.LastNormalEncounter,
 		lastCombatWasElite:  st.LastCombatWasElite,
+		pendingCombatGold:   st.PendingCombatGold,
 		seenRelicPools:      st.SeenRelicPools,
 		actMap:              st.ActMap,
 		mapVisited:          visited,

@@ -1032,6 +1032,8 @@ func (g *Game) HandleUserTurn() {
 
 		key := g.ReadKey()
 		switch {
+		case key == keyRestart:
+			g.quickRestart()
 		case key == keyMap && g.actMap != nil:
 			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 
@@ -1233,6 +1235,14 @@ func (g *Game) checkSplits() {
 
 // grantCombatRewards gives post-combat healing, then lets the player claim rewards in any order.
 func (g *Game) grantCombatRewards() {
+	g.finishCombat()
+	g.presentCombatRewards()
+}
+
+// finishCombat applies end-of-combat HP effects and tears down combat-only
+// state. It runs exactly once per victory — before the reward checkpoint — so a
+// quick restart, which reloads that checkpoint, never re-applies these heals.
+func (g *Game) finishCombat() {
 	// Burning Blood and Meat on the Bone are a coupled pair kept inline: Meat's
 	// "at or below 50% HP" test is snapshotted here, before Burning Blood heals,
 	// so the two are order-dependent and do not fit independent OnCombatEnd
@@ -1252,6 +1262,18 @@ func (g *Game) grantCombatRewards() {
 	}
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCombatEnd(g) })
 	g.resetPlayerPostCombatState()
+}
+
+// presentCombatRewards rolls and offers the post-combat rewards. For combat
+// rooms it first writes the reward-phase checkpoint, so a quick restart re-opens
+// this screen rather than re-fighting; the rolls below are deterministic from
+// the restored RNG position and persisted counters, so the same rewards reappear
+// on a restart. Reward generation must therefore stay a pure function of the RNG
+// and persisted state — it runs again verbatim after a reload.
+func (g *Game) presentCombatRewards() {
+	if g.rewardCheckpointNode != nil {
+		g.autosave(phaseRewards, g.rewardCheckpointNode)
+	}
 
 	goldMin, goldMax := 10, 20
 	if g.lastCombatWasElite {

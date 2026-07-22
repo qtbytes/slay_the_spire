@@ -396,6 +396,15 @@ type Game struct {
 	resuming      bool
 	resumePhase   string
 	resumeCurrent *nodeRef
+
+	// currentRoomNode is the map node currently being played; rewardCheckpointNode
+	// is that node when the current combat's rewards should be checkpointed (set
+	// for monster/elite rooms, nil for event combats and the boss). resumeRewards
+	// is set when a loaded run must re-open a combat's reward screen without
+	// re-fighting.
+	currentRoomNode      *MapNode
+	rewardCheckpointNode *MapNode
+	resumeRewards        bool
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
@@ -560,6 +569,16 @@ func (g *Game) resumeAct1() {
 			return
 		}
 		g.runAct1Loop(current)
+	case phaseRewards:
+		if g.resumeCurrent == nil {
+			return
+		}
+		current := g.actMap.NodeAt(g.resumeCurrent.Floor, g.resumeCurrent.Col)
+		if current == nil {
+			return
+		}
+		g.resumeRewards = true
+		g.runAct1Loop(current)
 	default: // phaseChoose
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		current := g.chooseNextRoom(g.mapNextFloor, g.mapNextCols)
@@ -575,6 +594,7 @@ func (g *Game) resumeAct1() {
 func (g *Game) runAct1Loop(current *MapNode) {
 	for {
 		g.floor = uint8(current.Floor + 1)
+		g.currentRoomNode = current
 
 		// Mark current room as visited; pre-compute exits for mid-combat map view.
 		g.mapVisited[[2]int{current.Floor, current.Col}] = true
@@ -583,18 +603,29 @@ func (g *Game) runAct1Loop(current *MapNode) {
 		g.mapNextFloor = current.Floor + 1
 		g.mapNextCols = nextCols
 
-		// Autosave the committed room before entering it. On resume the room is
-		// re-entered from this exact pre-room state; mid-combat progress is not
-		// preserved (quitting a fight restarts the room, like abandoning it).
-		g.autosave(phaseRoom, current)
+		if g.resumeRewards {
+			// Resumed straight into a won combat's reward screen: re-open the
+			// rewards (regenerated deterministically) without re-fighting, then
+			// fall through to the next-room choice.
+			g.resumeRewards = false
+			g.rewardCheckpointNode = current
+			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			fmt.Printf("  ── Floor %d: %s (rewards) ──\n", g.floor, current.Type)
+			g.presentCombatRewards()
+		} else {
+			// Autosave the committed room before entering it. On resume the room
+			// is re-entered from this exact pre-room state; mid-combat progress is
+			// not preserved (a restart re-fights the room from the start).
+			g.autosave(phaseRoom, current)
 
-		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
-		fmt.Printf("  ── Floor %d: %s ──\n", g.floor, current.Type)
-		if core.HasRelic(g.player.Relics, "Maw Bank") {
-			fmt.Println("  Maw Bank grants 12 Gold.")
-			g.GainGold(12)
+			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			fmt.Printf("  ── Floor %d: %s ──\n", g.floor, current.Type)
+			if core.HasRelic(g.player.Relics, "Maw Bank") {
+				fmt.Println("  Maw Bank grants 12 Gold.")
+				g.GainGold(12)
+			}
+			g.enterRoom(current)
 		}
-		g.enterRoom(current)
 
 		if g.player.HP <= 0 {
 			fmt.Println("\nYou have been defeated.")
@@ -731,6 +762,9 @@ func (g *Game) encounterSignature(foes []*en.Enemy) string {
 
 func (g *Game) runMonsterRoom(elite bool) {
 	g.lastCombatWasElite = elite
+	// Combat won in a map room gets a reward-phase checkpoint, so a quick restart
+	// re-opens rewards instead of re-fighting.
+	g.rewardCheckpointNode = g.currentRoomNode
 	if elite {
 		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
 		g.foes = g.spawnEliteEncounter()
@@ -801,6 +835,10 @@ func (g *Game) runEventCombat(foes []*en.Enemy, elite bool) {
 		return
 	}
 	g.lastCombatWasElite = elite
+	// Event combats are nested inside an event that may continue after the fight,
+	// so their rewards are not separately checkpointed: a restart re-enters the
+	// whole event (re-fights) rather than skipping to rewards.
+	g.rewardCheckpointNode = nil
 	g.foes = foes
 	if len(g.foes) > 1 {
 		for _, foe := range g.foes {
@@ -1049,6 +1087,10 @@ func (g *Game) runTreasure() {
 func (g *Game) runBoss() {
 	fmt.Println("\n═══ Boss Encounter ═══")
 	fmt.Println("  A massive creature blocks the path to Act 2!")
+
+	// The boss reward screen is not separately checkpointed; a restart during the
+	// boss re-fights it (the phaseBoss checkpoint).
+	g.rewardCheckpointNode = nil
 
 	var boss *en.Enemy
 	switch g.rng.Intn(3) {

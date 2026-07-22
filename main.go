@@ -36,7 +36,7 @@ func main() {
 
 	g.select_role()
 	g.start_event()
-	g.runAct1()
+	playRun(g)
 
 	// The run has ended (death or act complete). Drop the autosave so it cannot
 	// be resumed — no save scumming.
@@ -77,7 +77,7 @@ func offerContinue(catalog *CardCatalog) bool {
 		return false
 	}
 
-	loaded.runAct1()
+	playRun(loaded)
 	DeleteSave()
 	return true
 }
