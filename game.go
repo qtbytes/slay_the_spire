@@ -259,6 +259,26 @@ func (g *Game) transformDeckCard(idx int) bool {
 	return true
 }
 
+// upgradePreviewSuffix renders what a card becomes after one upgrade, for the
+// upgrade menus: an arrow to the upgraded description, prefixed with the new
+// cost when the upgrade changes it. Returns "" when there is nothing to preview
+// (no text or cost change). DescPlus/CostPlus are derived by the loader from the
+// card's "base (upgraded)" notation.
+func upgradePreviewSuffix(c *core.Card) string {
+	desc := c.DescPlus
+	if desc == "" {
+		desc = c.Desc
+	}
+	costChanged := c.CostPlus != c.Cost
+	if desc == c.Desc && !costChanged {
+		return ""
+	}
+	if costChanged && c.CostPlus != CostX {
+		return fmt.Sprintf("  →  [%d] %s", c.CostPlus, desc)
+	}
+	return fmt.Sprintf("  →  %s", desc)
+}
+
 func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable bool) int {
 	if len(g.player.Deck) == 0 {
 		return -1
@@ -278,7 +298,11 @@ func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable 
 			name += "+"
 			desc = c.DescPlus
 		}
-		fmt.Printf("    %2d. [%d] %-20s %s\n", len(options), cost, name, desc)
+		suffix := ""
+		if requireUpgradeable {
+			suffix = upgradePreviewSuffix(c)
+		}
+		fmt.Printf("    %2d. [%d] %-20s %s%s\n", len(options), cost, name, desc, suffix)
 	}
 
 	if len(options) == 0 {
@@ -1083,7 +1107,7 @@ func (g *Game) runRestSite() {
 				name += "+"
 				desc = c.DescPlus
 			}
-			fmt.Printf("    %2d. [%d] %-20s %s\n", i+1, cost, name, desc)
+			fmt.Printf("    %2d. [%d] %-20s %s%s\n", i+1, cost, name, desc, upgradePreviewSuffix(c))
 		}
 		fmt.Printf("    %2d. Skip\n", len(upgradeable)+1)
 		idx := int(g.Read(uint8(len(upgradeable)+1))) - 1

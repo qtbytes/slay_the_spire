@@ -810,6 +810,47 @@ func TestAddCardToHand_FullHandRoutesToDiscardPile(t *testing.T) {
 	}
 }
 
+func TestRestSiteSmith_MenuShowsUpgradePreview(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.queuedInputs = []uint{2, 2} // Smith, then Skip
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if !strings.Contains(out, "Deal 6 damage.  →  Deal 9 damage.") {
+		t.Fatalf("expected Smith menu to preview the upgraded card, got:\n%s", out)
+	}
+}
+
+func TestChooseDeckCard_UpgradeMenuPreviewsCostAndDescChange(t *testing.T) {
+	g, catalog := newTestGame(t)
+	// Blood for Blood upgrades 4→3 cost and 18→22 damage: preview shows both.
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Blood for Blood")}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() {
+		g.chooseDeckCard("  Choose a card to upgrade:", false, true)
+	})
+
+	if !strings.Contains(out, "→  [3]") || !strings.Contains(out, "Deal 22 damage.") {
+		t.Fatalf("expected upgraded cost [3] and 22 damage in preview, got:\n%s", out)
+	}
+}
+
+func TestChooseDeckCard_NonUpgradeMenuHasNoPreview(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() {
+		g.chooseDeckCard("  Choose a card to remove:", false, false)
+	})
+
+	if strings.Contains(out, "→") {
+		t.Fatalf("remove menu must not show an upgrade preview, got:\n%s", out)
+	}
+}
+
 func TestRestSiteSmith_PrintsUpgradeMessageOnce(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
