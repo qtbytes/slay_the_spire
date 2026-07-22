@@ -149,8 +149,9 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 		if c.Name != "Burn" {
 			t.Fatalf("expected Burn at index %d, got %q", i, c.Name)
 		}
-		if c.Upgraded {
-			t.Fatalf("expected Inferno-added Burn to be unupgraded at index %d", i)
+		// Inferno upgrades ALL Burns, including the 3 it just added.
+		if !c.Upgraded {
+			t.Fatalf("expected Inferno-added Burn to be upgraded (Burn+) at index %d", i)
 		}
 	}
 	g.player.DiscardPile = nil

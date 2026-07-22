@@ -198,11 +198,13 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 					for range 6 {
 						e.DealDamage(&target.Combatant, 2)
 					}
+					// Add the 3 Burns first, then upgrade all Burns — including the
+					// ones just added — so Inferno truly empowers every Burn.
+					target.DiscardPile = append(target.DiscardPile,
+						makeBurn(false), makeBurn(false), makeBurn(false))
 					upgradeBurnsInPile(target.Hand)
 					upgradeBurnsInPile(target.DrawPile)
 					upgradeBurnsInPile(target.DiscardPile)
-					target.DiscardPile = append(target.DiscardPile,
-						makeBurn(false), makeBurn(false), makeBurn(false))
 					infernoUsed = true
 					fmt.Printf("%v unleashes Inferno: upgrades Burns in your draw/discard piles, adds 3 Burn to your discard, and empowers future burns.\n", e.Name)
 				},
