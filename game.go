@@ -324,9 +324,8 @@ func (g *Game) runAct1Event() {
 	}
 
 	fmt.Printf("  Event: %s\n", event.Name)
-	if len(g.CurrentPotions()) > 0 {
-		fmt.Printf("  Potions: %s\n", g.PotionSummary())
-	}
+	// Potions are already shown by the room-entry status line (enterRoom); don't
+	// print them again here.
 	for i, choice := range choices {
 		desc := choice.Description
 		if desc == "" {
