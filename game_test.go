@@ -290,8 +290,9 @@ func TestSpotWeakness_LogsSuccessAndFailure(t *testing.T) {
 	t.Run("failure against non-attacking enemy", func(t *testing.T) {
 		g, catalog := newTestGame(t)
 		spot := mustIroncladCard(t, catalog, "Spot Weakness")
-		jaw := en.NewJawWorm(core.NewRng(1))
-		g.foes = []*en.Enemy{jaw}
+		// Cultist opens with Incantation (a Buff), so it does not intend to attack.
+		cultist := en.NewCultist(core.NewRng(1))
+		g.foes = []*en.Enemy{cultist}
 		g.player.Hand = []*core.Card{spot}
 		g.player.Energy = 3
 

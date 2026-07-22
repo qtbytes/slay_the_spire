@@ -385,6 +385,7 @@ func init() {
 			applyBuffToAllEnemies(g, r, BuffVulnerable, amt)
 		},
 		"Spot Weakness": func(g GameState, r *Role, target *Combatant, card *Card) {
+			// Targeted (see CardData.Targeted): playCard passes the chosen enemy.
 			if g != nil && g.EnemyIntendsToAttack(target) {
 				amt := 3
 				if card != nil && card.Upgraded {

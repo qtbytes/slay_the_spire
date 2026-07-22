@@ -141,6 +141,16 @@ func inferFlags(cd *core.CardData) {
 
 	// Ethereal: automatically exhausted if still in hand at end of turn.
 	cd.Ethereal = strings.Contains(desc, "Ethereal.")
+
+	// Targeted: non-attack cards that must be aimed at a chosen enemy. Attacks
+	// are targeted via their type, so this only marks Skills/Powers.
+	cd.Targeted = targetedNonAttackCards[cd.Name]
+}
+
+// targetedNonAttackCards lists Skills/Powers that are played on a single chosen
+// enemy (their effect reads the target), so playCard must prompt for one.
+var targetedNonAttackCards = map[string]bool{
+	"Spot Weakness": true,
 }
 
 // parseCards unmarshals raw JSON bytes into a slice of CardData.

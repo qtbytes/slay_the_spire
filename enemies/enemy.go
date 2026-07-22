@@ -82,6 +82,22 @@ type Enemy struct {
 	GoldStolen int
 }
 
+// IntendsToAttack reports whether the enemy's current action deals attack
+// damage this turn (Attack or Attack/Defend intent). Used by cards such as Spot
+// Weakness. A skipped turn intends nothing. This reads the declared intent type
+// rather than parsing the display string, so multi-hit attacks are recognised.
+func (e *Enemy) IntendsToAttack() bool {
+	if e.SkipTurn || e.currentIdx < 0 || e.currentIdx >= len(e.actions) {
+		return false
+	}
+	switch e.actions[e.currentIdx].Intent {
+	case IntentAttack, IntentAttackDefend:
+		return true
+	default:
+		return false
+	}
+}
+
 // Intent returns a short description of what the enemy will do this turn.
 // target is the player role, used to compute displayed damage (Vulnerable etc.).
 func (e *Enemy) Intent(target *core.Role) string {

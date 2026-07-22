@@ -315,6 +315,10 @@ type CardData struct {
 	Exhaust       bool
 	Ethereal      bool
 	Unplayable    bool
+	// Targeted marks a non-attack card that must be played on a chosen enemy
+	// (e.g. Spot Weakness). Attacks are already targeted via their type; this
+	// flag lets Skills/Powers request a target too.
+	Targeted bool
 }
 
 type Card struct {

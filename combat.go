@@ -482,8 +482,7 @@ func (g *Game) EnemyCount() int {
 func (g *Game) EnemyIntendsToAttack(target *core.Combatant) bool {
 	for _, foe := range g.foes {
 		if &foe.Combatant == target {
-			intent := foe.Intent(g.player)
-			return len(intent) >= 6 && intent[len(intent)-3:] == "dmg"
+			return foe.IntendsToAttack()
 		}
 	}
 	return false
@@ -827,6 +826,13 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 				}
 				card.Effect(g, g.player, nil, card)
 			}
+		} else if card.Targeted {
+			// A Skill/Power that must be aimed at an enemy (e.g. Spot Weakness).
+			target := g.chooseTarget()
+			if target == nil {
+				return false
+			}
+			card.Effect(g, g.player, target, card)
 		} else {
 			card.Effect(g, g.player, nil, card)
 		}
