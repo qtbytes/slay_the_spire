@@ -1273,6 +1273,9 @@ func (g *Game) finishCombat() {
 func (g *Game) presentCombatRewards() {
 	if g.rewardCheckpointNode != nil {
 		g.autosave(phaseRewards, g.rewardCheckpointNode)
+		// Keep this checkpoint active through the following map choice so a quick
+		// restart at the map re-opens rewards instead of the post-reward state.
+		g.rewardsCheckpointActive = true
 	}
 
 	goldMin, goldMax := 10, 20

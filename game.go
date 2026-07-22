@@ -405,6 +405,11 @@ type Game struct {
 	currentRoomNode      *MapNode
 	rewardCheckpointNode *MapNode
 	resumeRewards        bool
+	// rewardsCheckpointActive is set for the current room once a reward-phase
+	// checkpoint has been written, so the following map-choice does not overwrite
+	// it with a phaseChoose checkpoint — a quick restart at the map still returns
+	// to the reward screen rather than locking in the claimed reward.
+	rewardsCheckpointActive bool
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
@@ -595,6 +600,7 @@ func (g *Game) runAct1Loop(current *MapNode) {
 	for {
 		g.floor = uint8(current.Floor + 1)
 		g.currentRoomNode = current
+		g.rewardsCheckpointActive = false
 
 		// Mark current room as visited; pre-compute exits for mid-combat map view.
 		g.mapVisited[[2]int{current.Floor, current.Col}] = true
@@ -646,7 +652,12 @@ func (g *Game) runAct1Loop(current *MapNode) {
 
 		// Show updated map then let the player explicitly choose next room.
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
-		g.autosave(phaseChoose, nil)
+		// After a combat, keep the reward-phase checkpoint active through this
+		// choice so a quick restart re-opens rewards; otherwise checkpoint the
+		// choice itself so a quit/resume lands back at the map.
+		if !g.rewardsCheckpointActive {
+			g.autosave(phaseChoose, nil)
+		}
 		current = g.chooseNextRoom(current.Floor+1, nextCols)
 		if g.player.HP <= 0 {
 			return
