@@ -22,7 +22,11 @@ func (g *Game) printCombatState() {
 	if len(g.player.Relics) > 0 {
 		names := make([]string, 0, len(g.player.Relics))
 		for _, relic := range g.player.Relics {
-			names = append(names, relic.Name)
+			if cur, threshold, ok := g.player.RelicCounter(relic.Name); ok {
+				names = append(names, fmt.Sprintf("%s %d/%d", relic.Name, cur, threshold))
+			} else {
+				names = append(names, relic.Name)
+			}
 		}
 		fmt.Printf("  Relics: %s\n", strings.Join(names, ", "))
 	} else {

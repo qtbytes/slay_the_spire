@@ -119,6 +119,18 @@ func (r *Role) RelicBehaviors() []RelicBehavior {
 	return out
 }
 
+// RelicCounter reports the accumulation progress of a counter relic held by
+// name, e.g. Shuriken at 2 of 3 Attacks. ok is false for relics with no
+// behavior or no counter.
+func (r *Role) RelicCounter(name string) (cur, threshold int, ok bool) {
+	r.syncRelicBehaviors()
+	if c, is := r.relicBehaviors[name].(CounterRelic); is {
+		cur, threshold = c.Counter()
+		return cur, threshold, true
+	}
+	return 0, 0, false
+}
+
 // AddCard appends a card to the role's deck.
 func (r *Role) AddCard(c *Card) {
 	r.Deck = append(r.Deck, c)

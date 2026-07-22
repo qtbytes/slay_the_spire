@@ -99,12 +99,19 @@ func newRelicBehavior(name string) RelicBehavior {
 // cumulative relics reset only at combat start (OnCombatStart); per-turn
 // relics also reset each turn (OnPlayerTurnStart).
 
+// CounterRelic is an optional interface for behaviors that accumulate toward a
+// threshold. The UI reads it to display progress, e.g. "Shuriken 0/3".
+type CounterRelic interface {
+	Counter() (cur, threshold int)
+}
+
 // happyFlowerBehavior grants 1 Energy on every 3rd turn start (cumulative).
 type happyFlowerBehavior struct {
 	BaseRelicBehavior
 	count int
 }
 
+func (b *happyFlowerBehavior) Counter() (int, int)        { return b.count, 3 }
 func (b *happyFlowerBehavior) OnCombatStart(RelicContext) { b.count = 0 }
 func (b *happyFlowerBehavior) OnPlayerTurnStart(ctx RelicContext) {
 	b.count++
@@ -122,6 +129,7 @@ type nunchakuBehavior struct {
 	count int
 }
 
+func (b *nunchakuBehavior) Counter() (int, int)        { return b.count, 10 }
 func (b *nunchakuBehavior) OnCombatStart(RelicContext) { b.count = 0 }
 func (b *nunchakuBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
 	if cardType != TypeAttack {
@@ -141,6 +149,7 @@ type kunaiBehavior struct {
 	count int
 }
 
+func (b *kunaiBehavior) Counter() (int, int)            { return b.count, 3 }
 func (b *kunaiBehavior) OnCombatStart(RelicContext)     { b.count = 0 }
 func (b *kunaiBehavior) OnPlayerTurnStart(RelicContext) { b.count = 0 }
 func (b *kunaiBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
@@ -162,6 +171,7 @@ type shurikenBehavior struct {
 	count int
 }
 
+func (b *shurikenBehavior) Counter() (int, int)            { return b.count, 3 }
 func (b *shurikenBehavior) OnCombatStart(RelicContext)     { b.count = 0 }
 func (b *shurikenBehavior) OnPlayerTurnStart(RelicContext) { b.count = 0 }
 func (b *shurikenBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
@@ -183,6 +193,7 @@ type ornamentalFanBehavior struct {
 	count int
 }
 
+func (b *ornamentalFanBehavior) Counter() (int, int)            { return b.count, 3 }
 func (b *ornamentalFanBehavior) OnCombatStart(RelicContext)     { b.count = 0 }
 func (b *ornamentalFanBehavior) OnPlayerTurnStart(RelicContext) { b.count = 0 }
 func (b *ornamentalFanBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
@@ -203,6 +214,7 @@ type letterOpenerBehavior struct {
 	count int
 }
 
+func (b *letterOpenerBehavior) Counter() (int, int)            { return b.count, 3 }
 func (b *letterOpenerBehavior) OnCombatStart(RelicContext)     { b.count = 0 }
 func (b *letterOpenerBehavior) OnPlayerTurnStart(RelicContext) { b.count = 0 }
 func (b *letterOpenerBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
@@ -223,6 +235,7 @@ type inkBottleBehavior struct {
 	count int
 }
 
+func (b *inkBottleBehavior) Counter() (int, int)        { return b.count, 10 }
 func (b *inkBottleBehavior) OnCombatStart(RelicContext) { b.count = 0 }
 func (b *inkBottleBehavior) OnCardPlayed(ctx RelicContext, _ CardType) {
 	b.count++
