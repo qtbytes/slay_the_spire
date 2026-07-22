@@ -1413,13 +1413,13 @@ func (g *Game) presentCombatRewards() {
 		}
 		if hasPotionReward {
 			potionOption = idx
-			fmt.Printf("    %d. Claim potion (%s) — %s\n", idx, potionReward.Name, potionReward.Desc)
+			fmt.Printf("    %d. Claim potion (%s) — %s\n", idx, potionReward.Name, core.NormalizeEnergy(potionReward.Desc))
 			idx++
 			options = append(options, "potion")
 		}
 		if hasRelicReward {
 			relicOption = idx
-			fmt.Printf("    %d. Claim relic (%s) — %s\n", idx, relicReward.Name, relicReward.Desc)
+			fmt.Printf("    %d. Claim relic (%s) — %s\n", idx, relicReward.Name, core.NormalizeEnergy(relicReward.Desc))
 			idx++
 			options = append(options, "relic")
 		}

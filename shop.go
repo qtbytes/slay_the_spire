@@ -376,14 +376,14 @@ func (g *Game) runShop() {
 
 		fmt.Println("  Potions:")
 		for _, offer := range potionOffers {
-			fmt.Printf("    %2d. %-24s %3d gold — %s\n", option, offer.potion.Name, offer.price, offer.potion.Desc)
+			fmt.Printf("    %2d. %-24s %3d gold — %s\n", option, offer.potion.Name, offer.price, core.NormalizeEnergy(offer.potion.Desc))
 			potionOptions[option] = offer
 			option++
 		}
 
 		if hasRelic {
 			fmt.Println("  Relic:")
-			fmt.Printf("    %2d. %-24s %3d gold — %s\n", option, relicOffer.relic.Name, relicOffer.price, relicOffer.relic.Desc)
+			fmt.Printf("    %2d. %-24s %3d gold — %s\n", option, relicOffer.relic.Name, relicOffer.price, core.NormalizeEnergy(relicOffer.relic.Desc))
 			relicOptions[option] = relicOffer
 			option++
 		}

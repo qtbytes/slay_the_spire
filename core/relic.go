@@ -11,7 +11,7 @@ func (r Relic) String() string {
 	if r.Desc == "" {
 		return r.Name
 	}
-	return fmt.Sprintf("%s — %s", r.Name, r.Desc)
+	return fmt.Sprintf("%s — %s", r.Name, NormalizeEnergy(r.Desc))
 }
 
 func NewBurningBlood() Relic {

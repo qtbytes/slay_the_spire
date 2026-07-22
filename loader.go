@@ -47,24 +47,11 @@ var statusCardsJSON []byte
 // e.g. the "8 (10)" in "Deal 8 (10) damage."
 var descUpgradePattern = regexp.MustCompile(`(\d+) \((\d+)\)`)
 
-// energyRunPattern matches one or more consecutive energy symbols (optionally space-separated).
-// [R]=Ironclad, [G]=Silent, [B]=Defect, [P]=Watcher, [W]=Colorless/special.
-// All colours mean the same thing in play: 1 Energy each.
-var energyRunPattern = regexp.MustCompile(`\[(?:R|G|B|P|W)\](?:\s*\[(?:R|G|B|P|W)\])*`)
-
-// singleEnergyPattern counts individual symbols within a matched run.
-var singleEnergyPattern = regexp.MustCompile(`\[(?:R|G|B|P|W)\]`)
-
 // replaceEnergy converts runs of energy symbols to human-readable "N Energy".
-//
-//	[R]        → "1 Energy"
-//	[R] [R]    → "2 Energy"
-//	[R][R][R]  → "3 Energy"
+// It delegates to core.NormalizeEnergy so cards, relics, and potions share one
+// implementation.
 func replaceEnergy(s string) string {
-	return energyRunPattern.ReplaceAllStringFunc(s, func(match string) string {
-		count := len(singleEnergyPattern.FindAllString(match, -1))
-		return fmt.Sprintf("%d Energy", count)
-	})
+	return core.NormalizeEnergy(s)
 }
 
 // Special sentinel values for non-numeric costs.

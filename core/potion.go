@@ -11,7 +11,7 @@ func (p Potion) String() string {
 	if p.Desc == "" {
 		return p.Name
 	}
-	return fmt.Sprintf("%s — %s", p.Name, p.Desc)
+	return fmt.Sprintf("%s — %s", p.Name, NormalizeEnergy(p.Desc))
 }
 
 func HasPotion(potions []Potion, name string) bool {
