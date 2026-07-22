@@ -48,6 +48,14 @@ func (g *Game) quickRestart() {
 // ReadKey puts stdin into raw mode, reads exactly one byte, restores the terminal,
 // and returns the byte. Uppercase letters are normalised to lowercase.
 func (g *Game) ReadKey() byte {
+	if g != nil && len(g.queuedKeys) > 0 {
+		b := g.queuedKeys[0]
+		g.queuedKeys = g.queuedKeys[1:]
+		if b >= 'A' && b <= 'Z' {
+			b += 'a' - 'A'
+		}
+		return b
+	}
 	if g != nil && g.testNoInput {
 		return keyQuit
 	}
@@ -178,26 +186,62 @@ func (g *Game) Read(limit uint8) uint {
 			return choice
 		}
 
-		for {
-			next := g.ReadKey()
-			switch {
-			case g.handleGlobalKey(next):
-				continue
-			case next == keyQuit:
-				g.quitAndSave()
-			case next == '\r' || next == '\n':
-				return choice
-			case next >= '0' && next <= '9':
-				candidate := choice*10 + uint(next-'0')
-				if candidate >= 1 && candidate <= uint(limit) {
-					return candidate
-				}
-				fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
-			default:
-				fmt.Fprintf(os.Stderr, "(press Enter to confirm %d, or continue typing)\n", choice)
-				continue
+		if v, ok := g.resolveMultiDigit(choice, limit); ok {
+			return v
+		}
+		// Invalid extension: fall through so the outer loop re-reads the choice.
+	}
+}
+
+// resolveMultiDigit completes a possibly two-digit choice that begins with the
+// tens digit `choice`, given `limit` options. Enter (or an overlay key) confirms
+// the current single-digit choice; another digit extends it. It returns
+// (value, true) on a confirmed selection, or (0, false) when the typed
+// extension is out of range so the caller can re-prompt from the first digit.
+// It is shared by Read and the combat hand selector so both wait identically.
+func (g *Game) resolveMultiDigit(choice uint, limit uint8) (uint, bool) {
+	for {
+		next := g.ReadKey()
+		switch {
+		case g.handleGlobalKey(next):
+			continue
+		case next == keyQuit:
+			g.quitAndSave()
+			return 0, false
+		case next == '\r' || next == '\n':
+			return choice, true
+		case next >= '0' && next <= '9':
+			candidate := choice*10 + uint(next-'0')
+			if candidate >= 1 && candidate <= uint(limit) {
+				return candidate, true
 			}
-			break
+			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
+			return 0, false
+		default:
+			fmt.Fprintf(os.Stderr, "(press Enter to confirm %d, or continue typing)\n", choice)
 		}
 	}
+}
+
+// readHandSelection resolves which hand card a digit key selects. With a full
+// 10-card hand a leading '1' may begin "10", so it waits for a second digit or
+// Enter before committing — pressing '1' no longer instantly plays card 1 when a
+// card 10 exists. Returns the 0-based hand index, or ok=false to re-prompt.
+func (g *Game) readHandSelection(firstDigit byte) (int, bool) {
+	count := len(g.player.Hand)
+	choice := uint(firstDigit - '0')
+	maxTens := uint(count) / 10
+	canExtend := choice >= 1 && choice <= maxTens
+	if count < 10 || !canExtend {
+		if choice < 1 || int(choice) > count {
+			fmt.Println("  No card at that position.")
+			return 0, false
+		}
+		return int(choice) - 1, true
+	}
+	v, ok := g.resolveMultiDigit(choice, uint8(count))
+	if !ok {
+		return 0, false
+	}
+	return int(v) - 1, true
 }

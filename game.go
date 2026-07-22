@@ -383,6 +383,7 @@ type Game struct {
 
 	// per-turn / per-combat relic bookkeeping
 	queuedInputs         []uint
+	queuedKeys           []byte // scripted raw keys drained by ReadKey (tests)
 	strangeSpoonOverride *bool
 
 	// combat bookkeeping

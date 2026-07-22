@@ -1104,9 +1104,8 @@ func (g *Game) HandleUserTurn() {
 				return
 			}
 		case key >= '1' && key <= '9':
-			idx := int(key - '1')
-			if idx >= len(g.player.Hand) {
-				fmt.Println("  No card at that position.")
+			idx, ok := g.readHandSelection(key)
+			if !ok {
 				continue
 			}
 			card := g.player.Hand[idx]
