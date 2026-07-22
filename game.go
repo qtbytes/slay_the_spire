@@ -260,7 +260,7 @@ func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable 
 			name += "+"
 			desc = c.DescPlus
 		}
-		fmt.Printf("    %d. [%d] %-20s %s\n", len(options), cost, name, desc)
+		fmt.Printf("    %2d. [%d] %-20s %s\n", len(options), cost, name, desc)
 	}
 
 	if len(options) == 0 {
@@ -270,7 +270,7 @@ func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable 
 	limit := len(options)
 	if allowSkip {
 		limit++
-		fmt.Printf("    %d. Skip\n", limit)
+		fmt.Printf("    %2d. Skip\n", limit)
 	}
 
 	choice := int(g.Read(uint8(limit))) - 1
@@ -1046,9 +1046,9 @@ func (g *Game) runRestSite() {
 				name += "+"
 				desc = c.DescPlus
 			}
-			fmt.Printf("    %d. [%d] %-20s %s\n", i+1, cost, name, desc)
+			fmt.Printf("    %2d. [%d] %-20s %s\n", i+1, cost, name, desc)
 		}
-		fmt.Printf("    %d. Skip\n", len(upgradeable)+1)
+		fmt.Printf("    %2d. Skip\n", len(upgradeable)+1)
 		idx := int(g.Read(uint8(len(upgradeable)+1))) - 1
 		if idx < 0 || idx >= len(upgradeable) {
 			fmt.Println("  You leave the forge untouched.")

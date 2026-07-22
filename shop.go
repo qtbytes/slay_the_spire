@@ -315,7 +315,7 @@ func (g *Game) shopRemoveCard() bool {
 		if c.Upgraded {
 			name += "+"
 		}
-		fmt.Printf("    %d. %s\n", i+1, name)
+		fmt.Printf("    %2d. %s\n", i+1, name)
 	}
 	choice := g.Read(uint8(len(g.player.Deck)))
 	removed := g.player.Deck[choice-1]
@@ -362,35 +362,35 @@ func (g *Game) runShop() {
 			cardInfo := fmt.Sprintf("%s (%s) [%d]", offer.card.Name, offer.card.Type, offer.card.Cost)
 			// After add type and cost for card, maybe 24 char is not enough
 			// use a var to replace hard-coded 24: fmt.Printf("%-*s", width, cardInfo)
-			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, cardInfo, offer.price, offer.card.Desc)
+			fmt.Printf("    %2d. %-24s %3d gold — %s\n", option, cardInfo, offer.price, offer.card.Desc)
 			cardOptions[option] = offer
 			option++
 		}
 
 		fmt.Println("  Colorless:")
 		for _, offer := range colorlessOffers {
-			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, offer.card.Name, offer.price, offer.card.Desc)
+			fmt.Printf("    %2d. %-24s %3d gold — %s\n", option, offer.card.Name, offer.price, offer.card.Desc)
 			cardOptions[option] = offer
 			option++
 		}
 
 		fmt.Println("  Potions:")
 		for _, offer := range potionOffers {
-			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, offer.potion.Name, offer.price, offer.potion.Desc)
+			fmt.Printf("    %2d. %-24s %3d gold — %s\n", option, offer.potion.Name, offer.price, offer.potion.Desc)
 			potionOptions[option] = offer
 			option++
 		}
 
 		if hasRelic {
 			fmt.Println("  Relic:")
-			fmt.Printf("    %d. %-24s %3d gold — %s\n", option, relicOffer.relic.Name, relicOffer.price, relicOffer.relic.Desc)
+			fmt.Printf("    %2d. %-24s %3d gold — %s\n", option, relicOffer.relic.Name, relicOffer.price, relicOffer.relic.Desc)
 			relicOptions[option] = relicOffer
 			option++
 		}
 
 		removeOption = option
-		fmt.Printf("    %d. Remove a card            %3d gold\n", removeOption, g.shopRemovalCost())
-		fmt.Printf("    %d. Leave\n", removeOption+1)
+		fmt.Printf("    %2d. %-24s %3d gold\n", removeOption, "Remove a card", g.shopRemovalCost())
+		fmt.Printf("    %2d. Leave\n", removeOption+1)
 
 		choice := g.Read(uint8(removeOption + 1))
 		if choice == keyQuit {
