@@ -391,6 +391,11 @@ type Game struct {
 	lastNormalEncounter string
 	seenRelicPools      map[string]bool
 	pendingCombatGold   int
+
+	// resume state, populated by LoadGame when continuing a saved run.
+	resuming      bool
+	resumePhase   string
+	resumeCurrent *nodeRef
 }
 
 func (g *Game) SetDrawPile(cards []*core.Card) {
@@ -499,7 +504,13 @@ func (g *Game) start_event() {
 // ─── Act navigation ───────────────────────────────────────────────────────────
 
 // runAct1 generates the Act 1 map and walks the player through it room by room.
+// A resumed run skips generation and continues from the saved phase instead.
 func (g *Game) runAct1() {
+	if g.resuming {
+		g.resumeAct1()
+		return
+	}
+
 	fmt.Println("\n═══ Act 1: The Exordium ═══")
 	g.player.Gold = 99 // starting gold
 	g.combatCount = 0
@@ -518,11 +529,50 @@ func (g *Game) runAct1() {
 	g.mapNextCols = startCols
 	g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 
+	g.autosave(phaseChoose, nil)
 	current := g.chooseNextRoom(0, startCols)
 	if g.player.HP <= 0 {
 		return
 	}
 
+	g.runAct1Loop(current)
+}
+
+// resumeAct1 continues a run loaded from the autosave slot, dispatching on the
+// phase captured when the run was suspended.
+func (g *Game) resumeAct1() {
+	fmt.Println("\n═══ Act 1: The Exordium (resumed) ═══")
+	switch g.resumePhase {
+	case phaseBoss:
+		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		g.runBoss()
+		if g.player.HP <= 0 {
+			fmt.Println("\nYou have been defeated.")
+		} else {
+			fmt.Println("\nAct 1 complete!")
+		}
+	case phaseRoom:
+		if g.resumeCurrent == nil {
+			return
+		}
+		current := g.actMap.NodeAt(g.resumeCurrent.Floor, g.resumeCurrent.Col)
+		if current == nil {
+			return
+		}
+		g.runAct1Loop(current)
+	default: // phaseChoose
+		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		current := g.chooseNextRoom(g.mapNextFloor, g.mapNextCols)
+		if g.player.HP <= 0 {
+			return
+		}
+		g.runAct1Loop(current)
+	}
+}
+
+// runAct1Loop walks room-by-room starting from current, autosaving at every
+// decision boundary, until the player dies or reaches the boss.
+func (g *Game) runAct1Loop(current *MapNode) {
 	for {
 		g.floor = uint8(current.Floor + 1)
 
@@ -532,6 +582,11 @@ func (g *Game) runAct1() {
 		sort.Ints(nextCols)
 		g.mapNextFloor = current.Floor + 1
 		g.mapNextCols = nextCols
+
+		// Autosave the committed room before entering it. On resume the room is
+		// re-entered from this exact pre-room state; mid-combat progress is not
+		// preserved (quitting a fight restarts the room, like abandoning it).
+		g.autosave(phaseRoom, current)
 
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		fmt.Printf("  ── Floor %d: %s ──\n", g.floor, current.Type)
@@ -548,6 +603,7 @@ func (g *Game) runAct1() {
 
 		// After the last playable floor, fight the boss.
 		if current.Floor+1 >= g.actMap.Floors {
+			g.autosave(phaseBoss, nil)
 			g.runBoss()
 			if g.player.HP <= 0 {
 				fmt.Println("\nYou have been defeated.")
@@ -559,6 +615,7 @@ func (g *Game) runAct1() {
 
 		// Show updated map then let the player explicitly choose next room.
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		g.autosave(phaseChoose, nil)
 		current = g.chooseNextRoom(current.Floor+1, nextCols)
 		if g.player.HP <= 0 {
 			return

@@ -8,16 +8,31 @@ import (
 // The same seed always produces the same sequence of results,
 // which makes runs fully reproducible.
 type Rng struct {
+	src  *rand.PCG // held so the exact stream position can be (un)marshaled
 	r    *rand.Rand
 	Seed uint64
 }
 
 // NewRng creates a new Rng from a seed.
 func NewRng(seed uint64) *Rng {
+	src := rand.NewPCG(seed, 0)
 	return &Rng{
-		r:    rand.New(rand.NewPCG(seed, 0)),
+		src:  src,
+		r:    rand.New(src),
 		Seed: seed,
 	}
+}
+
+// MarshalState returns the RNG's exact stream position so a run can be resumed
+// with an identical future sequence. It captures the live PCG source shared with
+// the underlying *rand.Rand, so it reflects every value consumed so far.
+func (rng *Rng) MarshalState() ([]byte, error) {
+	return rng.src.MarshalBinary()
+}
+
+// LoadState restores the RNG stream position previously captured by MarshalState.
+func (rng *Rng) LoadState(state []byte) error {
+	return rng.src.UnmarshalBinary(state)
 }
 
 // Intn returns a random int in [0, n).

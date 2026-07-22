@@ -1048,8 +1048,14 @@ func (g *Game) HandleUserTurn() {
 			g.endPlayerTurn()
 			return
 		case key == keyQuit:
-			g.player.HP = 0
-			return
+			if g.testNoInput {
+				g.player.HP = 0
+				return
+			}
+			// Quitting mid-combat saves and exits; the run resumes by
+			// re-entering this room (the pre-room autosave), so this fight
+			// restarts rather than continuing.
+			g.quitAndSave()
 		case key == keyPotion:
 			if len(g.player.Potions) == 0 {
 				fmt.Println("  You have no potions.")

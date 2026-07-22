@@ -1,0 +1,177 @@
+package main
+
+import (
+	"os"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/core"
+)
+
+// chdirTemp switches the process into a fresh temp dir for the duration of the
+// test so the autosave slot ("saves/save.json") is written and read in isolation.
+func chdirTemp(t *testing.T) {
+	t.Helper()
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Getwd: %v", err)
+	}
+	dir := t.TempDir()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatalf("Chdir: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(old) })
+}
+
+// midRunGame builds a game positioned partway through Act 1, with a mutated deck,
+// extra relics/potions, and non-default bookkeeping — the kind of state a save
+// must reproduce exactly.
+func midRunGame(t *testing.T, catalog *CardCatalog) *Game {
+	t.Helper()
+	g := &Game{rng: core.NewRng(0xBADF00D), catalog: catalog}
+	g.player = NewIronclad(catalog)
+
+	g.eventRamp = NewEventRampState()
+	g.actMap = GenerateAct1(g.rng)
+	g.mapVisited = map[[2]int]bool{{0, 1}: true, {1, 2}: true}
+	g.mapNextFloor = 2
+	g.mapNextCols = []int{2, 3}
+	g.floor = 2
+	g.combatCount = 3
+	g.questionRoomCount = 1
+	g.potionDropChance = 40
+	g.lastNormalEncounter = "Cultist"
+	g.lastCombatWasElite = true
+	g.seenRelicPools = map[string]bool{"combat-common:Anchor": true}
+
+	g.player.HP = 55
+	g.player.Gold = 150
+	g.player.ShopRemoveCost = 100
+	g.player.CombatStartEnergy = 2
+	g.player.Deck[0].Upgrade()
+	g.player.Deck[0].Misc = 7
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Anchor", Desc: "Start each combat with 10 Block."})
+	g.player.Potions = []core.Potion{{Name: "Fire Potion", Desc: "Deal 20 damage."}}
+	return g
+}
+
+func TestSaveLoad_RoundTrip(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	current := g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0])
+	g.autosave(phaseRoom, current)
+
+	if !HasSave() {
+		t.Fatal("expected a save file to exist after autosave")
+	}
+
+	// Consume the shared RNG *after* the snapshot; the resumed run must produce
+	// this exact continuation.
+	var origNext []int
+	for i := 0; i < 8; i++ {
+		origNext = append(origNext, g.rng.Intn(1000))
+	}
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+
+	// RNG stream continues identically.
+	for i, want := range origNext {
+		if got := loaded.rng.Intn(1000); got != want {
+			t.Fatalf("rng continuation mismatch at %d: got %d want %d", i, got, want)
+		}
+	}
+
+	// Player state.
+	p := loaded.player
+	if p.HP != 55 || p.Gold != 150 || p.ShopRemoveCost != 100 || p.CombatStartEnergy != 2 {
+		t.Fatalf("player scalars not restored: HP=%d Gold=%d Remove=%d Energy=%d",
+			p.HP, p.Gold, p.ShopRemoveCost, p.CombatStartEnergy)
+	}
+	if p.Pool == nil {
+		t.Fatal("reward Pool was not rebuilt on load")
+	}
+	if len(p.Relics) != 2 || !core.HasRelic(p.Relics, "Anchor") || !core.HasRelic(p.Relics, "Burning Blood") {
+		t.Fatalf("relics not restored: %v", p.Relics)
+	}
+	if len(p.Potions) != 1 || p.Potions[0].Name != "Fire Potion" {
+		t.Fatalf("potions not restored: %v", p.Potions)
+	}
+
+	// Deck: same length, and the mutated first card kept its upgrade + Misc, with
+	// its effect re-resolved (non-nil).
+	if len(p.Deck) != len(g.player.Deck) {
+		t.Fatalf("deck length mismatch: got %d want %d", len(p.Deck), len(g.player.Deck))
+	}
+	if !p.Deck[0].Upgraded || p.Deck[0].Misc != 7 {
+		t.Fatalf("deck[0] mutation not restored: upgraded=%v misc=%d", p.Deck[0].Upgraded, p.Deck[0].Misc)
+	}
+	if p.Deck[0].Effect == nil {
+		t.Fatal("deck[0] effect was not re-resolved")
+	}
+
+	// Map + bookkeeping.
+	if loaded.actMap.Floors != g.actMap.Floors || loaded.actMap.Cols != g.actMap.Cols {
+		t.Fatalf("actMap shape mismatch")
+	}
+	if !loaded.mapVisited[[2]int{0, 1}] || !loaded.mapVisited[[2]int{1, 2}] {
+		t.Fatalf("mapVisited not restored: %v", loaded.mapVisited)
+	}
+	if loaded.combatCount != 3 || loaded.floor != 2 || !loaded.lastCombatWasElite {
+		t.Fatalf("bookkeeping not restored")
+	}
+	if loaded.eventRamp.snapshot() != g.eventRamp.snapshot() {
+		t.Fatalf("event ramp not restored")
+	}
+
+	// Resume position.
+	if !loaded.resuming || loaded.resumePhase != phaseRoom || loaded.resumeCurrent == nil {
+		t.Fatalf("resume state not restored: resuming=%v phase=%q current=%v",
+			loaded.resuming, loaded.resumePhase, loaded.resumeCurrent)
+	}
+	if loaded.resumeCurrent.Floor != current.Floor || loaded.resumeCurrent.Col != current.Col {
+		t.Fatalf("resume node mismatch: got %+v want floor=%d col=%d",
+			loaded.resumeCurrent, current.Floor, current.Col)
+	}
+}
+
+func TestSaveLoad_DeleteEndsRun(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	g.autosave(phaseChoose, nil)
+	if !HasSave() {
+		t.Fatal("expected save after autosave")
+	}
+	DeleteSave()
+	if HasSave() {
+		t.Fatal("expected no save after DeleteSave")
+	}
+	// Deleting a missing save must not panic or error out.
+	DeleteSave()
+}
+
+func TestAutosave_NoOpForHeadlessGame(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	g.testNoInput = true
+	g.autosave(phaseRoom, g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0]))
+	if HasSave() {
+		t.Fatal("headless (testNoInput) games must not write a save file")
+	}
+}

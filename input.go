@@ -45,6 +45,19 @@ func (g *Game) ReadKey() byte {
 	return b[0]
 }
 
+// quitAndSave exits the game, preserving the last autosave so the run can be
+// resumed on the next launch. The autosave is always written at the room
+// boundary immediately preceding the current prompt, so no new write is needed
+// here — resuming re-enters that room. Mirrors Slay the Spire's quit-to-resume.
+func (g *Game) quitAndSave() {
+	if HasSave() {
+		fmt.Println("\nSaving. Your run will resume from the current room next time.")
+	} else {
+		fmt.Println("\nQuitting.")
+	}
+	os.Exit(0)
+}
+
 // handleGlobalKey processes non-numeric shortcut keys that should work while
 // waiting for menu input. It returns true if the key was handled.
 func (g *Game) handleGlobalKey(key byte) bool {
@@ -112,8 +125,7 @@ func (g *Game) Read(limit uint8) uint {
 		case g.handleGlobalKey(key):
 			continue
 		case key == keyQuit:
-			g.player.HP = 0
-			return 1 // sentinel; callers must check g.player.HP
+			g.quitAndSave()
 		case key < '0' || key > '9':
 			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 			continue
@@ -135,8 +147,7 @@ func (g *Game) Read(limit uint8) uint {
 			case g.handleGlobalKey(next):
 				continue
 			case next == keyQuit:
-				g.player.HP = 0
-				return 1
+				g.quitAndSave()
 			case next == '\r' || next == '\n':
 				return choice
 			case next >= '0' && next <= '9':
