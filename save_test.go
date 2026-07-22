@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -248,6 +249,54 @@ func TestCheckpointMapChoice_PlainRoomWritesChoose(t *testing.T) {
 	}
 	if loaded.resumePhase != phaseChoose {
 		t.Fatalf("resumePhase = %q, want %q", loaded.resumePhase, phaseChoose)
+	}
+}
+
+func TestPrintSaveSummary_ShowsRunDetails(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	node := g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0])
+	g.autosave(phaseRoom, node)
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+
+	out := captureStdout(t, func() { printSaveSummary(loaded) })
+
+	for _, want := range []string{
+		"A saved run was found:",
+		"Class:    Ironclad",
+		"Progress: Act 1, Floor",
+		"HP:       55/80",
+		"Gold:     150",
+		"Burning Blood",
+		"Anchor",
+		"Fire Potion",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("summary missing %q, got:\n%s", want, out)
+		}
+	}
+}
+
+func TestResumeDescription_PerPhase(t *testing.T) {
+	cases := map[string]string{
+		phaseBoss:   "about to fight the boss",
+		phaseChoose: "choosing the next room",
+		phaseRoom:   "entering the next room", // no actMap/current → generic
+	}
+	for phase, want := range cases {
+		g := &Game{resumePhase: phase}
+		if got := resumeDescription(g); got != want {
+			t.Fatalf("resumeDescription(%q) = %q, want %q", phase, got, want)
+		}
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
 )
@@ -47,7 +48,15 @@ func main() {
 // returns true if it fully handled the launch (a resumed run ran to its end),
 // and false if the player abandoned the save and a fresh run should start.
 func offerContinue(catalog *CardCatalog) bool {
-	fmt.Println("A saved run was found.")
+	// Load first so the prompt can show what the saved run actually is.
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "A saved run was found but could not be loaded: %v\nStarting a new run.\n", err)
+		DeleteSave()
+		return false
+	}
+
+	printSaveSummary(loaded)
 	fmt.Println("  1. Continue")
 	fmt.Println("  2. Abandon and start a new run")
 
@@ -70,14 +79,77 @@ func offerContinue(catalog *CardCatalog) bool {
 		return false
 	}
 
-	loaded, err := LoadGame(catalog)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "could not load save: %v\nStarting a new run.\n", err)
-		DeleteSave()
-		return false
-	}
-
 	playRun(loaded)
 	DeleteSave()
 	return true
+}
+
+// printSaveSummary shows the key state of a loaded run so the player can decide
+// whether to continue it: class, progress, vitals, and carried loadout.
+func printSaveSummary(g *Game) {
+	p := g.player
+	fmt.Println("A saved run was found:")
+	fmt.Printf("    Class:    %s\n", p.Name)
+	fmt.Printf("    Progress: Act 1, Floor %d — %s\n", saveDisplayFloor(g), resumeDescription(g))
+	fmt.Printf("    HP:       %d/%d\n", p.HP, p.MAX_HP)
+	fmt.Printf("    Gold:     %d\n", p.Gold)
+	fmt.Printf("    Deck:     %d cards\n", len(p.Deck))
+	if len(p.Relics) > 0 {
+		names := make([]string, len(p.Relics))
+		for i, r := range p.Relics {
+			names[i] = r.Name
+		}
+		fmt.Printf("    Relics:   %s\n", strings.Join(names, ", "))
+	}
+	if len(p.Potions) > 0 {
+		names := make([]string, len(p.Potions))
+		for i, pot := range p.Potions {
+			names[i] = pot.Name
+		}
+		fmt.Printf("    Potions:  %s\n", strings.Join(names, ", "))
+	}
+	fmt.Println()
+}
+
+// saveDisplayFloor returns the 1-indexed floor the resumed run sits on.
+func saveDisplayFloor(g *Game) int {
+	if g.resumeCurrent != nil {
+		return g.resumeCurrent.Floor + 1
+	}
+	if g.resumePhase == phaseChoose {
+		return g.mapNextFloor + 1
+	}
+	return int(g.floor)
+}
+
+// resumeDescription phrases where in the act loop the run will pick back up.
+func resumeDescription(g *Game) string {
+	switch g.resumePhase {
+	case phaseBoss:
+		return "about to fight the boss"
+	case phaseRewards:
+		if t := g.resumeRoomType(); t != "" {
+			return "collecting " + t + " rewards"
+		}
+		return "collecting combat rewards"
+	case phaseRoom:
+		if t := g.resumeRoomType(); t != "" {
+			return "entering a " + t + " room"
+		}
+		return "entering the next room"
+	default: // phaseChoose
+		return "choosing the next room"
+	}
+}
+
+// resumeRoomType is the map room type the run resumes into, or "" if unknown.
+func (g *Game) resumeRoomType() string {
+	if g.actMap == nil || g.resumeCurrent == nil {
+		return ""
+	}
+	n := g.actMap.NodeAt(g.resumeCurrent.Floor, g.resumeCurrent.Col)
+	if n == nil {
+		return ""
+	}
+	return string(n.Type)
 }
