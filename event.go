@@ -1537,9 +1537,11 @@ func NewMushroomsEvent() Act1EventDef {
 }
 
 // deadAdventurerSearch runs the escalating search-or-flee loop: each search has
-// a growing chance the lurking elite ambushes you; a successful search grants a
-// random remaining reward (30 gold / nothing / a relic), and you may leave once
-// you have searched at least once. Three successful searches ends the event.
+// a growing chance the lurking elite ambushes you. A successful search grants a
+// random remaining reward (30 gold / nothing / a relic); an ambush ends the
+// search with NO loot for that attempt — the killer strikes before you can grab
+// anything — and drops you straight into the fight. You may leave once you have
+// searched at least once, and three successful searches picks the body clean.
 type deadAdventurerSearch struct{}
 
 func (deadAdventurerSearch) String() string {
@@ -1590,10 +1592,10 @@ func (deadAdventurerSearch) Apply(g *Game) {
 			}
 		}
 		if g.rng.Intn(100) < enc.chances[search] {
+			// Ambushed: the killer strikes before you grab anything, so this
+			// search yields no loot. Rewards already taken from earlier searches
+			// are kept; you go straight into the fight.
 			fmt.Println("  The adventurer's killer ambushes you!")
-			for next < len(rewards) { // failing the search still yields the remaining rewards
-				grantReward()
-			}
 			g.runEventCombat(enc.spawn(g), true)
 			return
 		}
