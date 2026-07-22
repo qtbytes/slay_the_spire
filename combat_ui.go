@@ -106,14 +106,51 @@ func (g *Game) activePowerSummary() string {
 	return strings.Join(parts, " │ ")
 }
 
+// printDeckView renders the deck for the overlay, collapsing identical cards
+// into a single "×N" line so a large deck stays scannable. Deck order does not
+// matter for viewing, so cards are grouped by first appearance.
 func (g *Game) printDeckView() {
-	fmt.Println("  [Shortcut] Showing deck.")
-	g.player.PrintDeck()
+	deck := g.player.Deck
+	fmt.Printf("  %s's Deck — %d cards\n\n", g.player.Name, len(deck))
+
+	type entry struct {
+		cost  int
+		name  string
+		desc  string
+		count int
+	}
+	index := map[string]int{}
+	entries := make([]entry, 0, len(deck))
+	for _, c := range deck {
+		if c == nil {
+			continue
+		}
+		name, desc := c.Name, c.Desc
+		if c.Upgraded {
+			name += "+"
+			desc = c.DescPlus
+		}
+		cost := c.EffectiveCost()
+		key := fmt.Sprintf("%d|%s|%s", cost, name, desc)
+		if i, ok := index[key]; ok {
+			entries[i].count++
+			continue
+		}
+		index[key] = len(entries)
+		entries = append(entries, entry{cost: cost, name: name, desc: desc, count: 1})
+	}
+
+	for _, e := range entries {
+		countStr := ""
+		if e.count > 1 {
+			countStr = fmt.Sprintf("×%d", e.count)
+		}
+		fmt.Printf("  [%d] %-18s %-4s %s\n", e.cost, e.name, countStr, e.desc)
+	}
 }
 
 func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
-	fmt.Printf("  [Shortcut] Showing %s.\n", name)
-	fmt.Printf("=== %s (%d cards) ===\n", name, len(pile))
+	fmt.Printf("  %s — %d cards\n", name, len(pile))
 	if len(pile) == 0 {
 		fmt.Println("  (empty)")
 		return

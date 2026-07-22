@@ -1035,16 +1035,24 @@ func (g *Game) HandleUserTurn() {
 		case key == keyRestart:
 			g.quickRestart()
 		case key == keyMap && g.actMap != nil:
-			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			g.showOverlay("Map", func() {
+				g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			})
 
 		case key == keyDeck:
-			g.printDeckView()
+			g.showOverlay("Deck", g.printDeckView)
 		case key == keyDrawPile:
-			g.printPileView("Draw Pile", g.player.DrawPile, core.HasRelic(g.player.Relics, "Frozen Eye"))
+			g.showOverlay("Draw Pile", func() {
+				g.printPileView("Draw Pile", g.player.DrawPile, core.HasRelic(g.player.Relics, "Frozen Eye"))
+			})
 		case key == keyDiscardPile:
-			g.printPileView("Discard Pile", g.player.DiscardPile, true)
+			g.showOverlay("Discard Pile", func() {
+				g.printPileView("Discard Pile", g.player.DiscardPile, true)
+			})
 		case key == keyExhaustPile:
-			g.printPileView("Exhaust Pile", g.player.ExhaustPile, true)
+			g.showOverlay("Exhaust Pile", func() {
+				g.printPileView("Exhaust Pile", g.player.ExhaustPile, true)
+			})
 
 		case key == keyEndTurn:
 			g.endPlayerTurn()

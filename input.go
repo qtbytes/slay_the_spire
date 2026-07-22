@@ -92,19 +92,27 @@ func (g *Game) handleGlobalKey(key byte) bool {
 		g.quickRestart()
 		return true
 	case key == keyMap && g.actMap != nil:
-		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		g.showOverlay("Map", func() {
+			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		})
 		return true
 	case key == keyDeck:
-		g.printDeckView()
+		g.showOverlay("Deck", g.printDeckView)
 		return true
 	case key == keyDrawPile:
-		g.printPileView("Draw Pile", g.player.DrawPile, core.HasRelic(g.player.Relics, "Frozen Eye"))
+		g.showOverlay("Draw Pile", func() {
+			g.printPileView("Draw Pile", g.player.DrawPile, core.HasRelic(g.player.Relics, "Frozen Eye"))
+		})
 		return true
 	case key == keyDiscardPile:
-		g.printPileView("Discard Pile", g.player.DiscardPile, true)
+		g.showOverlay("Discard Pile", func() {
+			g.printPileView("Discard Pile", g.player.DiscardPile, true)
+		})
 		return true
 	case key == keyExhaustPile:
-		g.printPileView("Exhaust Pile", g.player.ExhaustPile, true)
+		g.showOverlay("Exhaust Pile", func() {
+			g.printPileView("Exhaust Pile", g.player.ExhaustPile, true)
+		})
 		return true
 	case key == keyPotion && !g.inCombat:
 		// In combat the turn loop handles potions itself (full menu); this
