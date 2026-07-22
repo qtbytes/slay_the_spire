@@ -127,17 +127,35 @@ func (g *Game) randomCombatRelic() (core.Relic, bool) {
 	return core.Relic{}, false
 }
 
-func (g *Game) randomChestRelic() (core.Relic, bool) {
-	roll := g.rng.Intn(100)
-	var weights []int
+// chestSpec describes a treasure-room chest size: the relic-rarity weights it
+// rolls (common / uncommon / rare) plus its gold pile — a per-size chance to
+// contain gold and the amount range it awards. Values follow the Treasure Room
+// wiki.
+type chestSpec struct {
+	name       string
+	relicWts   []int
+	goldChance int
+	goldMin    int
+	goldMax    int
+}
+
+// chestSpecForRoll maps a d100 roll to a chest size: Small 50%, Medium 33%,
+// Large 17%.
+func chestSpecForRoll(roll int) chestSpec {
 	switch {
 	case roll < 50:
-		weights = []int{75, 25, 0}
+		return chestSpec{name: "small", relicWts: []int{75, 25, 0}, goldChance: 50, goldMin: 23, goldMax: 27}
 	case roll < 83:
-		weights = []int{35, 50, 15}
+		return chestSpec{name: "medium", relicWts: []int{35, 50, 15}, goldChance: 35, goldMin: 45, goldMax: 55}
 	default:
-		weights = []int{0, 75, 25}
+		return chestSpec{name: "large", relicWts: []int{0, 75, 25}, goldChance: 50, goldMin: 68, goldMax: 82}
 	}
+}
+
+// chestRelic rolls a relic whose rarity is chosen by the given weights, falling
+// back to the other rarities (uncommon, rare, common) if the chosen pool is
+// exhausted.
+func (g *Game) chestRelic(weights []int) (core.Relic, bool) {
 	pools := []struct {
 		key  string
 		pool []core.Relic
@@ -1080,15 +1098,32 @@ func (g *Game) runRestSite() {
 	}
 }
 
-// runTreasure stubs the chest interaction.
+// runTreasure presents a Small/Medium/Large chest and lets the player decide
+// whether to open it. Opening yields a size-scaled gold pile (by chance) and a
+// relic whose rarity odds scale with the chest size; leaving takes nothing.
+// Mirrors the Treasure Room wiki.
 func (g *Game) runTreasure() {
 	fmt.Println("\n  ── Treasure ──")
-	relic, ok := g.randomChestRelic()
-	if !ok {
-		fmt.Println("  The chest is empty.")
+	spec := chestSpecForRoll(g.rng.Intn(100))
+	fmt.Printf("  A %s chest sits before you.\n", spec.name)
+	fmt.Println("    1. Open the chest")
+	fmt.Println("    2. Leave it")
+	if g.Read(2) != 1 {
+		fmt.Println("  You leave the chest undisturbed.")
 		return
 	}
-	fmt.Printf("  You pry open a chest and find %v.\n", relic)
+
+	if g.rng.Intn(100) < spec.goldChance {
+		gold := spec.goldMin + g.rng.Intn(spec.goldMax-spec.goldMin+1)
+		g.GainGold(gold)
+	}
+
+	relic, ok := g.chestRelic(spec.relicWts)
+	if !ok {
+		fmt.Println("  The chest holds no relic.")
+		return
+	}
+	fmt.Printf("  You obtain %v.\n", relic)
 	g.obtainRelic(relic)
 }
 

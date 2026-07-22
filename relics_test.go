@@ -2427,6 +2427,7 @@ func TestGrantCombatRewards_EliteCombatOffersRelicReward(t *testing.T) {
 func TestRunTreasure_ObtainsChestRelic(t *testing.T) {
 	g, _ := newTestGame(t)
 	beforeRelics := len(g.player.Relics)
+	g.queuedInputs = []uint{1} // choose "Open the chest"
 
 	g.runTreasure()
 
