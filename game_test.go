@@ -320,6 +320,24 @@ func TestPrintCombatState_ShowsTurnCounter(t *testing.T) {
 	}
 }
 
+// Disarm is a Skill whose effect reads its target, so it must be flagged
+// targeted; otherwise playCard passes a nil target and the Strength loss no-ops.
+func TestDisarm_ReducesEnemyStrengthThroughPlayCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	disarm := mustIroncladCard(t, catalog, "Disarm")
+	jaw := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{jaw}
+	g.player.Hand = []*core.Card{disarm}
+	g.player.Energy = 3
+
+	before := jaw.Strength
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := jaw.Strength; got != before-2 {
+		t.Fatalf("expected Disarm to lower enemy Strength by 2 (from %d), got %d", before, got)
+	}
+}
+
 func TestSpotWeakness_LogsSuccessAndFailure(t *testing.T) {
 	t.Run("success against attacking enemy", func(t *testing.T) {
 		g, catalog := newTestGame(t)

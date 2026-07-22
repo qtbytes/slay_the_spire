@@ -149,8 +149,15 @@ func inferFlags(cd *core.CardData) {
 
 // targetedNonAttackCards lists Skills/Powers that are played on a single chosen
 // enemy (their effect reads the target), so playCard must prompt for one.
+// Without an entry here the effect receives a nil target and silently no-ops.
+// Note: the upgraded Blind and Trip hit all enemies, but their base versions are
+// single-target, so both stay targeted (the effect branches on upgrade itself).
 var targetedNonAttackCards = map[string]bool{
 	"Spot Weakness": true,
+	"Disarm":        true,
+	"Blind":         true,
+	"Dark Shackles": true,
+	"Trip":          true,
 }
 
 // parseCards unmarshals raw JSON bytes into a slice of CardData.
