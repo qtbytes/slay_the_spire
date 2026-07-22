@@ -352,19 +352,29 @@ func (r *Combatant) GainRawBlock(block uint) {
 	r.TriggerGainBlock(int(block))
 }
 
-func (r *Combatant) GainBlock(block uint) {
+// CalcBlock returns the Block that gaining `base` from a card would actually
+// add after Dexterity, Frail, and the no-block-from-cards lock — the number
+// GainBlock applies and the hand UI previews, so the two always agree.
+func (r *Combatant) CalcBlock(base int) int {
 	if r.NoBlockFromCardsTurns > 0 {
-		return
+		return 0
 	}
-	b := int(block) + r.Dexterity
+	b := base + r.Dexterity
+	if b <= 0 {
+		return 0
+	}
+	if r.PowerAmount(PowerFrail) > 0 {
+		b = int(float64(b) * 0.75)
+	}
+	return b
+}
+
+func (r *Combatant) GainBlock(block uint) {
+	b := r.CalcBlock(int(block))
 	if b <= 0 {
 		return
 	}
-	block = uint(b)
-	if r.PowerAmount(PowerFrail) > 0 {
-		block = uint(float64(block) * 0.75)
-	}
-	r.GainRawBlock(block)
+	r.GainRawBlock(uint(b))
 }
 
 func (r *Combatant) BeginAttackSequence() {

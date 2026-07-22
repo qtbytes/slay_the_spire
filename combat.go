@@ -855,6 +855,11 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 
 	fmt.Printf("  Played %v.\n", card.Name)
 
+	// Log Block the card itself grants (after Dexterity/Frail). Measured only
+	// around resolve() so it excludes relic/power OnCardPlayed block (Ornamental
+	// Fan, Rage — fired above) and exhaust-triggered block (Feel No Pain — fired
+	// below), each of which announces itself.
+	blockBefore := g.player.Block
 	if !resolve() {
 		return false
 	}
@@ -862,6 +867,9 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		g.player.DoubleTapCharges--
 		fmt.Printf("  Double Tap replays %v.\n", card.Name)
 		resolve()
+	}
+	if gained := int(g.player.Block) - int(blockBefore); gained > 0 {
+		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, gained, g.player.Block)
 	}
 
 	shouldExhaust := card.Exhaust

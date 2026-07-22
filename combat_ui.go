@@ -68,7 +68,7 @@ func (g *Game) printCombatState() {
 		if c.Type == core.TypeCurse || c.Unplayable || clashBlocked || (cost != CostX && cost > g.player.Energy) {
 			affordable = "!"
 		}
-		fmt.Printf("  %s%2d. [%s] %-20s %s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c))
+		fmt.Printf("  %s%2d. [%s] %-20s %s%s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c), g.blockGainTag(c))
 	}
 
 	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
@@ -92,6 +92,17 @@ func (g *Game) attackDamageTag(c *core.Card) string {
 		tag += " to all"
 	}
 	return tag
+}
+
+// blockGainTag renders a block card's live Block, after the player's Dexterity
+// and Frail, for the hand display. Non-block cards render nothing. It mirrors
+// attackDamageTag. Example: "  → 7 block".
+func (g *Game) blockGainTag(c *core.Card) string {
+	info, ok := core.BlockPreview(g.player, c)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("  → %d block", g.player.CalcBlock(info.Amount))
 }
 
 func (g *Game) activePowerSummary() string {
