@@ -168,6 +168,38 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 	}
 }
 
+// Block an enemy gains during its own turn (Hexaghost's Inflame) must survive
+// into the player's turn, and be shed only at the START of the enemy's next
+// turn — not wiped at the end of the turn it was gained.
+func TestEnemyTurn_DefensiveBlockPersistsThenShedsNextTurn(t *testing.T) {
+	g := newBossTestGame(t)
+	boss := en.NewHexaghost(core.NewRng(1))
+	g.foes = []*en.Enemy{boss}
+
+	// Advance until Inflame is the queued action (its intent shows it next).
+	for i := 0; i < 20 && !strings.Contains(boss.Intent(g.player), "Inflame"); i++ {
+		captureStdout(t, func() { boss.TakeTurn(g.player, g.rng) })
+		g.player.DiscardPile = nil
+	}
+	if !strings.Contains(boss.Intent(g.player), "Inflame") {
+		t.Fatal("failed to advance Hexaghost to its Inflame action")
+	}
+
+	// Run the enemy phase that executes Inflame: 12 Block gained this turn must
+	// remain afterward (previously it was cleared at end of turn).
+	captureStdout(t, func() { g.runEnemyTurns() })
+	if got := boss.Block; got != 12 {
+		t.Fatalf("expected Inflame's 12 Block to persist after the enemy turn, got %d", got)
+	}
+
+	// The next enemy phase (Tackle, no Block) sheds the carried Block at its
+	// start, leaving none.
+	captureStdout(t, func() { g.runEnemyTurns() })
+	if got := boss.Block; got != 0 {
+		t.Fatalf("expected carried Block to be shed at the start of the next enemy turn, got %d", got)
+	}
+}
+
 // TestGuardianShiftsFromAttackSequence covers the real combat path: a player
 // attack wraps the target in an attack sequence, so HP loss is accumulated and
 // OnLoseHP must fire at EndAttackSequence. Previously it never fired here, so

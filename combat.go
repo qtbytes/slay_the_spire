@@ -1189,28 +1189,34 @@ func (g *Game) runCombat() {
 		}
 
 		// ── Enemy turn ───────────────────────────────────────────────────
-		for _, e := range g.foes {
-			g.currentEnemyAttacker = e
-			e.TakeTurn(g.player, g.rng)
-			g.currentEnemyAttacker = nil
-		}
-
-		g.removeDead()
-
-		// Tick enemy status durations at end of their turn.
-		for _, e := range g.foes {
-			e.TickDebuffDurationsEnemy()
-			if e.Block > 0 {
-				if e.Name == "Lagavulin" && strings.Contains(e.InnateDesc, "Metallicize 8 (while asleep)") {
-					continue
-				}
-				e.Block = 0
-			}
-		}
+		g.runEnemyTurns()
 
 		if g.player.HP <= 0 {
 			return
 		}
+	}
+}
+
+// runEnemyTurns runs every living enemy's turn. Each enemy sheds last turn's
+// Block at the START of its turn — so Block it gains during the turn (defensive
+// intents like Hexaghost's Inflame) survives into the following player turn —
+// then acts. Debuff durations tick at the end (the asymmetric enemy tick).
+// Sleeping Lagavulin keeps its Metallicize shield.
+func (g *Game) runEnemyTurns() {
+	for _, e := range g.foes {
+		if e.Block > 0 &&
+			!(e.Name == "Lagavulin" && strings.Contains(e.InnateDesc, "Metallicize 8 (while asleep)")) {
+			e.Block = 0
+		}
+		g.currentEnemyAttacker = e
+		e.TakeTurn(g.player, g.rng)
+		g.currentEnemyAttacker = nil
+	}
+
+	g.removeDead()
+
+	for _, e := range g.foes {
+		e.TickDebuffDurationsEnemy()
 	}
 }
 
