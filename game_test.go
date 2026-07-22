@@ -792,6 +792,36 @@ func TestAddCardToHand_FullHandRoutesToDiscardPile(t *testing.T) {
 	}
 }
 
+func TestRestSiteSmith_PrintsUpgradeMessageOnce(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.queuedInputs = []uint{2, 1} // Smith, then upgrade card 1
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if n := strings.Count(out, "Upgraded Strike in your deck."); n != 1 {
+		t.Fatalf("expected exactly one upgrade message, got %d in:\n%s", n, out)
+	}
+	if !g.player.Deck[0].Upgraded {
+		t.Fatal("expected the chosen card to be upgraded")
+	}
+}
+
+func TestRestSiteSmith_SearingBlowReportsLevelWithoutGenericMessage(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Searing Blow")}
+	g.queuedInputs = []uint{2, 1} // Smith, then upgrade card 1
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if n := strings.Count(out, "Upgraded Searing Blow to +"); n != 1 {
+		t.Fatalf("expected one Searing Blow level message, got %d in:\n%s", n, out)
+	}
+	if strings.Contains(out, "in your deck.") {
+		t.Fatalf("Searing Blow must not also print the generic deck message:\n%s", out)
+	}
+}
+
 func TestRemovePotionAt_RemovesChosenPotion(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Potions = []core.Potion{

@@ -1092,15 +1092,18 @@ func (g *Game) runRestSite() {
 			return
 		}
 		deckIdx := upgradeable[idx]
-		g.UpgradeDeckCard(deckIdx)
-		if g.player.Deck[deckIdx].Name == "Searing Blow" {
+		card := g.player.Deck[deckIdx]
+		if card.Name == "Searing Blow" {
+			// Searing Blow upgrades any number of times; report the running level
+			// with its own message instead of UpgradeDeckCard's generic line.
+			card.Upgrade()
 			upgradeCount := 0
-			if g.player.Deck[deckIdx].Upgraded {
+			if card.Upgraded {
 				upgradeCount = 1
 			}
-			if g.player.Deck[deckIdx].TotalMisc() > 0 {
+			if card.TotalMisc() > 0 {
 				upgradeCount = 1
-				remaining := g.player.Deck[deckIdx].TotalMisc()
+				remaining := card.TotalMisc()
 				step := 4
 				for remaining >= step {
 					remaining -= step
@@ -1110,7 +1113,8 @@ func (g *Game) runRestSite() {
 			}
 			fmt.Printf("  Upgraded Searing Blow to +%d.\n", upgradeCount)
 		} else {
-			fmt.Printf("  Upgraded %s in your deck.\n", g.player.Deck[deckIdx].Name)
+			// UpgradeDeckCard upgrades and prints "Upgraded X in your deck."
+			g.UpgradeDeckCard(deckIdx)
 		}
 	case 3:
 		fmt.Println("  You leave the rest site.")
