@@ -60,6 +60,29 @@ type ActMap struct {
 	Nodes  [][]*MapNode // [floor][col]; nil slot = no room here
 	Floors int          // number of playable floors before the boss
 	Cols   int
+	Boss   string // the boss awaiting at the end of the act, chosen at generation
+}
+
+// act1Bosses lists the Act 1 boss encounters and the single-letter marker shown
+// on the map's boss row, so the player can see which boss awaits from the start.
+var act1Bosses = []struct {
+	Name string
+	Icon string
+}{
+	{Name: "Slime Boss", Icon: "S"},
+	{Name: "Hexaghost", Icon: "H"},
+	{Name: "The Guardian", Icon: "G"},
+}
+
+// bossIcon returns the map marker for a boss name, or "B" if the name is unknown
+// (e.g. a map generated before a boss was assigned).
+func bossIcon(name string) string {
+	for _, b := range act1Bosses {
+		if b.Name == name {
+			return b.Icon
+		}
+	}
+	return "B"
 }
 
 // ─── Generation constants ─────────────────────────────────────────────────────
@@ -124,7 +147,11 @@ func GenerateAct1(rng *core.Rng) *ActMap {
 	prev := buildPrevMap(nodes)
 	assignRoomTypes(rng, nodes, prev)
 
-	return &ActMap{Nodes: nodes, Floors: act1Floors, Cols: mapCols}
+	// Pick the boss last so it doesn't perturb node-layout RNG. Storing it on the
+	// map lets the boss row reveal which boss awaits and lets runBoss spawn it.
+	boss := act1Bosses[rng.Intn(len(act1Bosses))].Name
+
+	return &ActMap{Nodes: nodes, Floors: act1Floors, Cols: mapCols, Boss: boss}
 }
 
 // generatePaths creates numPaths random column-walks of length act1Floors,
@@ -509,9 +536,10 @@ func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int
 	var bossRow strings.Builder
 	bossRow.WriteString(" Boss │")
 	bossCol := m.Cols / 2
+	marker := bossIcon(m.Boss)
 	for col := range m.Cols {
 		if col == bossCol {
-			bossRow.WriteString(" B ")
+			bossRow.WriteString(" " + marker + " ")
 		} else {
 			bossRow.WriteString("   ")
 		}
@@ -522,6 +550,9 @@ func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int
 	fmt.Println()
 	fmt.Println("  M=Monster  E=Elite  R=Rest  $=Shop  ?=Event  T=Treasure")
 	fmt.Println("  (X)=Visited  {X}=Next choice")
+	if m.Boss != "" {
+		fmt.Printf("  Boss: %s = %s\n", marker, m.Boss)
+	}
 	fmt.Println()
 }
 

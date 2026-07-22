@@ -1129,6 +1129,32 @@ func (g *Game) runTreasure() {
 
 // runBoss runs one of the three real Act 1 boss encounters:
 // Slime Boss, Hexaghost, or The Guardian.
+// spawnBoss constructs the boss the map committed to at generation time. If the
+// map has no boss recorded (e.g. an older save), it falls back to a random pick.
+func (g *Game) spawnBoss() *en.Enemy {
+	name := ""
+	if g.actMap != nil {
+		name = g.actMap.Boss
+	}
+	switch name {
+	case "Hexaghost":
+		return en.NewHexaghost(g.rng)
+	case "The Guardian":
+		return en.NewGuardian(g.rng)
+	case "Slime Boss":
+		return en.NewSlimeBoss(g.rng)
+	default:
+		switch g.rng.Intn(3) {
+		case 0:
+			return en.NewSlimeBoss(g.rng)
+		case 1:
+			return en.NewHexaghost(g.rng)
+		default:
+			return en.NewGuardian(g.rng)
+		}
+	}
+}
+
 func (g *Game) runBoss() {
 	fmt.Println("\n═══ Boss Encounter ═══")
 	fmt.Println("  A massive creature blocks the path to Act 2!")
@@ -1137,15 +1163,7 @@ func (g *Game) runBoss() {
 	// boss re-fights it (the phaseBoss checkpoint).
 	g.rewardCheckpointNode = nil
 
-	var boss *en.Enemy
-	switch g.rng.Intn(3) {
-	case 0:
-		boss = en.NewSlimeBoss(g.rng)
-	case 1:
-		boss = en.NewHexaghost(g.rng)
-	default:
-		boss = en.NewGuardian(g.rng)
-	}
+	boss := g.spawnBoss()
 
 	fmt.Printf("  Boss: %s\n", boss.Name)
 
