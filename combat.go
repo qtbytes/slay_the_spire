@@ -177,6 +177,11 @@ func (g *Game) installCombatHooks() {
 	// turn instead of being reset beforehand.
 }
 
+// maxHandSize caps the hand at 10 cards, matching Slay the Spire. Drawing stops
+// once the hand is full (undrawn cards stay in the draw pile); cards generated
+// into a full hand go to the discard pile instead (see AddCardToHand).
+const maxHandSize = 10
+
 // drawCards draws up to n cards from the draw pile into the hand.
 // When the draw pile is empty it reshuffles the discard pile into it first.
 func (g *Game) drawCards(n int) {
@@ -185,6 +190,10 @@ func (g *Game) drawCards(n int) {
 		return
 	}
 	for range n {
+		if len(g.player.Hand) >= maxHandSize {
+			fmt.Println("  Your hand is full (10 cards); no more cards can be drawn.")
+			return
+		}
 		if len(g.player.DrawPile) == 0 {
 			if len(g.player.DiscardPile) == 0 {
 				return // truly out of cards
@@ -265,6 +274,11 @@ func (g *Game) Heal(amount int) {
 
 func (g *Game) AddCardToHand(card *core.Card) {
 	if card == nil {
+		return
+	}
+	if len(g.player.Hand) >= maxHandSize {
+		g.player.DiscardPile = append(g.player.DiscardPile, card)
+		fmt.Printf("  Your hand is full; %s goes to the discard pile.\n", card.Name)
 		return
 	}
 	g.player.Hand = append(g.player.Hand, card)
