@@ -167,6 +167,28 @@ func TestArmaments_UpgradeForCombatOnlyOnChosenCard(t *testing.T) {
 	}
 }
 
+// A rest-of-combat upgrade (Armaments) must change the card's effect values, not
+// just its name/cost — otherwise a "Strike+" would still deal base damage.
+func TestCombatUpgrade_UsesUpgradedEffectValues(t *testing.T) {
+	g, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+
+	if info, ok := core.AttackPreview(g.player, strike); !ok || info.PerHit != 6 {
+		t.Fatalf("unupgraded Strike per-hit = %d (ok=%v), want 6", info.PerHit, ok)
+	}
+
+	strike.UpgradeForCombat()
+	if strike.Upgraded {
+		t.Fatal("precondition: combat upgrade must not set the permanent Upgraded flag")
+	}
+	if info, ok := core.AttackPreview(g.player, strike); !ok || info.PerHit != 9 {
+		t.Fatalf("combat-upgraded Strike per-hit = %d (ok=%v), want 9", info.PerHit, ok)
+	}
+	if got := strike.EffectiveCost(); got != strike.CostPlus {
+		t.Fatalf("combat-upgraded Strike cost = %d, want upgraded cost %d", got, strike.CostPlus)
+	}
+}
+
 func TestArmamentsPlus_UpgradesOnlyPlayableCardsForCombat(t *testing.T) {
 	g, catalog := newTestGame(t)
 	armaments := mustIroncladCard(t, catalog, "Armaments")

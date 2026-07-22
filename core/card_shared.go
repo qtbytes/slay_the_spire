@@ -118,7 +118,7 @@ type PileMutationAndRandomCardSource interface {
 }
 
 func upgradedValue(card *Card, base, plus int) int {
-	if card != nil && card.Upgraded {
+	if card != nil && card.IsUpgraded() {
 		return plus
 	}
 	return base
@@ -355,10 +355,18 @@ func (c *Card) EffectiveCost() int {
 	if c.CostForCombat != nil {
 		return *c.CostForCombat
 	}
-	if c.Upgraded || c.CombatUpgrade {
+	if c.IsUpgraded() {
 		return c.CostPlus
 	}
 	return c.Cost
+}
+
+// IsUpgraded reports whether the card should use its upgraded numbers, name, and
+// description — either a permanent upgrade or a temporary rest-of-combat one
+// (Armaments). Effect values, cost, and display all key off this so they stay
+// consistent; using only Upgraded would show a "+" card but deal base values.
+func (c *Card) IsUpgraded() bool {
+	return c.Upgraded || c.CombatUpgrade
 }
 
 func (c *Card) TotalMisc() int {
