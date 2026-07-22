@@ -750,6 +750,31 @@ func TestWorldOfGoopLeaveItLosesGoldWithinRange(t *testing.T) {
 	}
 }
 
+func TestHasOutOfCombatPotion_BloodPotionOnlyBelowMaxHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{{Name: "Blood Potion", Desc: "Heal 20% HP."}}
+
+	g.player.HP = g.player.MAX_HP
+	if g.hasOutOfCombatPotion() {
+		t.Fatal("Blood Potion at full HP should not surface the map [V] prompt")
+	}
+
+	g.player.HP = g.player.MAX_HP - 1
+	if !g.hasOutOfCombatPotion() {
+		t.Fatal("Blood Potion below max HP should surface the map [V] prompt")
+	}
+}
+
+func TestHasOutOfCombatPotion_CombatOnlyPotionNeverOffered(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = g.player.MAX_HP - 20 // plenty of room to heal
+	g.player.Potions = []core.Potion{{Name: "Fire Potion", Desc: "Deal 20 damage."}}
+
+	if g.hasOutOfCombatPotion() {
+		t.Fatal("a combat-only potion must never surface the map [V] prompt")
+	}
+}
+
 func TestAddPotion_AddsPotionUntilInventoryFull(t *testing.T) {
 	g, _ := newTestGame(t)
 
