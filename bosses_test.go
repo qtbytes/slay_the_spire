@@ -202,23 +202,19 @@ func TestEnemyTurn_DefensiveBlockPersistsThenShedsNextTurn(t *testing.T) {
 }
 
 // TestGuardianShiftsFromAttackSequence covers the real combat path: a player
-// attack wraps the target in an attack sequence, which defers HP-loss hooks to
-// EndAttackSequence. Mode Shift counts per hit instead, so the shift must still
-// land here — this is how the Guardian shifts from your attacks at all.
+// attack wraps the target in an attack sequence, so HP loss is accumulated and
+// OnLoseHP fires once at EndAttackSequence. Without that the Guardian would
+// never shift from your attacks at all.
 func TestGuardianShiftsFromAttackSequence(t *testing.T) {
 	boss := en.NewGuardian(core.NewRng(1))
 	player := &core.Combatant{Name: "Ironclad", HP: 80, MAX_HP: 80}
 
-	beforeBlock := boss.Block
 	boss.BeginAttackSequence()
 	player.DealDamage(&boss.Combatant, 30) // 30 unblocked damage == shift threshold
 	boss.EndAttackSequence()
 
-	if boss.Block != beforeBlock+20 {
-		t.Fatalf("expected Guardian to shift and gain 20 Block via attack sequence, got %d -> %d", beforeBlock, boss.Block)
-	}
-	if got := boss.Intent(&core.Role{}); got != "Defensive Mode (Buff)" {
-		t.Fatalf("expected Guardian in Defensive Mode after attack-sequence damage, got %q", got)
+	if got := boss.Intent(&core.Role{}); got != "Defensive Mode (Buff/Defend)" {
+		t.Fatalf("expected Guardian queued into Defensive Mode after attack-sequence damage, got %q", got)
 	}
 }
 
@@ -266,26 +262,40 @@ func TestGuardianShiftsToDefensiveModeAtThreshold(t *testing.T) {
 	beforeBlock := boss.Block
 	player.DealDamage(&boss.Combatant, 18)
 
-	if boss.Block != beforeBlock+20 {
-		t.Fatalf("expected Guardian to gain 20 Block on mode shift, got %d -> %d", beforeBlock, boss.Block)
+	// Hitting 0 only redirects the intent. The Guardian is not curled up yet.
+	if got := boss.Intent(&core.Role{}); got != "Defensive Mode (Buff/Defend)" {
+		t.Fatalf("expected the shift to interrupt Fierce Bash with Defensive Mode, got %q", got)
 	}
 	if boss.HasPower(core.PowerModeShift) {
-		t.Fatalf("expected Mode Shift dropped in defensive mode, got %d", boss.PowerAmount(core.PowerModeShift))
+		t.Fatalf("expected Mode Shift dropped once spent, got %d", boss.PowerAmount(core.PowerModeShift))
+	}
+	if boss.Block != beforeBlock {
+		t.Fatalf("expected no Block until the Defensive Mode turn is taken, got %d -> %d", beforeBlock, boss.Block)
+	}
+	if boss.HasPower(core.PowerSharpHide) {
+		t.Fatal("expected no Sharp Hide until the Defensive Mode turn is taken")
+	}
+	if boss.OnPlayerCardPlayed != nil {
+		t.Fatal("expected no Sharp Hide hook until the Defensive Mode turn is taken")
+	}
+
+	// Taking that turn is what curls it up.
+	boss.TakeTurn(&core.Role{Combatant: core.Combatant{Name: "Ironclad", HP: 80, MAX_HP: 80}}, core.NewRng(1))
+
+	if boss.Block != beforeBlock+20 {
+		t.Fatalf("expected Defensive Mode to grant 20 Block, got %d -> %d", beforeBlock, boss.Block)
 	}
 	if got := boss.PowerAmount(core.PowerSharpHide); got != 3 {
-		t.Fatalf("expected Guardian to gain Sharp Hide 3, got %d", got)
-	}
-	if got := boss.Intent(&core.Role{}); got != "Defensive Mode (Buff)" {
-		t.Fatalf("expected Guardian to switch to Defensive Mode, got %q", got)
+		t.Fatalf("expected Defensive Mode to grant Sharp Hide 3, got %d", got)
 	}
 	if boss.OnPlayerCardPlayed == nil {
-		t.Fatalf("expected Guardian to install Sharp Hide hook in defensive mode")
+		t.Fatalf("expected Defensive Mode to install the Sharp Hide hook")
 	}
 }
 
-// Mode Shift counts damage as it arrives, before Block absorbs it, so chipping
-// at a Charging Up shield still drives the Guardian toward Defensive Mode.
-func TestGuardianModeShiftCountsDamageAbsorbedByBlock(t *testing.T) {
+// Mode Shift falls by HP actually lost, so damage the Guardian's own Block eats
+// does not bring the shift any closer.
+func TestGuardianModeShiftIgnoresDamageAbsorbedByBlock(t *testing.T) {
 	boss := en.NewGuardian(core.NewRng(1))
 	player := guardianAttacker()
 	boss.GainBlock(9) // Charging Up
@@ -295,8 +305,31 @@ func TestGuardianModeShiftCountsDamageAbsorbedByBlock(t *testing.T) {
 	if boss.HP != boss.MAX_HP {
 		t.Fatalf("expected Block to absorb the hit entirely, got HP %d/%d", boss.HP, boss.MAX_HP)
 	}
-	if got := boss.PowerAmount(core.PowerModeShift); got != 21 {
-		t.Fatalf("expected blocked damage to still count toward Mode Shift (21 left), got %d", got)
+	if got := boss.PowerAmount(core.PowerModeShift); got != 30 {
+		t.Fatalf("expected fully blocked damage not to count toward Mode Shift, got %d", got)
+	}
+
+	// A hit that partly lands only counts the part that reaches HP.
+	boss.GainBlock(5)
+	player.DealDamage(&boss.Combatant, 12)
+	if got := boss.PowerAmount(core.PowerModeShift); got != 23 {
+		t.Fatalf("expected only the 7 unblocked damage to count, leaving 23, got %d", got)
+	}
+}
+
+// The card that triggers the shift must not be retaliated against: Sharp Hide
+// only exists once the Guardian has actually taken its Defensive Mode turn.
+func TestGuardianSharpHideDoesNotRetaliateOnTheTriggeringHit(t *testing.T) {
+	boss := en.NewGuardian(core.NewRng(1))
+	player := &core.Role{Combatant: core.Combatant{Name: "Ironclad", HP: 80, MAX_HP: 80}}
+
+	player.DealDamage(&boss.Combatant, 30)
+
+	if boss.OnPlayerCardPlayed != nil {
+		t.Fatal("expected no Sharp Hide hook installed by the triggering hit")
+	}
+	if got := player.HP; got != 80 {
+		t.Fatalf("expected the player untouched by the shift, got HP %d", got)
 	}
 }
 
@@ -304,14 +337,15 @@ func TestGuardianModeShiftCountsDamageAbsorbedByBlock(t *testing.T) {
 // Mode Shift counter when it goes back off.
 func TestGuardianDamageWhileDefensiveDoesNotCountTowardModeShift(t *testing.T) {
 	boss := en.NewGuardian(core.NewRng(1))
-	player := guardianAttacker()
+	player := &core.Role{Combatant: core.Combatant{Name: "Ironclad", HP: 80, MAX_HP: 80}}
 
 	player.DealDamage(&boss.Combatant, 30)
+	boss.TakeTurn(player, core.NewRng(1)) // Defensive Mode
 	if !boss.HasPower(core.PowerSharpHide) {
 		t.Fatal("expected Guardian to be in defensive mode")
 	}
 
-	player.DealDamage(&boss.Combatant, 25)
+	player.DealDamage(&boss.Combatant, 60)
 
 	if boss.HasPower(core.PowerModeShift) {
 		t.Fatalf("expected no Mode Shift counter while defensive, got %d", boss.PowerAmount(core.PowerModeShift))
@@ -325,11 +359,14 @@ func TestGuardianTwinSlamReturnsToOffensiveMode(t *testing.T) {
 	// Force defensive mode.
 	guardianAttacker().DealDamage(&boss.Combatant, 30)
 
-	if got := boss.Intent(g.player); got != "Defensive Mode (Buff)" {
+	if got := boss.Intent(g.player); got != "Defensive Mode (Buff/Defend)" {
 		t.Fatalf("expected Defensive Mode after defensive shift, got %q", got)
 	}
 
 	boss.TakeTurn(g.player, g.rng) // Defensive Mode
+	if got := boss.PowerAmount(core.PowerSharpHide); got != 3 {
+		t.Fatalf("expected Defensive Mode to grant Sharp Hide 3, got %d", got)
+	}
 	if got := boss.Intent(g.player); got != "Roll Attack (Attack) — 9 dmg" {
 		t.Fatalf("expected Roll Attack next, got %q", got)
 	}
@@ -460,12 +497,17 @@ func TestGuardianSharpHideHookExistsOnlyInDefensiveMode(t *testing.T) {
 		t.Fatalf("expected no Sharp Hide hook in offensive mode")
 	}
 
+	player := &core.Role{Combatant: core.Combatant{Name: "Ironclad", HP: 50, MAX_HP: 50}}
 	guardianAttacker().DealDamage(&boss.Combatant, 30)
+	if boss.OnPlayerCardPlayed != nil {
+		t.Fatalf("expected no Sharp Hide hook until the Defensive Mode turn is taken")
+	}
+
+	boss.TakeTurn(player, core.NewRng(1)) // Defensive Mode
 	if boss.OnPlayerCardPlayed == nil {
 		t.Fatalf("expected Sharp Hide hook in defensive mode")
 	}
 
-	player := &core.Role{Combatant: core.Combatant{Name: "Ironclad", HP: 50, MAX_HP: 50}}
 	before := player.HP
 	boss.OnPlayerCardPlayed(boss, player, core.TypeSkill)
 	if player.HP != before {

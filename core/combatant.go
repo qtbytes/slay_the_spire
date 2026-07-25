@@ -35,7 +35,6 @@ type Combatant struct {
 	// Combat hooks fired by the shared methods. Nil unless installed; both the
 	// player and enemies set some of these (e.g. curl-up on OnLoseHP).
 	OnAttacked             func(damage int) // Called when attacked, before block/HP resolution
-	OnDamageTaken          func(damage int) // Called after an attack resolves, with the pre-Block damage it landed
 	OnGoldStolen           func(amount int) // Called when an enemy steals gold from this combatant
 	OnGainBlock            func(amount uint)
 	OnLoseHP               func(amount int)
@@ -320,12 +319,6 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		} else if target.OnLoseHP != nil {
 			target.OnLoseHP(hpLost)
 		}
-	}
-	// Fired last, and with the pre-Block damage, so a reaction to the hit (the
-	// Guardian's Mode Shift Block) cannot soak the very attack that caused it.
-	// Unlike OnLoseHP this still fires when Block ate the whole hit.
-	if d > 0 && target.OnDamageTaken != nil {
-		target.OnDamageTaken(d)
 	}
 }
 
