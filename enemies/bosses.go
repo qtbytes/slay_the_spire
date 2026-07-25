@@ -48,14 +48,14 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					target.DiscardPile = append(target.DiscardPile,
 						core.MakeSlimed(), core.MakeSlimed(), core.MakeSlimed())
-					fmt.Printf("%v sprays goop: adds 3 Slimed to your discard.\n", e.Name)
+					fmt.Printf("  %v sprays goop: adds 3 Slimed to your discard.\n", e.Name)
 				},
 			},
 			{
 				Name:   "Preparing",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					fmt.Printf("%v is preparing a massive slam!\n", e.Name)
+					fmt.Printf("  %v is preparing a massive slam!\n", e.Name)
 				},
 			},
 			{
@@ -72,7 +72,7 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 	}
 
 	sb.OnSplit = func(e *Enemy, rng *core.Rng) []*Enemy {
-		fmt.Printf("%v splits into a Spike Slime (L) and an Acid Slime (L)!\n", e.Name)
+		fmt.Printf("  %v splits into a Spike Slime (L) and an Acid Slime (L)!\n", e.Name)
 
 		childHP := e.HP
 
@@ -136,7 +136,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Name:   "Activate",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					fmt.Printf("%v ignites its ghostly flames.\n", e.Name)
+					fmt.Printf("  %v ignites its ghostly flames.\n", e.Name)
 				},
 			},
 			{
@@ -160,7 +160,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.ApplyBuff(&e.Combatant, core.BuffStrength, 2)
 					e.GainBlock(12)
-					fmt.Printf("%v inflames itself: gains 2 Strength and 12 Block.\n", e.Name)
+					fmt.Printf("  %v inflames itself: gains 2 Strength and 12 Block.\n", e.Name)
 				},
 			},
 			{
@@ -170,9 +170,9 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 					e.DealDamage(&target.Combatant, 6)
 					target.DiscardPile = append(target.DiscardPile, makeBurn(infernoUsed))
 					if infernoUsed {
-						fmt.Printf("%v sears you: adds 1 Burn+ to your discard.\n", e.Name)
+						fmt.Printf("  %v sears you: adds 1 Burn+ to your discard.\n", e.Name)
 					} else {
-						fmt.Printf("%v sears you: adds 1 Burn to your discard.\n", e.Name)
+						fmt.Printf("  %v sears you: adds 1 Burn to your discard.\n", e.Name)
 					}
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
@@ -206,7 +206,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 					upgradeBurnsInPile(target.DrawPile)
 					upgradeBurnsInPile(target.DiscardPile)
 					infernoUsed = true
-					fmt.Printf("%v unleashes Inferno: upgrades Burns in your draw/discard piles, adds 3 Burn to your discard, and empowers future burns.\n", e.Name)
+					fmt.Printf("  %v unleashes Inferno: upgrades Burns in your draw/discard piles, adds 3 Burn to your discard, and empowers future burns.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 2)
@@ -251,7 +251,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 				Intent: IntentBuffDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.GainBlock(9)
-					fmt.Printf("%v charges up and gains 9 Block.\n", e.Name)
+					fmt.Printf("  %v charges up and gains 9 Block.\n", e.Name)
 				},
 			},
 			{
@@ -270,7 +270,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 2)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 2)
-					fmt.Printf("%v vents steam: applies 2 Weak and 2 Vulnerable.\n", e.Name)
+					fmt.Printf("  %v vents steam: applies 2 Weak and 2 Vulnerable.\n", e.Name)
 				},
 			},
 			{
@@ -290,7 +290,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 				Name:   "Close Up",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					fmt.Printf("%v curls into Defensive Mode. Sharp Hide is active.\n", e.Name)
+					fmt.Printf("  %v curls into Defensive Mode. Sharp Hide is active.\n", e.Name)
 				},
 			},
 			{
@@ -313,7 +313,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 					offPos = 2 // next selectNext returns Whirlwind
 					e.InnateDesc = ""
 					e.OnPlayerCardPlayed = nil
-					fmt.Printf("%v breaks out of Defensive Mode!\n", e.Name)
+					fmt.Printf("  %v breaks out of Defensive Mode!\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 8)
@@ -349,11 +349,11 @@ func NewGuardian(rng *core.Rng) *Enemy {
 			g.InnateDesc = "Sharp Hide 3 (damages you when you play Attack cards)"
 			g.OnPlayerCardPlayed = func(e *Enemy, target *core.Role, cardType core.CardType) {
 				if cardType == core.TypeAttack && target != nil {
-					fmt.Printf("%v's Sharp Hide lashes out for 3 damage.\n", e.Name)
+					fmt.Printf("  %v's Sharp Hide lashes out for 3 damage.\n", e.Name)
 					target.TakeRawDamage(3)
 				}
 			}
-			fmt.Printf("%v shifts into Defensive Mode and gains 20 Block!\n", g.Name)
+			fmt.Printf("  %v shifts into Defensive Mode and gains 20 Block!\n", g.Name)
 		}
 	}
 

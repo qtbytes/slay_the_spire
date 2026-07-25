@@ -83,7 +83,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.GainBlock(6)
-					fmt.Printf("%v prepares to flee!\n", e.Name)
+					fmt.Printf("  %v prepares to flee!\n", e.Name)
 				},
 			},
 			{
@@ -91,7 +91,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 				Name:   "Escape",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					fmt.Printf("%v escapes into the darkness!\n", e.Name)
+					fmt.Printf("  %v escapes into the darkness!\n", e.Name)
 					e.GoldStolen = 0
 					e.InnateDesc = "Escaped"
 					e.HP = 0

@@ -30,7 +30,7 @@ func NewCultist(rng *core.Rng) *Enemy {
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.ApplyBuff(&e.Combatant, core.BuffRitual, 3)
-					fmt.Printf("%v gains 3 Ritual.\n", e.Name)
+					fmt.Printf("  %v gains 3 Ritual.\n", e.Name)
 				},
 			},
 			{

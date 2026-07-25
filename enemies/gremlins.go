@@ -26,7 +26,7 @@ func NewFatGremlin(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 4)
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
-					fmt.Printf("%v applies 1 Weak.\n", e.Name)
+					fmt.Printf("  %v applies 1 Weak.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 4)
@@ -96,7 +96,7 @@ func NewMadGremlin(rng *core.Rng) *Enemy {
 	e.OnLoseHP = func(hpLost int) {
 		if hpLost > 0 {
 			e.Strength++
-			fmt.Printf("%v gets angry and gains 1 Strength! (Strength: %d)\n", e.Name, e.Strength)
+			fmt.Printf("  %v gets angry and gains 1 Strength! (Strength: %d)\n", e.Name, e.Strength)
 		}
 	}
 	return e
@@ -142,7 +142,7 @@ func NewGremlinWizard(rng *core.Rng) *Enemy {
 				Name:   "Charging",
 				Intent: IntentUnknown,
 				Effect: func(e *Enemy, _ *core.Role) {
-					fmt.Printf("%v is charging...\n", e.Name)
+					fmt.Printf("  %v is charging...\n", e.Name)
 				},
 			},
 			{
@@ -192,10 +192,10 @@ func NewShieldGremlin(rng *core.Rng) *Enemy {
 					if len(targets) > 0 {
 						t := targets[rng.Intn(len(targets))]
 						t.Block += 7
-						fmt.Printf("%v shields %v for 7 Block.\n", e.Name, t.Name)
+						fmt.Printf("  %v shields %v for 7 Block.\n", e.Name, t.Name)
 					} else {
 						e.Block += 7
-						fmt.Printf("%v fortifies itself for 7 Block.\n", e.Name)
+						fmt.Printf("  %v fortifies itself for 7 Block.\n", e.Name)
 					}
 				},
 			},

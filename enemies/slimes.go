@@ -71,7 +71,7 @@ func NewAcidSlimeS(rng *core.Rng) *Enemy {
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
-					fmt.Printf("%v licks %v: applies 1 Weak.\n", e.Name, target.Name)
+					fmt.Printf("  %v licks %v: applies 1 Weak.\n", e.Name, target.Name)
 				},
 			},
 		},
@@ -122,7 +122,7 @@ func NewSpikeSlimeM(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 8)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed())
-					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
+					fmt.Printf("  %v adds 1 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 8)
@@ -134,7 +134,7 @@ func NewSpikeSlimeM(rng *core.Rng) *Enemy {
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffFrail, 1)
-					fmt.Printf("%v licks %v: applies 1 Frail.\n", e.Name, target.Name)
+					fmt.Printf("  %v licks %v: applies 1 Frail.\n", e.Name, target.Name)
 				},
 			},
 		},
@@ -191,7 +191,7 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 7)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed())
-					fmt.Printf("%v adds 1 Slimed to your discard.\n", e.Name)
+					fmt.Printf("  %v adds 1 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 7)
@@ -214,7 +214,7 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
-					fmt.Printf("%v licks %v: applies 1 Weak.\n", e.Name, target.Name)
+					fmt.Printf("  %v licks %v: applies 1 Weak.\n", e.Name, target.Name)
 				},
 			},
 		},
@@ -267,7 +267,7 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 16)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed(), core.MakeSlimed())
-					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
+					fmt.Printf("  %v adds 2 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 16)
@@ -279,13 +279,13 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffFrail, 2)
-					fmt.Printf("%v licks %v: applies 2 Frail.\n", e.Name, target.Name)
+					fmt.Printf("  %v licks %v: applies 2 Frail.\n", e.Name, target.Name)
 				},
 			},
 		},
 	}
 	sl.OnSplit = func(e *Enemy, rng *core.Rng) []*Enemy {
-		fmt.Printf("%v splits into two Spike Slimes (M)!\n", e.Name)
+		fmt.Printf("  %v splits into two Spike Slimes (M)!\n", e.Name)
 		left := NewSpikeSlimeM(rng)
 		right := NewSpikeSlimeM(rng)
 		left.HP, left.MAX_HP = e.HP, e.HP
@@ -349,7 +349,7 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 11)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed(), core.MakeSlimed())
-					fmt.Printf("%v adds 2 Slimed to your discard.\n", e.Name)
+					fmt.Printf("  %v adds 2 Slimed to your discard.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 11)
@@ -372,13 +372,13 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 2)
-					fmt.Printf("%v licks %v: applies 2 Weak.\n", e.Name, target.Name)
+					fmt.Printf("  %v licks %v: applies 2 Weak.\n", e.Name, target.Name)
 				},
 			},
 		},
 	}
 	al.OnSplit = func(e *Enemy, rng *core.Rng) []*Enemy {
-		fmt.Printf("%v splits into two Acid Slimes (M)!\n", e.Name)
+		fmt.Printf("  %v splits into two Acid Slimes (M)!\n", e.Name)
 		left := NewAcidSlimeM(rng)
 		right := NewAcidSlimeM(rng)
 		left.HP, left.MAX_HP = e.HP, e.HP

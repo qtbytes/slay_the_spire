@@ -48,7 +48,7 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 6)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 2)
-					fmt.Printf("%v applies 2 Vulnerable to %v.\n", e.Name, target.Name)
+					fmt.Printf("  %v applies 2 Vulnerable to %v.\n", e.Name, target.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 6)
@@ -74,10 +74,10 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 					e.OnPlayerCardPlayed = func(e *Enemy, _ *core.Role, ct core.CardType) {
 						if ct == core.TypeSkill {
 							e.Strength += 2
-							fmt.Printf("%v enrages at your Skill! (Strength: %d)\n", e.Name, e.Strength)
+							fmt.Printf("  %v enrages at your Skill! (Strength: %d)\n", e.Name, e.Strength)
 						}
 					}
-					fmt.Printf("%v bellows! Gains Anger 2 (gains 2 Strength per Skill card played).\n", e.Name)
+					fmt.Printf("  %v bellows! Gains Anger 2 (gains 2 Strength per Skill card played).\n", e.Name)
 				},
 			},
 		},

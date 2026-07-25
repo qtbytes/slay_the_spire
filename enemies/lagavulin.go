@@ -36,7 +36,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 				Name:   "Sleep",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					fmt.Printf("%v sleeps...\n", e.Name)
+					fmt.Printf("  %v sleeps...\n", e.Name)
 				},
 			},
 			{
@@ -57,7 +57,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffStrength, -1)
 					e.ApplyBuff(&target.Combatant, core.BuffDexterity, -1)
-					fmt.Printf("%v siphons soul! Target loses 1 Strength and 1 Dexterity.\n", e.Name)
+					fmt.Printf("  %v siphons soul! Target loses 1 Strength and 1 Dexterity.\n", e.Name)
 				},
 			},
 		},
@@ -70,7 +70,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 				awake = true
 				e.Block = 0
 				e.InnateDesc = ""
-				fmt.Printf("%v wakes up with fury! Metallicize fades.\n", e.Name)
+				fmt.Printf("  %v wakes up with fury! Metallicize fades.\n", e.Name)
 			}
 		}
 		if awake {
@@ -85,7 +85,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 	e.PostTurn = func(e *Enemy) {
 		if !awake {
 			e.Block = 8
-			fmt.Printf("%v regenerates 8 Block (Metallicize).\n", e.Name)
+			fmt.Printf("  %v regenerates 8 Block (Metallicize).\n", e.Name)
 		}
 	}
 
@@ -96,7 +96,7 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 			wakePos = 1
 			e.currentIdx = 1
 			e.InnateDesc = ""
-			fmt.Printf("%v wakes up from taking damage! Metallicize fades.\n", e.Name)
+			fmt.Printf("  %v wakes up from taking damage! Metallicize fades.\n", e.Name)
 		}
 	}
 

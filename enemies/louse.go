@@ -17,7 +17,7 @@ func applyCurlUp(e *Enemy, rng *core.Rng) {
 		triggered = true
 		e.GainBlock(curlUp)
 		e.InnateDesc = ""
-		fmt.Printf("%v curls up and gains %d Block.\n", e.Name, curlUp)
+		fmt.Printf("  %v curls up and gains %d Block.\n", e.Name, curlUp)
 	}
 }
 
@@ -66,7 +66,7 @@ func NewRedLouse(rng *core.Rng) *Enemy {
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.ApplyBuff(&e.Combatant, core.BuffStrength, 3)
-					fmt.Printf("%v grows: gains 3 Strength. (Strength: %d)\n", e.Name, e.Strength)
+					fmt.Printf("  %v grows: gains 3 Strength. (Strength: %d)\n", e.Name, e.Strength)
 				},
 			},
 			{
@@ -131,7 +131,7 @@ func NewGreenLouse(rng *core.Rng) *Enemy {
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 2)
-					fmt.Printf("%v spits web at %v: applies 2 Weak.\n", e.Name, target.Name)
+					fmt.Printf("  %v spits web at %v: applies 2 Weak.\n", e.Name, target.Name)
 				},
 			},
 			{

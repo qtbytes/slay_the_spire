@@ -50,7 +50,7 @@ func NewBlueSlaver(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 7)
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
-					fmt.Printf("%v rakes! (Weak 1 applied)\n", e.Name)
+					fmt.Printf("  %v rakes! (Weak 1 applied)\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 7)
@@ -154,7 +154,7 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 8)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 1)
-					fmt.Printf("%v scrapes! (Vulnerable 1 applied)\n", e.Name)
+					fmt.Printf("  %v scrapes! (Vulnerable 1 applied)\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 8)
@@ -166,7 +166,7 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffEntangle, 1)
-					fmt.Printf("%v entangles you! You cannot play Attack cards this combat.\n", e.Name)
+					fmt.Printf("  %v entangles you! You cannot play Attack cards this combat.\n", e.Name)
 				},
 			},
 		},
