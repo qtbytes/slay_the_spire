@@ -35,15 +35,22 @@ func (g *Game) printCombatState() {
 
 	fmt.Println()
 	for i, e := range g.foes {
-		extra := ""
+		// Bracketed detail: the enemy's innate trait, then whatever powers it
+		// carries (Mode Shift, Sharp Hide, …), then per-enemy extras.
+		details := make([]string, 0, 4)
 		if e.InnateDesc != "" {
-			extra = fmt.Sprintf(" [%s]", e.InnateDesc)
+			details = append(details, e.InnateDesc)
 		}
 		if e.Name == "Gremlin Nob" && e.OnPlayerCardPlayed != nil {
-			extra = " [Anger 2 (gains 2 Str per Skill)]"
+			details = append(details, "Anger 2 (gains 2 Str per Skill)")
 		}
+		details = append(details, e.PowerSummaries()...)
 		if e.Name == "Looter" && e.GoldStolen > 0 {
-			extra += fmt.Sprintf(" [Stolen Gold %d]", e.GoldStolen)
+			details = append(details, fmt.Sprintf("Stolen Gold %d", e.GoldStolen))
+		}
+		extra := ""
+		for _, detail := range details {
+			extra += fmt.Sprintf(" [%s]", detail)
 		}
 		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, e.Intent(g.player))
 	}

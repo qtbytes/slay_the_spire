@@ -31,6 +31,12 @@ const (
 	// negates the next debuff) are counters read where they apply.
 	PowerRitual   PowerID = "Ritual"
 	PowerArtifact PowerID = "Artifact"
+
+	// The Guardian's two powers, likewise counters read by the enemy that owns
+	// them: Mode Shift is the damage still needed to force Defensive Mode, and
+	// Sharp Hide is the damage it retaliates with when the player plays an Attack.
+	PowerModeShift PowerID = "Mode Shift"
+	PowerSharpHide PowerID = "Sharp Hide"
 )
 
 // statusLinePowerIDs are rendered inline by Role.String() (the compact status
@@ -287,6 +293,25 @@ func (p *flameBarrierPower) OnAttacked(_ *Combatant, ctx PowerContext, attacker 
 }
 func (p *flameBarrierPower) OnStartOfTurn(_ *Combatant, _ PowerContext) { p.Stacks = 0 }
 
+// Mode Shift: Stacks is the damage the Guardian must still receive before it
+// curls into Defensive Mode. The Guardian owns the countdown (it decrements
+// this from its OnAttacked hook, pre-Block, and removes the power when it
+// shifts); the power owns the count and how it reads on the status line.
+type modeShiftPower struct{ BasePower }
+
+func (p *modeShiftPower) Describe() string {
+	return fmt.Sprintf("Mode Shift %d (damage until Defensive Mode)", p.Stacks)
+}
+
+// Sharp Hide: Stacks is the damage dealt back whenever the player plays an
+// Attack. The owning enemy fires it from its OnPlayerCardPlayed hook, which is
+// where player card plays reach the enemy side.
+type sharpHidePower struct{ BasePower }
+
+func (p *sharpHidePower) Describe() string {
+	return fmt.Sprintf("Sharp Hide %d (damages you when you play an Attack)", p.Stacks)
+}
+
 // newPower constructs a fresh power of the given ID seeded with amount stacks.
 func newPower(id PowerID, amount int) Power {
 	base := BasePower{PowerID: id, Stacks: amount}
@@ -319,6 +344,10 @@ func newPower(id PowerID, amount int) Power {
 		return &thornsPower{base}
 	case PowerFlameBarrier:
 		return &flameBarrierPower{base}
+	case PowerModeShift:
+		return &modeShiftPower{base}
+	case PowerSharpHide:
+		return &sharpHidePower{base}
 	case PowerWeak, PowerVulnerable, PowerFrail:
 		return &durationDebuffPower{BasePower: base}
 	case PowerEntangle:

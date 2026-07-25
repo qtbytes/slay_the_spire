@@ -223,18 +223,27 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 //
 // Behavior:
 //   - Starts in Offensive Mode and cycles:
-//     Charge Up -> Fierce Bash -> Vent Steam -> Whirlwind
-//   - After taking threshold damage, immediately shifts to Defensive Mode,
-//     gains 20 Block, then cycles:
-//     Close Up -> Roll Attack -> Twin Slam -> back to Offensive Mode
-//   - Threshold starts at 30 and increases by 10 after each mode shift.
-//   - Sharp Hide deals 3 damage whenever the player attacks while Guardian is defensive.
+//     Charging Up -> Fierce Bash -> Vent Steam -> Whirlwind
+//   - The Mode Shift power counts down the damage it must still receive before
+//     it shifts. Damage counts as it lands, BEFORE Block absorbs it (this is
+//     what the game's onAttacked hook sees), so chipping at a Charging Up
+//     shield still forces the shift. Reflected damage (Thorns, Sharp Hide) does
+//     not count — that path never goes through OnDamageTaken.
+//   - On reaching 0 it immediately gains 20 Block and Sharp Hide 3, drops Mode
+//     Shift, and cycles: Defensive Mode -> Roll Attack -> Twin Slam, after
+//     which Twin Slam removes Sharp Hide and re-arms Mode Shift 10 higher.
+//   - Threshold starts at 30 (A9: 35, A19: 40) and grows by 10 per shift.
 func NewGuardian(rng *core.Rng) *Enemy {
 	hp := uint(240) // fixed (A9: 250)
 
+	const (
+		modeShiftThreshold = 30 // A9: 35, A19: 40
+		modeShiftGrowth    = 10
+		sharpHideDamage    = 3 // A19: 4
+	)
+
 	offensive := true
-	threshold := 30
-	damageTakenInMode := 0
+	threshold := modeShiftThreshold
 	defPos := 0
 	offPos := 0
 
@@ -244,10 +253,10 @@ func NewGuardian(rng *core.Rng) *Enemy {
 			HP:     hp,
 			MAX_HP: hp,
 		},
-		currentIdx: 0, // Charge Up
+		currentIdx: 0, // Charging Up
 		actions: []EnemyAction{
 			{
-				Name:   "Charge Up",
+				Name:   "Charging Up",
 				Intent: IntentBuffDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.GainBlock(9)
@@ -287,10 +296,12 @@ func NewGuardian(rng *core.Rng) *Enemy {
 				Hits: 4,
 			},
 			{
-				Name:   "Close Up",
+				Name:   "Defensive Mode",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					fmt.Printf("  %v curls into Defensive Mode. Sharp Hide is active.\n", e.Name)
+					// The shift itself already granted the Block and Sharp Hide;
+					// this turn is the Guardian just sitting curled up.
+					fmt.Printf("  %v stays curled up behind its plating.\n", e.Name)
 				},
 			},
 			{
@@ -311,9 +322,11 @@ func NewGuardian(rng *core.Rng) *Enemy {
 					e.DealDamage(&target.Combatant, 8)
 					offensive = true
 					offPos = 2 // next selectNext returns Whirlwind
-					e.InnateDesc = ""
+					e.RemovePower(core.PowerSharpHide)
 					e.OnPlayerCardPlayed = nil
-					fmt.Printf("  %v breaks out of Defensive Mode!\n", e.Name)
+					// Re-arm Mode Shift at the grown threshold.
+					e.AddPower(core.PowerModeShift, threshold)
+					fmt.Printf("  %v breaks out of Defensive Mode! (Mode Shift %d)\n", e.Name, threshold)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, 8)
@@ -334,27 +347,37 @@ func NewGuardian(rng *core.Rng) *Enemy {
 		return order[defPos]
 	}
 
-	g.OnLoseHP = func(hpLost int) {
-		if !offensive || hpLost <= 0 {
+	g.AddPower(core.PowerModeShift, threshold)
+
+	// Mode Shift counts the damage an attack lands before Block absorbs it, so
+	// the hook is OnDamageTaken rather than OnLoseHP. It fires once the hit has
+	// resolved, so the 20 Block from the shift does not absorb the hit that
+	// caused it.
+	g.OnDamageTaken = func(damage int) {
+		if !offensive || damage <= 0 {
 			return
 		}
-		damageTakenInMode += hpLost
-		if damageTakenInMode >= threshold {
-			offensive = false
-			damageTakenInMode = 0
-			threshold += 10
-			defPos = 0
-			g.currentIdx = 4 // Close Up
-			g.GainBlock(20)
-			g.InnateDesc = "Sharp Hide 3 (damages you when you play Attack cards)"
-			g.OnPlayerCardPlayed = func(e *Enemy, target *core.Role, cardType core.CardType) {
-				if cardType == core.TypeAttack && target != nil {
-					fmt.Printf("  %v's Sharp Hide lashes out for 3 damage.\n", e.Name)
-					target.TakeRawDamage(3)
-				}
-			}
-			fmt.Printf("  %v shifts into Defensive Mode and gains 20 Block!\n", g.Name)
+		remaining := g.PowerAmount(core.PowerModeShift) - damage
+		if remaining > 0 {
+			g.AddPower(core.PowerModeShift, -damage)
+			return
 		}
+
+		offensive = false
+		threshold += modeShiftGrowth
+		defPos = 0
+		g.currentIdx = 4 // Defensive Mode
+		g.RemovePower(core.PowerModeShift)
+		g.GainBlock(20)
+		g.AddPower(core.PowerSharpHide, sharpHideDamage)
+		g.OnPlayerCardPlayed = func(e *Enemy, target *core.Role, cardType core.CardType) {
+			hide := e.PowerAmount(core.PowerSharpHide)
+			if cardType == core.TypeAttack && target != nil && hide > 0 {
+				fmt.Printf("  %v's Sharp Hide lashes out for %d damage.\n", e.Name, hide)
+				target.TakeRawDamage(hide)
+			}
+		}
+		fmt.Printf("  %v shifts into Defensive Mode, gains 20 Block and Sharp Hide %d!\n", g.Name, sharpHideDamage)
 	}
 
 	return g
