@@ -535,6 +535,26 @@ func TestMadGremlingGainStrengthWhenHit(t *testing.T) {
 	}
 }
 
+// Angry counts hits, not attacks: Pummel lands 4 separate hits, so it angers
+// a Mad Gremlin four times.
+func TestMadGremlinAngryTriggersPerHit(t *testing.T) {
+	g, catalog := newTestGame(t)
+	madGremlin := en.NewMadGremlin(core.NewRng(1))
+	g.foes = []*en.Enemy{madGremlin}
+	pummel := mustIroncladCard(t, catalog, "Pummel")
+	beforeStr := madGremlin.Strength
+
+	captureStdout(t, func() {
+		madGremlin.BeginAttackSequence()
+		pummel.Effect(g, g.player, &madGremlin.Combatant, pummel)
+		madGremlin.EndAttackSequence()
+	})
+
+	if got := madGremlin.Strength; got != beforeStr+4 {
+		t.Fatalf("expected Pummel's 4 hits to grant 4 Strength, got Str %d -> %d", beforeStr, got)
+	}
+}
+
 // Angry reacts to being attacked, so damage from other sources — an Explosive
 // Potion, a power, reflected damage — hurts it without angering it.
 func TestMadGremlinAngryIgnoresNonAttackDamage(t *testing.T) {

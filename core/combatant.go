@@ -40,7 +40,9 @@ type Combatant struct {
 	OnLoseHP     func(amount int)
 	// OnLoseHPFromAttack fires only when an attack is what took the HP off, so
 	// triggers that react to being *attacked* (Mad Gremlin's Angry) ignore
-	// potion, power, and reflected damage, which reach OnLoseHP alone.
+	// potion, power, and reflected damage, which reach OnLoseHP alone. Unlike
+	// OnLoseHP it fires per hit rather than once per attack, so a multi-hit
+	// card triggers it once for each hit that lands.
 	OnLoseHPFromAttack     func(amount int)
 	OnDebuffApplied        func(source, target *Combatant, buff BuffType, stacks int)
 	OnAttackSequenceLoseHP func(amount int)        // Called once after an attack sequence finishes dealing HP damage
@@ -318,16 +320,16 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		target.HP = uint(max(0, int(target.HP)-hpLost))
 		target.HPDamageTakenThisCombat += hpLost
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, hpLost, target.HP, target.MAX_HP)
+		// OnLoseHPFromAttack fires per hit, so a multi-hit card angers a Mad
+		// Gremlin once for every hit that lands.
+		if target.OnLoseHPFromAttack != nil {
+			target.OnLoseHPFromAttack(hpLost)
+		}
 		if target.attackSequenceDepth > 0 {
-			// Deferred to EndAttackSequence, which fires both hooks with the total.
+			// Deferred to EndAttackSequence, which fires it once with the total.
 			target.attackSequenceHPLossAcc += hpLost
-		} else {
-			if target.OnLoseHP != nil {
-				target.OnLoseHP(hpLost)
-			}
-			if target.OnLoseHPFromAttack != nil {
-				target.OnLoseHPFromAttack(hpLost)
-			}
+		} else if target.OnLoseHP != nil {
+			target.OnLoseHP(hpLost)
 		}
 	}
 }
@@ -406,11 +408,6 @@ func (r *Combatant) EndAttackSequence() {
 		// attack runs inside an attack sequence.
 		if r.OnLoseHP != nil {
 			r.OnLoseHP(r.attackSequenceHPLossAcc)
-		}
-		// Only DealDamage feeds the accumulator, so everything in it is attack
-		// damage — Mad Gremlin's Angry reacts here.
-		if r.OnLoseHPFromAttack != nil {
-			r.OnLoseHPFromAttack(r.attackSequenceHPLossAcc)
 		}
 		// OnAttackSequenceLoseHP fires once per sequence (e.g. Louse Curl Up),
 		// independent of OnLoseHP so multi-hit attacks trigger it exactly once.
