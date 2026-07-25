@@ -86,6 +86,8 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 			g.UpgradeDeckCard(idx)
 			attacks = append(attacks[:choice], attacks[choice+1:]...)
 		}
+	case "Cauldron":
+		g.resolveCauldron()
 	case "Dolly's Mirror":
 		g.resolveDollysMirror()
 	case "Orrery":
@@ -96,6 +98,20 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 func (g *Game) obtainRelic(relic core.Relic) {
 	g.player.Relics = append(g.player.Relics, relic)
 	g.applyRelicPickupEffects(relic)
+}
+
+// resolveCauldron brews 5 random potions on pickup. AddPotion prompts to
+// discard when the belt is full, so a full belt still lets the player keep the
+// brews they want.
+func (g *Game) resolveCauldron() {
+	pool := core.BasicPotionPool()
+	if len(pool) == 0 {
+		return
+	}
+	fmt.Println("  Cauldron brews 5 random potions.")
+	for range 5 {
+		g.AddPotion(pool[g.rng.Intn(len(pool))])
+	}
 }
 
 func (g *Game) resolveToolbox() {

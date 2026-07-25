@@ -344,6 +344,17 @@ func (captainsWheelBehavior) OnPlayerTurnStart(ctx RelicContext) {
 	}
 }
 
+// brimstoneBehavior grants 2 Strength to the player and 1 Strength to every
+// enemy at the start of each of the player's turns.
+type brimstoneBehavior struct{ BaseRelicBehavior }
+
+func (brimstoneBehavior) OnPlayerTurnStart(ctx RelicContext) {
+	p := ctx.Player()
+	p.ApplyBuff(&p.Combatant, BuffStrength, 2)
+	ctx.ApplyBuffToAllEnemies(BuffStrength, 1)
+	fmt.Println("  Brimstone grants you 2 Strength and ALL enemies 1 Strength.")
+}
+
 // --- Turn-end relics -----------------------------------------------------
 
 // orichalcumBehavior grants 6 Block at end of turn if ending with no Block.
@@ -405,6 +416,7 @@ func init() {
 	RegisterRelicBehavior("Toolbox", func() RelicBehavior { return toolboxBehavior{} })
 	RegisterRelicBehavior("Horn Cleat", func() RelicBehavior { return hornCleatBehavior{} })
 	RegisterRelicBehavior("Captain's Wheel", func() RelicBehavior { return captainsWheelBehavior{} })
+	RegisterRelicBehavior("Brimstone", func() RelicBehavior { return brimstoneBehavior{} })
 	RegisterRelicBehavior("Orichalcum", func() RelicBehavior { return orichalcumBehavior{} })
 	RegisterRelicBehavior("Art of War", func() RelicBehavior { return artOfWarBehavior{} })
 

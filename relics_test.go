@@ -701,34 +701,70 @@ func TestShopGenerateCardOffers_UniqueAndRequestedCount(t *testing.T) {
 	}
 }
 
-func TestShopGenerateRelicOffer_SkipsOwnedRelics(t *testing.T) {
+func TestShopGenerateRelicOffers_SkipsOwnedShopRelics(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.player.Relics = append(g.player.Relics,
-		core.Relic{Name: "Chemical X"},
-		core.Relic{Name: "Clockwork Souvenir"},
-		core.Relic{Name: "Dolly's Mirror"},
-		core.Relic{Name: "Frozen Eye"},
-		core.Relic{Name: "Hand Drill"},
-		core.Relic{Name: "Lee's Waffle"},
-		core.Relic{Name: "Medical Kit"},
-		core.Relic{Name: "Membership Card"},
-		core.Relic{Name: "Orange Pellets"},
-		core.Relic{Name: "Orrery"},
-		core.Relic{Name: "Prismatic Shard"},
-		core.Relic{Name: "Sling of Courage"},
-		core.Relic{Name: "Strange Spoon"},
-		core.Relic{Name: "The Abacus"},
-	)
+	for _, relic := range g.shopExclusiveRelicPool() {
+		if relic.Name == "Toolbox" {
+			continue
+		}
+		g.player.Relics = append(g.player.Relics, relic)
+	}
 
-	offer, ok := g.shopGenerateRelicOffer()
-	if !ok {
-		t.Fatal("expected a relic offer when one shop relic remains")
+	offers := g.shopGenerateRelicOffers()
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 relic offers (2 random + 1 shop), got %d", len(offers))
 	}
-	if offer.relic.Name != "Toolbox" {
-		t.Fatalf("expected remaining relic offer to be Toolbox, got %q", offer.relic.Name)
+	// The shop-exclusive relic is stocked last; only Toolbox is left unowned.
+	if got := offers[2].relic.Name; got != "Toolbox" {
+		t.Fatalf("expected remaining shop relic offer to be Toolbox, got %q", got)
 	}
-	if offer.price <= 0 {
-		t.Fatalf("expected positive relic price, got %d", offer.price)
+	for _, offer := range offers {
+		if offer.price <= 0 {
+			t.Fatalf("expected positive price for %s, got %d", offer.relic.Name, offer.price)
+		}
+	}
+}
+
+func TestShopGenerateRelicOffers_StocksDistinctRelics(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	offers := g.shopGenerateRelicOffers()
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 relic offers (2 random + 1 shop), got %d", len(offers))
+	}
+
+	shopOnly := make(map[string]bool)
+	for _, relic := range g.shopExclusiveRelicPool() {
+		shopOnly[relic.Name] = true
+	}
+	seen := make(map[string]bool)
+	for i, offer := range offers {
+		if seen[offer.relic.Name] {
+			t.Fatalf("relic %s stocked twice", offer.relic.Name)
+		}
+		seen[offer.relic.Name] = true
+		if isShopOnly := shopOnly[offer.relic.Name]; isShopOnly != (i == 2) {
+			t.Fatalf("offer %d (%s): shop-exclusive=%v, want %v", i, offer.relic.Name, isShopOnly, i == 2)
+		}
+	}
+}
+
+func TestShopRelicPrice_ScalesWithTier(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	tiers := []struct {
+		tier relicTier
+		want int
+	}{
+		{relicTierCommon, 150},
+		{relicTierUncommon, 250},
+		{relicTierRare, 300},
+		{relicTierShop, 150},
+	}
+	for _, tc := range tiers {
+		if got := g.shopRelicBasePrice(tc.tier); got != tc.want {
+			t.Fatalf("tier %d: expected base price %d, got %d", tc.tier, tc.want, got)
+		}
 	}
 }
 
@@ -791,7 +827,7 @@ func TestMembershipCard_AppliesToCardRelicAndPotionPrices(t *testing.T) {
 
 	classBase := g.shopCardBasePrice(common, false)
 	colorlessBase := g.shopCardBasePrice(colorless, true)
-	relicBase := g.shopRelicBasePrice()
+	relicBase := g.shopRelicBasePrice(relicTierCommon)
 	potionBase := g.shopPotionBasePrice()
 
 	if got := g.shopPriceWithVariance(classBase, 0); got != classBase {
@@ -2056,6 +2092,57 @@ func TestHandleUserTurn_HornCleatGrantsBlockOnSecondTurn(t *testing.T) {
 
 	if got := g.player.Block; got != 14 {
 		t.Fatalf("expected Horn Cleat to grant 14 Block on second turn, got %d", got)
+	}
+}
+
+func TestHandleUserTurn_BrimstoneBuffsPlayerAndEnemiesEachTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	// A real enemy (not newDummyEnemy) so the combat screen can render an intent.
+	enemy := en.NewFungiBeast(g.rng)
+	enemy.Strength = 0
+	g.foes = []*en.Enemy{enemy}
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Brimstone",
+		Desc: "At the start of your turn, gain 2 Strength and ALL enemies gain 1 Strength.",
+	})
+
+	g.HandleUserTurn()
+	if got := g.player.Strength; got != 2 {
+		t.Fatalf("expected Brimstone to grant 2 Strength on the first turn, got %d", got)
+	}
+	if got := enemy.Strength; got != 1 {
+		t.Fatalf("expected Brimstone to grant the enemy 1 Strength, got %d", got)
+	}
+
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+
+	if got := g.player.Strength; got != 4 {
+		t.Fatalf("expected Brimstone to stack to 4 Strength by the second turn, got %d", got)
+	}
+	if got := enemy.Strength; got != 2 {
+		t.Fatalf("expected the enemy to stack to 2 Strength, got %d", got)
+	}
+}
+
+func TestObtainRelic_CauldronBrewsFivePotions(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = nil
+
+	g.obtainRelic(core.Relic{
+		Name: "Cauldron",
+		Desc: "When you obtain this relic, brew 5 random potions.",
+	})
+
+	// The belt holds 3 without Potion Belt; the overflow prompts to discard,
+	// which the no-input test game declines, so the belt ends up full.
+	if got := len(g.player.Potions); got != g.maxPotionSlots() {
+		t.Fatalf("expected Cauldron to fill the %d potion slots, got %d", g.maxPotionSlots(), len(g.player.Potions))
+	}
+	for _, potion := range g.player.Potions {
+		if potion.Name == "" {
+			t.Fatal("expected Cauldron to brew named potions")
+		}
 	}
 }
 
