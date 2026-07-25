@@ -109,13 +109,22 @@ func parseCost(s string) (cost int, costPlus int) {
 //	  → DescPlus: "Deal 10 damage. Apply 3 Vulnerable."
 //
 // If Desc contains no such pairs, both return values are identical.
-func parseDesc(desc, descPlus string) (base, plus string) {
+//
+// merged is that same combined "base (plus)" text, kept for upgrade prompts:
+// showing "Deal 8 (10) damage. Apply 2 (3) Vulnerable." reads far better than
+// repeating the whole line either side of an arrow. It is empty when there is
+// nothing to merge — a card whose upgrade rewrites its text (DescPlus given in
+// the data) or changes nothing.
+func parseDesc(desc, descPlus string) (base, plus, merged string) {
 	if descPlus != "" {
-		return replaceEnergy(desc), replaceEnergy(descPlus)
+		return replaceEnergy(desc), replaceEnergy(descPlus), ""
 	}
 	base = replaceEnergy(descUpgradePattern.ReplaceAllString(desc, "$1"))
 	plus = replaceEnergy(descUpgradePattern.ReplaceAllString(desc, "$2"))
-	return base, plus
+	if base != plus {
+		merged = replaceEnergy(desc)
+	}
+	return base, plus, merged
 }
 
 // inferFlags scans a card's description text and sets the boolean status flags.
@@ -170,15 +179,16 @@ func parseCards(data []byte) ([]core.CardData, error) {
 	cards := make([]core.CardData, 0, len(raw))
 	for _, r := range raw {
 		cost, costPlus := parseCost(r.Cost)
-		desc, descPlus := parseDesc(r.Desc, r.DescPlus)
+		desc, descPlus, descUpgrade := parseDesc(r.Desc, r.DescPlus)
 		card := core.CardData{
-			Name:     r.Name,
-			Type:     core.CardType(r.Type),
-			Rarity:   core.Rarity(r.Rarity),
-			Cost:     cost,
-			CostPlus: costPlus,
-			Desc:     desc,
-			DescPlus: descPlus,
+			Name:        r.Name,
+			Type:        core.CardType(r.Type),
+			Rarity:      core.Rarity(r.Rarity),
+			Cost:        cost,
+			CostPlus:    costPlus,
+			Desc:        desc,
+			DescPlus:    descPlus,
+			DescUpgrade: descUpgrade,
 		}
 		inferFlags(&card)
 		cards = append(cards, card)

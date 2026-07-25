@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -64,10 +65,8 @@ func (g *Game) printCombatState() {
 				desc = c.DescPlus
 			}
 		}
-		costLabel := fmt.Sprintf("%d", cost)
-		if cost == CostX {
-			costLabel = "X"
-		} else if c.Unplayable {
+		costLabel := formatCost(cost)
+		if c.Unplayable {
 			costLabel = "U"
 		}
 		affordable := " "
@@ -167,7 +166,7 @@ func (g *Game) printDeckView() {
 		if e.count > 1 {
 			countStr = fmt.Sprintf("×%d", e.count)
 		}
-		fmt.Printf("  [%d] %-18s %-4s %s\n", e.cost, e.name, countStr, e.desc)
+		fmt.Printf("  [%s] %-18s %-4s %s\n", formatCost(e.cost), e.name, countStr, e.desc)
 	}
 }
 
@@ -231,7 +230,7 @@ func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
 			cardName += "+"
 			desc = c.DescPlus
 		}
-		fmt.Printf("  %2d. [%d] %-20s %s\n", i+1, cost, cardName, desc)
+		fmt.Printf("  %2d. [%s] %-20s %s\n", i+1, formatCost(cost), cardName, desc)
 	}
 }
 
@@ -268,48 +267,61 @@ func (g *Game) ChooseTarget() *core.Combatant {
 	return g.chooseTarget()
 }
 
+// formatCost renders a card cost for display. X-cost and unplayable cards hold
+// negative sentinels that must not reach the screen as "[-1]".
+func formatCost(cost int) string {
+	switch cost {
+	case CostX:
+		return "X"
+	case CostUnplayable:
+		return "U"
+	}
+	return strconv.Itoa(cost)
+}
+
+// cardMenuName is a card's display name with its upgrade marker. Searing Blow
+// carries its level, since it can hold more than one upgrade.
+func cardMenuName(c *core.Card) string {
+	if c.Name == "Searing Blow" {
+		if level := core.SearingBlowLevel(c); level > 0 {
+			return fmt.Sprintf("%s+%d", c.Name, level)
+		}
+		return c.Name
+	}
+	if c.Upgraded {
+		return c.Name + "+"
+	}
+	return c.Name
+}
+
+// cardMenuDesc is a card's description as it stands right now. Most cards just
+// swap to their upgraded text; the two that grow during a run (Ritual Dagger's
+// banked damage, Searing Blow's upgrade level) report their live numbers.
+func cardMenuDesc(c *core.Card) string {
+	switch c.Name {
+	case "Ritual Dagger":
+		growth := 3
+		if c.Upgraded {
+			growth = 5
+		}
+		return fmt.Sprintf("Deal %d damage. If Fatal, permanently increase this card's damage by %d. Exhaust.",
+			15+c.TotalMisc(), growth)
+	case "Searing Blow":
+		return core.SearingBlowDesc(c, false)
+	}
+	if c.Upgraded && c.DescPlus != "" {
+		return c.DescPlus
+	}
+	return c.Desc
+}
+
 func (g *Game) ChooseCardFromSlice(prompt string, cards []*core.Card, allowSkip bool) int {
 	if len(cards) == 0 {
 		return -1
 	}
 	fmt.Println("  " + prompt)
 	for i, c := range cards {
-		name := c.Name
-		desc := c.Desc
-		cost := c.EffectiveCost()
-		if c.Upgraded {
-			name += "+"
-			desc = c.DescPlus
-		}
-		if c.Name == "Ritual Dagger" {
-			base := 15 + c.TotalMisc()
-			growth := 3
-			if c.Upgraded {
-				growth = 5
-			}
-			desc = fmt.Sprintf("Deal %d damage. If Fatal, permanently increase this card's damage by %d. Exhaust.", base, growth)
-		}
-		if c.Name == "Searing Blow" {
-			upgradeCount := 0
-			if c.Upgraded {
-				upgradeCount = 1
-			}
-			if c.Misc > 0 {
-				upgradeCount = 1
-				remaining := c.Misc
-				step := 4
-				for remaining >= step {
-					remaining -= step
-					upgradeCount++
-					step++
-				}
-			}
-			desc = fmt.Sprintf("Deal %d damage.", 12+c.TotalMisc())
-			if upgradeCount > 0 {
-				name = fmt.Sprintf("Searing Blow +%d", upgradeCount)
-			}
-		}
-		fmt.Printf("    %d. [%d] %-20s %s\n", i+1, cost, name, desc)
+		fmt.Printf("    %d. [%s] %-20s %s\n", i+1, formatCost(c.EffectiveCost()), cardMenuName(c), cardMenuDesc(c))
 	}
 	limit := len(cards)
 	if allowSkip {

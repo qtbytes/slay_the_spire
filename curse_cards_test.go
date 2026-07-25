@@ -47,7 +47,8 @@ func TestCurseDoubt_ShowsUnplayableDescriptionInCombatUI(t *testing.T) {
 		g.printCombatState()
 	})
 
-	if !strings.Contains(out, "! 2. [-2] Doubt") {
+	// Unplayable cards show "U", not their negative cost sentinel.
+	if !strings.Contains(out, "! 2. [U] Doubt") {
 		t.Fatalf("expected Doubt to render as unplayable in combat UI, got %q", out)
 	}
 	if !strings.Contains(out, "Unplayable. At the end of your turn, gain 1 Weak.") {

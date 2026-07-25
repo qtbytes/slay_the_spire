@@ -111,7 +111,7 @@ func init() {
 			return AttackInfo{PerHit: max(0, 8+card.TotalMisc()), Hits: 1}
 		},
 		"Searing Blow": func(_ *Role, card *Card) AttackInfo {
-			return AttackInfo{PerHit: 12 + card.TotalMisc(), Hits: 1}
+			return AttackInfo{PerHit: SearingBlowDamage(card), Hits: 1}
 		},
 		"Whirlwind": func(r *Role, card *Card) AttackInfo {
 			hits := r.Energy // X = current energy

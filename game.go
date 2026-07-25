@@ -259,24 +259,64 @@ func (g *Game) transformDeckCard(idx int) bool {
 	return true
 }
 
-// upgradePreviewSuffix renders what a card becomes after one upgrade, for the
-// upgrade menus: an arrow to the upgraded description, prefixed with the new
-// cost when the upgrade changes it. Returns "" when there is nothing to preview
-// (no text or cost change). DescPlus/CostPlus are derived by the loader from the
-// card's "base (upgraded)" notation.
-func upgradePreviewSuffix(c *core.Card) string {
-	desc := c.DescPlus
-	if desc == "" {
-		desc = c.Desc
+// canUpgrade reports whether a card may be picked in an upgrade menu. Statuses
+// and curses never can, and an upgraded card is done — except Searing Blow,
+// which upgrades any number of times.
+func canUpgrade(c *core.Card) bool {
+	if c == nil || c.Type == core.TypeStatus || c.Type == core.TypeCurse {
+		return false
 	}
-	costChanged := c.CostPlus != c.Cost
-	if desc == c.Desc && !costChanged {
-		return ""
+	return !c.Upgraded || c.Name == "Searing Blow"
+}
+
+// upgradeChoiceDesc renders a card's description for an upgrade menu, showing
+// what the upgrade changes. Cards whose upgrade only moves numbers carry a
+// merged "Deal 8 (10) damage." description from the card data, which reads far
+// better than repeating the entire line either side of an arrow; cards that
+// rewrite their text have no merged form and fall back to "before  →  after".
+// Searing Blow builds its pair live, since its next upgrade depends on how many
+// it has already had.
+func upgradeChoiceDesc(c *core.Card) string {
+	if c.Name == "Searing Blow" {
+		return core.SearingBlowDesc(c, true)
 	}
-	if costChanged && c.CostPlus != CostX {
-		return fmt.Sprintf("  →  [%d] %s", c.CostPlus, desc)
+	if c.DescUpgrade != "" {
+		return c.DescUpgrade
 	}
-	return fmt.Sprintf("  →  %s", desc)
+	if c.DescPlus != "" && c.DescPlus != c.Desc {
+		return fmt.Sprintf("%s  →  %s", c.Desc, c.DescPlus)
+	}
+	return c.Desc
+}
+
+// upgradeChoiceCost renders the cost cell for an upgrade menu, using the same
+// "1 (0)" form as the merged descriptions when the upgrade would change it.
+func upgradeChoiceCost(c *core.Card) string {
+	cost := c.EffectiveCost()
+	if !c.Upgraded && c.CostPlus != c.Cost && c.CostPlus != CostX {
+		return fmt.Sprintf("[%s (%d)]", formatCost(cost), c.CostPlus)
+	}
+	return fmt.Sprintf("[%s]", formatCost(cost))
+}
+
+// printCardMenu lists cards as numbered menu rows. With upgradePreview set the
+// rows show what one upgrade would change (merged "8 (10)" values); otherwise
+// they show each card as it stands. The cost column is sized to its widest cell
+// so the names line up whether or not any card's cost changes on upgrade.
+func printCardMenu(cards []*core.Card, upgradePreview bool) {
+	costOf := func(c *core.Card) string { return fmt.Sprintf("[%s]", formatCost(c.EffectiveCost())) }
+	descOf := cardMenuDesc
+	if upgradePreview {
+		costOf, descOf = upgradeChoiceCost, upgradeChoiceDesc
+	}
+
+	width := 0
+	for _, c := range cards {
+		width = max(width, len(costOf(c)))
+	}
+	for i, c := range cards {
+		fmt.Printf("    %2d. %-*s %-20s %s\n", i+1, width, costOf(c), cardMenuName(c), descOf(c))
+	}
 }
 
 func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable bool) int {
@@ -285,25 +325,17 @@ func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable 
 	}
 
 	options := make([]int, 0, len(g.player.Deck))
-	fmt.Println(prompt)
+	listed := make([]*core.Card, 0, len(g.player.Deck))
 	for i, c := range g.player.Deck {
-		if requireUpgradeable && c.Upgraded {
+		if requireUpgradeable && !canUpgrade(c) {
 			continue
 		}
 		options = append(options, i)
-		name := c.Name
-		desc := c.Desc
-		cost := c.EffectiveCost()
-		if c.Upgraded {
-			name += "+"
-			desc = c.DescPlus
-		}
-		suffix := ""
-		if requireUpgradeable {
-			suffix = upgradePreviewSuffix(c)
-		}
-		fmt.Printf("    %2d. [%d] %-20s %s%s\n", len(options), cost, name, desc, suffix)
+		listed = append(listed, c)
 	}
+
+	fmt.Println(prompt)
+	printCardMenu(listed, requireUpgradeable)
 
 	if len(options) == 0 {
 		return -1
@@ -1087,59 +1119,28 @@ func (g *Game) runRestSite() {
 		}
 	case 2:
 		upgradeable := make([]int, 0, len(g.player.Deck))
+		listed := make([]*core.Card, 0, len(g.player.Deck))
 		for i, c := range g.player.Deck {
-			if c == nil || c.Upgraded || c.Type == core.TypeStatus || c.Type == core.TypeCurse {
+			if !canUpgrade(c) {
 				continue
 			}
 			upgradeable = append(upgradeable, i)
+			listed = append(listed, c)
 		}
 		if len(upgradeable) == 0 {
 			fmt.Println("  No cards can be upgraded.")
 			return
 		}
 		fmt.Println("  Choose a card to upgrade:")
-		for i, deckIdx := range upgradeable {
-			c := g.player.Deck[deckIdx]
-			name := c.Name
-			desc := c.Desc
-			cost := c.EffectiveCost()
-			if c.Upgraded {
-				name += "+"
-				desc = c.DescPlus
-			}
-			fmt.Printf("    %2d. [%d] %-20s %s%s\n", i+1, cost, name, desc, upgradePreviewSuffix(c))
-		}
+		printCardMenu(listed, true)
 		fmt.Printf("    %2d. Skip\n", len(upgradeable)+1)
 		idx := int(g.Read(uint8(len(upgradeable)+1))) - 1
 		if idx < 0 || idx >= len(upgradeable) {
 			fmt.Println("  You leave the forge untouched.")
 			return
 		}
-		deckIdx := upgradeable[idx]
-		card := g.player.Deck[deckIdx]
-		if card.Name == "Searing Blow" {
-			// Searing Blow upgrades any number of times; report the running level
-			// with its own message instead of UpgradeDeckCard's generic line.
-			card.Upgrade()
-			upgradeCount := 0
-			if card.Upgraded {
-				upgradeCount = 1
-			}
-			if card.TotalMisc() > 0 {
-				upgradeCount = 1
-				remaining := card.TotalMisc()
-				step := 4
-				for remaining >= step {
-					remaining -= step
-					upgradeCount++
-					step++
-				}
-			}
-			fmt.Printf("  Upgraded Searing Blow to +%d.\n", upgradeCount)
-		} else {
-			// UpgradeDeckCard upgrades and prints "Upgraded X in your deck."
-			g.UpgradeDeckCard(deckIdx)
-		}
+		// UpgradeDeckCard upgrades and reports what the card became.
+		g.UpgradeDeckCard(upgradeable[idx])
 	case 3:
 		fmt.Println("  You leave the rest site.")
 	}

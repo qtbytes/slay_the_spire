@@ -600,22 +600,18 @@ func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
 	card := mustIroncladCard(t, catalog, "Searing Blow")
 	g.player.Deck = []*core.Card{card}
 
-	g.UpgradeDeckCard(0)
-	card.Misc += 4
-	if got := card.Misc; got != 4 {
-		t.Fatalf("expected first Searing Blow upgrade bonus 4, got %d", got)
-	}
-
-	g.UpgradeDeckCard(0)
-	card.Misc += 5
-	if got := card.Misc; got != 9 {
-		t.Fatalf("expected second Searing Blow cumulative bonus 9, got %d", got)
-	}
-
-	g.UpgradeDeckCard(0)
-	card.Misc += 6
-	if got := card.Misc; got != 15 {
-		t.Fatalf("expected third Searing Blow cumulative bonus 15, got %d", got)
+	// Each upgrade is worth one more damage than the last: +4, +5, +6.
+	for level, wantMisc := range []int{4, 9, 15} {
+		g.UpgradeDeckCard(0)
+		if got := card.Misc; got != wantMisc {
+			t.Fatalf("expected cumulative bonus %d after upgrade %d, got %d", wantMisc, level+1, got)
+		}
+		if got := core.SearingBlowLevel(card); got != level+1 {
+			t.Fatalf("expected upgrade level %d, got %d", level+1, got)
+		}
+		if got := core.SearingBlowDamage(card); got != 12+wantMisc {
+			t.Fatalf("expected damage %d at level %d, got %d", 12+wantMisc, level+1, got)
+		}
 	}
 
 	enemy := newDummyEnemy(200)

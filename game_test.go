@@ -842,8 +842,12 @@ func TestRestSiteSmith_MenuShowsUpgradePreview(t *testing.T) {
 
 	out := captureStdout(t, func() { g.runRestSite() })
 
-	if !strings.Contains(out, "Deal 6 damage.  →  Deal 9 damage.") {
+	// Numeric-only upgrades merge into one line rather than repeating it.
+	if !strings.Contains(out, "Deal 6 (9) damage.") {
 		t.Fatalf("expected Smith menu to preview the upgraded card, got:\n%s", out)
+	}
+	if strings.Contains(out, "→") {
+		t.Fatalf("merged preview must not also print an arrow, got:\n%s", out)
 	}
 }
 
@@ -857,8 +861,66 @@ func TestChooseDeckCard_UpgradeMenuPreviewsCostAndDescChange(t *testing.T) {
 		g.chooseDeckCard("  Choose a card to upgrade:", false, true)
 	})
 
-	if !strings.Contains(out, "→  [3]") || !strings.Contains(out, "Deal 22 damage.") {
-		t.Fatalf("expected upgraded cost [3] and 22 damage in preview, got:\n%s", out)
+	if !strings.Contains(out, "[4 (3)]") || !strings.Contains(out, "Deal 18 (22) damage.") {
+		t.Fatalf("expected merged cost [4 (3)] and damage 18 (22) in preview, got:\n%s", out)
+	}
+}
+
+// A card whose upgrade rewrites its text has no merged form, so the prompt
+// still has to show both descriptions.
+func TestChooseDeckCard_RewrittenUpgradeKeepsArrowPreview(t *testing.T) {
+	g, catalog := newTestGame(t)
+	// Pommel Strike: "Draw 1 card." becomes "Draw 2 cards.", not a number swap.
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Pommel Strike")}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() {
+		g.chooseDeckCard("  Choose a card to upgrade:", false, true)
+	})
+
+	if !strings.Contains(out, "Deal 9 damage. Draw 1 card.  →  Deal 10 damage. Draw 2 cards.") {
+		t.Fatalf("expected before → after preview for a rewritten upgrade, got:\n%s", out)
+	}
+}
+
+// Searing Blow upgrades without limit, so it stays selectable and its menu row
+// tracks the damage it is at and the damage the next upgrade reaches.
+func TestUpgradeMenu_SearingBlowPreviewsNextLevelEachTime(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Searing Blow")}
+
+	// 12 → 16 → 21 → 27: each upgrade is worth one more than the last.
+	wantRows := []string{
+		"Searing Blow         Deal 12 (16) damage.",
+		"Searing Blow+1       Deal 16 (21) damage.",
+		"Searing Blow+2       Deal 21 (27) damage.",
+	}
+	for i, want := range wantRows {
+		out := captureStdout(t, func() {
+			g.queuedInputs = []uint{2, 1} // Smith, then upgrade card 1
+			g.runRestSite()
+		})
+		if !strings.Contains(out, want) {
+			t.Fatalf("upgrade %d: expected menu row %q, got:\n%s", i+1, want, out)
+		}
+	}
+
+	if got := core.SearingBlowLevel(g.player.Deck[0]); got != 3 {
+		t.Fatalf("expected Searing Blow at +3 after three upgrades, got +%d", got)
+	}
+}
+
+// X-cost and unplayable cards hold negative cost sentinels that must never
+// reach the screen as "[-1]" / "[-2]".
+func TestUpgradeMenu_RendersXCostAsX(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Whirlwind")}
+	g.queuedInputs = []uint{2, 2} // Smith, then Skip
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if !strings.Contains(out, "[X] Whirlwind") {
+		t.Fatalf("expected Whirlwind's X cost rendered as [X], got:\n%s", out)
 	}
 }
 

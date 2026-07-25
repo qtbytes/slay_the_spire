@@ -305,8 +305,12 @@ type CardData struct {
 	Rarity   Rarity
 	Desc     string
 	DescPlus string
-	Cost     int
-	CostPlus int
+	// DescUpgrade is the combined "Deal 8 (10) damage." form, for upgrade
+	// prompts. Empty when the upgrade rewrites the text instead of changing
+	// numbers, in which case a prompt has to show both descriptions.
+	DescUpgrade string
+	Cost        int
+	CostPlus    int
 
 	Upgraded      bool
 	CombatUpgrade bool

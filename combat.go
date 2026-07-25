@@ -458,8 +458,17 @@ func (g *Game) UpgradeDeckCard(idx int) {
 	if idx < 0 || idx >= len(g.player.Deck) {
 		return
 	}
-	g.player.Deck[idx].Upgrade()
-	fmt.Printf("  Upgraded %s in your deck.\n", g.player.Deck[idx].Name)
+	card := g.player.Deck[idx]
+	if card.Name == "Searing Blow" {
+		// Searing Blow upgrades any number of times, each one worth more damage
+		// than the last, so report the level it reached rather than a flat line.
+		core.UpgradeSearingBlow(card)
+		fmt.Printf("  Upgraded Searing Blow to +%d. (Deal %d damage.)\n",
+			core.SearingBlowLevel(card), core.SearingBlowDamage(card))
+		return
+	}
+	card.Upgrade()
+	fmt.Printf("  Upgraded %s in your deck.\n", card.Name)
 }
 
 func (g *Game) ForEachEnemy(fn func(*core.Combatant)) {

@@ -380,7 +380,7 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 				name += "+"
 				desc = c.DescPlus
 			}
-			fmt.Printf("    %d. [%d] %-20s %s\n", i+1, c.EffectiveCost(), name, desc)
+			fmt.Printf("    %d. [%s] %-20s %s\n", i+1, formatCost(c.EffectiveCost()), name, desc)
 		}
 		fmt.Printf("    %d. Skip\n", len(offers)+1)
 

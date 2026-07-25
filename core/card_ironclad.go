@@ -335,11 +335,7 @@ func init() {
 			r.AddPower(PowerRupture, upgradedValue(card, 1, 2))
 		},
 		"Searing Blow": func(g GameState, r *Role, target *Combatant, card *Card) {
-			dmg := 12
-			if card != nil {
-				dmg += card.TotalMisc()
-			}
-			r.DealDamage(target, uint(dmg))
+			r.DealDamage(target, uint(SearingBlowDamage(card)))
 		},
 		"Second Wind": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
@@ -533,4 +529,60 @@ func init() {
 			g.Heal(totalHeal)
 		},
 	})
+}
+
+// --- Searing Blow ---------------------------------------------------------
+//
+// Searing Blow is the one card that upgrades without limit. Each upgrade adds
+// one more damage than the previous one did (+4, +5, +6 …), so its damage runs
+// 12, 16, 21, 27, 34, … The accumulated bonus lives in the card's Misc, which
+// is what its effect and attack preview read, and the upgrade level is derived
+// back out of it — there is no separate level field to keep in sync.
+
+const (
+	searingBlowBaseDamage = 12
+	searingBlowFirstStep  = 4
+)
+
+// SearingBlowLevel reports how many times the card has been upgraded.
+func SearingBlowLevel(c *Card) int {
+	if c == nil {
+		return 0
+	}
+	level, remaining := 0, c.TotalMisc()
+	for step := searingBlowFirstStep; remaining >= step; step++ {
+		remaining -= step
+		level++
+	}
+	return level
+}
+
+// SearingBlowDamage is the card's damage at its current upgrade level.
+func SearingBlowDamage(c *Card) int {
+	if c == nil {
+		return searingBlowBaseDamage
+	}
+	return searingBlowBaseDamage + c.TotalMisc()
+}
+
+// UpgradeSearingBlow applies one upgrade, raising the card's damage by one more
+// than the previous upgrade did.
+func UpgradeSearingBlow(c *Card) {
+	if c == nil {
+		return
+	}
+	c.AddPermanentMisc(SearingBlowLevel(c) + searingBlowFirstStep)
+	c.Upgrade()
+}
+
+// SearingBlowDesc renders the card's description at its current level. With
+// preview set, the damage the next upgrade would reach is shown in parentheses,
+// matching the "8 (10)" form the card data uses for ordinary upgrades.
+func SearingBlowDesc(c *Card, preview bool) string {
+	damage := SearingBlowDamage(c)
+	if !preview {
+		return fmt.Sprintf("Deal %d damage. Can be Upgraded any number of times.", damage)
+	}
+	next := damage + SearingBlowLevel(c) + searingBlowFirstStep
+	return fmt.Sprintf("Deal %d (%d) damage. Can be Upgraded any number of times.", damage, next)
 }
