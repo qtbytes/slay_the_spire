@@ -90,10 +90,12 @@ func NewMadGremlin(rng *core.Rng) *Enemy {
 				},
 			},
 		},
-		InnateDesc: "Angry (gains 1 Strength when hit)",
+		InnateDesc: "Angry (gains 1 Strength when attacked)",
 	}
-	// Innate: Angry — gain 1 Strength each time this enemy loses HP.
-	e.OnLoseHP = func(hpLost int) {
+	// Innate: Angry — gain 1 Strength each time an attack takes HP off this
+	// enemy. Only attacks count: potions, powers, and reflected damage do not
+	// anger it, which is why this is OnLoseHPFromAttack and not OnLoseHP.
+	e.OnLoseHPFromAttack = func(hpLost int) {
 		if hpLost > 0 {
 			e.Strength++
 			fmt.Printf("  %v gets angry and gains 1 Strength! (Strength: %d)\n", e.Name, e.Strength)

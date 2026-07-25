@@ -34,10 +34,14 @@ type Combatant struct {
 
 	// Combat hooks fired by the shared methods. Nil unless installed; both the
 	// player and enemies set some of these (e.g. curl-up on OnLoseHP).
-	OnAttacked             func(damage int) // Called when attacked, before block/HP resolution
-	OnGoldStolen           func(amount int) // Called when an enemy steals gold from this combatant
-	OnGainBlock            func(amount uint)
-	OnLoseHP               func(amount int)
+	OnAttacked   func(damage int) // Called when attacked, before block/HP resolution
+	OnGoldStolen func(amount int) // Called when an enemy steals gold from this combatant
+	OnGainBlock  func(amount uint)
+	OnLoseHP     func(amount int)
+	// OnLoseHPFromAttack fires only when an attack is what took the HP off, so
+	// triggers that react to being *attacked* (Mad Gremlin's Angry) ignore
+	// potion, power, and reflected damage, which reach OnLoseHP alone.
+	OnLoseHPFromAttack     func(amount int)
 	OnDebuffApplied        func(source, target *Combatant, buff BuffType, stacks int)
 	OnAttackSequenceLoseHP func(amount int)        // Called once after an attack sequence finishes dealing HP damage
 	OnBrokeBlock           func(target *Combatant) // Fired on the attacker when it breaks the target's Block (e.g. Hand Drill)
@@ -315,9 +319,15 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		target.HPDamageTakenThisCombat += hpLost
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, hpLost, target.HP, target.MAX_HP)
 		if target.attackSequenceDepth > 0 {
+			// Deferred to EndAttackSequence, which fires both hooks with the total.
 			target.attackSequenceHPLossAcc += hpLost
-		} else if target.OnLoseHP != nil {
-			target.OnLoseHP(hpLost)
+		} else {
+			if target.OnLoseHP != nil {
+				target.OnLoseHP(hpLost)
+			}
+			if target.OnLoseHPFromAttack != nil {
+				target.OnLoseHPFromAttack(hpLost)
+			}
 		}
 	}
 }
@@ -391,11 +401,16 @@ func (r *Combatant) EndAttackSequence() {
 	}
 	if r.attackSequenceHPLossAcc > 0 {
 		// Fire the general HP-loss hook once with the sequence total. Without
-		// this, enemies whose triggers use OnLoseHP (Guardian mode-shift, Mad
-		// Gremlin's Angry, Lagavulin's wake) never react to player attacks,
-		// since every player attack runs inside an attack sequence.
+		// this, enemies whose triggers use OnLoseHP (Guardian mode-shift,
+		// Lagavulin's wake) never react to player attacks, since every player
+		// attack runs inside an attack sequence.
 		if r.OnLoseHP != nil {
 			r.OnLoseHP(r.attackSequenceHPLossAcc)
+		}
+		// Only DealDamage feeds the accumulator, so everything in it is attack
+		// damage — Mad Gremlin's Angry reacts here.
+		if r.OnLoseHPFromAttack != nil {
+			r.OnLoseHPFromAttack(r.attackSequenceHPLossAcc)
 		}
 		// OnAttackSequenceLoseHP fires once per sequence (e.g. Louse Curl Up),
 		// independent of OnLoseHP so multi-hit attacks trigger it exactly once.

@@ -287,10 +287,10 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		used = true
 
 	case "Explosive Potion":
+		fmt.Println("  Explosive Potion deals 10 damage to all enemies.")
 		for _, foe := range g.foes {
 			g.dealRawDamageToEnemy(&foe.Combatant, 10)
 		}
-		fmt.Println("  Explosive Potion deals 10 damage to all enemies.")
 		g.checkSplits()
 		g.removeDead()
 		used = true
@@ -311,8 +311,8 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 			fmt.Println("  Cancelled potion use.")
 			return false
 		}
-		g.dealRawDamageToEnemy(target, 20)
 		fmt.Printf("  Fire Potion deals 20 damage to %s.\n", target.Name)
+		g.dealRawDamageToEnemy(target, 20)
 		g.checkSplits()
 		g.removeDead()
 		used = true

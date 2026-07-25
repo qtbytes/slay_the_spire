@@ -534,3 +534,34 @@ func TestMadGremlingGainStrengthWhenHit(t *testing.T) {
 		t.Fatalf("expected strength increase 1, got Str %d -> %d", beforeStr, madGremlin.Strength)
 	}
 }
+
+// Angry reacts to being attacked, so damage from other sources — an Explosive
+// Potion, a power, reflected damage — hurts it without angering it.
+func TestMadGremlinAngryIgnoresNonAttackDamage(t *testing.T) {
+	g, _ := newTestGame(t)
+	madGremlin := en.NewMadGremlin(core.NewRng(1))
+	g.foes = []*en.Enemy{madGremlin}
+	g.player.Potions = []core.Potion{{Name: "Explosive Potion", Desc: "Deal 10 damage to ALL enemies."}}
+	beforeHP, beforeStr := madGremlin.HP, madGremlin.Strength
+
+	out := captureStdout(t, func() { g.usePotion(0, true) })
+
+	if madGremlin.HP != beforeHP-10 {
+		t.Fatalf("expected the potion to deal 10 damage, got HP %d -> %d", beforeHP, madGremlin.HP)
+	}
+	if madGremlin.Strength != beforeStr {
+		t.Fatalf("expected potion damage not to anger Mad Gremlin, got Str %d -> %d", beforeStr, madGremlin.Strength)
+	}
+	if strings.Contains(out, "gets angry") {
+		t.Fatalf("expected no anger message from potion damage, got:\n%s", out)
+	}
+	// The potion announces itself before the damage it deals.
+	announce := strings.Index(out, "Explosive Potion deals 10 damage to all enemies.")
+	damage := strings.Index(out, "Mad Gremlin loses 10 HP.")
+	if announce < 0 || damage < 0 {
+		t.Fatalf("expected both potion lines, got:\n%s", out)
+	}
+	if announce > damage {
+		t.Fatalf("expected the potion line before the damage it deals, got:\n%s", out)
+	}
+}
