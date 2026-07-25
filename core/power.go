@@ -220,8 +220,8 @@ func (p *fireBreathingPower) OnCardDrawn(_ *Combatant, ctx PowerContext, card *C
 	if card == nil || (card.Type != TypeStatus && card.Type != TypeCurse) {
 		return
 	}
-	ctx.DealRawDamageToAllEnemies(p.Stacks)
 	fmt.Printf("  Fire Breathing deals %d damage to all enemies.\n", p.Stacks)
+	ctx.DealRawDamageToAllEnemies(p.Stacks)
 }
 
 // Evolve: whenever a Status card is drawn, draw Stacks card(s).
@@ -243,8 +243,8 @@ func (p *juggernautPower) OnGainBlock(_ *Combatant, ctx PowerContext, _ int) {
 	if ctx == nil {
 		return
 	}
-	ctx.DealRawDamageToRandomEnemy(p.Stacks)
 	fmt.Printf("  Juggernaut deals %d damage.\n", p.Stacks)
+	ctx.DealRawDamageToRandomEnemy(p.Stacks)
 }
 
 // Rupture: whenever the owner loses HP from a card, gain Stacks Strength.
@@ -272,8 +272,10 @@ func reflectThorns(ctx PowerContext, attacker *Combatant, amount int, id PowerID
 	if ctx == nil || attacker == nil || amount <= 0 {
 		return
 	}
-	ctx.DealRawDamageToRole(attacker, amount)
+	// Announce before dealing, so the "deals N damage" line reads above the
+	// "loses N HP" line it causes, like every other attack in the log.
 	fmt.Printf("  %s deals %d damage back to %s.\n", id, amount, attacker.Name)
+	ctx.DealRawDamageToRole(attacker, amount)
 }
 
 // Thorns: whenever the owner is attacked, deal Stacks damage back. Permanent.

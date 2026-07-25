@@ -225,7 +225,8 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 //   - Starts in Offensive Mode and cycles:
 //     Charging Up -> Fierce Bash -> Vent Steam -> Whirlwind
 //   - The Mode Shift power counts down by the HP the Guardian actually loses,
-//     so damage its Block absorbs does not bring the shift closer.
+//     so damage its Block absorbs does not bring the shift closer. Every source
+//     of HP loss counts, reflected damage (Thorns, Flame Barrier) included.
 //   - Reaching 0 does not curl it up on the spot: it drops Mode Shift and
 //     interrupts whatever it intended, making Defensive Mode its next move. The
 //     20 Block and Sharp Hide 3 land when that turn is taken, not before — so

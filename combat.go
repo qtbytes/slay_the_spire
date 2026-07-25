@@ -1005,6 +1005,11 @@ func (g *Game) HandleUserTurn() {
 	g.player.TickDebuffDurationsPlayer()
 	g.player.Energy = g.player.MaxEnergy + g.player.CombatStartEnergy
 	g.player.CombatStartEnergy = 0
+	// Mark the turn boundary before any start-of-turn effect logs. Everything
+	// below — relic triggers, Brutality's HP loss, the opening draw — belongs to
+	// this turn, and without the marker it reads as a tail on the enemy phase,
+	// since the state banner is only printed further down once the hand is dealt.
+	fmt.Println("\n  ── Your turn ──")
 	if g.player.ArtOfWarReady {
 		g.player.Energy++
 		g.player.ArtOfWarReady = false

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -148,6 +149,47 @@ func TestFlameBarrierIsTurnScopedButThornsIsPermanent(t *testing.T) {
 	g.player.TriggerAttacked(&attacker.Combatant)
 	if got := attacker.HP; got != 10 {
 		t.Fatalf("expected only Thorns (3) to reflect after Flame Barrier expiry (13 -> 10), got HP %d", got)
+	}
+}
+
+// A reflect announces itself before it lands, so the "deals N damage" line
+// reads above the "loses N HP" line it causes, as every other attack does.
+func TestReflectAnnouncesDamageBeforeHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(20)
+	g.foes = []*en.Enemy{attacker}
+	g.currentEnemyAttacker = attacker
+	g.player.AddPower(core.PowerFlameBarrier, 4)
+
+	out := captureStdout(t, func() { g.player.TriggerAttacked(&attacker.Combatant) })
+
+	deals := strings.Index(out, "Flame Barrier deals 4 damage back to Dummy.")
+	loses := strings.Index(out, "Dummy loses 4 HP.")
+	if deals < 0 || loses < 0 {
+		t.Fatalf("expected both reflect lines, got:\n%s", out)
+	}
+	if deals > loses {
+		t.Fatalf("expected the damage line before the HP-loss line, got:\n%s", out)
+	}
+}
+
+// Start-of-turn effects must log under the new turn's marker, not trail the
+// enemy phase that preceded them.
+func TestTurnStartEffectsLogAfterTurnMarker(t *testing.T) {
+	g, _ := newTestGame(t)
+	// A real enemy (not newDummyEnemy) so the combat screen can render an intent.
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.AddPower(core.PowerBrutality, 1)
+
+	out := captureStdout(t, func() { g.HandleUserTurn() })
+
+	marker := strings.Index(out, "── Your turn ──")
+	brutality := strings.Index(out, "You lose 1 HP.")
+	if marker < 0 || brutality < 0 {
+		t.Fatalf("expected the turn marker and Brutality's HP loss, got:\n%s", out)
+	}
+	if marker > brutality {
+		t.Fatalf("expected Brutality's HP loss under the turn marker, got:\n%s", out)
 	}
 }
 
