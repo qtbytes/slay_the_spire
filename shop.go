@@ -428,7 +428,7 @@ func (g *Game) runShop() {
 		// shelf so the gold prices stay aligned whatever is in stock.
 		classLabels := make([]string, len(classOffers))
 		for i, offer := range classOffers {
-			classLabels[i] = fmt.Sprintf("%s (%s) [%d]", offer.card.Name, offer.card.Type, offer.card.Cost)
+			classLabels[i] = fmt.Sprintf("%s (%s) [%s]", offer.card.Name, offer.card.Type, core.FormatCost(offer.card.Cost))
 		}
 		width := len("Remove a card")
 		for _, label := range classLabels {

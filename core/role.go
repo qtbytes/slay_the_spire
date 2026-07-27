@@ -160,7 +160,7 @@ func (r *Role) PrintDeck() {
 			cost = c.CostPlus
 			desc = c.DescPlus
 		}
-		fmt.Printf("  %2d. [%d] %-20s %s\n", i+1, cost, name, desc)
+		fmt.Printf("  %2d. [%s] %-20s %s\n", i+1, FormatCost(cost), name, desc)
 	}
 }
 

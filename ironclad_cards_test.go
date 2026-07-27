@@ -119,6 +119,15 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	}
 }
 
+func mustStatusCard(t *testing.T, catalog *CardCatalog, name string) *core.Card {
+	t.Helper()
+	data, ok := core.FindCard(catalog.Statuses, name)
+	if !ok {
+		t.Fatalf("missing status card %q", name)
+	}
+	return core.NewCard(data, core.ResolveCardEffect(name))
+}
+
 func newDummyEnemy(hp uint) *en.Enemy {
 	return &en.Enemy{
 		Combatant: core.Combatant{
@@ -911,5 +920,130 @@ func TestCorruption_DoesNotZeroXCostSkills(t *testing.T) {
 	}
 	if got := len(g.player.Hand); got != 3 {
 		t.Fatalf("expected X=3 colorless cards in hand, got %d", got)
+	}
+}
+
+// The cost sentinels are negative so they can never look affordable, which
+// means every place that shows a cost has to translate them: an X card reads
+// "[X]" and a Status reads "[U]", never "[-1]" or "[-2]".
+func TestCostDisplay_ShowsXAndUnplayableRatherThanSentinels(t *testing.T) {
+	g, catalog := newTestGame(t)
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	if whirlwind.Cost != CostX {
+		t.Fatalf("precondition: Whirlwind should carry the X sentinel, got %d", whirlwind.Cost)
+	}
+	// A catalog-built Status carries the Unplayable sentinel; core.MakeBurn's
+	// hand-built copy prices itself at 0.
+	unplayable := mustStatusCard(t, catalog, "Burn")
+	g.player.Deck = []*core.Card{whirlwind, unplayable}
+	g.player.Hand = []*core.Card{whirlwind, unplayable}
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	deckOut := captureStdout(t, func() { g.player.PrintDeck() })
+	handOut := captureStdout(t, func() { g.printCombatState() })
+	rewardOut := captureStdout(t, func() {
+		data, ok := core.FindCard(catalog.Ironclad, "Whirlwind")
+		if !ok {
+			t.Fatal("missing Whirlwind card data")
+		}
+		g.queuedInputs = []uint{2} // skip the reward
+		g.chooseCardReward([]core.CardData{data}, "  Choose a card:")
+	})
+
+	for name, out := range map[string]string{"deck view": deckOut, "hand": handOut, "card reward": rewardOut} {
+		if strings.Contains(out, "[-1]") || strings.Contains(out, "[-2]") {
+			t.Errorf("%s prints a raw cost sentinel:\n%s", name, out)
+		}
+		if !strings.Contains(out, "[X]") {
+			t.Errorf("%s does not show Whirlwind's cost as [X]:\n%s", name, out)
+		}
+	}
+	if !strings.Contains(deckOut, "[U]") {
+		t.Errorf("deck view does not show Burn as unplayable:\n%s", deckOut)
+	}
+}
+
+// A cost override must not overwrite an X or Unplayable cost. Pricing an X card
+// at 0 would make it spend nothing and so do nothing, and pricing a Status would
+// make it look playable.
+func TestSetCost_LeavesSentinelCostsAlone(t *testing.T) {
+	_, catalog := newTestGame(t)
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	burn := mustStatusCard(t, catalog, "Burn")
+
+	whirlwind.SetTempCost(0)
+	whirlwind.SetCombatCost(0)
+	burn.SetTempCost(0)
+
+	if got := whirlwind.EffectiveCost(); got != CostX {
+		t.Fatalf("expected Whirlwind to stay an X card, got cost %d", got)
+	}
+	if got := burn.EffectiveCost(); got != CostUnplayable {
+		t.Fatalf("expected Burn to stay unplayable, got cost %d", got)
+	}
+}
+
+// Chemical X adds 2 to the X of any X card, not just Whirlwind — the driver
+// banks it, so every X card gets it without knowing the relic exists.
+func TestChemicalX_AppliesToEveryXCard(t *testing.T) {
+	g, _ := newTestGame(t)
+	transmutation := mustColorlessCard(t, g.catalog, "Transmutation")
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Chemical X",
+		Desc: "The effects of your cost X cards are increased by 2.",
+	})
+	g.player.Hand = []*core.Card{transmutation}
+	g.player.Energy = 1
+
+	g.playCard(0)
+
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected X=1+2 colorless cards in hand, got %d", got)
+	}
+	if got := g.player.Energy; got != 0 {
+		t.Fatalf("expected the single energy to be spent, got %d", got)
+	}
+}
+
+// Medical Kit makes Status cards playable. Their cost is the Unplayable
+// sentinel, which must not be spent as -2 energy — that handed back 2 energy.
+func TestMedicalKit_PlayingAStatusCostsNoEnergyAndGrantsNone(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Medical Kit",
+		Desc: "Status cards can be played. Playing a Status exhausts it.",
+	})
+	g.player.Hand = []*core.Card{mustStatusCard(t, g.catalog, "Burn")}
+	g.player.Energy = 2
+
+	g.playCard(0)
+
+	if got := g.player.Energy; got != 2 {
+		t.Fatalf("expected playing a Status to be free, not to change energy: got %d", got)
+	}
+}
+
+// The data marks Status and Curse cards unplayable through the cost column, and
+// the loader has to lift that into the flag the play guard reads — otherwise a
+// catalog-built Burn or Regret can be played straight out of hand.
+func TestLoader_UnplayableCostSetsTheUnplayableFlag(t *testing.T) {
+	_, catalog := newTestGame(t)
+
+	for _, c := range []*core.Card{
+		mustStatusCard(t, catalog, "Burn"),
+		mustStatusCard(t, catalog, "Wound"),
+		mustCurseCard(t, catalog, "Regret"),
+	} {
+		if c.Cost != CostUnplayable {
+			t.Fatalf("precondition: %s should carry the Unplayable sentinel, got %d", c.Name, c.Cost)
+		}
+		if !c.Unplayable {
+			t.Errorf("%s parses as unplayable but its Unplayable flag is false", c.Name)
+		}
+	}
+
+	// A curse the data prices normally stays playable (Pride costs 1).
+	if pride := mustCurseCard(t, catalog, "Pride"); pride.Unplayable {
+		t.Error("expected Pride, a priced curse, to stay playable")
 	}
 }

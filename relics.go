@@ -23,7 +23,7 @@ func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
 
 	fmt.Println(title)
 	for i, c := range rewards {
-		fmt.Printf("    %d. %s (%s) [%d] %s\n", i+1, c.Name, c.Type, c.Cost, c.Desc)
+		fmt.Printf("    %d. %s (%s) [%s] %s\n", i+1, c.Name, c.Type, core.FormatCost(c.Cost), c.Desc)
 	}
 	fmt.Printf("    %d. Skip\n", len(rewards)+1)
 
@@ -126,7 +126,7 @@ func (g *Game) resolveToolbox() {
 
 	fmt.Println("  Toolbox offers a Colorless card:")
 	for i, card := range offers {
-		fmt.Printf("    %d. %s [%d] %s\n", i+1, card.Name, card.Cost, card.Desc)
+		fmt.Printf("    %d. %s [%s] %s\n", i+1, card.Name, core.FormatCost(card.Cost), card.Desc)
 	}
 	choice := g.Read(uint8(len(offers)))
 	card := core.NewCard(offers[choice-1], core.ResolveCardEffect(offers[choice-1].Name))

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -71,7 +70,14 @@ func (g *Game) printCombatState() {
 		}
 		affordable := " "
 		clashBlocked := c.Name == "Clash" && !g.canPlayClash()
-		if c.Type == core.TypeCurse || c.Unplayable || clashBlocked || (cost != CostX && cost > g.player.Energy) {
+		// An X card is affordable whenever the pool holds anything at all; every
+		// other card needs its printed cost. This mirrors the play-time check,
+		// so a card marked playable always is.
+		unaffordable := cost > g.player.Energy
+		if cost == CostX {
+			unaffordable = g.player.Energy <= 0
+		}
+		if c.Type == core.TypeCurse || c.Unplayable || clashBlocked || unaffordable {
 			affordable = "!"
 		}
 		fmt.Printf("  %s%2d. [%s] %-20s %s%s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c), g.blockGainTag(c))
@@ -269,15 +275,7 @@ func (g *Game) ChooseTarget() *core.Combatant {
 
 // formatCost renders a card cost for display. X-cost and unplayable cards hold
 // negative sentinels that must not reach the screen as "[-1]".
-func formatCost(cost int) string {
-	switch cost {
-	case CostX:
-		return "X"
-	case CostUnplayable:
-		return "U"
-	}
-	return strconv.Itoa(cost)
-}
+func formatCost(cost int) string { return core.FormatCost(cost) }
 
 // cardMenuName is a card's display name with its upgrade marker. Searing Blow
 // carries its level, since it can hold more than one upgrade.

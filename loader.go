@@ -54,10 +54,12 @@ func replaceEnergy(s string) string {
 	return core.NormalizeEnergy(s)
 }
 
-// Special sentinel values for non-numeric costs.
+// Special sentinel values for non-numeric costs. They live in core, which owns
+// card data and has to format and guard them; these aliases keep the driver's
+// call sites short.
 const (
-	CostX          = -1 // X-cost cards (e.g. Whirlwind)
-	CostUnplayable = -2 // Unplayable cards (Status / Curse cards)
+	CostX          = core.CostX
+	CostUnplayable = core.CostUnplayable
 )
 
 // parseCost handles cost string formats:
@@ -154,6 +156,12 @@ func inferFlags(cd *core.CardData) {
 	// Targeted: non-attack cards that must be aimed at a chosen enemy. Attacks
 	// are targeted via their type, so this only marks Skills/Powers.
 	cd.Targeted = targetedNonAttackCards[cd.Name]
+
+	// Unplayable: the data says so through the cost column ("Unplayable"), which
+	// parses to the CostUnplayable sentinel. Without lifting it into the flag the
+	// card-play guard never sees it, and a Burn or Regret drawn from the catalog
+	// would be playable.
+	cd.Unplayable = cd.Cost == CostUnplayable
 }
 
 // targetedNonAttackCards lists Skills/Powers that are played on a single chosen

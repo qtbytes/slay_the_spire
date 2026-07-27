@@ -826,7 +826,7 @@ func (d DraftCardReward) Apply(g *Game) {
 	}
 	fmt.Println(prompt)
 	for i, card := range rewards {
-		fmt.Printf("    %d. %s [%d] %s\n", i+1, card.Name, card.Cost, card.Desc)
+		fmt.Printf("    %d. %s [%s] %s\n", i+1, card.Name, core.FormatCost(card.Cost), card.Desc)
 	}
 	choice := g.Read(uint8(len(rewards)))
 	card := rewards[choice-1]

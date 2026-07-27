@@ -817,6 +817,11 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 			g.xCostEnergy += 2
 		}
 	}
+	// Any sentinel still left here is CostUnplayable — a Status played through
+	// Medical Kit. It is free, not worth -2 energy back.
+	if cost < 0 {
+		cost = 0
+	}
 	g.player.Energy -= cost
 	g.RecordCardPlayed(card)
 	g.player.PanacheCardsPlayed++
@@ -1161,7 +1166,9 @@ func (g *Game) HandleUserTurn() {
 			}
 			card := g.player.Hand[idx]
 			cost := card.EffectiveCost()
-			if g.player.Corruption && card.Type == core.TypeSkill {
+			// Same X guard as playResolvedCard: Corruption does not free an
+			// X-cost Skill, so it still needs energy in the pool to do anything.
+			if g.player.Corruption && card.Type == core.TypeSkill && cost != CostX {
 				cost = 0
 			}
 			if cost == CostX && g.player.Energy <= 0 {
@@ -1420,7 +1427,7 @@ func (g *Game) presentCombatRewards() {
 	claimCardReward := func(rewards []core.CardData) {
 		fmt.Println("\n  Card reward:")
 		for i, c := range rewards {
-			fmt.Printf("    %d. %s (%s) [%d] %s\n", i+1, c.Name, c.Type, c.Cost, c.Desc)
+			fmt.Printf("    %d. %s (%s) [%s] %s\n", i+1, c.Name, c.Type, core.FormatCost(c.Cost), c.Desc)
 		}
 		fmt.Printf("    %d. Skip\n", len(rewards)+1)
 		choice := uint(len(rewards) + 1)

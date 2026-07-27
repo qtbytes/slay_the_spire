@@ -1,5 +1,7 @@
 package core
 
+import "strconv"
+
 type CardType string
 
 const (
@@ -358,6 +360,34 @@ func (c *Card) Clone() *Card {
 	return &cp
 }
 
+// Cost sentinels stored in CardData.Cost for the two non-numeric costs. They
+// are negative so they can never be mistaken for an affordable price, and every
+// place that prints or spends a cost has to translate them first — see
+// FormatCost, and the cost handling in the driver's card-play path.
+const (
+	CostX          = -1 // X-cost cards (e.g. Whirlwind): spend the whole pool
+	CostUnplayable = -2 // Status and Curse cards
+)
+
+// FormatCost renders a card cost for display. The sentinels must never reach
+// the screen as "-1" or "-2".
+func FormatCost(cost int) string {
+	switch cost {
+	case CostX:
+		return "X"
+	case CostUnplayable:
+		return "U"
+	}
+	return strconv.Itoa(cost)
+}
+
+// hasSentinelCost reports whether the card's printed cost is X or Unplayable
+// rather than a number. Such a cost is a rule, not a price, so cost overrides
+// must leave it alone.
+func (c *Card) hasSentinelCost() bool {
+	return c.Cost == CostX || c.Cost == CostUnplayable
+}
+
 func (c *Card) EffectiveCost() int {
 	if c.TempCost != nil {
 		return *c.TempCost
@@ -395,11 +425,23 @@ func (c *Card) ClearCombatMisc() {
 	c.CombatMisc = 0
 }
 
+// SetTempCost prices the card for this turn ("costs 0 this turn"). A card whose
+// cost is X or Unplayable keeps it: pricing an X card at 0 would make it spend
+// nothing and therefore do nothing, and pricing a Status would make it look
+// playable.
 func (c *Card) SetTempCost(cost int) {
+	if c.hasSentinelCost() {
+		return
+	}
 	c.TempCost = &cost
 }
 
+// SetCombatCost prices the card for the rest of the combat, with the same
+// sentinel guard as SetTempCost.
 func (c *Card) SetCombatCost(cost int) {
+	if c.hasSentinelCost() {
+		return
+	}
 	c.CostForCombat = &cost
 }
 
