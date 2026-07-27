@@ -375,3 +375,66 @@ func TestArtifactIgnoresSelfInflictedStrengthLoss(t *testing.T) {
 		t.Fatalf("expected the Artifact charge to be untouched, got %d", got)
 	}
 }
+
+// A blocked hit used to read as "deals 8 damage" and then nothing, leaving the
+// player unable to tell the Block worked. Absorption is logged with the Block
+// left over.
+func TestDealDamage_LogsBlockAbsorption(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+	g.player.GainRawBlock(5)
+
+	out := captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 8) })
+
+	if !strings.Contains(out, "Ironclad's Block absorbs 5 damage. (Block 0)") {
+		t.Fatalf("expected the absorbed damage and remaining Block to be logged, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Ironclad loses 3 HP.") {
+		t.Fatalf("expected the unblocked remainder to still cost HP, got:\n%s", out)
+	}
+}
+
+func TestDealDamage_FullyBlockedHitLogsAbsorptionAndNoHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+	g.player.GainRawBlock(20)
+
+	out := captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 8) })
+
+	if !strings.Contains(out, "Ironclad's Block absorbs 8 damage. (Block 12)") {
+		t.Fatalf("expected a fully blocked hit to log its absorption, got:\n%s", out)
+	}
+	if strings.Contains(out, "loses") {
+		t.Fatalf("expected no HP loss from a fully blocked hit, got:\n%s", out)
+	}
+}
+
+// Enemy Block reads the same way, so an attack that fizzles against a blocking
+// enemy explains itself.
+func TestDealDamage_LogsEnemyBlockAbsorption(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	foe.Block = 4
+	g.foes = []*en.Enemy{foe}
+
+	out := captureStdout(t, func() { g.player.DealDamage(&foe.Combatant, 6) })
+
+	if !strings.Contains(out, "Jaw Worm's Block absorbs 4 damage. (Block 0)") {
+		t.Fatalf("expected enemy Block absorption to be logged, got:\n%s", out)
+	}
+}
+
+// An unblocked hit says nothing about Block.
+func TestDealDamage_NoBlockLineWhenThereIsNoBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+
+	out := captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 8) })
+
+	if strings.Contains(out, "Block absorbs") {
+		t.Fatalf("expected no absorption line without Block, got:\n%s", out)
+	}
+}

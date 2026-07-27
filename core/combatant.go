@@ -323,14 +323,13 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		target.TriggerAttacked(r)
 	}
 	blockBefore := target.Block
-	absorbed := min(target.Block, uint(d))
-	target.Block -= absorbed
+	remaining := target.AbsorbWithBlock(d)
 	if blockBefore > 0 && target.Block == 0 && target.HP > 0 && r.OnBrokeBlock != nil {
 		r.OnBrokeBlock(target)
 	}
 	hpLost := 0
-	if remaining := uint(d) - absorbed; remaining > 0 && !target.ConsumeBuffer(int(remaining)) {
-		hpLost = int(remaining)
+	if remaining > 0 && !target.ConsumeBuffer(remaining) {
+		hpLost = remaining
 		target.HP = uint(max(0, int(target.HP)-hpLost))
 		target.HPDamageTakenThisCombat += hpLost
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, hpLost, target.HP, target.MAX_HP)
@@ -355,9 +354,7 @@ func (r *Combatant) TakeRawDamage(amount int) {
 	if amount <= 0 {
 		return
 	}
-	absorbed := min(r.Block, uint(amount))
-	r.Block -= absorbed
-	if remaining := amount - int(absorbed); remaining > 0 && !r.ConsumeBuffer(remaining) {
+	if remaining := r.AbsorbWithBlock(amount); remaining > 0 && !r.ConsumeBuffer(remaining) {
 		r.HP = uint(max(0, int(r.HP)-remaining))
 		r.HPDamageTakenThisCombat += remaining
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", r.Name, remaining, r.HP, r.MAX_HP)
@@ -365,6 +362,23 @@ func (r *Combatant) TakeRawDamage(amount int) {
 			r.OnLoseHP(remaining)
 		}
 	}
+}
+
+// AbsorbWithBlock spends Block to soak up to amount damage and returns what is
+// left for HP. The absorption is logged: without it a blocked hit reads as
+// "deals 8 damage" followed by nothing, and the player cannot tell whether the
+// Block worked or the hit missed some other way.
+func (r *Combatant) AbsorbWithBlock(amount int) int {
+	if amount <= 0 {
+		return 0
+	}
+	absorbed := min(r.Block, uint(amount))
+	if absorbed == 0 {
+		return amount
+	}
+	r.Block -= absorbed
+	fmt.Printf("  %v's Block absorbs %d damage. (Block %d)\n", r.Name, absorbed, r.Block)
+	return amount - int(absorbed)
 }
 
 func (r *Combatant) GainRawBlock(block uint) {

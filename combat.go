@@ -731,9 +731,7 @@ func (g *Game) dealRawDamageToEnemy(target *core.Combatant, dmg int) {
 	if target == nil || dmg <= 0 {
 		return
 	}
-	absorbed := min(target.Block, uint(dmg))
-	target.Block -= absorbed
-	if remaining := dmg - int(absorbed); remaining > 0 {
+	if remaining := target.AbsorbWithBlock(dmg); remaining > 0 {
 		target.HP = uint(max(0, int(target.HP)-remaining))
 		target.HPDamageTakenThisCombat += remaining
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, remaining, target.HP, target.MAX_HP)
