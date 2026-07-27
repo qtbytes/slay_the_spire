@@ -17,6 +17,9 @@ const (
 	IntentAttackDefend IntentType = "Attack/Defend"
 	IntentBuffDefend   IntentType = "Buff/Defend"
 	IntentUnknown      IntentType = "Unknown"
+	// IntentStun is a turn the enemy loses outright — Lagavulin woken early by
+	// damage. It is its own intent so the player can see the free turn coming.
+	IntentStun IntentType = "Stunned"
 )
 
 // EnemyAction is a single action an enemy can execute.
@@ -106,6 +109,10 @@ func (e *Enemy) Intent(target *core.Role) string {
 	}
 
 	a := e.actions[e.currentIdx]
+	// A stun says everything on its own; "Stunned (Stunned)" says it twice.
+	if a.Intent == IntentStun {
+		return a.Name
+	}
 	base := fmt.Sprintf("%v (%v)", a.Name, a.Intent)
 	if e.SplitHP > 0 && (e.Name == "Slime Boss" || e.Name == "Spike Slime (L)" || e.Name == "Acid Slime (L)") {
 		base = fmt.Sprintf("%s [Split at %d HP]", base, e.SplitHP)

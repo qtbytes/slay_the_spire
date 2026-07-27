@@ -13,6 +13,11 @@ import (
 //   - Turn 4+  : Attack, Attack, Siphon Soul (repeating cycle)
 //
 // The enemy starts with 8 innate Block and sleeps for 3 turns before waking.
+//
+// Waking it early costs it a turn: damage that reaches its HP jolts it awake
+// Stunned, and the Attack/Attack/Siphon Soul cycle only starts the turn after.
+// Left alone it wakes on its own and opens turn 4 attacking, so breaking the
+// sleep is a real tempo gain rather than just an earlier beating.
 func NewLagavulin(rng *core.Rng) *Enemy {
 	hp := uint(109 + rng.Intn(3)) // 109–111
 
@@ -60,6 +65,14 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 					fmt.Printf("  %v siphons soul! Target loses 1 Strength and 1 Dexterity.\n", e.Name)
 				},
 			},
+			{
+				// index 3: Stunned — the turn lost to being woken early.
+				Name:   "Stunned",
+				Intent: IntentStun,
+				Effect: func(e *Enemy, _ *core.Role) {
+					fmt.Printf("  %v is stunned and loses its turn.\n", e.Name)
+				},
+			},
 		},
 	}
 
@@ -89,14 +102,17 @@ func NewLagavulin(rng *core.Rng) *Enemy {
 		}
 	}
 
-	// Innate: if Lagavulin loses HP while asleep, wake it immediately.
+	// Innate: if Lagavulin loses HP while asleep, wake it immediately — but
+	// startled, not ready. Its next turn is the Stunned one, and the attack
+	// cycle starts from the top after that, which is the whole reward for
+	// cracking the 8 Block early.
 	e.OnLoseHP = func(hpLost int) {
 		if !awake && hpLost > 0 {
 			awake = true
-			wakePos = 1
-			e.currentIdx = 1
+			wakePos = 0
+			e.currentIdx = 3
 			e.InnateDesc = ""
-			fmt.Printf("  %v wakes up from taking damage! Metallicize fades.\n", e.Name)
+			fmt.Printf("  %v wakes up from taking damage, stunned! Metallicize fades.\n", e.Name)
 		}
 	}
 

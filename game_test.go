@@ -285,8 +285,47 @@ func TestLagavulin_WakeUpClearsSleepMetallicizeState(t *testing.T) {
 	if got := lagavulin.InnateDesc; got != "" {
 		t.Fatalf("expected Lagavulin wake-up to clear sleep metallicize text, got %q", got)
 	}
+	if got := lagavulin.Intent(g.player); got != "Stunned" {
+		t.Fatalf("expected Lagavulin woken by damage to be stunned for a turn, got %q", got)
+	}
+
+	before := g.player.HP
+	captureStdout(t, func() { lagavulin.TakeTurn(g.player, g.rng) })
+	if g.player.HP != before {
+		t.Fatalf("expected the stunned turn to cost Lagavulin its action, player took %d damage", before-g.player.HP)
+	}
+	if got := lagavulin.Block; got != 0 {
+		t.Fatalf("expected Metallicize to stop once awake, got %d Block", got)
+	}
 	if got := lagavulin.Intent(g.player); got != "Attack (Attack) — 18 dmg" {
-		t.Fatalf("expected Lagavulin to switch to attack intent immediately after waking, got %q", got)
+		t.Fatalf("expected the attack cycle to open the turn after the stun, got %q", got)
+	}
+}
+
+func TestLagavulin_WakingOnItsOwnAttacksImmediately(t *testing.T) {
+	g, _ := newTestGame(t)
+	lagavulin := en.NewLagavulin(core.NewRng(1))
+	g.foes = []*en.Enemy{lagavulin}
+
+	// Three undisturbed sleep turns; the third ends with the enemy awake.
+	for turn := 1; turn <= 3; turn++ {
+		if got := lagavulin.Intent(g.player); got != "Sleep (Buff)" {
+			t.Fatalf("turn %d: expected Lagavulin asleep, got %q", turn, got)
+		}
+		captureStdout(t, func() { lagavulin.TakeTurn(g.player, g.rng) })
+	}
+
+	// Turn 4 opens unstunned: waking on its own costs it nothing.
+	if got := lagavulin.Intent(g.player); got != "Attack (Attack) — 18 dmg" {
+		t.Fatalf("expected Lagavulin to attack on turn 4, got %q", got)
+	}
+	captureStdout(t, func() { lagavulin.TakeTurn(g.player, g.rng) })
+	if got := lagavulin.Intent(g.player); got != "Attack (Attack) — 18 dmg" {
+		t.Fatalf("expected a second Attack, got %q", got)
+	}
+	captureStdout(t, func() { lagavulin.TakeTurn(g.player, g.rng) })
+	if got := lagavulin.Intent(g.player); got != "Siphon Soul (Debuff)" {
+		t.Fatalf("expected Siphon Soul to close the cycle, got %q", got)
 	}
 }
 
