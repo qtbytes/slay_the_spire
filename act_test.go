@@ -86,7 +86,10 @@ func TestGenerateAct1_NoRestOnFloor13(t *testing.T) {
 	}
 }
 
-func TestGenerateAct1_NoConsecutiveSpecialRooms(t *testing.T) {
+// The rule bars a special room from repeating along a path — Elite→Elite,
+// Shop→Shop, Rest→Rest. Different special types may follow one another (an
+// Elite leading into a Rest is a normal, and desirable, map shape).
+func TestGenerateAct1_NoRepeatedSpecialRoomsAlongAPath(t *testing.T) {
 	isSpecial := func(rt RoomType) bool {
 		return rt == RoomElite || rt == RoomShop || rt == RoomRest
 	}
@@ -100,9 +103,67 @@ func TestGenerateAct1_NoConsecutiveSpecialRooms(t *testing.T) {
 				}
 				for _, dc := range src.Next {
 					dst := m.Nodes[f+1][dc]
-					if dst != nil && isSpecial(dst.Type) {
-						t.Errorf("seed %d floor %d col %d (%s) → floor %d col %d (%s): consecutive special rooms",
+					if dst != nil && dst.Type == src.Type {
+						t.Errorf("seed %d floor %d col %d (%s) → floor %d col %d (%s): repeated special room",
 							seed, f, col, src.Type, f+1, dc, dst.Type)
+					}
+				}
+			}
+		}
+	}
+}
+
+// The floor below the forced Rest row may still hold an Elite or a Shop; only a
+// second Rest is barred there. Treating every special as blocking made floor 13
+// (display 14) permanently Monster/Event.
+func TestGenerateAct1_Floor13AllowsEliteAndShop(t *testing.T) {
+	var sawElite, sawShop bool
+	for seed := range uint64(60) {
+		m := GenerateAct1(core.NewRng(seed))
+		for col := range m.Cols {
+			n := m.Nodes[13][col]
+			if n == nil {
+				continue
+			}
+			switch n.Type {
+			case RoomElite:
+				sawElite = true
+			case RoomShop:
+				sawShop = true
+			}
+		}
+	}
+	if !sawElite {
+		t.Error("expected floor 13 (display 14) to host an Elite in at least one of 60 maps")
+	}
+	if !sawShop {
+		t.Error("expected floor 13 (display 14) to host a Shop in at least one of 60 maps")
+	}
+}
+
+// Siblings — two rooms on the same floor reachable from one room — must differ
+// in type when they are special, so a fork never offers the same choice twice.
+func TestGenerateAct1_SiblingSpecialsAreUnique(t *testing.T) {
+	isSpecial := func(rt RoomType) bool {
+		return rt == RoomElite || rt == RoomShop || rt == RoomRest
+	}
+	for seed := range uint64(40) {
+		m := GenerateAct1(core.NewRng(seed))
+		// Stop before the forced all-Rest row, whose duplicate Rests are the
+		// fixed floor, not a rolled choice.
+		for f := 0; f < m.Floors-2; f++ {
+			for col := range m.Cols {
+				src := m.Nodes[f][col]
+				if src == nil || len(src.Next) < 2 {
+					continue
+				}
+				seen := map[RoomType]int{}
+				for _, dc := range src.Next {
+					if dst := m.Nodes[f+1][dc]; dst != nil && isSpecial(dst.Type) {
+						seen[dst.Type]++
+						if seen[dst.Type] > 1 {
+							t.Errorf("seed %d floor %d col %d: two %s destinations from one room", seed, f, col, dst.Type)
+						}
 					}
 				}
 			}

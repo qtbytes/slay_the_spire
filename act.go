@@ -104,7 +104,8 @@ const (
 //  4. Floor 14 (display 15): all Rest Site (forced).
 //  5. Floors 0-4  (display 1-5):  Elite and Rest may not appear.
 //  6. Floor  13 (display 14):     Rest may not appear.
-//  7. Elite, Shop, and Rest cannot be placed in path-consecutive rooms.
+//  7. Elite, Shop, and Rest cannot repeat in path-consecutive rooms (a Rest may
+//     follow an Elite; only Rest→Rest, Elite→Elite and Shop→Shop are barred).
 //  8. From one room with ≥2 outgoing paths, no two special-type (Elite/Shop/Rest)
 //     destinations may share the same type.
 func GenerateAct1(rng *core.Rng) *ActMap {
@@ -313,12 +314,15 @@ func rollRoomTypeForFloor(rng *core.Rng, floor int) RoomType {
 // given the rooms already assigned to earlier columns on the same floor and to
 // the previous and next floors.
 //
-// Constraints (only checked for "special" types — Elite, Shop, Rest):
-//  1. Consecutive (backward): no predecessor node at floor-1 may also be special.
-//  2. Consecutive (forward):  no successor node at floor+1 that is already
-//     assigned may also be special (catches the floor-13 → forced-Rest-14 case).
+// Constraints (only checked for "special" types — Elite, Shop, Rest) — each is
+// about repeating the SAME type, per the map oracle's "Elite, Merchant and Rest
+// Site cannot be consecutive". An Elite following a Rest is legal, and so is a
+// Rest on the floor below the forced Rest row:
+//  1. Consecutive (backward): no predecessor node at floor-1 carries type t.
+//  2. Consecutive (forward):  no already-assigned successor node at floor+1
+//     carries type t (catches the floor-13 → forced-Rest-14 case).
 //  3. Uniqueness: no sibling node at the same floor that shares a predecessor
-//     may already carry the same special type.
+//     may already carry type t.
 func isValidRoomType(t RoomType, floor, col int, nodes [][]*MapNode, prev [][][]int) bool {
 	if !isSpecial(t) {
 		// Monster and Event are structurally unconstrained beyond floor rules.
@@ -331,7 +335,7 @@ func isValidRoomType(t RoomType, floor, col int, nodes [][]*MapNode, prev [][][]
 
 	// 1. Consecutive constraint — backward (predecessors).
 	for _, pc := range prev[floor][col] {
-		if pn := nodes[floor-1][pc]; pn != nil && isSpecial(pn.Type) {
+		if pn := nodes[floor-1][pc]; pn != nil && pn.Type == t {
 			return false
 		}
 	}
@@ -340,7 +344,7 @@ func isValidRoomType(t RoomType, floor, col int, nodes [][]*MapNode, prev [][][]
 	if floor+1 < len(nodes) {
 		if curNode := nodes[floor][col]; curNode != nil {
 			for _, nc := range curNode.Next {
-				if succ := nodes[floor+1][nc]; succ != nil && succ.Type != "" && isSpecial(succ.Type) {
+				if succ := nodes[floor+1][nc]; succ != nil && succ.Type == t {
 					return false
 				}
 			}
