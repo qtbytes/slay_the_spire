@@ -2887,3 +2887,21 @@ func TestGamblingChip_ArmsAgainEachCombat(t *testing.T) {
 		t.Fatal("expected Gambling Chip to arm again at the next combat start")
 	}
 }
+
+func TestGamblingChip_ShowsTheEnemiesBeforePrompting(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	withGamblingChip(t, g, catalog, []string{"Anger", "Armaments", "Body Slam", "Clash", "Cleave"})
+	g.queuedInputs = []uint{6} // keep the hand
+
+	out := captureStdout(t, g.HandleUserTurn)
+
+	roster := strings.Index(out, "Enemy 1: Jaw Worm")
+	prompt := strings.Index(out, "Gambling Chip: discard")
+	if roster < 0 || prompt < 0 {
+		t.Fatalf("expected both the enemy roster and the prompt, got:\n%s", out)
+	}
+	if roster > prompt {
+		t.Fatalf("expected the enemy roster before the Gambling Chip prompt, got:\n%s", out)
+	}
+}

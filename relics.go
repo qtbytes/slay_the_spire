@@ -275,7 +275,14 @@ func (g *Game) resolveGamblingChip() {
 		return
 	}
 
-	fmt.Println("  Gambling Chip: discard any number of cards, then draw that many.")
+	// Which cards are worth keeping depends entirely on what is across the
+	// table, and the combat screen has not been drawn yet at this point in the
+	// turn — so the enemies and their intents lead the prompt.
+	if len(g.foes) > 0 {
+		fmt.Println()
+		g.printEnemyRoster()
+	}
+	fmt.Println("\n  Gambling Chip: discard any number of cards, then draw that many.")
 	picks := g.ChooseCardsFromHand("Choose a card to discard (Skip to keep the rest):", len(g.player.Hand))
 	if len(picks) == 0 {
 		fmt.Println("  Gambling Chip: you keep your hand.")

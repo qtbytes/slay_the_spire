@@ -34,30 +34,7 @@ func (g *Game) printCombatState() {
 	}
 
 	fmt.Println()
-	for i, e := range g.foes {
-		// Bracketed detail: the enemy's innate trait, then whatever powers it
-		// carries (Mode Shift, Sharp Hide, …), then per-enemy extras.
-		details := make([]string, 0, 4)
-		if e.InnateDesc != "" {
-			details = append(details, e.InnateDesc)
-		}
-		if e.Name == "Gremlin Nob" && e.OnPlayerCardPlayed != nil {
-			details = append(details, "Anger 2 (gains 2 Str per Skill)")
-		}
-		details = append(details, e.PowerSummaries()...)
-		if e.Name == "Looter" && e.GoldStolen > 0 {
-			details = append(details, fmt.Sprintf("Stolen Gold %d", e.GoldStolen))
-		}
-		extra := ""
-		for _, detail := range details {
-			extra += fmt.Sprintf(" [%s]", detail)
-		}
-		intent := "??? (Runic Dome hides its intent)"
-		if !core.HasRelic(g.player.Relics, "Runic Dome") {
-			intent = e.Intent(g.player)
-		}
-		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, intent)
-	}
+	g.printEnemyRoster()
 
 	fmt.Println()
 	for i, c := range g.player.Hand {
@@ -93,6 +70,37 @@ func (g *Game) printCombatState() {
 	}
 
 	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
+}
+
+// printEnemyRoster renders one line per living enemy: name, HP, Block, statuses,
+// the bracketed detail, and the intent. It is its own function because a hand
+// choice made before the combat screen appears — Gambling Chip's opening
+// discard — has to be made against the same information.
+func (g *Game) printEnemyRoster() {
+	for i, e := range g.foes {
+		// Bracketed detail: the enemy's innate trait, then whatever powers it
+		// carries (Mode Shift, Sharp Hide, …), then per-enemy extras.
+		details := make([]string, 0, 4)
+		if e.InnateDesc != "" {
+			details = append(details, e.InnateDesc)
+		}
+		if e.Name == "Gremlin Nob" && e.OnPlayerCardPlayed != nil {
+			details = append(details, "Anger 2 (gains 2 Str per Skill)")
+		}
+		details = append(details, e.PowerSummaries()...)
+		if e.Name == "Looter" && e.GoldStolen > 0 {
+			details = append(details, fmt.Sprintf("Stolen Gold %d", e.GoldStolen))
+		}
+		extra := ""
+		for _, detail := range details {
+			extra += fmt.Sprintf(" [%s]", detail)
+		}
+		intent := "??? (Runic Dome hides its intent)"
+		if !core.HasRelic(g.player.Relics, "Runic Dome") {
+			intent = e.Intent(g.player)
+		}
+		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, intent)
+	}
 }
 
 // attackDamageTag renders an attack card's live damage, after the player's
