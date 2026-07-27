@@ -22,6 +22,9 @@ const (
 // CardSelectionState covers UI-driven card selection and read-only pile access.
 type CardSelectionState interface {
 	ChooseHandCard(prompt string, allowSkip bool) int
+	// ChooseCardFromSlice picks from an arbitrary list of cards, for effects
+	// that offer a filtered subset of a pile (e.g. Armaments' upgrade targets).
+	ChooseCardFromSlice(prompt string, cards []*Card, allowSkip bool) int
 	ChooseDiscardCard(prompt string, allowSkip bool) int
 	ChooseExhaustCard(prompt string, allowSkip bool) int
 	ChooseDrawPileCard(prompt string, allowSkip bool) int
@@ -407,6 +410,17 @@ func (c *Card) Upgrade() {
 
 func (c *Card) UpgradeForCombat() {
 	c.CombatUpgrade = true
+}
+
+// CanUpgradeForCombat reports whether a rest-of-combat upgrade would do
+// anything to this card: Statuses and Curses cannot be upgraded, and an
+// already-upgraded card has nothing left to gain. Shared by every in-combat
+// upgrade source (Armaments, Warped Tongs) so they all offer the same targets.
+func CanUpgradeForCombat(c *Card) bool {
+	if c == nil || c.Type == TypeStatus || c.Type == TypeCurse {
+		return false
+	}
+	return !c.IsUpgraded()
 }
 
 func (c *Card) ClearCombatUpgrade() {

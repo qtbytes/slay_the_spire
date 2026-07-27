@@ -24,21 +24,29 @@ func init() {
 			if g == nil {
 				return
 			}
-			upgradeIfPlayable := func(c *Card) {
-				if c == nil || c.Type == TypeStatus || c.Type == TypeCurse {
-					return
-				}
-				c.UpgradeForCombat()
-			}
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				for _, c := range g.CurrentHand() {
-					upgradeIfPlayable(c)
+					if CanUpgradeForCombat(c) {
+						c.UpgradeForCombat()
+					}
 				}
 				return
 			}
-			idx := g.ChooseHandCard("Upgrade a card in your hand:", true)
-			if idx >= 0 && idx < len(g.CurrentHand()) {
-				upgradeIfPlayable(g.CurrentHand()[idx])
+			// Only upgradable cards are offered, and the choice is mandatory:
+			// Armaments always upgrades something if it can. A hand with no
+			// valid target skips the prompt entirely instead of showing a menu
+			// where every option is a no-op.
+			targets := make([]*Card, 0, len(g.CurrentHand()))
+			for _, c := range g.CurrentHand() {
+				if CanUpgradeForCombat(c) {
+					targets = append(targets, c)
+				}
+			}
+			if len(targets) == 0 {
+				return
+			}
+			if idx := g.ChooseCardFromSlice("Upgrade a card in your hand:", targets, false); idx >= 0 && idx < len(targets) {
+				targets[idx].UpgradeForCombat()
 			}
 		},
 		"Body Slam": func(g GameState, r *Role, target *Combatant, card *Card) {

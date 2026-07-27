@@ -1039,10 +1039,9 @@ func (g *Game) HandleUserTurn() {
 	if core.HasRelic(g.player.Relics, "Warped Tongs") && len(g.player.Hand) > 0 {
 		upgradeable := make([]*core.Card, 0, len(g.player.Hand))
 		for _, c := range g.player.Hand {
-			if c == nil || c.Type == core.TypeStatus || c.Type == core.TypeCurse || c.Upgraded || c.CombatUpgrade {
-				continue
+			if core.CanUpgradeForCombat(c) {
+				upgradeable = append(upgradeable, c)
 			}
-			upgradeable = append(upgradeable, c)
 		}
 		if len(upgradeable) > 0 {
 			card := upgradeable[g.rng.Intn(len(upgradeable))]

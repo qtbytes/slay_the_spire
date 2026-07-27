@@ -189,6 +189,54 @@ func TestCombatUpgrade_UsesUpgradedEffectValues(t *testing.T) {
 	}
 }
 
+// Armaments' upgrade is mandatory: the menu lists only cards the upgrade can
+// actually affect, with no Skip option.
+func TestArmaments_UpgradeMenuOffersOnlyUpgradeableCardsAndNoSkip(t *testing.T) {
+	g, catalog := newTestGame(t)
+	armaments := mustIroncladCard(t, catalog, "Armaments")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	upgradedDefend := mustIroncladCard(t, catalog, "Defend")
+	upgradedDefend.Upgrade()
+	bash := mustIroncladCard(t, catalog, "Bash")
+
+	g.player.Hand = []*core.Card{strike, core.MakeWound(), upgradedDefend, bash}
+	g.queuedInputs = []uint{2}
+
+	out := captureStdout(t, func() { armaments.Effect(g, g.player, nil, armaments) })
+
+	if strings.Contains(out, "Skip") {
+		t.Fatalf("expected no Skip option in the Armaments upgrade menu, got:\n%s", out)
+	}
+	if strings.Contains(out, "Wound") || strings.Contains(out, "Defend") {
+		t.Fatalf("expected only upgradeable cards to be listed, got:\n%s", out)
+	}
+	// Choice 2 is Bash — the second *upgradeable* card, not the second in hand.
+	if !bash.CombatUpgrade {
+		t.Fatal("expected the second listed card (Bash) to be combat-upgraded")
+	}
+	if strike.CombatUpgrade {
+		t.Fatal("expected Strike not to be upgraded")
+	}
+}
+
+func TestArmaments_NoUpgradeableCardsSkipsThePrompt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	armaments := mustIroncladCard(t, catalog, "Armaments")
+	status := core.MakeWound()
+	curse := core.MakeInjury()
+
+	g.player.Hand = []*core.Card{status, curse}
+
+	out := captureStdout(t, func() { armaments.Effect(g, g.player, nil, armaments) })
+
+	if strings.Contains(out, "Upgrade a card in your hand") {
+		t.Fatalf("expected no upgrade prompt when nothing in hand can be upgraded, got:\n%s", out)
+	}
+	if got := g.player.Block; got != 5 {
+		t.Fatalf("expected Armaments to still grant 5 Block, got %d", got)
+	}
+}
+
 func TestArmamentsPlus_UpgradesOnlyPlayableCardsForCombat(t *testing.T) {
 	g, catalog := newTestGame(t)
 	armaments := mustIroncladCard(t, catalog, "Armaments")
