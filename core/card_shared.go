@@ -340,8 +340,12 @@ type CardData struct {
 	AOE           bool
 	Random        bool
 	Exhaust       bool
-	Ethereal      bool
-	Unplayable    bool
+	// ExhaustPlus is the upgraded card's Exhaust, which is not always the base
+	// one: Limit Break, Discovery, Secret Technique, Secret Weapon and Thinking
+	// Ahead all shed Exhaust when upgraded. Read it through ExhaustsOnPlay.
+	ExhaustPlus bool
+	Ethereal    bool
+	Unplayable  bool
 	// Targeted marks a non-attack card that must be played on a chosen enemy
 	// (e.g. Spot Weakness). Attacks are already targeted via their type; this
 	// flag lets Skills/Powers request a target too.
@@ -414,6 +418,24 @@ func (c *Card) EffectiveCost() int {
 		return c.CostPlus
 	}
 	return c.Cost
+}
+
+// ExhaustsOnPlay reports whether playing this card exhausts it, reading the
+// upgraded flag for an upgraded card — including a rest-of-combat upgrade, so an
+// Armaments-upgraded Limit Break survives the same way a permanently upgraded
+// one does.
+func (c *Card) ExhaustsOnPlay() bool {
+	if c.IsUpgraded() {
+		return c.ExhaustPlus
+	}
+	return c.Exhaust
+}
+
+// ForceExhaust makes the card exhaust however it is upgraded, for effects that
+// impose it from outside (Havoc plays the top card and burns it).
+func (c *Card) ForceExhaust() {
+	c.Exhaust = true
+	c.ExhaustPlus = true
 }
 
 // IsUpgraded reports whether the card should use its upgraded numbers, name, and

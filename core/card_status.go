@@ -7,14 +7,15 @@ func init() {
 func MakeSlimed() *Card {
 	return &Card{
 		CardData: CardData{
-			Name:     "Slimed",
-			Type:     TypeStatus,
-			Rarity:   RarityBasic,
-			Cost:     1,
-			CostPlus: 1,
-			Desc:     "Exhaust.",
-			DescPlus: "Exhaust.",
-			Exhaust:  true,
+			Name:        "Slimed",
+			Type:        TypeStatus,
+			Rarity:      RarityBasic,
+			Cost:        1,
+			CostPlus:    1,
+			Desc:        "Exhaust.",
+			DescPlus:    "Exhaust.",
+			Exhaust:     true,
+			ExhaustPlus: true,
 		},
 		Effect: ResolveCardEffect("Slimed"),
 	}

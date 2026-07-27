@@ -1227,3 +1227,74 @@ func TestPlayCard_ChosenTargetStillResolves(t *testing.T) {
 		t.Fatalf("expected the played card to leave the hand, got %d", got)
 	}
 }
+
+// Upgrading Limit Break removes its Exhaust, so an upgraded copy goes to the
+// discard pile and can be played again. This holds for a rest-of-combat upgrade
+// (Armaments) exactly as it does for a permanent one.
+func TestLimitBreak_UpgradedCopyDoesNotExhaust(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		upgrade func(*core.Card)
+	}{
+		{name: "permanent", upgrade: func(c *core.Card) { c.Upgrade() }},
+		{name: "rest of combat", upgrade: func(c *core.Card) { c.UpgradeForCombat() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, catalog := newTestGame(t)
+			limitBreak := mustIroncladCard(t, catalog, "Limit Break")
+			tc.upgrade(limitBreak)
+			g.player.Hand = []*core.Card{limitBreak}
+			g.player.Strength = 3
+			g.player.Energy = 3
+
+			captureStdout(t, func() { g.playCard(0) })
+
+			if got := len(g.player.ExhaustPile); got != 0 {
+				t.Fatalf("expected an upgraded Limit Break not to exhaust, got %d exhausted", got)
+			}
+			if got := len(g.player.DiscardPile); got != 1 {
+				t.Fatalf("expected it in the discard pile, got %d cards", got)
+			}
+			if got := g.player.Strength; got != 6 {
+				t.Fatalf("expected Strength to double to 6, got %d", got)
+			}
+		})
+	}
+}
+
+func TestLimitBreak_BaseCopyStillExhausts(t *testing.T) {
+	g, catalog := newTestGame(t)
+	limitBreak := mustIroncladCard(t, catalog, "Limit Break")
+	g.player.Hand = []*core.Card{limitBreak}
+	g.player.Strength = 3
+	g.player.Energy = 3
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected the base Limit Break to exhaust, got %d exhausted", got)
+	}
+}
+
+// The loader reads Exhaust from each description separately, so cards that shed
+// it on upgrade carry both flags.
+func TestLoader_ExhaustFlagsFollowEachDescription(t *testing.T) {
+	_, catalog := newTestGame(t)
+
+	for _, name := range []string{"Limit Break"} {
+		c := mustIroncladCard(t, catalog, name)
+		if !c.Exhaust || c.ExhaustPlus {
+			t.Errorf("%s: expected Exhaust=true ExhaustPlus=false, got %v/%v", name, c.Exhaust, c.ExhaustPlus)
+		}
+	}
+	for _, name := range []string{"Discovery", "Secret Technique", "Secret Weapon", "Thinking Ahead"} {
+		c := mustColorlessCard(t, catalog, name)
+		if !c.Exhaust || c.ExhaustPlus {
+			t.Errorf("%s: expected Exhaust=true ExhaustPlus=false, got %v/%v", name, c.Exhaust, c.ExhaustPlus)
+		}
+	}
+	// A card that keeps Exhaust when upgraded keeps both flags.
+	if c := mustIroncladCard(t, catalog, "Reaper"); !c.Exhaust || !c.ExhaustPlus {
+		t.Errorf("Reaper: expected Exhaust on both, got %v/%v", c.Exhaust, c.ExhaustPlus)
+	}
+}

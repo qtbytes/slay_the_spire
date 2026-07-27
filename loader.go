@@ -144,8 +144,11 @@ func inferFlags(cd *core.CardData) {
 	cd.AOE = strings.Contains(desc, "ALL enemies")
 
 	// Exhaust (self): the card exhausts itself after being played.
-	// Reliable signal: the description ends with the standalone sentence "Exhaust."
+	// Reliable signal: the description ends with the standalone sentence
+	// "Exhaust.". The upgraded text is read separately because upgrading can
+	// remove it (Limit Break+, Discovery+, Thinking Ahead+, the Secrets).
 	cd.Exhaust = strings.HasSuffix(desc, "Exhaust.")
+	cd.ExhaustPlus = strings.HasSuffix(strings.TrimSpace(cd.DescPlus), "Exhaust.")
 
 	// Random: damage is dealt to a randomly chosen enemy.
 	cd.Random = strings.Contains(strings.ToLower(desc), "random enem")

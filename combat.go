@@ -501,7 +501,7 @@ func (g *Game) PlayTopDrawCardDirect(exhaust bool) bool {
 		return false
 	}
 	if exhaust {
-		card.Exhaust = true
+		card.ForceExhaust()
 	}
 	return g.playResolvedCard(card, true)
 }
@@ -982,7 +982,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, gained, g.player.Block)
 	}
 
-	shouldExhaust := card.Exhaust
+	shouldExhaust := card.ExhaustsOnPlay()
 	if g.player.Corruption && card.Type == core.TypeSkill {
 		shouldExhaust = true
 	}
