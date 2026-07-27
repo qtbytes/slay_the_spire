@@ -438,3 +438,30 @@ func TestDealDamage_NoBlockLineWhenThereIsNoBlock(t *testing.T) {
 		t.Fatalf("expected no absorption line without Block, got:\n%s", out)
 	}
 }
+
+// Entangle locks Attacks for the turn, so the hand shows them as unplayable
+// rather than as a price the player is free to pay.
+func TestEntangle_MarksAttackCardsUnplayableInHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Ghostly Armor"),
+		mustIroncladCard(t, catalog, "Bash"),
+	}
+	g.player.Energy = 3
+
+	before := captureStdout(t, func() { g.printCombatState() })
+	if !strings.Contains(before, "[2] Bash") {
+		t.Fatalf("expected Bash to show its cost while unentangled, got:\n%s", before)
+	}
+
+	g.player.AddPower(core.PowerEntangle, 1)
+	after := captureStdout(t, func() { g.printCombatState() })
+
+	if !strings.Contains(after, "! 2. [U] Bash") {
+		t.Fatalf("expected the Attack to read as unplayable while Entangled, got:\n%s", after)
+	}
+	if !strings.Contains(after, "1. [1] Ghostly Armor") {
+		t.Fatalf("expected non-Attacks to be unaffected, got:\n%s", after)
+	}
+}
