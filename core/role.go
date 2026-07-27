@@ -21,13 +21,14 @@ const (
 type Role struct {
 	Combatant
 
-	Relics         []Relic
-	Potions        []Potion
-	Gold           int
-	ToolboxPending bool
-	ShopRemoveCost int
-	Pool           *CardPool
-	Deck           []*Card
+	Relics              []Relic
+	Potions             []Potion
+	Gold                int
+	ToolboxPending      bool
+	GamblingChipPending bool
+	ShopRemoveCost      int
+	Pool                *CardPool
+	Deck                []*Card
 
 	DrawPile    []*Card
 	Hand        []*Card

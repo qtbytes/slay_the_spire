@@ -46,6 +46,7 @@ func (g *Game) initCombat() {
 	g.player.PlayedSkillThisTurn = false
 	g.player.PlayedPowerThisTurn = false
 	g.player.ToolboxPending = false
+	g.player.GamblingChipPending = false
 	g.player.LastAttackFatal = false
 	g.player.LastAttackUnblockedDamage = 0
 	g.player.LastPlayedCard = nil
@@ -359,6 +360,37 @@ func (g *Game) AddCardToDiscard(card *core.Card) {
 	}
 	g.player.DiscardPile = append(g.player.DiscardPile, card)
 	fmt.Printf("  %s added to your discard pile.\n", card.Name)
+}
+
+// discardHandCards moves the given hand positions to the discard pile as a
+// deliberate, mid-turn discard (Gambling Chip today; a discard card or Silent
+// relic later). It is the single place a card leaves the hand by choice rather
+// than by being played or swept up at end of turn, so anything that reacts to
+// "discard a card during your turn" belongs here.
+//
+// idxs may be in any order; they are applied high-to-low so earlier removals do
+// not shift the positions still to come.
+func (g *Game) discardHandCards(idxs []int) []*core.Card {
+	ordered := append([]int(nil), idxs...)
+	slices.SortFunc(ordered, func(a, b int) int { return b - a })
+
+	discarded := make([]*core.Card, 0, len(ordered))
+	for _, idx := range ordered {
+		if idx < 0 || idx >= len(g.player.Hand) {
+			continue
+		}
+		card := g.player.Hand[idx]
+		g.player.Hand = append(g.player.Hand[:idx], g.player.Hand[idx+1:]...)
+		if card == nil {
+			continue
+		}
+		// A "costs 0 this turn" price is bought for the hand, not the card; it
+		// expires the moment the card leaves, exactly as it does at end of turn.
+		card.ClearTempCost()
+		g.player.DiscardPile = append(g.player.DiscardPile, card)
+		discarded = append(discarded, card)
+	}
+	return discarded
 }
 
 func (g *Game) AddCardToDrawTop(card *core.Card) {
@@ -1148,6 +1180,9 @@ func (g *Game) HandleUserTurn() {
 		draw += 2
 	}
 	g.drawCards(draw)
+	if g.player.GamblingChipPending {
+		g.resolveGamblingChip()
+	}
 	if core.HasRelic(g.player.Relics, "Mercury Hourglass") {
 		for _, foe := range g.foes {
 			if foe != nil && foe.HP > 0 {

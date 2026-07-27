@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -2787,5 +2788,102 @@ func TestFossilizedHelix_RechargesEachCombat(t *testing.T) {
 
 	if got := g.player.PowerAmount(core.PowerBuffer); got != 1 {
 		t.Fatalf("expected Fossilized Helix to recharge next combat, got %d Buffer", got)
+	}
+}
+
+// withGamblingChip hands the player the relic and re-runs combat start so the
+// pending flag is armed the way a real fight would arm it.
+func withGamblingChip(t *testing.T, g *Game, catalog *CardCatalog, drawPile []string) {
+	t.Helper()
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Gambling Chip",
+		Desc: "At the start of each combat, discard any number of cards, then draw that many cards.",
+	})
+	g.initCombat()
+
+	g.player.DrawPile = nil
+	for _, name := range drawPile {
+		g.player.DrawPile = append(g.player.DrawPile, mustIroncladCard(t, catalog, name))
+	}
+}
+
+func handNames(cards []*core.Card) []string {
+	names := make([]string, 0, len(cards))
+	for _, c := range cards {
+		names = append(names, c.Name)
+	}
+	return names
+}
+
+func TestGamblingChip_ReplacesTheChosenCards(t *testing.T) {
+	g, catalog := newTestGame(t)
+	// Bottom to top: the opening hand is drawn off the end of the slice.
+	withGamblingChip(t, g, catalog, []string{
+		"Anger", "Armaments", "Body Slam", "Clash", "Cleave", "Clothesline", "Flex",
+	})
+	// Discard the first card, then the first of what is left, then stop.
+	g.queuedInputs = []uint{1, 1, 4}
+
+	captureStdout(t, g.HandleUserTurn)
+
+	wantHand := []string{"Cleave", "Clash", "Body Slam", "Armaments", "Anger"}
+	if got := handNames(g.player.Hand); !slices.Equal(got, wantHand) {
+		t.Fatalf("expected hand %v, got %v", wantHand, got)
+	}
+	wantDiscard := []string{"Clothesline", "Flex"}
+	if got := handNames(g.player.DiscardPile); !slices.Equal(got, wantDiscard) {
+		t.Fatalf("expected discard pile %v, got %v", wantDiscard, got)
+	}
+	if len(g.queuedInputs) != 0 {
+		t.Fatalf("expected every queued choice to be consumed, %d left", len(g.queuedInputs))
+	}
+	if g.player.GamblingChipPending {
+		t.Fatal("expected Gambling Chip to be spent for the combat")
+	}
+}
+
+func TestGamblingChip_KeepingTheHandDiscardsNothing(t *testing.T) {
+	g, catalog := newTestGame(t)
+	withGamblingChip(t, g, catalog, []string{
+		"Anger", "Armaments", "Body Slam", "Clash", "Cleave", "Clothesline", "Flex",
+	})
+	g.queuedInputs = []uint{6} // Skip, offered after the 5 cards in hand
+
+	captureStdout(t, g.HandleUserTurn)
+
+	wantHand := []string{"Flex", "Clothesline", "Cleave", "Clash", "Body Slam"}
+	if got := handNames(g.player.Hand); !slices.Equal(got, wantHand) {
+		t.Fatalf("expected the opening hand untouched, got %v", got)
+	}
+	if got := len(g.player.DiscardPile); got != 0 {
+		t.Fatalf("expected an empty discard pile, got %d cards", got)
+	}
+}
+
+func TestGamblingChip_EmptyHandAsksNothing(t *testing.T) {
+	g, catalog := newTestGame(t)
+	withGamblingChip(t, g, catalog, nil)
+
+	out := captureStdout(t, g.HandleUserTurn)
+
+	if len(g.player.Hand) != 0 {
+		t.Fatalf("expected no cards to draw from an empty pile, got %d", len(g.player.Hand))
+	}
+	if strings.Contains(out, "Gambling Chip") {
+		t.Fatalf("expected no Gambling Chip prompt with an empty hand, got:\n%s", out)
+	}
+}
+
+func TestGamblingChip_ArmsAgainEachCombat(t *testing.T) {
+	g, catalog := newTestGame(t)
+	withGamblingChip(t, g, catalog, []string{"Anger", "Armaments", "Body Slam", "Clash", "Cleave"})
+	g.queuedInputs = []uint{6}
+	captureStdout(t, g.HandleUserTurn)
+
+	g.resetPlayerPostCombatState()
+	g.initCombat()
+
+	if !g.player.GamblingChipPending {
+		t.Fatal("expected Gambling Chip to arm again at the next combat start")
 	}
 }

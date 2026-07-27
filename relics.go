@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/qtbytes/slay_the_spire/core"
 )
@@ -259,6 +260,38 @@ func (g *Game) resolveToolbox() {
 	g.AddCardToHand(card)
 	fmt.Printf("  Toolbox adds %s to your hand.\n", card.Name)
 	g.player.ToolboxPending = false
+}
+
+// resolveGamblingChip trades in any part of the opening hand, card for card.
+//
+// It runs from the first player turn rather than from combat start because
+// there is no hand to gamble with until one has been dealt — and because the
+// discard is meant to happen "during your turn", which is what discard triggers
+// key on. The replacement draw can reshuffle the pile it just fed, so a card
+// thrown away here may come straight back.
+func (g *Game) resolveGamblingChip() {
+	g.player.GamblingChipPending = false
+	if len(g.player.Hand) == 0 {
+		return
+	}
+
+	fmt.Println("  Gambling Chip: discard any number of cards, then draw that many.")
+	picks := g.ChooseCardsFromHand("Choose a card to discard (Skip to keep the rest):", len(g.player.Hand))
+	if len(picks) == 0 {
+		fmt.Println("  Gambling Chip: you keep your hand.")
+		return
+	}
+
+	discarded := g.discardHandCards(picks)
+	if len(discarded) == 0 {
+		return
+	}
+	names := make([]string, 0, len(discarded))
+	for _, c := range discarded {
+		names = append(names, c.Name)
+	}
+	fmt.Printf("  Gambling Chip discards %s.\n", strings.Join(names, ", "))
+	g.drawCards(len(discarded))
 }
 
 func (g *Game) resolveDollysMirror() {

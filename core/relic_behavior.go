@@ -326,6 +326,15 @@ func (fossilizedHelixBehavior) OnCombatStart(ctx RelicContext) {
 	ctx.Player().AddPower(PowerBuffer, 1)
 }
 
+// gamblingChipBehavior lets the player trade in any part of the opening hand.
+// Like Toolbox it only arms a flag here: the hand does not exist yet at combat
+// start, so the driver resolves it once the first hand has been dealt.
+type gamblingChipBehavior struct{ BaseRelicBehavior }
+
+func (gamblingChipBehavior) OnCombatStart(ctx RelicContext) {
+	ctx.Player().GamblingChipPending = true
+}
+
 // toolboxBehavior lets the player pick a colorless card on the first turn.
 type toolboxBehavior struct{ BaseRelicBehavior }
 
@@ -424,6 +433,7 @@ func init() {
 	RegisterRelicBehavior("Red Mask", func() RelicBehavior { return redMaskBehavior{} })
 	RegisterRelicBehavior("Fossilized Helix", func() RelicBehavior { return fossilizedHelixBehavior{} })
 	RegisterRelicBehavior("Toolbox", func() RelicBehavior { return toolboxBehavior{} })
+	RegisterRelicBehavior("Gambling Chip", func() RelicBehavior { return gamblingChipBehavior{} })
 	RegisterRelicBehavior("Horn Cleat", func() RelicBehavior { return hornCleatBehavior{} })
 	RegisterRelicBehavior("Captain's Wheel", func() RelicBehavior { return captainsWheelBehavior{} })
 	RegisterRelicBehavior("Brimstone", func() RelicBehavior { return brimstoneBehavior{} })
