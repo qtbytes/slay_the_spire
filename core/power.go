@@ -123,9 +123,9 @@ func (b *BasePower) OnAttacked(*Combatant, PowerContext, *Combatant) {}
 // the END of the enemy's turn, after the enemy has acted.
 type durationDebuff interface {
 	Power
-	tickArmed() // player: start-of-turn, armed decrement
-	tickPlain() // enemy: end-of-turn, plain decrement
-	arm()       // spend this turn: the next start-of-turn tick counts
+	tickArmed()          // player: start-of-turn, armed decrement
+	tickPlain()          // enemy: end-of-turn, plain decrement
+	setArmed(armed bool) // whether the next start-of-turn tick counts
 }
 
 // durationDebuffPower is the shared implementation for Weak, Vulnerable, Frail,
@@ -143,12 +143,13 @@ func (p *durationDebuffPower) tickArmed() {
 	p.armed = p.Stacks > 0
 }
 
-// arm marks the debuff as having already had the current turn, so the next
-// start-of-turn tick decrements it. A debuff the player inflicts on themselves
-// mid-turn (Berserk's Vulnerable) is in exactly that position: it is live for
-// the enemy phase that follows, and must not also survive the turn after.
-func (p *durationDebuffPower) arm() {
-	p.armed = p.Stacks > 0
+// setArmed records whether the debuff has already had the turn it landed on,
+// which decides whether the next start-of-turn tick spends a stack. Every
+// application re-decides it, including one that stacks onto an existing debuff:
+// fresh stacks from an enemy must not be spent before they bite, and stacks the
+// owner inflicts on itself mid-turn have already had the turn.
+func (p *durationDebuffPower) setArmed(armed bool) {
+	p.armed = armed && p.Stacks > 0
 }
 
 func (p *durationDebuffPower) tickPlain() {

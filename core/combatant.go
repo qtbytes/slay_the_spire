@@ -496,14 +496,18 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 		target.adjustPowerStacks(PowerArtifact, stacks)
 	}
 
-	// A debuff you inflict on yourself mid-turn (Berserk's Vulnerable) has
-	// already had this turn: it is live for the enemy phase that follows, so the
-	// next start-of-turn tick must count. Debuffs an enemy lands on you, and the
-	// ones relics apply before the first turn, stay unarmed so they are not spent
-	// before they ever bite.
-	if appliedDebuff && r == target && target.TurnActive {
+	// Decide whether this debuff has already had the turn it landed on, which is
+	// what the owner's start-of-turn tick reads. One you inflict on yourself
+	// mid-turn (Berserk's Vulnerable) has: it is live for the enemy phase that
+	// follows and must not also survive the turn after. One an enemy lands on
+	// you has not, nor has one a relic applies before the first turn — spending
+	// those at the next tick would waste them before they ever bite.
+	//
+	// Every application re-decides it, so stacking more on works out the same as
+	// the first application did.
+	if appliedDebuff {
 		if d, ok := target.GetPower(durationDebuffID(buff)).(durationDebuff); ok {
-			d.arm()
+			d.setArmed(r == target && target.TurnActive)
 		}
 	}
 

@@ -588,3 +588,84 @@ func TestDoubt_EndOfTurnWeakSurvivesIntoTheNextTurn(t *testing.T) {
 		t.Fatalf("expected Doubt's Weak to be live on the next turn, got %d", got)
 	}
 }
+
+// Stacking more Weak on has to re-decide whether the debuff has had its turn.
+// An enemy topping up a Weak that was about to tick must not have the fresh
+// stacks spent at the player's next start of turn.
+func TestWeak_EnemyRestackDoesNotSpendTheFreshStacks(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	// Turn 1: an enemy-applied Weak from the phase before, now armed by the tick.
+	foe.ApplyBuff(&g.player.Combatant, core.BuffWeak, 1)
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected the first Weak to survive its landing turn, got %d", got)
+	}
+
+	// The enemy tops it up during its phase.
+	captureStdout(t, func() { g.endPlayerTurn() })
+	foe.ApplyBuff(&g.player.Combatant, core.BuffWeak, 2)
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.PowerAmount(core.PowerWeak); got != 3 {
+		t.Fatalf("expected the restacked Weak to keep all 3 stacks for this turn, got %d", got)
+	}
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerWeak); got != 2 {
+		t.Fatalf("expected Weak to decay to 2 on the turn after, got %d", got)
+	}
+}
+
+// Weak the player inflicts on themselves mid-turn decays like Berserk's
+// Vulnerable: it covers this turn's enemy phase and one more.
+func TestWeak_SelfInflictedMidTurnDecaysOnTheNextTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	captureStdout(t, func() { g.initCombat() })
+	captureStdout(t, func() { g.HandleUserTurn() })
+
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffWeak, 2)
+
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected self-inflicted Weak to decay to 1, got %d", got)
+	}
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
+		t.Fatalf("expected self-inflicted Weak to be gone after 2 turns, got %d", got)
+	}
+}
+
+// Enemy-owned Weak still ticks plainly at the end of the enemy's turn, so a
+// Weak the player applies covers exactly its stack count of enemy turns.
+func TestWeak_OnEnemiesStillTicksOncePerEnemyTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+
+	g.player.ApplyBuff(&foe.Combatant, core.BuffWeak, 2)
+	if got := foe.PowerAmount(core.PowerWeak); got != 2 {
+		t.Fatalf("expected 2 Weak on the enemy, got %d", got)
+	}
+
+	foe.TickDebuffDurationsEnemy()
+	if got := foe.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected the enemy's Weak to tick to 1 after its turn, got %d", got)
+	}
+	foe.TickDebuffDurationsEnemy()
+	if got := foe.PowerAmount(core.PowerWeak); got != 0 {
+		t.Fatalf("expected the enemy's Weak to be gone after 2 turns, got %d", got)
+	}
+}
