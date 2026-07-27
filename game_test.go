@@ -877,7 +877,7 @@ func TestAddCardToHand_FullHandRoutesToDiscardPile(t *testing.T) {
 func TestRestSiteSmith_MenuShowsUpgradePreview(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
-	g.queuedInputs = []uint{2, 2} // Smith, then Skip
+	g.queuedInputs = []uint{2, 2, 3} // Smith, Back (returns to the menu), then Leave
 
 	out := captureStdout(t, func() { g.runRestSite() })
 
@@ -887,6 +887,46 @@ func TestRestSiteSmith_MenuShowsUpgradePreview(t *testing.T) {
 	}
 	if strings.Contains(out, "→") {
 		t.Fatalf("merged preview must not also print an arrow, got:\n%s", out)
+	}
+}
+
+// Backing out of the smith is a cancel, not a spent rest site: the menu comes
+// back, so the player can still rest instead.
+func TestRestSiteSmith_BackReturnsToTheRestSiteMenu(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.player.HP = 10
+	g.queuedInputs = []uint{2, 2, 1} // Smith, Back, then Rest
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if n := strings.Count(out, "── Rest Site ──"); n != 2 {
+		t.Fatalf("expected the rest site menu to be re-shown after Back, saw it %d time(s) in:\n%s", n, out)
+	}
+	if g.player.Deck[0].Upgraded {
+		t.Fatal("Back must not upgrade a card")
+	}
+	if g.player.HP <= 10 {
+		t.Fatalf("expected the following Rest to still heal, got HP %d", g.player.HP)
+	}
+}
+
+// A deck with nothing left to upgrade must not consume the rest site either.
+func TestRestSiteSmith_NothingToUpgradeReturnsToTheMenu(t *testing.T) {
+	g, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+	strike.Upgrade()
+	g.player.Deck = []*core.Card{strike}
+	g.player.HP = 10
+	g.queuedInputs = []uint{2, 1} // Smith (nothing upgradeable), then Rest
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if !strings.Contains(out, "No cards can be upgraded.") {
+		t.Fatalf("expected the empty forge to be reported, got:\n%s", out)
+	}
+	if g.player.HP <= 10 {
+		t.Fatalf("expected the following Rest to still heal, got HP %d", g.player.HP)
 	}
 }
 
@@ -954,7 +994,7 @@ func TestUpgradeMenu_SearingBlowPreviewsNextLevelEachTime(t *testing.T) {
 func TestUpgradeMenu_RendersXCostAsX(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Whirlwind")}
-	g.queuedInputs = []uint{2, 2} // Smith, then Skip
+	g.queuedInputs = []uint{2, 2, 3} // Smith, Back (returns to the menu), then Leave
 
 	out := captureStdout(t, func() { g.runRestSite() })
 

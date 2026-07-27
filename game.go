@@ -1189,77 +1189,95 @@ func (g *Game) spawnExordiumWildlife() []*en.Enemy {
 // runRestSite lets the player rest (heal 30 % max HP) or smith (upgrade a card).
 // Coffee Dripper and Fusion Hammer each close one of those doors for good, so
 // the menu is built from what is actually available.
+//
+// Only resting, smithing or leaving ends the visit: backing out of the smith's
+// card list returns here, so opening it to read the upgrades is not a decision.
 func (g *Game) runRestSite() {
-	fmt.Println("\n  ── Rest Site ──")
-	canRest := !core.HasRelic(g.player.Relics, "Coffee Dripper")
-	canSmith := !core.HasRelic(g.player.Relics, "Fusion Hammer")
+	for {
+		fmt.Println("\n  ── Rest Site ──")
+		canRest := !core.HasRelic(g.player.Relics, "Coffee Dripper")
+		canSmith := !core.HasRelic(g.player.Relics, "Fusion Hammer")
 
-	options := make([]int, 0, 3)
-	label := func(action int, text string) {
-		options = append(options, action)
-		fmt.Printf("    %d. %s\n", len(options), text)
-	}
-	if canRest {
-		label(1, "Rest  — Heal 30% of your max HP")
-	} else {
-		fmt.Println("    -  Rest  — Coffee Dripper has cost you your sleep")
-	}
-	if canSmith {
-		label(2, "Smith — Upgrade a card")
-	} else {
-		fmt.Println("    -  Smith — Fusion Hammer cannot be set down")
-	}
-	label(3, "Leave")
+		options := make([]int, 0, 3)
+		label := func(action int, text string) {
+			options = append(options, action)
+			fmt.Printf("    %d. %s\n", len(options), text)
+		}
+		if canRest {
+			label(1, "Rest  — Heal 30% of your max HP")
+		} else {
+			fmt.Println("    -  Rest  — Coffee Dripper has cost you your sleep")
+		}
+		if canSmith {
+			label(2, "Smith — Upgrade a card")
+		} else {
+			fmt.Println("    -  Smith — Fusion Hammer cannot be set down")
+		}
+		label(3, "Leave")
 
-	choice := options[g.Read(uint8(len(options)))-1]
-	switch choice {
-	case 1:
-		heal := g.player.MAX_HP * 30 / 100
-		if heal == 0 {
-			heal = 1
-		}
-		if core.HasRelic(g.player.Relics, "Regal Pillow") {
-			heal += 15
-		}
-		g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
-		fmt.Printf("  You rest and recover. %v\n", g.player)
-		if core.HasRelic(g.player.Relics, "Dream Catcher") && g.player.Pool != nil {
-			rewardCount := 3
-			if core.HasRelic(g.player.Relics, "Question Card") {
-				rewardCount++
+		choice := options[g.Read(uint8(len(options)))-1]
+		switch choice {
+		case 1:
+			heal := g.player.MAX_HP * 30 / 100
+			if heal == 0 {
+				heal = 1
 			}
-			rewards := g.player.GenCardReward(g.rng, rewardCount)
-			if len(rewards) > 0 {
-				g.chooseCardReward(rewards, "\n  Dream Catcher offers a card reward:")
+			if core.HasRelic(g.player.Relics, "Regal Pillow") {
+				heal += 15
 			}
-		}
-	case 2:
-		upgradeable := make([]int, 0, len(g.player.Deck))
-		listed := make([]*core.Card, 0, len(g.player.Deck))
-		for i, c := range g.player.Deck {
-			if !canUpgrade(c) {
-				continue
+			g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
+			fmt.Printf("  You rest and recover. %v\n", g.player)
+			if core.HasRelic(g.player.Relics, "Dream Catcher") && g.player.Pool != nil {
+				rewardCount := 3
+				if core.HasRelic(g.player.Relics, "Question Card") {
+					rewardCount++
+				}
+				rewards := g.player.GenCardReward(g.rng, rewardCount)
+				if len(rewards) > 0 {
+					g.chooseCardReward(rewards, "\n  Dream Catcher offers a card reward:")
+				}
 			}
-			upgradeable = append(upgradeable, i)
-			listed = append(listed, c)
-		}
-		if len(upgradeable) == 0 {
-			fmt.Println("  No cards can be upgraded.")
+			return
+		case 2:
+			if !g.runSmith() {
+				continue // cancelled — back to the rest site menu
+			}
+			return
+		case 3:
+			fmt.Println("  You leave the rest site.")
 			return
 		}
-		fmt.Println("  Choose a card to upgrade:")
-		printCardMenu(listed, true)
-		fmt.Printf("    %2d. Skip\n", len(upgradeable)+1)
-		idx := int(g.Read(uint8(len(upgradeable)+1))) - 1
-		if idx < 0 || idx >= len(upgradeable) {
-			fmt.Println("  You leave the forge untouched.")
-			return
-		}
-		// UpgradeDeckCard upgrades and reports what the card became.
-		g.UpgradeDeckCard(upgradeable[idx])
-	case 3:
-		fmt.Println("  You leave the rest site.")
 	}
+}
+
+// runSmith offers the deck for upgrading and reports whether the forge was
+// actually used. A false return (nothing upgradeable, or Skip) is a cancel: the
+// rest site is still unspent and its menu comes back.
+func (g *Game) runSmith() bool {
+	upgradeable := make([]int, 0, len(g.player.Deck))
+	listed := make([]*core.Card, 0, len(g.player.Deck))
+	for i, c := range g.player.Deck {
+		if !canUpgrade(c) {
+			continue
+		}
+		upgradeable = append(upgradeable, i)
+		listed = append(listed, c)
+	}
+	if len(upgradeable) == 0 {
+		fmt.Println("  No cards can be upgraded.")
+		return false
+	}
+	fmt.Println("  Choose a card to upgrade:")
+	printCardMenu(listed, true)
+	fmt.Printf("    %2d. Back\n", len(upgradeable)+1)
+	idx := int(g.Read(uint8(len(upgradeable)+1))) - 1
+	if idx < 0 || idx >= len(upgradeable) {
+		fmt.Println("  You leave the forge untouched.")
+		return false
+	}
+	// UpgradeDeckCard upgrades and reports what the card became.
+	g.UpgradeDeckCard(upgradeable[idx])
+	return true
 }
 
 // runTreasure presents a Small/Medium/Large chest and lets the player decide
