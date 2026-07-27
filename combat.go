@@ -191,7 +191,7 @@ func (g *Game) installCombatHooks() {
 			g.dealRawDamageToEnemy(&foe.Combatant, g.player.SadisticNature)
 		}
 		fmt.Printf("  Sadistic Nature deals %d damage to all enemies.\n", g.player.SadisticNature)
-		g.checkSplits()
+		g.queueSplits()
 		g.removeDead()
 	}
 
@@ -835,7 +835,7 @@ func (g *Game) DealRawDamageToAllEnemies(amount int) {
 			g.dealRawDamageToEnemy(&foe.Combatant, amount)
 		}
 	}
-	g.checkSplits()
+	g.queueSplits()
 	g.removeDead()
 }
 
@@ -851,7 +851,7 @@ func (g *Game) DealRawDamageToRandomEnemy(amount int) {
 		return
 	}
 	g.dealRawDamageToEnemy(target, amount)
-	g.checkSplits()
+	g.queueSplits()
 	g.removeDead()
 }
 
@@ -863,7 +863,7 @@ func (g *Game) DealRawDamageToRole(target *core.Combatant, amount int) {
 		return
 	}
 	g.dealRawDamageToEnemy(target, amount)
-	g.checkSplits()
+	g.queueSplits()
 	g.removeDead()
 }
 
@@ -945,7 +945,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 			g.dealRawDamageToEnemy(&foe.Combatant, g.player.PanacheDamage)
 		}
 		fmt.Printf("  Panache deals %d damage to all enemies.\n", g.player.PanacheDamage)
-		g.checkSplits()
+		g.queueSplits()
 		g.removeDead()
 	}
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardPlayed(g, card.Type) })
@@ -1046,7 +1046,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 
 	card.ClearTempCost()
 
-	g.checkSplits()
+	g.queueSplits()
 	g.removeDead()
 	return true
 }
@@ -1113,7 +1113,7 @@ func (g *Game) endPlayerTurn() {
 				g.dealRawDamageToEnemy(&foe.Combatant, g.player.TheBombDamage)
 			}
 			fmt.Printf("  The Bomb deals %d damage to all enemies.\n", g.player.TheBombDamage)
-			g.checkSplits()
+			g.queueSplits()
 			g.removeDead()
 		}
 	}
@@ -1190,7 +1190,7 @@ func (g *Game) HandleUserTurn() {
 			}
 		}
 		fmt.Println("  Mercury Hourglass deals 3 damage to all enemies.")
-		g.checkSplits()
+		g.queueSplits()
 		g.removeDead()
 		if len(g.foes) == 0 || g.player.HP == 0 || len(g.player.Hand) == 0 {
 			return
@@ -1331,7 +1331,7 @@ func (g *Game) HandleUserTurn() {
 					foe.OnPlayerCardPlayed(foe, g.player, card.Type)
 				}
 			}
-			g.checkSplits()
+			g.queueSplits()
 			g.removeDead()
 			if len(g.foes) == 0 {
 				return
@@ -1387,10 +1387,16 @@ func (g *Game) runCombat() {
 // then acts. Debuff durations tick at the end (the asymmetric enemy tick).
 // Sleeping Lagavulin keeps its Metallicize shield.
 func (g *Game) runEnemyTurns() {
+	// Ranging over the slice as it stood at the start of the phase: a split
+	// replaces g.foes, and the children it adds must not also act this turn.
 	for _, e := range g.foes {
 		if e.Block > 0 &&
 			!(e.Name == "Lagavulin" && strings.Contains(e.InnateDesc, "Metallicize 8 (while asleep)")) {
 			e.Block = 0
+		}
+		if e.WillSplit() {
+			g.resolveSplit(e)
+			continue
 		}
 		g.currentEnemyAttacker = e
 		e.TakeTurn(g.player, g.rng)
@@ -1398,6 +1404,10 @@ func (g *Game) runEnemyTurns() {
 	}
 
 	g.removeDead()
+
+	// Retaliation (Thorns, Flame Barrier) can push an enemy past its split
+	// threshold during its own turn, so re-check before handing the turn back.
+	g.queueSplits()
 
 	for _, e := range g.foes {
 		e.TickDebuffDurationsEnemy()
@@ -1432,29 +1442,39 @@ func (g *Game) removeDead() {
 	g.foes = alive
 }
 
-// checkSplits inspects all living enemies and splits any whose HP has fallen
-// to or below their SplitHP threshold, replacing them with the returned children.
-func (g *Game) checkSplits() {
-	changed := false
-	newFoes := make([]*en.Enemy, 0, len(g.foes))
+// queueSplits flags every living enemy whose HP has fallen to or below its
+// SplitHP threshold. Crossing the threshold does not split the enemy on the
+// spot: it only switches its intent to Split, and the split is what it spends
+// its next turn on (see resolveSplit). The player therefore always sees the
+// children coming and gets the rest of the turn against the parent.
+func (g *Game) queueSplits() {
 	for _, e := range g.foes {
-		if e.OnSplit != nil && e.SplitHP > 0 && e.HP > 0 && e.HP <= e.SplitHP {
-			children := e.OnSplit(e, g.rng)
-			for _, c := range children {
-				c.Allies = &g.foes
-			}
-			newFoes = append(newFoes, children...)
-			changed = true
-		} else {
-			newFoes = append(newFoes, e)
+		if e.QueueSplit() {
+			fmt.Printf("  %v is about to split!\n", e.Name)
 		}
 	}
-	if changed {
-		g.foes = newFoes
-		// Re-wire Allies so every enemy sees the updated slice.
-		for _, e := range g.foes {
-			e.Allies = &g.foes
+}
+
+// resolveSplit spends the enemy's turn splitting: it is replaced in g.foes by
+// the children OnSplit returns, which act from the following turn on.
+func (g *Game) resolveSplit(parent *en.Enemy) {
+	children := parent.OnSplit(parent, g.rng)
+	if len(children) == 0 {
+		parent.SplitPending = false
+		return
+	}
+	newFoes := make([]*en.Enemy, 0, len(g.foes)+len(children)-1)
+	for _, e := range g.foes {
+		if e == parent {
+			newFoes = append(newFoes, children...)
+			continue
 		}
+		newFoes = append(newFoes, e)
+	}
+	g.foes = newFoes
+	// Re-wire Allies so every enemy sees the updated slice.
+	for _, e := range g.foes {
+		e.Allies = &g.foes
 	}
 }
 

@@ -49,11 +49,6 @@ type Enemy struct {
 	currentIdx int
 	selectNext func(rng *core.Rng, currentIdx int) int
 
-	// SkipTurn suppresses both intent display and action execution for the
-	// current turn. Used for newborn enemies created mid-turn, such as slimes
-	// immediately after a split.
-	SkipTurn bool
-
 	// Allies points to the game's live foes slice. Set by the game for
 	// multi-enemy encounters so enemies can reference or buff each other.
 	// Nil for single-enemy fights.
@@ -77,20 +72,41 @@ type Enemy struct {
 	// Zero means no split mechanic.
 	SplitHP uint
 
-	// OnSplit is called when the enemy's HP drops to or below SplitHP.
+	// OnSplit is called when the enemy spends its turn splitting.
 	// It returns the replacement enemies to insert in place of this one.
 	OnSplit func(e *Enemy, rng *core.Rng) []*Enemy
+
+	// SplitPending marks an enemy whose HP has fallen to SplitHP but which has
+	// not split yet. Splitting costs a turn rather than happening on the spot:
+	// the hit that crosses the threshold only flips the intent to Split, and the
+	// player gets a turn against the parent before the children appear.
+	SplitPending bool
 
 	// GoldStolen tracks how much gold this enemy has stolen during the current combat.
 	GoldStolen int
 }
 
+// QueueSplit flags the enemy to spend its next turn splitting, if its HP has
+// fallen to the threshold and it has not been flagged already. It reports
+// whether this call is what flagged it, so the driver announces it exactly once.
+func (e *Enemy) QueueSplit() bool {
+	if e.SplitPending || e.OnSplit == nil || e.SplitHP == 0 || e.HP == 0 || e.HP > e.SplitHP {
+		return false
+	}
+	e.SplitPending = true
+	return true
+}
+
+// WillSplit reports whether the enemy's next turn is spent splitting.
+func (e *Enemy) WillSplit() bool { return e.SplitPending && e.OnSplit != nil }
+
 // IntendsToAttack reports whether the enemy's current action deals attack
 // damage this turn (Attack or Attack/Defend intent). Used by cards such as Spot
-// Weakness. A skipped turn intends nothing. This reads the declared intent type
-// rather than parsing the display string, so multi-hit attacks are recognised.
+// Weakness. A turn spent splitting intends nothing. This reads the declared
+// intent type rather than parsing the display string, so multi-hit attacks are
+// recognised.
 func (e *Enemy) IntendsToAttack() bool {
-	if e.SkipTurn || e.currentIdx < 0 || e.currentIdx >= len(e.actions) {
+	if e.WillSplit() || e.currentIdx < 0 || e.currentIdx >= len(e.actions) {
 		return false
 	}
 	switch e.actions[e.currentIdx].Intent {
@@ -104,8 +120,10 @@ func (e *Enemy) IntendsToAttack() bool {
 // Intent returns a short description of what the enemy will do this turn.
 // target is the player role, used to compute displayed damage (Vulnerable etc.).
 func (e *Enemy) Intent(target *core.Role) string {
-	if e.SkipTurn {
-		return "No Intent"
+	// A queued split replaces whatever the enemy had lined up: it telegraphs the
+	// children a turn ahead instead of dropping them on the player unannounced.
+	if e.WillSplit() {
+		return "Split"
 	}
 
 	a := e.actions[e.currentIdx]
@@ -129,13 +147,9 @@ func (e *Enemy) Intent(target *core.Role) string {
 
 // TakeTurn executes the current action against target, applies end-of-turn
 // triggers (Ritual → Strength gain), then calls selectNext to queue the
-// next action.
+// next action. An enemy about to split never gets here: the driver spends that
+// turn on the split itself (see resolveSplit).
 func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
-	if e.SkipTurn {
-		e.SkipTurn = false
-		return
-	}
-
 	a := e.actions[e.currentIdx]
 	prevRitual := e.PowerAmount(core.PowerRitual)
 

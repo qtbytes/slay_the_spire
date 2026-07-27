@@ -310,7 +310,7 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		for _, foe := range g.foes {
 			g.dealRawDamageToEnemy(&foe.Combatant, 10*potency)
 		}
-		g.checkSplits()
+		g.queueSplits()
 		g.removeDead()
 		used = true
 
@@ -332,7 +332,7 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		}
 		fmt.Printf("  Fire Potion deals %d damage to %s.\n", 20*potency, target.Name)
 		g.dealRawDamageToEnemy(target, 20*potency)
-		g.checkSplits()
+		g.queueSplits()
 		g.removeDead()
 		used = true
 

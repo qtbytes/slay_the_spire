@@ -78,51 +78,78 @@ func TestHexaghostDividerUsesCurrentPlayerHP(t *testing.T) {
 	}
 }
 
-func TestLargeSpikeSlimeSplitChildrenHaveNoIntentOnBirthTurn(t *testing.T) {
-	rng := core.NewRng(1)
-	parent := en.NewSpikeSlimeL(rng)
-	parent.HP = parent.SplitHP
-
-	children := parent.OnSplit(parent, rng)
-	if len(children) != 2 {
-		t.Fatalf("expected 2 split children, got %d", len(children))
-	}
-
-	for i, child := range children {
-		if got := child.Intent(&core.Role{Combatant: core.Combatant{Name: "Ironclad"}}); got != "No Intent" {
-			t.Fatalf("expected child %d to have no intent on birth turn, got %q", i, got)
-		}
-	}
-}
-
-func TestLargeSpikeSlimeSplitChildrenSkipBirthTurnAction(t *testing.T) {
+// Splitting is a turn the parent spends, not a reaction to the hit that crossed
+// the threshold: the intent flips to Split and the children arrive on the
+// enemy's turn, so the player never has them dropped on them unannounced.
+func TestSlimeSplitIsDeferredToTheEnemyTurn(t *testing.T) {
 	g := newBossTestGame(t)
 	parent := en.NewSpikeSlimeL(g.rng)
 	parent.HP = parent.SplitHP
+	g.foes = []*en.Enemy{parent}
 
-	children := parent.OnSplit(parent, g.rng)
-	if len(children) != 2 {
-		t.Fatalf("expected 2 split children, got %d", len(children))
+	captureStdout(t, func() { g.queueSplits() })
+
+	if len(g.foes) != 1 || g.foes[0] != parent {
+		t.Fatalf("expected the parent to still stand after crossing the threshold, got %d foe(s)", len(g.foes))
+	}
+	if got := parent.Intent(g.player); got != "Split" {
+		t.Fatalf("expected the intent to switch to Split, got %q", got)
+	}
+	if parent.IntendsToAttack() {
+		t.Fatal("a turn spent splitting must not read as an attack")
 	}
 
 	beforeHP := g.player.HP
 	beforeDiscard := len(g.player.DiscardPile)
+	captureStdout(t, func() { g.runEnemyTurns() })
 
-	for _, child := range children {
-		child.TakeTurn(g.player, g.rng)
+	if len(g.foes) != 2 {
+		t.Fatalf("expected the split to resolve into 2 children, got %d foe(s)", len(g.foes))
 	}
-
-	if got := g.player.HP; got != beforeHP {
-		t.Fatalf("expected newborn split children not to act on birth turn, player HP changed from %d to %d", beforeHP, got)
-	}
-	if got := len(g.player.DiscardPile); got != beforeDiscard {
-		t.Fatalf("expected newborn split children not to add Slimed on birth turn, discard size changed from %d to %d", beforeDiscard, got)
-	}
-
-	for i, child := range children {
-		if got := child.Intent(g.player); got == "No Intent" {
-			t.Fatalf("expected child %d to gain a real intent after skipping birth turn", i)
+	for i, child := range g.foes {
+		if child.Name != "Spike Slime (M)" {
+			t.Fatalf("child %d: expected Spike Slime (M), got %q", i, child.Name)
 		}
+	}
+	if g.player.HP != beforeHP || len(g.player.DiscardPile) != beforeDiscard {
+		t.Fatalf("newborn children must not also act on the turn the parent split (HP %d→%d)", beforeHP, g.player.HP)
+	}
+}
+
+func TestSplitChildrenActFromTheFollowingTurn(t *testing.T) {
+	g := newBossTestGame(t)
+	parent := en.NewSpikeSlimeL(g.rng)
+	parent.HP = parent.SplitHP
+	g.foes = []*en.Enemy{parent}
+
+	captureStdout(t, func() {
+		g.queueSplits()
+		g.runEnemyTurns() // the split itself
+	})
+
+	out := captureStdout(t, func() { g.runEnemyTurns() })
+
+	if n := strings.Count(out, "Spike Slime (M) uses"); n != 2 {
+		t.Fatalf("expected both children to act on the next turn, saw %d action(s) in:\n%s", n, out)
+	}
+}
+
+// A parent killed while the split is queued dies instead of splitting.
+func TestQueuedSplitDiesWithTheParent(t *testing.T) {
+	g := newBossTestGame(t)
+	parent := en.NewSpikeSlimeL(g.rng)
+	parent.HP = parent.SplitHP
+	g.foes = []*en.Enemy{parent}
+
+	captureStdout(t, func() {
+		g.queueSplits()
+		parent.HP = 0
+		g.removeDead()
+		g.runEnemyTurns()
+	})
+
+	if len(g.foes) != 0 {
+		t.Fatalf("expected no foes left, got %d", len(g.foes))
 	}
 }
 
