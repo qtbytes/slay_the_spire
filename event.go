@@ -628,6 +628,10 @@ type EventChoice struct {
 	Label       string
 	Description string
 	Actions     []EventAction
+	// Prereq gates the choice on the run's state — the Forgotten Altar only
+	// offers to take the Golden Idol from someone carrying one. Nil means the
+	// choice is always offered.
+	Prereq EventPrereq
 }
 
 func (c EventChoice) String() string {
@@ -1827,6 +1831,9 @@ func Act1Events() []EventDef {
 // shared shrine and adds two of its own, on top of its regular events.
 func Act2Events() []EventDef {
 	return append([]EventDef{
+		NewAncientWritingEvent(),
+		NewForgottenAltarEvent(),
+		NewLibraryEvent(),
 		NewMausoleumEvent(),
 		NewNestEvent(),
 		NewOldBeggarEvent(),

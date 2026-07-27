@@ -461,6 +461,15 @@ func (g *Game) runEvent() {
 		choices = filtered
 	}
 
+	// Choices that carry their own prerequisite are only offered when it holds.
+	available := make([]EventChoice, 0, len(choices))
+	for _, choice := range choices {
+		if choice.Prereq == nil || choice.Prereq(g) {
+			available = append(available, choice)
+		}
+	}
+	choices = available
+
 	if len(choices) == 0 {
 		fmt.Println("  Nothing here seems available right now.")
 		return

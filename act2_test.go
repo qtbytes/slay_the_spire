@@ -233,3 +233,59 @@ func TestSummonsJoinAfterTheTurnThatCalledThem(t *testing.T) {
 		t.Fatalf("expected the Torch Heads to act on the next turn, got:\n%s", out)
 	}
 }
+
+// Ancient Writing works on the starting Strikes and Defends only.
+func TestAncientWriting_SharpensOrSweepsTheBasics(t *testing.T) {
+	build := func(t *testing.T) (*Game, *CardCatalog) {
+		g, catalog := newTestGame(t)
+		g.player.Deck = []*core.Card{
+			mustIroncladCard(t, catalog, "Strike"),
+			mustIroncladCard(t, catalog, "Defend"),
+			mustIroncladCard(t, catalog, "Bash"),
+		}
+		return g, catalog
+	}
+
+	g, _ := build(t)
+	captureStdout(t, func() { UpgradeBasicStrikesAndDefends{}.Apply(g) })
+	if !g.player.Deck[0].Upgraded || !g.player.Deck[1].Upgraded {
+		t.Fatal("expected Elegance to upgrade the Strike and the Defend")
+	}
+	if g.player.Deck[2].Upgraded {
+		t.Fatal("Elegance must leave everything else alone")
+	}
+
+	g, _ = build(t)
+	captureStdout(t, func() { RemoveBasicStrikesAndDefends{}.Apply(g) })
+	if len(g.player.Deck) != 1 || g.player.Deck[0].Name != "Bash" {
+		t.Fatalf("expected Simplicity to leave only Bash, got %v", g.player.Deck)
+	}
+}
+
+// A choice with a prerequisite is only offered when it holds.
+func TestForgottenAltar_OffersTheIdolOnlyWhenHeld(t *testing.T) {
+	g, _ := newTestGame(t)
+	altar := NewForgottenAltarEvent()
+
+	offered := func() bool {
+		for _, c := range altar.Choices {
+			if c.Label == "Offer the Golden Idol" {
+				return c.Prereq == nil || c.Prereq(g)
+			}
+		}
+		return false
+	}
+
+	if offered() {
+		t.Fatal("expected the idol offer to be hidden without a Golden Idol")
+	}
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Golden Idol", Desc: "Gain 25% more gold."})
+	if !offered() {
+		t.Fatal("expected the idol offer once the Golden Idol is held")
+	}
+
+	captureStdout(t, func() { TradeRelic{give: "Golden Idol", take: bloodyIdol}.Apply(g) })
+	if core.HasRelic(g.player.Relics, "Golden Idol") || !core.HasRelic(g.player.Relics, "Bloody Idol") {
+		t.Fatalf("expected the idol to be traded, relics: %v", g.player.Relics)
+	}
+}
