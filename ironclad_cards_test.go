@@ -1298,3 +1298,25 @@ func TestLoader_ExhaustFlagsFollowEachDescription(t *testing.T) {
 		t.Errorf("Reaper: expected Exhaust on both, got %v/%v", c.Exhaust, c.ExhaustPlus)
 	}
 }
+
+func TestPlayCard_LogsTheUpgradedCardName(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	// A rest-of-combat upgrade (Armaments) counts the same as a permanent one.
+	shock := mustIroncladCard(t, catalog, "Shockwave")
+	shock.UpgradeForCombat()
+	g.player.Hand = []*core.Card{shock}
+	g.player.Energy = 3
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "Played Shockwave+.") {
+		t.Fatalf("expected the played card to be named with its upgrade, got:\n%s", out)
+	}
+	if !strings.Contains(out, "(Shockwave+ exhausted.)") {
+		t.Fatalf("expected Shockwave+ to exhaust under its upgraded name, got:\n%s", out)
+	}
+	if len(g.player.ExhaustPile) != 1 {
+		t.Fatalf("expected Shockwave+ in the exhaust pile, got %d cards", len(g.player.ExhaustPile))
+	}
+}

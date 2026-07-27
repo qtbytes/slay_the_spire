@@ -296,7 +296,15 @@ func formatCost(cost int) string { return core.FormatCost(cost) }
 
 // cardMenuName is a card's display name with its upgrade marker. Searing Blow
 // carries its level, since it can hold more than one upgrade.
+//
+// Every line that names a specific card in play goes through it — menus, and
+// the combat log alike. "Played Armaments." after Armaments+ was played reads
+// as the wrong card, and a rest-of-combat upgrade counts here just as a
+// permanent one does.
 func cardMenuName(c *core.Card) string {
+	if c == nil {
+		return ""
+	}
 	if c.Name == "Searing Blow" {
 		if level := core.SearingBlowLevel(c); level > 0 {
 			return fmt.Sprintf("%s+%d", c.Name, level)

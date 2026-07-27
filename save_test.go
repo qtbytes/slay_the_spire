@@ -352,3 +352,44 @@ func TestAutosave_NoOpForHeadlessGame(t *testing.T) {
 		t.Fatal("headless (testNoInput) games must not write a save file")
 	}
 }
+
+func TestSaveLoad_RefreshesStaleCardDataFromCatalog(t *testing.T) {
+	catalog, err := LoadCardCatalog()
+	if err != nil {
+		t.Fatalf("LoadCardCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	shock := mustIroncladCard(t, catalog, "Shockwave")
+	shock.Upgrade()
+	// What an old save deserializes to: card rules frozen as they stood when the
+	// run was suspended, including flags that did not exist yet.
+	shock.ExhaustPlus = false
+	shock.DescPlus = "stale upgraded text"
+	shock.Cost = 9
+	g.player.Deck = append(g.player.Deck, shock)
+	g.autosave(phaseRoom, g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0]))
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+
+	card := loaded.player.Deck[len(loaded.player.Deck)-1]
+	if card.Name != "Shockwave" {
+		t.Fatalf("expected the last deck card to be Shockwave, got %q", card.Name)
+	}
+	if !card.Upgraded {
+		t.Fatal("expected the card's upgrade — the one thing the run owns — to survive the refresh")
+	}
+	if !card.ExhaustsOnPlay() {
+		t.Fatal("expected Shockwave+ to exhaust after its data was refreshed from the catalog")
+	}
+	if card.DescPlus == "stale upgraded text" {
+		t.Fatalf("expected the catalog description, got %q", card.DescPlus)
+	}
+	if card.Cost != 2 {
+		t.Fatalf("expected the catalog cost of 2, got %d", card.Cost)
+	}
+}

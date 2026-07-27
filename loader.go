@@ -218,6 +218,22 @@ type CardCatalog struct {
 	Statuses  []core.CardData
 }
 
+// FindCardData looks a card up by name across every group in the catalog.
+// Names are unique across the files, so the first match is the card.
+func (c *CardCatalog) FindCardData(name string) (core.CardData, bool) {
+	if c == nil {
+		return core.CardData{}, false
+	}
+	for _, group := range [][]core.CardData{
+		c.Ironclad, c.Silent, c.Defect, c.Watcher, c.Colorless, c.Curses, c.Statuses,
+	} {
+		if data, ok := core.FindCard(group, name); ok {
+			return data, true
+		}
+	}
+	return core.CardData{}, false
+}
+
 // LoadCardCatalog reads all embedded JSON files and returns the full catalog.
 // Returns an error if any file fails to parse.
 func LoadCardCatalog() (*CardCatalog, error) {

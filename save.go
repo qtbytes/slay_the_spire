@@ -62,6 +62,27 @@ type cardSave struct {
 	Misc int
 }
 
+// refreshCardData rebuilds a saved card's static data from the catalog, keeping
+// only what the run actually changed: whether the card has been upgraded.
+//
+// The save stores the whole CardData blob, which freezes the card rules as they
+// stood when the run was suspended. Any later correction to the data — a cost,
+// a description, and above all a flag that did not exist yet — would otherwise
+// stay wrong for the life of that run: a save written before ExhaustPlus
+// existed comes back with it false on every card, and Shockwave+ quietly stops
+// exhausting. The JSON catalog is the source of truth, so it wins on load.
+//
+// A name the catalog does not know (a card generated at runtime) keeps its
+// saved data, since there is nothing better to fall back to.
+func refreshCardData(catalog *CardCatalog, saved core.CardData) core.CardData {
+	fresh, ok := catalog.FindCardData(saved.Name)
+	if !ok {
+		return saved
+	}
+	fresh.Upgraded = saved.Upgraded
+	return fresh
+}
+
 // playerSave holds the persistent, out-of-combat player state.
 type playerSave struct {
 	ID                uint
@@ -333,7 +354,7 @@ func LoadGame(catalog *CardCatalog) (*Game, error) {
 
 	deck := make([]*core.Card, 0, len(st.Player.Deck))
 	for _, cs := range st.Player.Deck {
-		card := core.NewCard(cs.Data, core.ResolveCardEffect(cs.Data.Name))
+		card := core.NewCard(refreshCardData(catalog, cs.Data), core.ResolveCardEffect(cs.Data.Name))
 		card.Misc = cs.Misc
 		deck = append(deck, card)
 	}

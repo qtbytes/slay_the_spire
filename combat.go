@@ -347,11 +347,11 @@ func (g *Game) AddCardToHand(card *core.Card) {
 	}
 	if len(g.player.Hand) >= maxHandSize {
 		g.player.DiscardPile = append(g.player.DiscardPile, card)
-		fmt.Printf("  Your hand is full; %s goes to the discard pile.\n", card.Name)
+		fmt.Printf("  Your hand is full; %s goes to the discard pile.\n", cardMenuName(card))
 		return
 	}
 	g.player.Hand = append(g.player.Hand, card)
-	fmt.Printf("  %s added to your hand.\n", card.Name)
+	fmt.Printf("  %s added to your hand.\n", cardMenuName(card))
 }
 
 func (g *Game) AddCardToDiscard(card *core.Card) {
@@ -359,7 +359,7 @@ func (g *Game) AddCardToDiscard(card *core.Card) {
 		return
 	}
 	g.player.DiscardPile = append(g.player.DiscardPile, card)
-	fmt.Printf("  %s added to your discard pile.\n", card.Name)
+	fmt.Printf("  %s added to your discard pile.\n", cardMenuName(card))
 }
 
 // discardHandCards moves the given hand positions to the discard pile as a
@@ -398,7 +398,7 @@ func (g *Game) AddCardToDrawTop(card *core.Card) {
 		return
 	}
 	g.player.DrawPile = append(g.player.DrawPile, card)
-	fmt.Printf("  %s placed on top of your draw pile.\n", card.Name)
+	fmt.Printf("  %s placed on top of your draw pile.\n", cardMenuName(card))
 }
 
 func (g *Game) AddCardToDrawBottom(card *core.Card) {
@@ -406,7 +406,7 @@ func (g *Game) AddCardToDrawBottom(card *core.Card) {
 		return
 	}
 	g.player.DrawPile = append([]*core.Card{card}, g.player.DrawPile...)
-	fmt.Printf("  %s placed on bottom of your draw pile.\n", card.Name)
+	fmt.Printf("  %s placed on bottom of your draw pile.\n", cardMenuName(card))
 }
 
 func (g *Game) ShuffleCardToDraw(card *core.Card) {
@@ -415,7 +415,7 @@ func (g *Game) ShuffleCardToDraw(card *core.Card) {
 	}
 	i := g.rng.Intn(len(g.player.DrawPile) + 1)
 	g.player.DrawPile = slices.Insert(g.player.DrawPile, i, card)
-	fmt.Printf("  %s shuffled into your draw pile.\n", card.Name)
+	fmt.Printf("  %s shuffled into your draw pile.\n", cardMenuName(card))
 }
 
 func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
@@ -424,7 +424,7 @@ func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
 	}
 	g.player.DrawPile = append(g.player.DrawPile, card)
 	g.ShuffleDraw()
-	fmt.Printf("  %s shuffled into your draw pile.\n", card.Name)
+	fmt.Printf("  %s shuffled into your draw pile.\n", cardMenuName(card))
 }
 
 func (g *Game) recordExhaust(card *core.Card) {
@@ -433,7 +433,7 @@ func (g *Game) recordExhaust(card *core.Card) {
 	}
 	g.player.ExhaustPile = append(g.player.ExhaustPile, card)
 	g.RecordCardExhausted(card)
-	fmt.Printf("  (%v exhausted.)\n", card.Name)
+	fmt.Printf("  (%v exhausted.)\n", cardMenuName(card))
 }
 
 func (g *Game) ExhaustHandCard(idx int) *core.Card {
@@ -909,7 +909,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	// relic or power hooks fired, and the card back in the player's hand.
 	target, ok := g.selectCardTarget(card, randomSingleTarget)
 	if !ok {
-		fmt.Printf("  Cancelled %v.\n", card.Name)
+		fmt.Printf("  Cancelled %v.\n", cardMenuName(card))
 		return false
 	}
 
@@ -990,7 +990,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		}
 	}
 
-	fmt.Printf("  Played %v.\n", card.Name)
+	fmt.Printf("  Played %v.\n", cardMenuName(card))
 
 	// Log Block the card itself grants (after Dexterity/Frail). Measured only
 	// around resolve() so it excludes relic/power OnCardPlayed block (Ornamental
@@ -1000,7 +1000,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	resolve(target)
 	if card.Type == core.TypeAttack && g.player.DoubleTapCharges > 0 {
 		g.player.DoubleTapCharges--
-		fmt.Printf("  Double Tap replays %v.\n", card.Name)
+		fmt.Printf("  Double Tap replays %v.\n", cardMenuName(card))
 		// The replay lands on the same target, or on another enemy if the first
 		// attack already killed it.
 		replayTarget := target
@@ -1036,7 +1036,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		}
 		if preventExhaust {
 			g.player.DiscardPile = append(g.player.DiscardPile, card)
-			fmt.Printf("  Strange Spoon prevents %v from exhausting.\n", card.Name)
+			fmt.Printf("  Strange Spoon prevents %v from exhausting.\n", cardMenuName(card))
 		} else {
 			g.recordExhaust(card)
 		}
@@ -1206,7 +1206,7 @@ func (g *Game) HandleUserTurn() {
 		if len(upgradeable) > 0 {
 			card := upgradeable[g.rng.Intn(len(upgradeable))]
 			card.UpgradeForCombat()
-			fmt.Printf("  Warped Tongs upgrades %s for combat.\n", card.Name)
+			fmt.Printf("  Warped Tongs upgrades %s for combat.\n", cardMenuName(card))
 		}
 	}
 	if g.player.MagnetismCount > 0 {
@@ -1222,7 +1222,7 @@ func (g *Game) HandleUserTurn() {
 	if g.player.MayhemActive && len(g.player.DrawPile) > 0 {
 		top := g.player.DrawPile[len(g.player.DrawPile)-1]
 		if top != nil {
-			fmt.Printf("  Mayhem plays %s.\n", top.Name)
+			fmt.Printf("  Mayhem plays %s.\n", cardMenuName(top))
 			g.PlayTopDrawCardDirect(true)
 			if len(g.foes) == 0 || g.player.HP == 0 {
 				return
@@ -1310,7 +1310,7 @@ func (g *Game) HandleUserTurn() {
 				continue
 			}
 			if card.Unplayable && !(core.HasRelic(g.player.Relics, "Medical Kit") && card.Type == core.TypeStatus) {
-				fmt.Printf("  %v is unplayable.\n", card.Name)
+				fmt.Printf("  %v is unplayable.\n", cardMenuName(card))
 				continue
 			}
 			if g.velvetChokerBlocksPlay() {
