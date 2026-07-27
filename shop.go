@@ -415,6 +415,7 @@ func (g *Game) runShop() {
 	colorlessOffers := g.shopGenerateCardOffers(g.catalog.Colorless, 2, true)
 	potionOffers := g.shopGeneratePotionOffers(3)
 	relicOffers := g.shopGenerateRelicOffers()
+	removalUsed := false
 
 	for {
 		fmt.Printf("  %v │ Gold %d\n\n", g.player, g.player.Gold)
@@ -474,15 +475,21 @@ func (g *Game) runShop() {
 			}
 		}
 
-		removeOption = option
-		fmt.Printf("    %2d. %-*s %3d gold\n", removeOption, width, "Remove a card", g.shopRemovalCost())
-		fmt.Printf("    %2d. Leave\n", removeOption+1)
+		// The merchant purges one card per visit, so the row disappears once it
+		// has been used — it is not a shelf that restocks at a higher price.
+		if !removalUsed {
+			removeOption = option
+			fmt.Printf("    %2d. %-*s %3d gold\n", removeOption, width, "Remove a card", g.shopRemovalCost())
+			option++
+		}
+		leaveOption := option
+		fmt.Printf("    %2d. Leave\n", leaveOption)
 
-		choice := g.Read(uint8(removeOption + 1))
+		choice := g.Read(uint8(leaveOption))
 		if choice == keyQuit {
 			return
 		}
-		if choice == removeOption+1 {
+		if choice == leaveOption {
 			fmt.Println("  You leave the shop.")
 			return
 		}
@@ -534,8 +541,10 @@ func (g *Game) runShop() {
 			continue
 		}
 
-		if choice == removeOption {
-			g.shopRemoveCard()
+		if removeOption != 0 && choice == removeOption {
+			if g.shopRemoveCard() {
+				removalUsed = true
+			}
 		}
 	}
 }
