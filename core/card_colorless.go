@@ -21,7 +21,7 @@ func chooseOneOfThreeRandomColorlessToHand(g interface {
 		return
 	}
 	selected.SetTempCost(0)
-	if card != nil && card.Upgraded {
+	if card != nil && card.IsUpgraded() {
 		selected.Upgrade()
 	}
 	g.AddCardToHand(selected)
@@ -101,7 +101,7 @@ func init() {
 				return
 			}
 			heal := 4
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				heal = 6
 			}
 			g.Heal(heal)
@@ -111,7 +111,7 @@ func init() {
 				return
 			}
 			amt := 2
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				amt = 3
 			}
 			r.ApplyBuff(target, BuffWeak, amt)
@@ -121,7 +121,7 @@ func init() {
 				return
 			}
 			amt := -9
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				amt = -15
 			}
 			r.ApplyBuff(target, BuffStrength, amt)
@@ -134,7 +134,7 @@ func init() {
 			g.MoveDiscardToDraw()
 			g.ShuffleDraw()
 			draw := 1
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				draw = 2
 			}
 			g.DrawCards(draw)
@@ -152,7 +152,7 @@ func init() {
 				return
 			}
 			dmg := 8
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 12
 			}
 			g.ForEachEnemy(func(e *Combatant) {
@@ -161,7 +161,7 @@ func init() {
 		},
 		"Chrysalis": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			count := 3
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				count = 5
 			}
 			zero := 0
@@ -171,7 +171,7 @@ func init() {
 			if g == nil || len(g.CurrentHand()) == 0 {
 				return
 			}
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				selected := g.ChooseCardsFromHand("Choose any number of cards to put on the bottom of your draw pile. They cost 0 until played.", len(g.CurrentHand()))
 				for i := len(selected) - 1; i >= 0; i-- {
 					moveHandCardToDrawBottomAtZeroCost(g, selected[i])
@@ -193,7 +193,7 @@ func init() {
 				}
 			}
 			draw := 2
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				draw = 3
 			}
 			g.DrawCards(draw)
@@ -208,7 +208,7 @@ func init() {
 				}
 				cost := c.EffectiveCost()
 				if cost > 1 {
-					if card != nil && card.Upgraded {
+					if card != nil && card.IsUpgraded() {
 						c.SetCombatCost(1)
 					} else {
 						c.SetTempCost(1)
@@ -232,7 +232,7 @@ func init() {
 		},
 		"Good Instincts": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			block := 6
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				block = 9
 			}
 			if r != nil {
@@ -244,7 +244,7 @@ func init() {
 				return
 			}
 			count := 1
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				count = 2
 			}
 			for range count {
@@ -261,7 +261,7 @@ func init() {
 			}
 			dmg := 20
 			reward := 20
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 25
 				reward = 25
 			}
@@ -278,20 +278,20 @@ func init() {
 		},
 		"Magnetism": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.MagnetismCount = 1
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				r.MagnetismCount = 2
 			}
 		},
 		"Panacea": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			amt := 1
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				amt = 2
 			}
 			r.ApplyBuff(&r.Combatant, BuffArtifact, amt)
 		},
 		"Panic Button": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			block := 30
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				block = 40
 			}
 			r.GainBlock(uint(block))
@@ -302,7 +302,7 @@ func init() {
 		},
 		"Panache": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.PanacheDamage = 10
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				r.PanacheDamage = 14
 			}
 			if r.PanacheDamage == 0 {
@@ -311,7 +311,7 @@ func init() {
 		},
 		"Sadistic Nature": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.SadisticNature = 5
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				r.SadisticNature = 7
 			}
 		},
@@ -320,7 +320,7 @@ func init() {
 			if g == nil {
 				return
 			}
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				g.ForEachEnemy(func(e *Combatant) {
 					r.ApplyBuff(e, BuffVulnerable, 2)
 				})
@@ -359,7 +359,7 @@ func init() {
 				return
 			}
 			draw := 3
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				draw = 4
 			}
 			g.DrawCards(draw)
@@ -369,7 +369,7 @@ func init() {
 		},
 		"Metamorphosis": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			count := 3
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				count = 5
 			}
 			zero := 0
@@ -378,7 +378,7 @@ func init() {
 		"The Bomb": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.TheBombTurns = 3
 			r.TheBombDamage = 40
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				r.TheBombDamage = 50
 			}
 		},
@@ -408,7 +408,7 @@ func init() {
 			}
 			g.SetCurrentEnergy(0)
 			zero := 0
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				addRandomCardsToHand(g, g.RandomColorlessCardsUpgraded(count), &zero)
 				return
 			}
@@ -419,7 +419,7 @@ func init() {
 				return
 			}
 			count := 3
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				count = 4
 			}
 			drawPile := g.CurrentDrawPile()

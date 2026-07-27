@@ -147,7 +147,7 @@ func (g *Game) printDeckView() {
 			continue
 		}
 		name, desc := c.Name, c.Desc
-		if c.Upgraded {
+		if c.IsUpgraded() {
 			name += "+"
 			desc = c.DescPlus
 		}
@@ -226,7 +226,7 @@ func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
 		cardName := c.Name
 		desc := c.Desc
 		cost := c.EffectiveCost()
-		if c.Upgraded {
+		if c.IsUpgraded() {
 			cardName += "+"
 			desc = c.DescPlus
 		}
@@ -288,7 +288,7 @@ func cardMenuName(c *core.Card) string {
 		}
 		return c.Name
 	}
-	if c.Upgraded {
+	if c.IsUpgraded() {
 		return c.Name + "+"
 	}
 	return c.Name
@@ -301,7 +301,7 @@ func cardMenuDesc(c *core.Card) string {
 	switch c.Name {
 	case "Ritual Dagger":
 		growth := 3
-		if c.Upgraded {
+		if c.IsUpgraded() {
 			growth = 5
 		}
 		return fmt.Sprintf("Deal %d damage. If Fatal, permanently increase this card's damage by %d. Exhaust.",
@@ -309,7 +309,7 @@ func cardMenuDesc(c *core.Card) string {
 	case "Searing Blow":
 		return core.SearingBlowDesc(c, false)
 	}
-	if c.Upgraded && c.DescPlus != "" {
+	if c.IsUpgraded() && c.DescPlus != "" {
 		return c.DescPlus
 	}
 	return c.Desc

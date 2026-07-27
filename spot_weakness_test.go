@@ -30,6 +30,25 @@ func TestSpotWeakness_TargetedPlayGrantsStrength(t *testing.T) {
 	}
 }
 
+// A rest-of-combat upgrade (Armaments) must drive the effect's numbers, not just
+// the card's displayed name: a Spot Weakness shown as "Spot Weakness+" has to
+// grant the upgraded 4 Strength.
+func TestSpotWeakness_CombatUpgradeGrantsUpgradedStrength(t *testing.T) {
+	g, catalog := newTestGame(t)
+	spot := mustIroncladCard(t, catalog, "Spot Weakness")
+	spot.UpgradeForCombat()
+	jaw := en.NewJawWorm(core.NewRng(1)) // opens with Chomp (an Attack)
+	g.foes = []*en.Enemy{jaw}
+	g.player.Hand = []*core.Card{spot}
+	g.player.Energy = 3
+
+	g.playCard(0)
+
+	if g.player.Strength != 4 {
+		t.Fatalf("expected 4 Strength from a combat-upgraded Spot Weakness, got %d", g.player.Strength)
+	}
+}
+
 // TestSpotWeakness_RecognizesMultiHitAttack guards the reported bug: an enemy
 // whose intent renders as a multi-hit attack (e.g. Hexaghost's Tackle "5 * 2")
 // must still count as intending to attack. The old detector matched the intent

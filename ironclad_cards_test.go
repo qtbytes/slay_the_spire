@@ -189,6 +189,37 @@ func TestCombatUpgrade_UsesUpgradedEffectValues(t *testing.T) {
 	}
 }
 
+// Every effect must read the card's effective upgrade state, so a card upgraded
+// for the rest of combat hits for its upgraded numbers, not its base ones.
+func TestCombatUpgrade_DrivesHandRolledUpgradeChecks(t *testing.T) {
+	g, catalog := newTestGame(t)
+	twin := mustIroncladCard(t, catalog, "Twin Strike")
+	twin.UpgradeForCombat()
+	foe := newDummyEnemy(40)
+	g.foes = []*en.Enemy{foe}
+
+	twin.Effect(g, g.player, &foe.Combatant, twin)
+
+	if got := foe.HP; got != 40-14 {
+		t.Fatalf("expected combat-upgraded Twin Strike to deal 7 twice, got HP %d", got)
+	}
+}
+
+// A combat-upgraded card must read as upgraded everywhere it is listed, not only
+// in the hand: selection menus (discard, exhaust, Armaments) share this renderer.
+func TestCombatUpgrade_ShowsUpgradedNameAndDescInMenus(t *testing.T) {
+	_, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+	strike.UpgradeForCombat()
+
+	if got := cardMenuName(strike); got != "Strike+" {
+		t.Fatalf("expected combat-upgraded Strike to render as %q, got %q", "Strike+", got)
+	}
+	if got := cardMenuDesc(strike); !strings.Contains(got, "Deal 9 damage.") {
+		t.Fatalf("expected combat-upgraded Strike to show its upgraded description, got %q", got)
+	}
+}
+
 // Armaments' upgrade is mandatory: the menu lists only cards the upgrade can
 // actually affect, with no Skip option.
 func TestArmaments_UpgradeMenuOffersOnlyUpgradeableCardsAndNoSkip(t *testing.T) {

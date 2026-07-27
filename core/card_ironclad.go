@@ -81,7 +81,7 @@ func init() {
 		},
 		"Heavy Blade": func(g GameState, r *Role, target *Combatant, card *Card) {
 			base, mult := 14, 3
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				mult = 5
 			}
 			// DealDamage -> CalcDamage already adds Strength once, so add only
@@ -91,7 +91,7 @@ func init() {
 		},
 		"Iron Wave": func(g GameState, r *Role, target *Combatant, card *Card) {
 			v := 5
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				v = 7
 			}
 			r.GainBlock(uint(v))
@@ -99,7 +99,7 @@ func init() {
 		},
 		"Perfected Strike": func(g GameState, r *Role, target *Combatant, card *Card) {
 			perStrike := 2
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				perStrike = 3
 			}
 			count := 0
@@ -121,7 +121,7 @@ func init() {
 		},
 		"Sword Boomerang": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			hits := 3
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				hits = 4
 			}
 			if g == nil {
@@ -143,7 +143,7 @@ func init() {
 			if g == nil || len(g.CurrentHand()) == 0 {
 				return
 			}
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				exhaustChosenHandCard(g, "Exhaust a card:", true)
 			} else {
 				g.ExhaustRandomHandCard()
@@ -151,7 +151,7 @@ func init() {
 		},
 		"Twin Strike": func(g GameState, r *Role, target *Combatant, card *Card) {
 			dmg := 5
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 7
 			}
 			r.DealDamage(target, uint(dmg))
@@ -163,7 +163,7 @@ func init() {
 		},
 		"Wild Strike": func(g GameState, r *Role, target *Combatant, card *Card) {
 			dmg := 12
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 17
 			}
 			r.DealDamage(target, uint(dmg))
@@ -177,7 +177,7 @@ func init() {
 		},
 		"Blood for Blood": func(g GameState, r *Role, target *Combatant, card *Card) {
 			dmg := 18
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 22
 			}
 			r.DealDamage(target, uint(dmg))
@@ -195,7 +195,7 @@ func init() {
 		"Carnage": MakeAttackEffect(20, 28),
 		"Combust": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			amt := 5
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				amt = 7
 			}
 			r.AddPower(PowerCombust, amt)
@@ -205,7 +205,7 @@ func init() {
 		},
 		"Disarm": func(g GameState, r *Role, target *Combatant, card *Card) {
 			amt := 2
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				amt = 3
 			}
 			r.ApplyBuff(target, BuffStrength, -amt)
@@ -230,7 +230,7 @@ func init() {
 				return
 			}
 			copies := 1
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				copies = 2
 			}
 			for range copies {
@@ -251,7 +251,7 @@ func init() {
 		},
 		"Flame Barrier": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			block, thorns := 12, 4
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				block, thorns = 16, 6
 			}
 			r.GainBlock(uint(block))
@@ -264,7 +264,7 @@ func init() {
 				g.RecordLoseHPFromCard(2)
 			}
 			dmg := 15
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 20
 			}
 			r.DealDamage(target, uint(dmg))
@@ -281,7 +281,7 @@ func init() {
 		},
 		"Inflame": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			amt := 2
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				amt = 3
 			}
 			r.ApplyBuff(&r.Combatant, BuffStrength, amt)
@@ -298,14 +298,14 @@ func init() {
 				g.AddCardToHand(MakeWound())
 			}
 			block := 15
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				block = 20
 			}
 			r.GainBlock(uint(block))
 		},
 		"Pummel": func(g GameState, r *Role, target *Combatant, card *Card) {
 			hits := 4
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				hits = 5
 			}
 			for range hits {
@@ -322,7 +322,7 @@ func init() {
 			}
 			r.DealDamage(target, uint(max(0, base)))
 			if card != nil {
-				if card.Upgraded {
+				if card.IsUpgraded() {
 					card.CombatMisc += 8
 				} else {
 					card.CombatMisc += 5
@@ -331,7 +331,7 @@ func init() {
 		},
 		"Reckless Charge": func(g GameState, r *Role, target *Combatant, card *Card) {
 			dmg := 7
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 10
 			}
 			r.DealDamage(target, uint(dmg))
@@ -358,7 +358,7 @@ func init() {
 				}
 			}
 			per := 5
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				per = 7
 			}
 			r.GainBlock(uint(exhausted * per))
@@ -376,7 +376,7 @@ func init() {
 			blockBefore := target.Block
 			r.DealDamage(target, uint(dmg))
 			if recordAttackResultAndCheckFatal(g, target, hpBefore, target.HP, blockBefore) && card != nil {
-				if card.Upgraded {
+				if card.IsUpgraded() {
 					card.AddPermanentMisc(5)
 				} else {
 					card.AddPermanentMisc(3)
@@ -392,7 +392,7 @@ func init() {
 			// Targeted (see CardData.Targeted): playCard passes the chosen enemy.
 			if g != nil && g.EnemyIntendsToAttack(target) {
 				amt := 3
-				if card != nil && card.Upgraded {
+				if card != nil && card.IsUpgraded() {
 					amt = 4
 				}
 				r.ApplyBuff(&r.Combatant, BuffStrength, amt)
@@ -403,7 +403,7 @@ func init() {
 		},
 		"Uppercut": func(g GameState, r *Role, target *Combatant, card *Card) {
 			amt := 1
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				amt = 2
 			}
 			r.DealDamage(target, 13)
@@ -421,7 +421,7 @@ func init() {
 			}
 			g.SetCurrentEnergy(0)
 			dmg := 5
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 8
 			}
 			for range hits {
@@ -435,7 +435,7 @@ func init() {
 		},
 		"Berserk": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			vuln := 2
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				vuln = 1
 			}
 			r.ApplyBuff(&r.Combatant, BuffVulnerable, vuln)
@@ -453,7 +453,7 @@ func init() {
 		},
 		"Double Tap": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.DoubleTapCharges = 1
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				r.DoubleTapCharges = 2
 			}
 		},
@@ -462,7 +462,7 @@ func init() {
 		},
 		"Feed": func(g GameState, r *Role, target *Combatant, card *Card) {
 			dmg := 10
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 12
 			}
 			hpBefore := target.HP
@@ -472,7 +472,7 @@ func init() {
 			// not whatever a prior card left in LastAttackFatal.
 			if recordAttackResultAndCheckFatal(g, target, hpBefore, target.HP, blockBefore) {
 				amt := uint(3)
-				if card != nil && card.Upgraded {
+				if card != nil && card.IsUpgraded() {
 					amt = 4
 				}
 				r.MAX_HP += amt
@@ -488,7 +488,7 @@ func init() {
 				g.ExhaustHandCard(i)
 			}
 			dmg := 7
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 10
 			}
 			for range exhausted {
@@ -497,7 +497,7 @@ func init() {
 		},
 		"Immolate": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			dmg := 21
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 28
 			}
 			if g != nil {
@@ -521,7 +521,7 @@ func init() {
 		},
 		"Reaper": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			dmg := 4
-			if card != nil && card.Upgraded {
+			if card != nil && card.IsUpgraded() {
 				dmg = 5
 			}
 			if g == nil {

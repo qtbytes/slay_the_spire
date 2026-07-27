@@ -548,7 +548,7 @@ func (g *Game) RecordCardExhausted(card *core.Card) {
 	g.player.LastCardExhausted = card
 	if g.player.LastCardExhausted != nil && g.player.LastCardExhausted.Name == "Sentinel" {
 		energy := 2
-		if g.player.LastCardExhausted.Upgraded {
+		if g.player.LastCardExhausted.IsUpgraded() {
 			energy = 3
 		}
 		g.GainEnergy(energy)
