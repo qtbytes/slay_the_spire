@@ -1394,6 +1394,9 @@ func (g *Game) runBoss() {
 
 	g.foes = []*en.Enemy{boss}
 	g.inBossCombat = true
+	// The boss is not an elite, so the flag the last fight left behind must not
+	// carry in — combat-start relics such as Sling of Courage read it.
+	g.lastCombatWasElite = false
 	g.initCombat()
 	g.runCombat()
 	g.inBossCombat = false

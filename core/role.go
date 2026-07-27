@@ -175,6 +175,11 @@ func (r *Role) GenCardReward(rng *Rng, n int) []CardData {
 	return r.Pool.RollCards(rng, n)
 }
 
+// GenBossCardReward rolls n distinct Rare cards — an act boss's card reward.
+func (r *Role) GenBossCardReward(rng *Rng, n int) []CardData {
+	return r.Pool.RollRareCards(rng, n)
+}
+
 // String renders the player status line: the shared combatant render plus the
 // player-only "No Draw" marker.
 func (r Role) String() string {

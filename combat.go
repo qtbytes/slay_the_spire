@@ -1528,8 +1528,19 @@ func (g *Game) presentCombatRewards() {
 		g.rewardsCheckpointActive = true
 	}
 
+	// The boss's reward screen is granted from inside runCombat, so inBossCombat
+	// is still set here and is what separates a boss's rewards from a normal
+	// fight's: 95–105 gold, rare cards, and no random relic (the Boss relic chest
+	// is its own screen). A boss is never an elite, whatever the last fight left
+	// in lastCombatWasElite. Gold figures: data/global_statistics.md.
+	isBoss := g.inBossCombat
+	isElite := g.lastCombatWasElite && !isBoss
+
 	goldMin, goldMax := 10, 20
-	if g.lastCombatWasElite {
+	switch {
+	case isBoss:
+		goldMin, goldMax = 95, 105
+	case isElite:
 		goldMin, goldMax = 25, 35
 	}
 	gold := goldMin + g.rng.Intn(goldMax-goldMin+1)
@@ -1547,7 +1558,7 @@ func (g *Game) presentCombatRewards() {
 	// reward generation a pure function of the RNG, so a restart from the reward
 	// checkpoint reproduces the same drops.
 	var relicRewards []core.Relic
-	if g.lastCombatWasElite {
+	if isElite {
 		drops := 1
 		if core.HasRelic(g.player.Relics, "Black Star") {
 			drops = 2
@@ -1579,9 +1590,14 @@ func (g *Game) presentCombatRewards() {
 				if card.Rarity == core.RarityBasic || card.Unplayable || seen[card.Name] {
 					continue
 				}
+				if isBoss && card.Rarity != core.RarityRare {
+					continue
+				}
 				seen[card.Name] = true
 				rewards = append(rewards, card)
 			}
+		} else if isBoss {
+			rewards = g.player.GenBossCardReward(g.rng, rewardCount)
 		} else {
 			rewards = g.player.GenCardReward(g.rng, rewardCount)
 		}
@@ -1590,7 +1606,8 @@ func (g *Game) presentCombatRewards() {
 	if rewards := generateCardReward(); len(rewards) > 0 {
 		cardRewards = append(cardRewards, rewards)
 	}
-	if core.HasRelic(g.player.Relics, "Prayer Wheel") && !g.lastCombatWasElite {
+	// Prayer Wheel is a normal-enemy perk: neither elites nor the boss get it.
+	if core.HasRelic(g.player.Relics, "Prayer Wheel") && !isElite && !isBoss {
 		if rewards := generateCardReward(); len(rewards) > 0 {
 			cardRewards = append(cardRewards, rewards)
 		}

@@ -127,6 +127,30 @@ func (pool *CardPool) rollRarity(rng *Rng) Rarity {
 	return RarityCommon
 }
 
+// RollRareCards draws n distinct Rare cards — the card reward an act boss drops,
+// which skips the rarity roll and offers rares outright.
+// A pool with no rares (an unimplemented class) falls back to the weighted roll
+// so a boss always has something to offer, and a short rare bucket offers all of
+// it rather than looping forever.
+func (pool *CardPool) RollRareCards(rng *Rng, n int) []CardData {
+	if len(pool.Rare) == 0 {
+		return pool.RollCards(rng, n)
+	}
+	n = min(n, len(pool.Rare))
+
+	seen := make(map[string]bool, n)
+	result := make([]CardData, 0, n)
+	for len(result) < n {
+		card := pool.Rare[rng.Intn(len(pool.Rare))]
+		if seen[card.Name] {
+			continue
+		}
+		seen[card.Name] = true
+		result = append(result, card)
+	}
+	return result
+}
+
 // RollCards draws n distinct cards from the pool for a reward screen.
 // Each card's rarity is chosen independently with the weighted table, then
 // a random card is picked from that rarity bucket.
