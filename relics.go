@@ -160,14 +160,16 @@ func (g *Game) resolveOrrery() {
 		return
 	}
 
-	fmt.Println("  Orrery reveals 5 cards to add to your deck:")
-	for range 5 {
+	const orreryPicks = 5
+	fmt.Printf("  Orrery offers %d cards to add to your deck:\n", orreryPicks)
+	for i := range orreryPicks {
 		rewards := g.player.GenCardReward(g.rng, 3)
 		if len(rewards) == 0 {
 			return
 		}
-		if !g.chooseCardReward(rewards, "  Choose a card to add to your deck:") {
-			return
-		}
+		// Each pick stands on its own. Skipping one forfeits that card only —
+		// the remaining picks still come, so a single unwanted set of three
+		// cannot cost the player the rest of the relic.
+		g.chooseCardReward(rewards, fmt.Sprintf("  Choose a card to add to your deck (%d of %d):", i+1, orreryPicks))
 	}
 }

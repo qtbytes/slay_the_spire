@@ -1174,6 +1174,29 @@ func TestObtainRelic_OrreryAddsFiveCardsToDeck(t *testing.T) {
 	}
 }
 
+// Each Orrery pick is independent: skipping one set of three forfeits that card
+// only. Skipping used to abandon the rest of the relic's picks.
+func TestObtainRelic_OrrerySkipForfeitsOnlyThatPick(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Deck)
+	// Skip is the 4th option on a 3-card menu: skip the 1st and 3rd picks.
+	g.queuedInputs = []uint{4, 1, 4, 1, 1}
+
+	out := captureStdout(t, func() {
+		g.obtainRelic(core.Relic{
+			Name: "Orrery",
+			Desc: "Upon pickup, choose and add 5 cards to your deck.",
+		})
+	})
+
+	if got := len(g.player.Deck); got != before+3 {
+		t.Fatalf("expected 3 of 5 Orrery picks to be taken, got deck size %d -> %d", before, got)
+	}
+	if !strings.Contains(out, "(5 of 5)") {
+		t.Fatalf("expected all 5 picks to be offered even after a skip, got:\n%s", out)
+	}
+}
+
 func TestInitCombat_ToolboxAddsColorlessCardToHand(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
