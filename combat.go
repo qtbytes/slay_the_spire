@@ -839,11 +839,44 @@ func (g *Game) DealRawDamageToRole(target *core.Combatant, amount int) {
 func (g *Game) playCard(handIdx int) {
 	card := g.player.Hand[handIdx]
 	g.player.Hand = append(g.player.Hand[:handIdx], g.player.Hand[handIdx+1:]...)
-	g.playResolvedCard(card, false)
+	if g.playResolvedCard(card, false) || card == nil {
+		return
+	}
+	// The play was cancelled at the target prompt, so nothing was spent and the
+	// card goes back where it came from rather than vanishing.
+	g.player.Hand = append(g.player.Hand, nil)
+	copy(g.player.Hand[handIdx+1:], g.player.Hand[handIdx:])
+	g.player.Hand[handIdx] = card
+}
+
+// selectCardTarget resolves which enemy a card is aimed at. ok is false only
+// when the player cancels the prompt (ESC) or no enemy is left to aim at, and a
+// nil target with ok is the normal case for cards that need none.
+func (g *Game) selectCardTarget(card *core.Card, randomSingleTarget bool) (*core.Combatant, bool) {
+	singleTargetAttack := card.Type == core.TypeAttack && !card.AOE && !card.Random
+	targetedSkill := card.Type != core.TypeAttack && card.Targeted
+	if !singleTargetAttack && !targetedSkill {
+		return nil, true
+	}
+	if randomSingleTarget && len(g.foes) > 1 {
+		target := g.RandomEnemy()
+		return target, target != nil
+	}
+	target := g.chooseTarget()
+	return target, target != nil
 }
 
 func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	if card == nil {
+		return false
+	}
+
+	// Targeting comes first, before a single side effect: cancelling the target
+	// prompt has to leave the play as if it never happened — no energy spent, no
+	// relic or power hooks fired, and the card back in the player's hand.
+	target, ok := g.selectCardTarget(card, randomSingleTarget)
+	if !ok {
+		fmt.Printf("  Cancelled %v.\n", card.Name)
 		return false
 	}
 
@@ -904,41 +937,24 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		g.player.PlayedPowerThisTurn = false
 	}
 
-	resolve := func() bool {
-		if card.Type == core.TypeAttack {
-			if !card.AOE && !card.Random {
-				var target *core.Combatant
-				if randomSingleTarget && len(g.foes) > 1 {
-					target = g.RandomEnemy()
-				} else {
-					target = g.chooseTarget()
-				}
-				if target == nil {
-					return false
-				}
-				target.BeginAttackSequence()
-				defer target.EndAttackSequence()
-				card.Effect(g, g.player, target, card)
-			} else {
-				for _, foe := range g.foes {
-					if foe != nil && foe.HP > 0 {
-						foe.BeginAttackSequence()
-						defer foe.EndAttackSequence()
-					}
-				}
-				card.Effect(g, g.player, nil, card)
-			}
-		} else if card.Targeted {
-			// A Skill/Power that must be aimed at an enemy (e.g. Spot Weakness).
-			target := g.chooseTarget()
-			if target == nil {
-				return false
-			}
+	resolve := func(target *core.Combatant) {
+		switch {
+		case card.Type == core.TypeAttack && !card.AOE && !card.Random:
+			target.BeginAttackSequence()
+			defer target.EndAttackSequence()
 			card.Effect(g, g.player, target, card)
-		} else {
+		case card.Type == core.TypeAttack:
+			for _, foe := range g.foes {
+				if foe != nil && foe.HP > 0 {
+					foe.BeginAttackSequence()
+					defer foe.EndAttackSequence()
+				}
+			}
 			card.Effect(g, g.player, nil, card)
+		default:
+			// target is nil unless the card is a targeted Skill/Power.
+			card.Effect(g, g.player, target, card)
 		}
-		return true
 	}
 
 	fmt.Printf("  Played %v.\n", card.Name)
@@ -948,13 +964,19 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	// Fan, Rage — fired above) and exhaust-triggered block (Feel No Pain — fired
 	// below), each of which announces itself.
 	blockBefore := g.player.Block
-	if !resolve() {
-		return false
-	}
+	resolve(target)
 	if card.Type == core.TypeAttack && g.player.DoubleTapCharges > 0 {
 		g.player.DoubleTapCharges--
 		fmt.Printf("  Double Tap replays %v.\n", card.Name)
-		resolve()
+		// The replay lands on the same target, or on another enemy if the first
+		// attack already killed it.
+		replayTarget := target
+		if replayTarget != nil && replayTarget.HP == 0 {
+			replayTarget = g.RandomEnemy()
+		}
+		if replayTarget != nil || target == nil {
+			resolve(replayTarget)
+		}
 	}
 	if gained := int(g.player.Block) - int(blockBefore); gained > 0 {
 		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, gained, g.player.Block)

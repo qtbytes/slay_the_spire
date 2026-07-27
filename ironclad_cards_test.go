@@ -1143,3 +1143,87 @@ func TestTrueGritUpgraded_ExhaustCannotBeSkipped(t *testing.T) {
 		t.Fatalf("expected exactly 1 card exhausted, got %d", got)
 	}
 }
+
+// Cancelling the target prompt must undo the whole play: ESC is a change of
+// mind, not a wasted card. Before the fix the card was already gone from hand
+// and the energy already spent by the time the prompt appeared.
+func TestPlayCard_CancelledTargetRestoresTheCardAndEnergy(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(20), newDummyEnemy(20)}
+	bash := mustIroncladCard(t, catalog, "Bash")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Hand = []*core.Card{bash, defend}
+	g.player.Energy = 3
+	g.queuedKeys = []byte{keyEsc}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := len(g.player.Hand); got != 2 || g.player.Hand[0] != bash {
+		t.Fatalf("expected the cancelled card back at its place in hand, got %v", g.player.Hand)
+	}
+	if got := g.player.Energy; got != 3 {
+		t.Fatalf("expected the energy to be refunded, got %d", got)
+	}
+	if got := len(g.player.DiscardPile) + len(g.player.ExhaustPile); got != 0 {
+		t.Fatalf("expected the card not to reach any pile, got %d", got)
+	}
+	if got := g.player.CardsPlayedThisTurn; got != 0 {
+		t.Fatalf("expected a cancelled play not to count as played, got %d", got)
+	}
+	for i, foe := range g.foes {
+		if foe.HP != 20 {
+			t.Fatalf("expected enemy %d untouched, got HP %d", i+1, foe.HP)
+		}
+	}
+}
+
+// A targeted Skill cancels the same way — this is the case in the report.
+func TestPlayCard_CancelledTargetedSkillIsFullyUndone(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1)), en.NewJawWorm(core.NewRng(2))}
+	spot := mustIroncladCard(t, catalog, "Spot Weakness")
+	g.player.Hand = []*core.Card{spot}
+	g.player.Energy = 3
+	g.queuedKeys = []byte{keyEsc}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if got := len(g.player.Hand); got != 1 || g.player.Hand[0] != spot {
+		t.Fatalf("expected Spot Weakness back in hand, got %v", g.player.Hand)
+	}
+	if got := g.player.Energy; got != 3 {
+		t.Fatalf("expected the energy to be refunded, got %d", got)
+	}
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected no Strength from a cancelled Spot Weakness, got %d", got)
+	}
+	if strings.Contains(out, "Played Spot Weakness") {
+		t.Fatalf("expected no play to be logged, got:\n%s", out)
+	}
+}
+
+// Choosing a target still resolves normally.
+func TestPlayCard_ChosenTargetStillResolves(t *testing.T) {
+	g, catalog := newTestGame(t)
+	first, second := newDummyEnemy(20), newDummyEnemy(20)
+	g.foes = []*en.Enemy{first, second}
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Hand = []*core.Card{bash}
+	g.player.Energy = 3
+	g.queuedKeys = []byte{'2'}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if second.HP != 12 {
+		t.Fatalf("expected the chosen enemy to take 8 damage, got HP %d", second.HP)
+	}
+	if first.HP != 20 {
+		t.Fatalf("expected the other enemy untouched, got HP %d", first.HP)
+	}
+	if got := g.player.Energy; got != 1 {
+		t.Fatalf("expected Bash to cost 2 energy, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected the played card to leave the hand, got %d", got)
+	}
+}
