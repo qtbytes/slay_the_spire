@@ -144,7 +144,7 @@ func init() {
 				return
 			}
 			if card != nil && card.IsUpgraded() {
-				exhaustChosenHandCard(g, "Exhaust a card:", true)
+				exhaustRequiredHandCard(g, "Exhaust a card:")
 			} else {
 				g.ExhaustRandomHandCard()
 			}
@@ -187,9 +187,9 @@ func init() {
 			gainEnergyIfPresent(g, upgradedValue(card, 2, 3))
 		},
 		"Burning Pact": func(g GameState, r *Role, _ *Combatant, card *Card) {
-			if !exhaustChosenHandCard(g, "Exhaust a card:", true) {
-				return
-			}
+			// The exhaust is mandatory, but an empty hand must not swallow the
+			// draw — the card is still worth playing with nothing left to burn.
+			exhaustRequiredHandCard(g, "Exhaust a card:")
 			drawCardsIfPresent(g, upgradedValue(card, 2, 3))
 		},
 		"Carnage": MakeAttackEffect(20, 28),

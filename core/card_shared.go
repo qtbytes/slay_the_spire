@@ -260,6 +260,21 @@ func exhaustChosenHandCard(g HandSelectionAndPileMutationState, prompt string, a
 	return true
 }
 
+// exhaustRequiredHandCard exhausts one card for a card that says "Exhaust 1
+// card" — an instruction, not an offer. There is no Skip, and a hand holding a
+// single card exhausts it rather than asking a question with one answer. An
+// empty hand exhausts nothing; the rest of the card still resolves.
+func exhaustRequiredHandCard(g HandSelectionAndPileMutationState, prompt string) bool {
+	if g == nil || len(g.CurrentHand()) == 0 {
+		return false
+	}
+	if len(g.CurrentHand()) == 1 {
+		g.ExhaustHandCard(0)
+		return true
+	}
+	return exhaustChosenHandCard(g, prompt, false)
+}
+
 func moveChosenExhaustCardToHand(g HandSelectionAndPileMutationState, prompt string, allowSkip bool) bool {
 	_, idx, ok := chooseSingleExhaustCard(g, prompt, allowSkip)
 	if !ok {

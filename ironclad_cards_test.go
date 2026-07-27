@@ -1047,3 +1047,99 @@ func TestLoader_UnplayableCostSetsTheUnplayableFlag(t *testing.T) {
 		t.Error("expected Pride, a priced curse, to stay playable")
 	}
 }
+
+// Burning Pact says "Exhaust 1 card": an instruction, not an offer. With one
+// card in hand there is nothing to choose, so it burns without asking.
+func TestBurningPact_SingleCardIsExhaustedWithoutAsking(t *testing.T) {
+	g, catalog := newTestGame(t)
+	pact := mustIroncladCard(t, catalog, "Burning Pact")
+	shockwave := mustIroncladCard(t, catalog, "Shockwave")
+	g.player.Hand = []*core.Card{pact, shockwave}
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.Energy = 3
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Skip") {
+		t.Fatalf("expected no Skip option, got:\n%s", out)
+	}
+	if strings.Contains(out, "Exhaust a card:") {
+		t.Fatalf("expected no prompt for a one-card hand, got:\n%s", out)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 || g.player.ExhaustPile[0].Name != "Shockwave" {
+		t.Fatalf("expected Shockwave exhausted, got %v", g.player.ExhaustPile)
+	}
+	if got := len(g.player.Hand); got != 2 {
+		t.Fatalf("expected 2 cards drawn into the emptied hand, got %d", got)
+	}
+}
+
+// With nothing left to burn the draw still happens.
+func TestBurningPact_EmptyHandStillDraws(t *testing.T) {
+	g, catalog := newTestGame(t)
+	pact := mustIroncladCard(t, catalog, "Burning Pact")
+	g.player.Hand = []*core.Card{pact}
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.Energy = 3
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := len(g.player.ExhaustPile); got != 0 {
+		t.Fatalf("expected nothing exhausted from an empty hand, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 2 {
+		t.Fatalf("expected 2 cards drawn, got %d", got)
+	}
+}
+
+// With a real choice the menu appears — still with no way out of it.
+func TestBurningPact_ChoiceMenuHasNoSkip(t *testing.T) {
+	g, catalog := newTestGame(t)
+	pact := mustIroncladCard(t, catalog, "Burning Pact")
+	g.player.Hand = []*core.Card{
+		pact,
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.player.Energy = 3
+	g.queuedInputs = []uint{2} // exhaust Defend
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Skip") {
+		t.Fatalf("expected no Skip option, got:\n%s", out)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 || g.player.ExhaustPile[0].Name != "Defend" {
+		t.Fatalf("expected the chosen Defend exhausted, got %v", g.player.ExhaustPile)
+	}
+}
+
+// True Grit+ carries the same "Exhaust 1 card" instruction.
+func TestTrueGritUpgraded_ExhaustCannotBeSkipped(t *testing.T) {
+	g, catalog := newTestGame(t)
+	trueGrit := mustIroncladCard(t, catalog, "True Grit")
+	trueGrit.Upgrade()
+	g.player.Hand = []*core.Card{
+		trueGrit,
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.Energy = 3
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Skip") {
+		t.Fatalf("expected no Skip option on True Grit+, got:\n%s", out)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected exactly 1 card exhausted, got %d", got)
+	}
+}
