@@ -268,6 +268,19 @@ func (g *Game) LoseHP(amount int) {
 	}
 }
 
+// takeCardDamage applies damage a card inflicts on its owner at end of turn
+// (Burn, Decay). It is damage, not HP loss: Block absorbs it first and only
+// what gets through costs HP — which is why it cannot go through LoseHP. The
+// "deals N damage" line mirrors how an attack reads in the log, with the HP
+// line below it when any lands.
+func (g *Game) takeCardDamage(source string, amount int) {
+	if amount <= 0 {
+		return
+	}
+	fmt.Printf("  %s deals %d damage.\n", source, amount)
+	g.player.TakeRawDamage(amount)
+}
+
 func (g *Game) Heal(amount int) {
 	if amount <= 0 {
 		return
@@ -928,15 +941,15 @@ func (g *Game) endPlayerTurn() {
 	for _, c := range g.player.Hand {
 		if c.Name == "Burn" {
 			burnDmg := 2
-			if c.Upgraded {
+			if c.IsUpgraded() {
 				burnDmg = 4
 			}
-			g.LoseHP(burnDmg)
+			g.takeCardDamage(c.Name, burnDmg)
 		}
 		if c.Type == core.TypeCurse {
 			switch c.Name {
 			case "Decay":
-				g.LoseHP(2)
+				g.takeCardDamage(c.Name, 2)
 			case "Doubt":
 				g.player.ApplyBuff(&g.player.Combatant, core.BuffWeak, 1)
 			case "Shame":

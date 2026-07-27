@@ -71,6 +71,23 @@ func TestCurseDecay_LosesTwoHPAtEndOfTurn(t *testing.T) {
 	}
 }
 
+// Decay deals damage rather than draining HP, so Block soaks it.
+func TestCurseDecay_DamageIsAbsorbedByBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.GainRawBlock(5)
+	g.player.Hand = []*core.Card{core.MakeDecay()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Block to absorb Decay's damage, got HP %d", got)
+	}
+	if got := g.player.Block; got != 3 {
+		t.Fatalf("expected Decay's 2 damage to eat 2 Block, got %d", got)
+	}
+}
+
 func TestCurseDoubt_AppliesWeakAtEndOfTurn(t *testing.T) {
 	g, catalog := newTestGame(t)
 	doubt := mustCurseCard(t, catalog, "Doubt")
