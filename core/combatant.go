@@ -164,6 +164,20 @@ func (r *Combatant) ClearDurationDebuffs() {
 	r.Powers = kept
 }
 
+// ConsumeBuffer spends one Buffer charge to cancel an HP loss of amount, and
+// reports whether it did. Call it at every point HP is about to be subtracted,
+// after Block has absorbed what it can: Buffer covers what Block does not.
+// Nothing downstream of a prevented loss should run — no HP change, no
+// damage-taken tally, no OnLoseHP hooks.
+func (r *Combatant) ConsumeBuffer(amount int) bool {
+	if amount <= 0 || r.PowerAmount(PowerBuffer) <= 0 {
+		return false
+	}
+	r.adjustPowerStacks(PowerBuffer, -1)
+	fmt.Printf("  Buffer prevents %d HP loss for %v.\n", amount, r.Name)
+	return true
+}
+
 // RemovePower drops the power with the given ID, if present.
 func (r *Combatant) RemovePower(id PowerID) {
 	kept := r.Powers[:0]
@@ -315,7 +329,7 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		r.OnBrokeBlock(target)
 	}
 	hpLost := 0
-	if remaining := uint(d) - absorbed; remaining > 0 {
+	if remaining := uint(d) - absorbed; remaining > 0 && !target.ConsumeBuffer(int(remaining)) {
 		hpLost = int(remaining)
 		target.HP = uint(max(0, int(target.HP)-hpLost))
 		target.HPDamageTakenThisCombat += hpLost
@@ -343,7 +357,7 @@ func (r *Combatant) TakeRawDamage(amount int) {
 	}
 	absorbed := min(r.Block, uint(amount))
 	r.Block -= absorbed
-	if remaining := amount - int(absorbed); remaining > 0 {
+	if remaining := amount - int(absorbed); remaining > 0 && !r.ConsumeBuffer(remaining) {
 		r.HP = uint(max(0, int(r.HP)-remaining))
 		r.HPDamageTakenThisCombat += remaining
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", r.Name, remaining, r.HP, r.MAX_HP)

@@ -20,6 +20,7 @@ const (
 	PowerRage          PowerID = "Rage"
 	PowerThorns        PowerID = "Thorns"
 	PowerFlameBarrier  PowerID = "Flame Barrier"
+	PowerBuffer        PowerID = "Buffer"
 
 	// Duration debuffs: stack counts that tick down over turns.
 	PowerWeak       PowerID = "Weak"
@@ -295,6 +296,13 @@ func (p *flameBarrierPower) OnAttacked(_ *Combatant, ctx PowerContext, attacker 
 }
 func (p *flameBarrierPower) OnStartOfTurn(_ *Combatant, _ PowerContext) { p.Stacks = 0 }
 
+// Buffer: prevents the next Stacks times the owner would lose HP. It sits
+// behind Block — only HP loss that Block did not absorb spends a charge — and
+// covers every source (attacks, reflected damage, card and status HP costs),
+// which is why the spend lives in ConsumeBuffer, called at each HP-loss site.
+// It renders with BasePower's plain "Buffer N" on the status line.
+type bufferPower struct{ BasePower }
+
 // Mode Shift: Stacks is the damage the Guardian must still receive before it
 // curls into Defensive Mode. The Guardian owns the countdown (it decrements
 // this from its OnAttacked hook, pre-Block, and removes the power when it
@@ -346,6 +354,8 @@ func newPower(id PowerID, amount int) Power {
 		return &thornsPower{base}
 	case PowerFlameBarrier:
 		return &flameBarrierPower{base}
+	case PowerBuffer:
+		return &bufferPower{base}
 	case PowerModeShift:
 		return &modeShiftPower{base}
 	case PowerSharpHide:

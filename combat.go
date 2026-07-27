@@ -252,6 +252,11 @@ func (g *Game) LoseHP(amount int) {
 	if amount <= 0 {
 		return
 	}
+	// Block never applies to direct HP loss (Burn, Brutality, Offering), but
+	// Buffer does — it prevents the loss outright.
+	if g.player.ConsumeBuffer(amount) {
+		return
+	}
 	old := g.player.HP
 	g.player.HP = uint(max(0, int(g.player.HP)-amount))
 	lost := int(old - g.player.HP)

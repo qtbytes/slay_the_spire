@@ -2581,3 +2581,94 @@ func TestHandleUserTurn_MercuryHourglassDealsThreeDamageToAllEnemies(t *testing.
 		t.Fatalf("expected Mercury Hourglass to deal 3 damage to second enemy, got HP %d", got)
 	}
 }
+
+func withFossilizedHelix(g *Game) {
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Fossilized Helix",
+		Desc: "Prevent the first time you would lose HP each combat.",
+	})
+}
+
+func TestFossilizedHelix_PreventsFirstHPLossFromAttack(t *testing.T) {
+	g, _ := newTestGame(t)
+	withFossilizedHelix(g)
+	foe := newDummyEnemy(20)
+	g.foes = []*en.Enemy{foe}
+
+	g.initCombat()
+
+	if got := g.player.PowerAmount(core.PowerBuffer); got != 1 {
+		t.Fatalf("expected Fossilized Helix to grant 1 Buffer at combat start, got %d", got)
+	}
+
+	startHP := g.player.HP
+	foe.DealDamage(&g.player.Combatant, 5)
+	if got := g.player.HP; got != startHP {
+		t.Fatalf("expected Fossilized Helix to prevent the first HP loss, got HP %d -> %d", startHP, got)
+	}
+	if got := g.player.HPDamageTakenThisCombat; got != 0 {
+		t.Fatalf("expected a prevented hit to count as 0 damage taken, got %d", got)
+	}
+	if g.player.HasPower(core.PowerBuffer) {
+		t.Fatalf("expected Buffer to be spent after preventing one HP loss")
+	}
+
+	foe.DealDamage(&g.player.Combatant, 5)
+	if got := g.player.HP; got != startHP-5 {
+		t.Fatalf("expected the second hit to land for 5, got HP %d", got)
+	}
+}
+
+func TestFossilizedHelix_BlockedHitDoesNotSpendBuffer(t *testing.T) {
+	g, _ := newTestGame(t)
+	withFossilizedHelix(g)
+	foe := newDummyEnemy(20)
+	g.foes = []*en.Enemy{foe}
+
+	g.initCombat()
+	g.player.GainRawBlock(5)
+
+	startHP := g.player.HP
+	foe.DealDamage(&g.player.Combatant, 5)
+	if got := g.player.HP; got != startHP {
+		t.Fatalf("expected Block to absorb the hit, got HP %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerBuffer); got != 1 {
+		t.Fatalf("expected a fully blocked hit to leave Buffer unspent, got %d", got)
+	}
+}
+
+func TestFossilizedHelix_PreventsDirectHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	withFossilizedHelix(g)
+	g.foes = []*en.Enemy{newDummyEnemy(20)}
+
+	g.initCombat()
+
+	startHP := g.player.HP
+	g.LoseHP(3)
+	if got := g.player.HP; got != startHP {
+		t.Fatalf("expected Buffer to prevent direct HP loss, got HP %d", got)
+	}
+	g.LoseHP(3)
+	if got := g.player.HP; got != startHP-3 {
+		t.Fatalf("expected the second HP loss to land, got HP %d", got)
+	}
+}
+
+func TestFossilizedHelix_RechargesEachCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	withFossilizedHelix(g)
+	g.foes = []*en.Enemy{newDummyEnemy(20)}
+
+	g.initCombat()
+	g.LoseHP(3) // spends the charge
+
+	g.resetPlayerPostCombatState()
+	g.foes = []*en.Enemy{newDummyEnemy(20)}
+	g.initCombat()
+
+	if got := g.player.PowerAmount(core.PowerBuffer); got != 1 {
+		t.Fatalf("expected Fossilized Helix to recharge next combat, got %d Buffer", got)
+	}
+}

@@ -317,6 +317,15 @@ type redMaskBehavior struct{ BaseRelicBehavior }
 
 func (redMaskBehavior) OnCombatStart(ctx RelicContext) { ctx.ApplyBuffToAllEnemies(BuffWeak, 1) }
 
+// fossilizedHelixBehavior grants 1 Buffer at combat start, which prevents the
+// first HP loss of the fight. Combat start has already cleared the player's
+// powers by the time this fires, so the charge never carries between fights.
+type fossilizedHelixBehavior struct{ BaseRelicBehavior }
+
+func (fossilizedHelixBehavior) OnCombatStart(ctx RelicContext) {
+	ctx.Player().AddPower(PowerBuffer, 1)
+}
+
 // toolboxBehavior lets the player pick a colorless card on the first turn.
 type toolboxBehavior struct{ BaseRelicBehavior }
 
@@ -413,6 +422,7 @@ func init() {
 	RegisterRelicBehavior("Oddly Smooth Stone", func() RelicBehavior { return oddlySmoothStoneBehavior{} })
 	RegisterRelicBehavior("Vajra", func() RelicBehavior { return vajraBehavior{} })
 	RegisterRelicBehavior("Red Mask", func() RelicBehavior { return redMaskBehavior{} })
+	RegisterRelicBehavior("Fossilized Helix", func() RelicBehavior { return fossilizedHelixBehavior{} })
 	RegisterRelicBehavior("Toolbox", func() RelicBehavior { return toolboxBehavior{} })
 	RegisterRelicBehavior("Horn Cleat", func() RelicBehavior { return hornCleatBehavior{} })
 	RegisterRelicBehavior("Captain's Wheel", func() RelicBehavior { return captainsWheelBehavior{} })
