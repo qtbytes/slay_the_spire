@@ -1001,7 +1001,11 @@ func (g *Game) HandleUserTurn() {
 	g.player.PlayedSkillThisTurn = false
 	g.player.PlayedPowerThisTurn = false
 	g.player.CombatTurnCount++
-	if !g.player.Barricade {
+	// Block decays at the start of each turn — except the first, whose only
+	// Block came from a combat-start relic (Anchor). That Block is meant to
+	// cover the opening turn and the enemy phase after it, so clearing it here
+	// would make the relic do nothing at all.
+	if !g.player.Barricade && g.player.CombatTurnCount > 1 {
 		g.player.Block = 0
 	}
 	if g.player.NoBlockFromCardsTurns > 0 {

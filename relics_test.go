@@ -1432,6 +1432,30 @@ func TestInitCombat_AnchorGrantsTenBlock(t *testing.T) {
 	}
 }
 
+// Combat-start Block has to survive the first turn's block decay, or Anchor
+// would be granted and immediately wiped before the player ever acts.
+func TestAnchor_BlockSurvivesFirstTurnAndDecaysOnTheSecond(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Anchor",
+		Desc: "Start each combat with 10 Block.",
+	})
+
+	g.initCombat()
+	g.HandleUserTurn()
+
+	if got := g.player.Block; got != 10 {
+		t.Fatalf("expected Anchor's 10 Block to survive the first turn start, got %d", got)
+	}
+
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+
+	if got := g.player.Block; got != 0 {
+		t.Fatalf("expected Block to decay at the second turn start, got %d", got)
+	}
+}
+
 func TestInitCombat_BagOfMarblesAppliesVulnerableToAllEnemies(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
