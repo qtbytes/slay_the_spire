@@ -61,6 +61,11 @@ type Enemy struct {
 	// InnateDesc describes a passive ability shown alongside the enemy in combat.
 	InnateDesc string
 
+	// Refresh runs before the intent is read and before the turn is taken, so an
+	// enemy whose next move depends on live state can re-point itself — a Byrd
+	// knocked out of the air, a Shelled Parasite whose armour has just cracked.
+	Refresh func(e *Enemy)
+
 	// OnDeath is called when the enemy dies; use it for death-trigger effects.
 	OnDeath func(e *Enemy, player *core.Role)
 
@@ -84,6 +89,31 @@ type Enemy struct {
 
 	// GoldStolen tracks how much gold this enemy has stolen during the current combat.
 	GoldStolen int
+
+	// summons holds enemies conjured during the current turn (Gremlin Leader's
+	// Rally, the Collector's Spawn, the Automaton's orbs). Actions cannot touch
+	// the driver's foe list, so they queue newcomers here and the driver collects
+	// them once the turn is over (see TakeSummons).
+	summons []*Enemy
+}
+
+// Summon queues an enemy to join the fight at the end of this turn.
+func (e *Enemy) Summon(newcomers ...*Enemy) {
+	for _, n := range newcomers {
+		if n != nil {
+			e.summons = append(e.summons, n)
+		}
+	}
+}
+
+// TakeSummons hands the queued summons to the driver and clears the queue.
+func (e *Enemy) TakeSummons() []*Enemy {
+	if len(e.summons) == 0 {
+		return nil
+	}
+	out := e.summons
+	e.summons = nil
+	return out
 }
 
 // QueueSplit flags the enemy to spend its next turn splitting, if its HP has
@@ -125,6 +155,9 @@ func (e *Enemy) Intent(target *core.Role) string {
 	if e.WillSplit() {
 		return "Split"
 	}
+	if e.Refresh != nil {
+		e.Refresh(e)
+	}
 
 	a := e.actions[e.currentIdx]
 	// A stun says everything on its own; "Stunned (Stunned)" says it twice.
@@ -150,6 +183,10 @@ func (e *Enemy) Intent(target *core.Role) string {
 // next action. An enemy about to split never gets here: the driver spends that
 // turn on the split itself (see resolveSplit).
 func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
+	if e.Refresh != nil {
+		e.Refresh(e)
+	}
+
 	a := e.actions[e.currentIdx]
 	prevRitual := e.PowerAmount(core.PowerRitual)
 

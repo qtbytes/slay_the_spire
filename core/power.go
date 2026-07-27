@@ -38,6 +38,14 @@ const (
 	// Sharp Hide is the damage it retaliates with when the player plays an Attack.
 	PowerModeShift PowerID = "Mode Shift"
 	PowerSharpHide PowerID = "Sharp Hide"
+
+	// The City (Act 2) brings a batch of enemy defences and two player debuffs.
+	PowerFlying       PowerID = "Flying"
+	PowerPlatedArmor  PowerID = "Plated Armor"
+	PowerMalleable    PowerID = "Malleable"
+	PowerBarricade    PowerID = "Barricade"
+	PowerPainfulStabs PowerID = "Painful Stabs"
+	PowerHex          PowerID = "Hex"
 )
 
 // statusLinePowerIDs are rendered inline by Role.String() (the compact status
@@ -61,6 +69,9 @@ type PowerContext interface {
 	DealRawDamageToAllEnemies(amount int)
 	DealRawDamageToRandomEnemy(amount int)
 	DealRawDamageToRole(target *Combatant, amount int)
+	// ShuffleCardIntoDraw serves Hex, the Chosen's debuff, which answers every
+	// non-Attack the player casts with a handful of Dazed.
+	ShuffleCardIntoDraw(card *Card)
 }
 
 // Power is a stackable status effect attached to a Role. Concrete powers embed
@@ -332,6 +343,98 @@ func (p *sharpHidePower) Describe() string {
 	return fmt.Sprintf("Sharp Hide %d (damages you when you play an Attack)", p.Stacks)
 }
 
+// ── The City's powers ─────────────────────────────────────────────────────────
+
+// Flying: attack damage against the owner is halved (see CalcDamage), and every
+// attack that reaches it spends a stack. An owner that runs out is grounded —
+// Byrd's Stunned → Headbutt → Go Airborne sequence — while one that still has
+// stacks left at the end of its turn climbs back to where it started.
+type flyingPower struct {
+	BasePower
+	full int
+}
+
+func (p *flyingPower) Describe() string {
+	return fmt.Sprintf("Flying %d (halves attack damage)", p.Stacks)
+}
+
+func (p *flyingPower) OnAttacked(_ *Combatant, _ PowerContext, _ *Combatant) {
+	if p.Stacks > 0 {
+		p.Stacks--
+	}
+}
+
+func (p *flyingPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
+	if p.Stacks > 0 && p.Stacks < p.full {
+		p.Stacks = p.full
+		fmt.Printf("  %s is still airborne. (Flying %d)\n", owner.Name, p.Stacks)
+	}
+}
+
+// Plated Armor: the owner plates itself with this much Block at the end of each
+// of its turns. Only damage that gets through to HP dents the armour — a hit the
+// Block soaks leaves it intact (see Combatant.tickPlatedArmor).
+type platedArmorPower struct{ BasePower }
+
+func (p *platedArmorPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
+	if p.Stacks <= 0 {
+		return
+	}
+	owner.GainRawBlock(uint(p.Stacks))
+	fmt.Printf("  Plated Armor grants %s %d Block.\n", owner.Name, p.Stacks)
+}
+
+// Malleable: every attack that lands hardens the owner for Stacks Block and
+// makes the next one harden it by one more. It springs back to the value it
+// started at when the owner's turn comes round.
+type malleablePower struct {
+	BasePower
+	base int
+}
+
+func (p *malleablePower) OnAttacked(owner *Combatant, _ PowerContext, _ *Combatant) {
+	if p.Stacks <= 0 {
+		return
+	}
+	owner.GainRawBlock(uint(p.Stacks))
+	fmt.Printf("  Malleable grants %s %d Block.\n", owner.Name, p.Stacks)
+	p.Stacks++
+}
+
+func (p *malleablePower) OnStartOfTurn(_ *Combatant, _ PowerContext) {
+	if p.base > 0 {
+		p.Stacks = p.base
+	}
+}
+
+// Barricade: the owner's Block is never cleared between turns. A marker power —
+// the turn loops read it rather than it hooking anything.
+type barricadePower struct{ BasePower }
+
+func (p *barricadePower) Describe() string { return "Barricade (Block is never lost)" }
+
+// hexDazedPerStack is how many Dazed one stack of Hex shuffles in per non-Attack.
+const hexDazedPerStack = 3
+
+// Hex: every non-Attack card the owner plays shuffles Dazed into their draw
+// pile. The Chosen's signature debuff, and the reason to lead with Attacks.
+type hexPower struct{ BasePower }
+
+func (p *hexPower) Describe() string {
+	return fmt.Sprintf("Hex %d (non-Attacks shuffle %d Dazed in)", p.Stacks, p.Stacks*hexDazedPerStack)
+}
+
+func (p *hexPower) OnCardPlayed(_ *Combatant, ctx PowerContext, cardType CardType) {
+	if ctx == nil || p.Stacks <= 0 || cardType == TypeAttack {
+		return
+	}
+	count := p.Stacks * hexDazedPerStack
+	for range count {
+		ctx.ShuffleCardIntoDraw(MakeDaze())
+	}
+	fmt.Printf("  Hex shuffles %d Dazed into your draw pile.\n", count)
+}
+
 // newPower constructs a fresh power of the given ID seeded with amount stacks.
 func newPower(id PowerID, amount int) Power {
 	base := BasePower{PowerID: id, Stacks: amount}
@@ -370,6 +473,16 @@ func newPower(id PowerID, amount int) Power {
 		return &modeShiftPower{base}
 	case PowerSharpHide:
 		return &sharpHidePower{base}
+	case PowerFlying:
+		return &flyingPower{BasePower: base, full: amount}
+	case PowerPlatedArmor:
+		return &platedArmorPower{base}
+	case PowerMalleable:
+		return &malleablePower{BasePower: base, base: amount}
+	case PowerBarricade:
+		return &barricadePower{base}
+	case PowerHex:
+		return &hexPower{base}
 	case PowerWeak, PowerVulnerable, PowerFrail:
 		return &durationDebuffPower{BasePower: base}
 	case PowerEntangle:

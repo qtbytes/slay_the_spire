@@ -312,7 +312,24 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	if target.PowerAmount(PowerVulnerable) > 0 {
 		d = int(float64(d) * 1.5)
 	}
+	// Flying: an airborne target takes half (floor). Applied last so the intent
+	// preview and the hit agree on the halved figure.
+	if target.PowerAmount(PowerFlying) > 0 {
+		d = int(float64(d) * 0.5)
+	}
 	return d
+}
+
+// tickPlatedArmor spends a stack of Plated Armor. Only damage that reaches HP
+// dents it, so this is called from the HP-loss branch of DealDamage rather than
+// from the attacked hook.
+func (r *Combatant) tickPlatedArmor() {
+	p := r.GetPower(PowerPlatedArmor)
+	if p == nil || p.Amount() <= 0 {
+		return
+	}
+	p.AddAmount(-1)
+	fmt.Printf("  %v's Plated Armor falls to %d.\n", r.Name, p.Amount())
 }
 
 // DealDamage applies damage from r to target, accounting for Weak (attacker),
@@ -337,6 +354,7 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		target.HP = uint(max(0, int(target.HP)-hpLost))
 		target.HPDamageTakenThisCombat += hpLost
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, hpLost, target.HP, target.MAX_HP)
+		target.tickPlatedArmor()
 		// OnLoseHPFromAttack fires per hit, so a multi-hit card angers a Mad
 		// Gremlin once for every hit that lands.
 		if target.OnLoseHPFromAttack != nil {

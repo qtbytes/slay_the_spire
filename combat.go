@@ -1387,10 +1387,10 @@ func (g *Game) runCombat() {
 // then acts. Debuff durations tick at the end (the asymmetric enemy tick).
 // Sleeping Lagavulin keeps its Metallicize shield.
 func (g *Game) runEnemyTurns() {
-	// Ranging over the slice as it stood at the start of the phase: a split
-	// replaces g.foes, and the children it adds must not also act this turn.
+	// Ranging over the slice as it stood at the start of the phase: a split or a
+	// summon replaces g.foes, and what it adds must not also act this turn.
 	for _, e := range g.foes {
-		if e.Block > 0 &&
+		if e.Block > 0 && !e.HasPower(core.PowerBarricade) &&
 			!(e.Name == "Lagavulin" && strings.Contains(e.InnateDesc, "Metallicize 8 (while asleep)")) {
 			e.Block = 0
 		}
@@ -1398,9 +1398,13 @@ func (g *Game) runEnemyTurns() {
 			g.resolveSplit(e)
 			continue
 		}
+		e.SetPowerContext(g)
+		e.TickPowersStartOfTurn(g)
 		g.currentEnemyAttacker = e
 		e.TakeTurn(g.player, g.rng)
 		g.currentEnemyAttacker = nil
+		e.TickPowersEndOfTurn(g)
+		g.absorbSummons(e)
 	}
 
 	g.removeDead()
@@ -1452,6 +1456,24 @@ func (g *Game) queueSplits() {
 		if e.QueueSplit() {
 			fmt.Printf("  %v is about to split!\n", e.Name)
 		}
+	}
+}
+
+// absorbSummons moves anything an enemy summoned during its turn (Gremlin
+// Leader's Rally, the Collector's Spawn, the Automaton's orbs) into g.foes.
+// Summons join at the back and, like split children, only act from the next
+// enemy phase — the phase loop ranges over the slice as it was.
+func (g *Game) absorbSummons(e *en.Enemy) {
+	summons := e.TakeSummons()
+	if len(summons) == 0 {
+		return
+	}
+	g.foes = append(g.foes, summons...)
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+	for _, s := range summons {
+		s.SetPowerContext(g)
 	}
 }
 
