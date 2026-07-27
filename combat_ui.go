@@ -52,7 +52,11 @@ func (g *Game) printCombatState() {
 		for _, detail := range details {
 			extra += fmt.Sprintf(" [%s]", detail)
 		}
-		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, e.Intent(g.player))
+		intent := "??? (Runic Dome hides its intent)"
+		if !core.HasRelic(g.player.Relics, "Runic Dome") {
+			intent = e.Intent(g.player)
+		}
+		fmt.Printf("  Enemy %d: %v%s — %v\n", i+1, e, extra, intent)
 	}
 
 	fmt.Println()

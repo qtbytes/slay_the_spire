@@ -54,6 +54,10 @@ type Role struct {
 	CombatTurnCount int  // Current player turn number within this combat
 	ArtOfWarReady   bool // Gain 1 extra Energy next turn if no Attacks were played this turn
 
+	// Boss-relic combat state.
+	Confused            bool // Snecko Eye: each drawn card is priced at random
+	CardsPlayedThisTurn int  // Velvet Choker counts against its 6-card ceiling
+
 	CombatStartBlock      int // Start each combat with this much Block
 	CombatStartStrength   int // Start each combat with this much Strength
 	CombatStartDexterity  int // Start each combat with this much Dexterity

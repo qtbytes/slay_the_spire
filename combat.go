@@ -133,6 +133,27 @@ func (g *Game) initCombat() {
 
 	g.installCombatHooks()
 
+	// Boss-relic combat openers. Each is a one-off at the start of the fight,
+	// so they read here rather than as behaviors on the relic bus.
+	if core.HasRelic(g.player.Relics, "Mark of Pain") {
+		for range 2 {
+			g.ShuffleCardIntoDraw(core.MakeWound())
+		}
+		fmt.Println("  Mark of Pain shuffles 2 Wounds into your draw pile.")
+	}
+	if core.HasRelic(g.player.Relics, "Philosopher's Stone") {
+		for _, foe := range g.foes {
+			if foe != nil && foe.HP > 0 {
+				g.player.ApplyBuff(&foe.Combatant, core.BuffStrength, 1)
+			}
+		}
+		fmt.Println("  Philosopher's Stone grants every enemy 1 Strength.")
+	}
+	g.player.Confused = core.HasRelic(g.player.Relics, "Snecko Eye")
+	if g.player.Confused {
+		fmt.Println("  Snecko Eye confuses you: card costs are randomized.")
+	}
+
 	if g.player.ToolboxPending {
 		g.resolveToolbox()
 	}
@@ -172,9 +193,32 @@ func (g *Game) installCombatHooks() {
 		g.removeDead()
 	}
 
+	// Runic Cube draws a card on every HP loss. OnLoseHP covers single hits,
+	// reflected damage and card costs; OnAttackSequenceLoseHP covers multi-hit
+	// attacks, which defer their HP-loss hook to the end of the sequence and so
+	// draw once for the whole attack rather than once per hit.
+	runicCubeDraw := func(hpLost int) {
+		if hpLost <= 0 || !core.HasRelic(g.player.Relics, "Runic Cube") {
+			return
+		}
+		fmt.Println("  Runic Cube draws a card.")
+		g.drawCards(1)
+	}
+	g.player.OnLoseHP = runicCubeDraw
+	g.player.OnAttackSequenceLoseHP = runicCubeDraw
+
 	// Flame Barrier and Thorns are Powers now; they reflect via TriggerAttacked
 	// (broadcast from core DealDamage), so they correctly fire during the enemy
 	// turn instead of being reset beforehand.
+}
+
+// velvetChokerLimit is the number of cards Velvet Choker allows per turn.
+const velvetChokerLimit = 6
+
+// velvetChokerBlocksPlay reports whether the turn's card allowance is spent.
+func (g *Game) velvetChokerBlocksPlay() bool {
+	return core.HasRelic(g.player.Relics, "Velvet Choker") &&
+		g.player.CardsPlayedThisTurn >= velvetChokerLimit
 }
 
 // maxHandSize caps the hand at 10 cards, matching Slay the Spire. Drawing stops
@@ -206,6 +250,11 @@ func (g *Game) drawCards(n int) {
 		card := g.player.DrawPile[top]
 		g.player.Hand = append(g.player.Hand, card)
 		g.player.DrawPile = g.player.DrawPile[:top]
+		if g.player.Confused && card != nil {
+			// Snecko Eye prices each card as it is drawn, for the rest of the
+			// combat. SetCombatCost leaves X and Unplayable costs alone.
+			card.SetCombatCost(g.rng.Intn(4))
+		}
 		if g.player.OnCardDrawn != nil {
 			g.player.OnCardDrawn(card)
 		}
@@ -821,6 +870,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		cost = 0
 	}
 	g.player.Energy -= cost
+	g.player.CardsPlayedThisTurn++
 	g.RecordCardPlayed(card)
 	g.player.PanacheCardsPlayed++
 	if g.player.PanacheDamage > 0 && g.player.PanacheCardsPlayed >= 5 {
@@ -949,6 +999,8 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 // endPlayerTurn discards the remaining hand (Ethereal cards are exhausted instead)
 // and decrements all status-effect durations by one.
 func (g *Game) endPlayerTurn() {
+	keepHand := core.HasRelic(g.player.Relics, "Runic Pyramid")
+	var kept []*core.Card
 	for _, c := range g.player.Hand {
 		if c.Name == "Burn" {
 			burnDmg := 2
@@ -975,12 +1027,19 @@ func (g *Game) endPlayerTurn() {
 		}
 		if c.Ethereal {
 			g.recordExhaust(c)
-		} else {
-			c.ClearTempCost()
-			g.player.DiscardPile = append(g.player.DiscardPile, c)
+			continue
 		}
+		if keepHand {
+			// Runic Pyramid: the card stays in hand, but its "this turn only"
+			// price expires with the turn like everyone else's.
+			c.ClearTempCost()
+			kept = append(kept, c)
+			continue
+		}
+		c.ClearTempCost()
+		g.player.DiscardPile = append(g.player.DiscardPile, c)
 	}
-	g.player.Hand = nil
+	g.player.Hand = kept
 
 	if g.player.TempStrengthLoss > 0 {
 		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, -g.player.TempStrengthLoss)
@@ -1038,6 +1097,11 @@ func (g *Game) HandleUserTurn() {
 	g.player.TickDebuffDurationsPlayer()
 	g.player.Energy = g.player.MaxEnergy + g.player.CombatStartEnergy
 	g.player.CombatStartEnergy = 0
+	// Slaver's Collar pays out only in the fights that matter.
+	if core.HasRelic(g.player.Relics, "Slaver's Collar") && (g.lastCombatWasElite || g.inBossCombat) {
+		g.player.Energy++
+	}
+	g.player.CardsPlayedThisTurn = 0
 	// Mark the turn boundary before any start-of-turn effect logs. Everything
 	// below — relic triggers, Brutality's HP loss, the opening draw — belongs to
 	// this turn, and without the marker it reads as a tail on the enemy phase,
@@ -1050,7 +1114,11 @@ func (g *Game) HandleUserTurn() {
 	}
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnStart(g) })
 	g.player.TickPowersStartOfTurn(g)
-	g.drawCards(5)
+	draw := 5
+	if core.HasRelic(g.player.Relics, "Snecko Eye") {
+		draw += 2
+	}
+	g.drawCards(draw)
 	if core.HasRelic(g.player.Relics, "Mercury Hourglass") {
 		for _, foe := range g.foes {
 			if foe != nil && foe.HP > 0 {
@@ -1179,6 +1247,10 @@ func (g *Game) HandleUserTurn() {
 			}
 			if card.Unplayable && !(core.HasRelic(g.player.Relics, "Medical Kit") && card.Type == core.TypeStatus) {
 				fmt.Printf("  %v is unplayable.\n", card.Name)
+				continue
+			}
+			if g.velvetChokerBlocksPlay() {
+				fmt.Printf("  Velvet Choker allows only %d cards per turn.\n", velvetChokerLimit)
 				continue
 			}
 			if card.Name == "Clash" && !g.canPlayClash() {
@@ -1344,6 +1416,11 @@ func (g *Game) finishCombat() {
 		g.player.HP = min(g.player.HP+6, g.player.MAX_HP)
 		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
 	}
+	if core.HasRelic(g.player.Relics, "Black Blood") {
+		before := g.player.HP
+		g.player.HP = min(g.player.HP+12, g.player.MAX_HP)
+		fmt.Printf("  Black Blood heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+	}
 	if meatOnTheBoneActive {
 		before := g.player.HP
 		g.player.HP = min(g.player.HP+12, g.player.MAX_HP)
@@ -1382,9 +1459,22 @@ func (g *Game) presentCombatRewards() {
 
 	forcePotionReward := core.HasRelic(g.player.Relics, "White Beast Statue")
 	potionReward, hasPotionReward := g.rollCombatPotionReward(forcePotionReward)
-	relicReward, hasRelicReward := core.Relic{}, false
+	// Elites drop a relic; Black Star makes that two. Rolling them here keeps
+	// reward generation a pure function of the RNG, so a restart from the reward
+	// checkpoint reproduces the same drops.
+	var relicRewards []core.Relic
 	if g.lastCombatWasElite {
-		relicReward, hasRelicReward = g.randomCombatRelic()
+		drops := 1
+		if core.HasRelic(g.player.Relics, "Black Star") {
+			drops = 2
+		}
+		for range drops {
+			relic, ok := g.randomCombatRelic()
+			if !ok {
+				break
+			}
+			relicRewards = append(relicRewards, relic)
+		}
 	}
 
 	rewardCount := g.relicRewardCardCount(3)
@@ -1457,11 +1547,11 @@ func (g *Game) presentCombatRewards() {
 			g.AddPotion(potionReward)
 			hasPotionReward = false
 		}
-		if hasRelicReward {
-			fmt.Printf("  You obtain %v.\n", relicReward)
-			g.obtainRelic(relicReward)
-			hasRelicReward = false
+		for _, relic := range relicRewards {
+			fmt.Printf("  You obtain %v.\n", relic)
+			g.obtainRelic(relic)
 		}
+		relicRewards = nil
 		for len(cardRewards) > 0 {
 			claimCardReward(cardRewards[0])
 			cardRewards = cardRewards[1:]
@@ -1476,7 +1566,8 @@ func (g *Game) presentCombatRewards() {
 		options := make([]string, 0, 5)
 		fmt.Println("\n  Combat rewards:")
 		idx := uint8(1)
-		goldOption, refundOption, potionOption, relicOption := uint8(0), uint8(0), uint8(0), uint8(0)
+		goldOption, refundOption, potionOption := uint8(0), uint8(0), uint8(0)
+		relicOptions := make(map[uint8]int)
 		cardOptions := make(map[uint8]int)
 		claimAllOption := uint8(0)
 		skipCardsOption := uint8(0)
@@ -1498,9 +1589,9 @@ func (g *Game) presentCombatRewards() {
 			idx++
 			options = append(options, "potion")
 		}
-		if hasRelicReward {
-			relicOption = idx
-			fmt.Printf("    %d. Claim relic (%s) — %s\n", idx, relicReward.Name, core.NormalizeEnergy(relicReward.Desc))
+		for i, relic := range relicRewards {
+			relicOptions[idx] = i
+			fmt.Printf("    %d. Claim relic (%s) — %s\n", idx, relic.Name, core.NormalizeEnergy(relic.Desc))
 			idx++
 			options = append(options, "relic")
 		}
@@ -1545,11 +1636,11 @@ func (g *Game) presentCombatRewards() {
 				g.AddPotion(potionReward)
 				hasPotionReward = false
 			}
-			if hasRelicReward {
-				fmt.Printf("  You obtain %v.\n", relicReward)
-				g.obtainRelic(relicReward)
-				hasRelicReward = false
+			for _, relic := range relicRewards {
+				fmt.Printf("  You obtain %v.\n", relic)
+				g.obtainRelic(relic)
 			}
+			relicRewards = nil
 			continue
 		}
 		if choice == skipCardsOption && skipCardsOption != 0 {
@@ -1577,10 +1668,11 @@ func (g *Game) presentCombatRewards() {
 			hasPotionReward = false
 			continue
 		}
-		if choice == relicOption {
-			fmt.Printf("  You obtain %v.\n", relicReward)
-			g.obtainRelic(relicReward)
-			hasRelicReward = false
+		if relicIdx, ok := relicOptions[choice]; ok {
+			relic := relicRewards[relicIdx]
+			fmt.Printf("  You obtain %v.\n", relic)
+			relicRewards = append(relicRewards[:relicIdx], relicRewards[relicIdx+1:]...)
+			g.obtainRelic(relic)
 			continue
 		}
 		if cardIdx, ok := cardOptions[choice]; ok {

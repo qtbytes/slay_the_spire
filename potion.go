@@ -57,6 +57,10 @@ func (g *Game) AddPotion(potion core.Potion) bool {
 	if g == nil || g.player == nil || potion.Name == "" {
 		return false
 	}
+	if core.HasRelic(g.player.Relics, "Sozu") {
+		fmt.Printf("  Sozu drains the %s away.\n", potion.Name)
+		return false
+	}
 	if len(g.player.Potions) >= g.maxPotionSlots() {
 		return g.offerPotionSwap(potion)
 	}
@@ -255,6 +259,15 @@ func (g *Game) useOutOfCombatPotion() {
 	g.usePotion(usable[choice-1], false)
 }
 
+// potionPotency is the multiplier Sacred Bark applies to everything a potion
+// does: damage, Block, buff stacks, healing, cards drawn or offered.
+func (g *Game) potionPotency() int {
+	if g != nil && g.player != nil && core.HasRelic(g.player.Relics, "Sacred Bark") {
+		return 2
+	}
+	return 1
+}
+
 func (g *Game) usePotion(idx int, inCombat bool) bool {
 	if g == nil || g.player == nil || idx < 0 || idx >= len(g.player.Potions) {
 		return false
@@ -266,30 +279,36 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		return false
 	}
 	used := false
+	// Sacred Bark doubles every number a potion produces.
+	potency := g.potionPotency()
+	if potency > 1 {
+		fmt.Println("  Sacred Bark doubles the potion's effect.")
+	}
 
 	switch potion.Name {
 	case "Block Potion":
-		g.player.GainRawBlock(12)
-		fmt.Println("  Block Potion grants 12 Block.")
+		block := 12 * potency
+		g.player.GainRawBlock(uint(block))
+		fmt.Printf("  Block Potion grants %d Block.\n", block)
 		used = true
 
 	case "Blood Potion":
-		g.Heal(max(1, int(g.player.MAX_HP)/5)) // heal 20% of Max HP
+		g.Heal(max(1, int(g.player.MAX_HP)/5*potency)) // heal 20% of Max HP
 		used = true
 
 	case "Dexterity Potion":
-		g.player.ApplyBuff(&g.player.Combatant, core.BuffDexterity, 2)
-		fmt.Println("  Dexterity Potion grants 2 Dexterity.")
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffDexterity, 2*potency)
+		fmt.Printf("  Dexterity Potion grants %d Dexterity.\n", 2*potency)
 		used = true
 
 	case "Energy Potion":
-		g.GainEnergy(2)
+		g.GainEnergy(2 * potency)
 		used = true
 
 	case "Explosive Potion":
-		fmt.Println("  Explosive Potion deals 10 damage to all enemies.")
+		fmt.Printf("  Explosive Potion deals %d damage to all enemies.\n", 10*potency)
 		for _, foe := range g.foes {
-			g.dealRawDamageToEnemy(&foe.Combatant, 10)
+			g.dealRawDamageToEnemy(&foe.Combatant, 10*potency)
 		}
 		g.checkSplits()
 		g.removeDead()
@@ -301,8 +320,8 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 			fmt.Println("  Cancelled potion use.")
 			return false
 		}
-		g.player.ApplyBuff(target, core.BuffVulnerable, 3)
-		fmt.Printf("  Fear Potion applies 3 Vulnerable to %s.\n", target.Name)
+		g.player.ApplyBuff(target, core.BuffVulnerable, 3*potency)
+		fmt.Printf("  Fear Potion applies %d Vulnerable to %s.\n", 3*potency, target.Name)
 		used = true
 
 	case "Fire Potion":
@@ -311,25 +330,25 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 			fmt.Println("  Cancelled potion use.")
 			return false
 		}
-		fmt.Printf("  Fire Potion deals 20 damage to %s.\n", target.Name)
-		g.dealRawDamageToEnemy(target, 20)
+		fmt.Printf("  Fire Potion deals %d damage to %s.\n", 20*potency, target.Name)
+		g.dealRawDamageToEnemy(target, 20*potency)
 		g.checkSplits()
 		g.removeDead()
 		used = true
 
 	case "Flex Potion":
-		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, 5)
-		g.player.TempStrengthLoss += 5
-		fmt.Println("  Flex Potion grants 5 Strength this turn.")
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, 5*potency)
+		g.player.TempStrengthLoss += 5 * potency
+		fmt.Printf("  Flex Potion grants %d Strength this turn.\n", 5*potency)
 		used = true
 
 	case "Strength Potion":
-		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, 2)
-		fmt.Println("  Strength Potion grants 2 Strength.")
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, 2*potency)
+		fmt.Printf("  Strength Potion grants %d Strength.\n", 2*potency)
 		used = true
 
 	case "Swift Potion":
-		g.drawCards(3)
+		g.drawCards(3 * potency)
 		used = true
 
 	case "Weak Potion":
@@ -338,8 +357,8 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 			fmt.Println("  Cancelled potion use.")
 			return false
 		}
-		g.player.ApplyBuff(target, core.BuffWeak, 3)
-		fmt.Printf("  Weak Potion applies 3 Weak to %s.\n", target.Name)
+		g.player.ApplyBuff(target, core.BuffWeak, 3*potency)
+		fmt.Printf("  Weak Potion applies %d Weak to %s.\n", 3*potency, target.Name)
 		used = true
 
 	case "Attack Potion", "Power Potion", "Skill Potion":
@@ -372,25 +391,33 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 			return false
 		}
 
-		fmt.Printf("  Choose 1 of 3 cards from %s:\n", potion.Name)
-		for i, c := range offers {
-			name := c.Name
-			desc := c.Desc
-			if c.Upgraded {
-				name += "+"
-				desc = c.DescPlus
+		// Sacred Bark hands over two of the three rather than one.
+		for taken := 0; taken < potency && len(offers) > 0; taken++ {
+			fmt.Printf("  Choose 1 of %d cards from %s:\n", len(offers), potion.Name)
+			for i, c := range offers {
+				name := c.Name
+				desc := c.Desc
+				if c.Upgraded {
+					name += "+"
+					desc = c.DescPlus
+				}
+				fmt.Printf("    %d. [%s] %-20s %s\n", i+1, formatCost(c.EffectiveCost()), name, desc)
 			}
-			fmt.Printf("    %d. [%s] %-20s %s\n", i+1, formatCost(c.EffectiveCost()), name, desc)
-		}
-		fmt.Printf("    %d. Skip\n", len(offers)+1)
+			fmt.Printf("    %d. Skip\n", len(offers)+1)
 
-		pick := int(g.Read(uint8(len(offers)+1))) - 1
-		if pick < 0 || pick >= len(offers) {
+			pick := int(g.Read(uint8(len(offers)+1))) - 1
+			if pick < 0 || pick >= len(offers) {
+				break
+			}
+			chosen := offers[pick]
+			offers = append(offers[:pick], offers[pick+1:]...)
+			g.AddCardToHand(chosen)
+			fmt.Printf("  %s adds %s to your hand.\n", potion.Name, chosen.Name)
+			used = true
+		}
+		if !used {
 			return false
 		}
-		g.AddCardToHand(offers[pick])
-		fmt.Printf("  %s adds %s to your hand.\n", potion.Name, offers[pick].Name)
-		used = true
 
 	default:
 		if strings.HasSuffix(potion.Name, "Potion") {

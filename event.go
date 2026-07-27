@@ -94,6 +94,30 @@ func (a AppendRelic) Apply(g *Game) {
 	g.obtainRelic(a.relic)
 }
 
+// BossRelicSwap is Neow's gamble: your starter relic for a random Boss relic.
+// It is the only way a Boss relic reaches the player early enough to shape the
+// act, since the boss chest hands one over as the act ends.
+type BossRelicSwap struct{}
+
+func (BossRelicSwap) String() string {
+	return "Replace your starter relic with a random Boss relic."
+}
+
+func (BossRelicSwap) Apply(g *Game) {
+	if g == nil || g.player == nil || len(g.player.Relics) == 0 {
+		return
+	}
+	offers := g.randomBossRelics(1)
+	if len(offers) == 0 {
+		return
+	}
+	starter := g.player.Relics[0]
+	g.player.Relics = core.RemoveRelic(g.player.Relics, starter.Name)
+	fmt.Printf("  Neow takes %s.\n", starter.Name)
+	fmt.Printf("  You obtain %v.\n", offers[0])
+	g.obtainRelic(offers[0])
+}
+
 type NeowsBlessing struct{}
 
 func (n NeowsBlessing) String() string {

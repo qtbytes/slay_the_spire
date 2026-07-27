@@ -87,6 +87,75 @@ func (g *Game) rareCombatRelicPool() []core.Relic {
 	}
 }
 
+// bossRelicPool is the Boss-tier pool: the reward for felling an act boss, and
+// what Neow trades for your starter relic. Nearly every one is a large upside
+// bought with a real drawback, which is why they are their own tier rather than
+// the top of the rare pool.
+//
+// Class relics are included for the implemented class only. Black Blood upgrades
+// Burning Blood, so it is offered only while that starter is still held.
+func (g *Game) bossRelicPool() []core.Relic {
+	pool := []core.Relic{
+		{Name: "Astrolabe", Desc: "Upon pickup, Transform 3 cards, then Upgrade them."},
+		{Name: "Black Star", Desc: "Elites drop an additional relic when defeated."},
+		{Name: "Busted Crown", Desc: "Gain [E] at the start of your turn. Future card rewards have 2 less cards to choose from."},
+		{Name: "Calling Bell", Desc: "Upon pickup, obtain a unique Curse and 3 relics."},
+		{Name: "Coffee Dripper", Desc: "Gain [E] at the start of your turn. You can no longer Rest at Rest Sites."},
+		{Name: "Cursed Key", Desc: "Gain [E] at the start of your turn. Whenever you open a non-Boss chest, obtain a Curse."},
+		{Name: "Ectoplasm", Desc: "Gain [E] at the start of your turn. You can no longer gain Gold."},
+		{Name: "Empty Cage", Desc: "Upon pickup, remove 2 cards from your deck."},
+		{Name: "Fusion Hammer", Desc: "Gain [E] at the start of your turn. You can no longer Smith at Rest Sites."},
+		{Name: "Mark of Pain", Desc: "Gain [E] at the start of your turn. At the start of combat, shuffle 2 Wounds into your draw pile."},
+		{Name: "Pandora's Box", Desc: "Upon pickup, Transform all Strike and Defend cards."},
+		{Name: "Philosopher's Stone", Desc: "Gain [E] at the start of your turn. ALL enemies start combat with 1 Strength."},
+		{Name: "Runic Cube", Desc: "Whenever you lose HP, draw 1 card."},
+		{Name: "Runic Dome", Desc: "Gain [E] at the start of your turn. You can no longer see enemy intents."},
+		{Name: "Runic Pyramid", Desc: "At the end of your turn, you no longer discard your hand."},
+		{Name: "Sacred Bark", Desc: "Double the effectiveness of potions."},
+		{Name: "Slaver's Collar", Desc: "During Boss and Elite combats, gain [E] at the start of your turn."},
+		{Name: "Snecko Eye", Desc: "At the start of your turn, draw 2 additional cards. Start each combat Confused."},
+		{Name: "Sozu", Desc: "Gain [E] at the start of your turn. You can no longer obtain potions."},
+		{Name: "Tiny House", Desc: "Upon pickup, obtain 1 potion. Gain 50 Gold. Raise your Max HP by 5. Obtain 1 card. Upgrade 1 random card."},
+		{Name: "Velvet Choker", Desc: "Gain [E] at the start of your turn. You cannot play more than 6 cards per turn."},
+	}
+	if g != nil && g.player != nil && core.HasRelic(g.player.Relics, "Burning Blood") {
+		pool = append(pool, core.Relic{Name: "Black Blood", Desc: "Replaces Burning Blood. At the end of combat, heal 12 HP."})
+	}
+	return pool
+}
+
+// bossEnergyRelics are the Boss relics whose upside is "Gain [E] at the start of
+// your turn" — they permanently raise the energy the player refills to. Slaver's
+// Collar is not among them: its energy is conditional on the fight, so it is
+// granted per combat instead.
+var bossEnergyRelics = map[string]bool{
+	"Busted Crown":        true,
+	"Coffee Dripper":      true,
+	"Cursed Key":          true,
+	"Ectoplasm":           true,
+	"Fusion Hammer":       true,
+	"Mark of Pain":        true,
+	"Philosopher's Stone": true,
+	"Runic Dome":          true,
+	"Sozu":                true,
+	"Velvet Choker":       true,
+}
+
+// randomBossRelics draws up to n distinct Boss relics the player does not own.
+func (g *Game) randomBossRelics(n int) []core.Relic {
+	g.initRelicPools()
+	available := g.availableRelics("boss", g.bossRelicPool())
+	picks := make([]core.Relic, 0, n)
+	for len(picks) < n && len(available) > 0 {
+		i := g.rng.Intn(len(available))
+		relic := available[i]
+		available = append(available[:i], available[i+1:]...)
+		g.seenRelicPools["boss:"+relic.Name] = true
+		picks = append(picks, relic)
+	}
+	return picks
+}
+
 func (g *Game) availableRelics(poolKey string, pool []core.Relic) []core.Relic {
 	g.initRelicPools()
 	available := make([]core.Relic, 0, len(pool))
@@ -444,7 +513,8 @@ type Game struct {
 
 	// combat bookkeeping
 	inCombat             bool
-	xCostEnergy          int // X of the card resolving now (see XCostEnergy)
+	inBossCombat         bool // this fight is the act boss (Slaver's Collar)
+	xCostEnergy          int  // X of the card resolving now (see XCostEnergy)
 	currentEnemyAttacker *en.Enemy
 	attackCards          []core.CardData
 	skipCombatLoop       bool
@@ -498,6 +568,10 @@ func (g *Game) SetDrawPile(cards []*core.Card) {
 
 func (g *Game) GainGold(amount int) {
 	if amount <= 0 || g == nil || g.player == nil {
+		return
+	}
+	if core.HasRelic(g.player.Relics, "Ectoplasm") {
+		fmt.Printf("  Ectoplasm consumes the %d gold.\n", amount)
 		return
 	}
 	g.player.Gold += amount
@@ -587,6 +661,7 @@ func (g *Game) start_event() {
 	if !g.successd {
 		startEvent = append(startEvent, Event{Actions: []EventAction{AddMaxHP{percent: 10}}})
 		startEvent = append(startEvent, Event{Actions: []EventAction{NeowsBlessing{}}})
+		startEvent = append(startEvent, Event{Actions: []EventAction{BossRelicSwap{}}})
 	}
 	for i, event := range startEvent {
 		fmt.Printf("  %d. %v\n", i+1, event)
@@ -1090,13 +1165,31 @@ func (g *Game) spawnExordiumWildlife() []*en.Enemy {
 }
 
 // runRestSite lets the player rest (heal 30 % max HP) or smith (upgrade a card).
+// Coffee Dripper and Fusion Hammer each close one of those doors for good, so
+// the menu is built from what is actually available.
 func (g *Game) runRestSite() {
 	fmt.Println("\n  ── Rest Site ──")
-	fmt.Println("    1. Rest  — Heal 30% of your max HP")
-	fmt.Println("    2. Smith — Upgrade a card")
-	fmt.Println("    3. Leave")
+	canRest := !core.HasRelic(g.player.Relics, "Coffee Dripper")
+	canSmith := !core.HasRelic(g.player.Relics, "Fusion Hammer")
 
-	choice := g.Read(3)
+	options := make([]int, 0, 3)
+	label := func(action int, text string) {
+		options = append(options, action)
+		fmt.Printf("    %d. %s\n", len(options), text)
+	}
+	if canRest {
+		label(1, "Rest  — Heal 30% of your max HP")
+	} else {
+		fmt.Println("    -  Rest  — Coffee Dripper has cost you your sleep")
+	}
+	if canSmith {
+		label(2, "Smith — Upgrade a card")
+	} else {
+		fmt.Println("    -  Smith — Fusion Hammer cannot be set down")
+	}
+	label(3, "Leave")
+
+	choice := options[g.Read(uint8(len(options)))-1]
 	switch choice {
 	case 1:
 		heal := g.player.MAX_HP * 30 / 100
@@ -1167,6 +1260,11 @@ func (g *Game) runTreasure() {
 		g.GainGold(gold)
 	}
 
+	if core.HasRelic(g.player.Relics, "Cursed Key") {
+		fmt.Println("  Cursed Key turns in the lock.")
+		AddCurse{name: g.randomCurseName()}.Apply(g)
+	}
+
 	relic, ok := g.chestRelic(spec.relicWts)
 	if !ok {
 		fmt.Println("  The chest holds no relic.")
@@ -1203,6 +1301,15 @@ func (g *Game) claimChestRelics(relics []core.Relic) {
 		fmt.Printf("  You obtain %s.\n", taken.Name)
 		g.obtainRelic(taken)
 	}
+}
+
+// randomCurseName picks a curse from the catalog for effects that inflict one
+// (Cursed Key). It falls back to Regret when no catalog is loaded.
+func (g *Game) randomCurseName() string {
+	if g == nil || g.catalog == nil || len(g.catalog.Curses) == 0 {
+		return "Regret"
+	}
+	return g.catalog.Curses[g.rng.Intn(len(g.catalog.Curses))].Name
 }
 
 // runBoss runs one of the three real Act 1 boss encounters:
@@ -1246,7 +1353,39 @@ func (g *Game) runBoss() {
 	fmt.Printf("  Boss: %s\n", boss.Name)
 
 	g.foes = []*en.Enemy{boss}
+	g.inBossCombat = true
 	g.initCombat()
 	g.runCombat()
+	g.inBossCombat = false
 	g.foes = nil
+
+	if g.player.HP > 0 {
+		g.runBossChest()
+	}
+}
+
+// runBossChest is the act boss's own reward: one of three Boss relics, the tier
+// of large upsides paired with real drawbacks. Taking none is allowed — several
+// of them are a trap for the wrong deck.
+func (g *Game) runBossChest() {
+	offers := g.randomBossRelics(3)
+	if len(offers) == 0 {
+		return
+	}
+
+	fmt.Println("\n  ── Boss Chest ──")
+	fmt.Println("  The boss guarded a chest. It holds:")
+	for i, relic := range offers {
+		fmt.Printf("    %d. %s — %s\n", i+1, relic.Name, core.NormalizeEnergy(relic.Desc))
+	}
+	fmt.Printf("    %d. Leave\n", len(offers)+1)
+
+	choice := int(g.Read(uint8(len(offers) + 1)))
+	if choice < 1 || choice > len(offers) {
+		fmt.Println("  You leave the boss chest untouched.")
+		return
+	}
+	relic := offers[choice-1]
+	fmt.Printf("  You obtain %s.\n", relic.Name)
+	g.obtainRelic(relic)
 }

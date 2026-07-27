@@ -11,9 +11,12 @@ func (g *Game) relicRewardCardCount(base int) int {
 		return base
 	}
 	if core.HasRelic(g.player.Relics, "Question Card") {
-		return base + 1
+		base++
 	}
-	return base
+	if core.HasRelic(g.player.Relics, "Busted Crown") {
+		base -= 2
+	}
+	return max(1, base)
 }
 
 func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
@@ -40,6 +43,28 @@ func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
 }
 
 func (g *Game) applyRelicPickupEffects(relic core.Relic) {
+	if bossEnergyRelics[relic.Name] {
+		g.player.MaxEnergy++
+		fmt.Printf("  %s grants 1 Energy at the start of your turn. (Energy %d)\n", relic.Name, g.player.MaxEnergy)
+	}
+
+	switch relic.Name {
+	case "Astrolabe":
+		g.resolveAstrolabe()
+	case "Black Blood":
+		// Black Blood is an upgrade of the starter, not a second relic.
+		g.player.Relics = core.RemoveRelic(g.player.Relics, "Burning Blood")
+		fmt.Println("  Black Blood replaces Burning Blood.")
+	case "Calling Bell":
+		g.resolveCallingBell()
+	case "Empty Cage":
+		g.resolveEmptyCage()
+	case "Pandora's Box":
+		g.resolvePandorasBox()
+	case "Tiny House":
+		g.resolveTinyHouse()
+	}
+
 	switch relic.Name {
 	case "Lee's Waffle":
 		g.player.MAX_HP += 7
@@ -92,6 +117,107 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 		g.resolveDollysMirror()
 	case "Orrery":
 		g.resolveOrrery()
+	}
+}
+
+// resolveAstrolabe transforms 3 chosen cards and upgrades what they become.
+// transformDeckCard appends the replacement at the end of the deck, so that is
+// where the upgrade lands.
+func (g *Game) resolveAstrolabe() {
+	for i := range 3 {
+		if len(g.player.Deck) == 0 {
+			return
+		}
+		idx := g.chooseDeckCard(fmt.Sprintf("  Astrolabe: choose a card to Transform (%d of 3):", i+1), false, false)
+		if idx < 0 || !g.transformDeckCard(idx) {
+			return
+		}
+		g.UpgradeDeckCard(len(g.player.Deck) - 1)
+	}
+}
+
+// resolveCallingBell grants a Curse and one relic of each combat tier.
+func (g *Game) resolveCallingBell() {
+	curse := core.MakeWrithe() // the Bell's signature curse
+	g.AddCardToDeck(curse)
+	fmt.Printf("  Calling Bell curses your deck with %s.\n", curse.Name)
+
+	for _, tier := range []struct {
+		key  string
+		pool []core.Relic
+	}{
+		{key: "combat-common", pool: g.commonCombatRelicPool()},
+		{key: "combat-uncommon", pool: g.uncommonCombatRelicPool()},
+		{key: "combat-rare", pool: g.rareCombatRelicPool()},
+	} {
+		relic, ok := g.randomRelicFromPool(tier.key, tier.pool)
+		if !ok {
+			continue
+		}
+		fmt.Printf("  Calling Bell yields %v.\n", relic)
+		g.obtainRelic(relic)
+	}
+}
+
+// resolveEmptyCage removes 2 chosen cards from the deck.
+func (g *Game) resolveEmptyCage() {
+	for i := range 2 {
+		if len(g.player.Deck) == 0 {
+			return
+		}
+		idx := g.chooseDeckCard(fmt.Sprintf("  Empty Cage: choose a card to remove (%d of 2):", i+1), false, false)
+		if idx < 0 || !g.removeDeckCardAt(idx) {
+			return
+		}
+	}
+}
+
+// resolvePandorasBox transforms every Strike and Defend in the deck. It works by
+// repeatedly transforming the first one it finds: transformDeckCard moves the
+// replacement to the end of the deck, and the pool it draws from holds no
+// starter cards, so the search always makes progress.
+func (g *Game) resolvePandorasBox() {
+	transformed := 0
+	for {
+		idx := -1
+		for i, c := range g.player.Deck {
+			if c != nil && (c.Name == "Strike" || c.Name == "Defend") {
+				idx = i
+				break
+			}
+		}
+		if idx < 0 || !g.transformDeckCard(idx) {
+			break
+		}
+		transformed++
+	}
+	fmt.Printf("  Pandora's Box transformed %d Strike and Defend cards.\n", transformed)
+}
+
+// resolveTinyHouse hands over its whole shopping list: a potion, gold, Max HP,
+// a card, and one random upgrade.
+func (g *Game) resolveTinyHouse() {
+	pool := core.BasicPotionPool()
+	if len(pool) > 0 {
+		g.AddPotion(pool[g.rng.Intn(len(pool))])
+	}
+	g.GainGold(50)
+	g.player.MAX_HP += 5
+	g.player.HP = min(g.player.HP+5, g.player.MAX_HP)
+	fmt.Printf("  Tiny House raises your Max HP to %d.\n", g.player.MAX_HP)
+
+	if rewards := g.player.GenCardReward(g.rng, g.relicRewardCardCount(3)); len(rewards) > 0 {
+		g.chooseCardReward(rewards, "  Tiny House offers a card:")
+	}
+
+	upgradeable := make([]int, 0, len(g.player.Deck))
+	for i, c := range g.player.Deck {
+		if canUpgrade(c) {
+			upgradeable = append(upgradeable, i)
+		}
+	}
+	if len(upgradeable) > 0 {
+		g.UpgradeDeckCard(upgradeable[g.rng.Intn(len(upgradeable))])
 	}
 }
 

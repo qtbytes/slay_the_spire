@@ -1,0 +1,502 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/core"
+	en "github.com/qtbytes/slay_the_spire/enemies"
+)
+
+func giveRelic(g *Game, name string) core.Relic {
+	for _, relic := range g.bossRelicPool() {
+		if relic.Name == name {
+			g.obtainRelic(relic)
+			return relic
+		}
+	}
+	panic("boss relic not in pool: " + name)
+}
+
+// ─── Pool ────────────────────────────────────────────────────────────────────
+
+func TestBossRelicPool_OffersBlackBloodOnlyWithBurningBlood(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	if !core.HasRelic(g.player.Relics, "Burning Blood") {
+		t.Fatal("precondition: the Ironclad starts with Burning Blood")
+	}
+	if !slicesContainRelic(g.bossRelicPool(), "Black Blood") {
+		t.Fatal("expected Black Blood to be offered while Burning Blood is held")
+	}
+
+	g.player.Relics = core.RemoveRelic(g.player.Relics, "Burning Blood")
+	if slicesContainRelic(g.bossRelicPool(), "Black Blood") {
+		t.Fatal("expected Black Blood to drop out of the pool once Burning Blood is gone")
+	}
+}
+
+func TestRandomBossRelics_DrawsDistinctUnownedRelics(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	picks := g.randomBossRelics(3)
+	if len(picks) != 3 {
+		t.Fatalf("expected 3 boss relic offers, got %d", len(picks))
+	}
+	seen := map[string]bool{}
+	for _, relic := range picks {
+		if seen[relic.Name] {
+			t.Fatalf("expected distinct offers, got %s twice", relic.Name)
+		}
+		seen[relic.Name] = true
+	}
+}
+
+func slicesContainRelic(pool []core.Relic, name string) bool {
+	for _, relic := range pool {
+		if relic.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// ─── The energy tier ─────────────────────────────────────────────────────────
+
+func TestBossEnergyRelics_RaiseMaxEnergyOnPickup(t *testing.T) {
+	for name := range bossEnergyRelics {
+		t.Run(name, func(t *testing.T) {
+			g, _ := newTestGame(t)
+			// Pickup effects of some of these ask for input; the test game
+			// answers with quit, which the menus treat as "skip".
+			before := g.player.MaxEnergy
+
+			captureStdout(t, func() { giveRelic(g, name) })
+
+			if got := g.player.MaxEnergy; got != before+1 {
+				t.Fatalf("expected %s to raise max energy %d -> %d, got %d", name, before, before+1, got)
+			}
+		})
+	}
+}
+
+func TestSlaversCollar_GrantsEnergyOnlyInEliteAndBossFights(t *testing.T) {
+	g, _ := newTestGame(t)
+	giveRelic(g, "Slaver's Collar")
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	g.initCombat()
+	g.lastCombatWasElite = false
+	g.inBossCombat = false
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.Energy; got != g.player.MaxEnergy {
+		t.Fatalf("expected no bonus energy in a normal fight, got %d", got)
+	}
+
+	g.initCombat()
+	g.lastCombatWasElite = true
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.Energy; got != g.player.MaxEnergy+1 {
+		t.Fatalf("expected 1 bonus energy in an elite fight, got %d", got)
+	}
+}
+
+// ─── Drawbacks ───────────────────────────────────────────────────────────────
+
+func TestBustedCrown_ShrinksCardRewards(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Busted Crown") })
+
+	if got := g.relicRewardCardCount(3); got != 1 {
+		t.Fatalf("expected card rewards to shrink from 3 to 1, got %d", got)
+	}
+}
+
+func TestEctoplasm_BlocksAllGoldGain(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Ectoplasm") })
+	before := g.player.Gold
+
+	out := captureStdout(t, func() { g.GainGold(100) })
+
+	if got := g.player.Gold; got != before {
+		t.Fatalf("expected gold to stay at %d, got %d", before, got)
+	}
+	if !strings.Contains(out, "Ectoplasm") {
+		t.Fatalf("expected the lost gold to be reported, got:\n%s", out)
+	}
+}
+
+func TestSozu_BlocksPotions(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Sozu") })
+
+	out := captureStdout(t, func() { g.AddPotion(core.BasicPotionPool()[0]) })
+
+	if got := len(g.player.Potions); got != 0 {
+		t.Fatalf("expected Sozu to refuse the potion, got %d held", got)
+	}
+	if !strings.Contains(out, "Sozu") {
+		t.Fatalf("expected the refusal to be reported, got:\n%s", out)
+	}
+}
+
+func TestCoffeeDripper_RemovesRestFromTheRestSite(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Coffee Dripper") })
+	g.player.HP = 10
+	g.queuedInputs = []uint{2} // "Leave" — now the 2nd option
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if strings.Contains(out, "1. Rest") {
+		t.Fatalf("expected Rest to be gone from the menu, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Smith") {
+		t.Fatalf("expected Smith to remain, got:\n%s", out)
+	}
+	if got := g.player.HP; got != 10 {
+		t.Fatalf("expected no healing without a Rest option, got HP %d", got)
+	}
+}
+
+func TestFusionHammer_RemovesSmithFromTheRestSite(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Fusion Hammer") })
+	g.queuedInputs = []uint{2} // "Leave" — now the 2nd option
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if strings.Contains(out, "2. Smith") {
+		t.Fatalf("expected Smith to be gone from the menu, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Rest") {
+		t.Fatalf("expected Rest to remain, got:\n%s", out)
+	}
+}
+
+func TestCursedKey_AddsACurseWhenOpeningAChest(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Cursed Key") })
+	before := len(g.player.Deck)
+	g.queuedInputs = []uint{1, 2} // open the chest, leave the relic
+
+	captureStdout(t, func() { g.runTreasure() })
+
+	if got := len(g.player.Deck); got != before+1 {
+		t.Fatalf("expected a curse added to the deck, got %d -> %d", before, got)
+	}
+	if got := g.player.Deck[len(g.player.Deck)-1]; got.Type != core.TypeCurse {
+		t.Fatalf("expected the added card to be a Curse, got %s (%s)", got.Name, got.Type)
+	}
+}
+
+func TestVelvetChoker_StopsThePlayerAtSixCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Velvet Choker") })
+
+	for played := range velvetChokerLimit {
+		if g.velvetChokerBlocksPlay() {
+			t.Fatalf("expected card %d of the turn to be allowed", played+1)
+		}
+		g.player.CardsPlayedThisTurn++
+	}
+	if !g.velvetChokerBlocksPlay() {
+		t.Fatalf("expected the %dth card to be refused", velvetChokerLimit+1)
+	}
+}
+
+func TestRunicDome_HidesEnemyIntents(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Runic Dome") })
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	out := captureStdout(t, func() { g.printCombatState() })
+
+	if strings.Contains(out, "Chomp") {
+		t.Fatalf("expected the intent to be hidden, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Runic Dome hides its intent") {
+		t.Fatalf("expected the hidden-intent marker, got:\n%s", out)
+	}
+}
+
+// ─── Combat behaviors ────────────────────────────────────────────────────────
+
+func TestMarkOfPain_ShufflesTwoWoundsIntoTheDrawPile(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Mark of Pain") })
+
+	captureStdout(t, func() { g.initCombat() })
+
+	wounds := 0
+	for _, c := range g.player.DrawPile {
+		if c != nil && c.Name == "Wound" {
+			wounds++
+		}
+	}
+	if wounds != 2 {
+		t.Fatalf("expected 2 Wounds in the draw pile, got %d", wounds)
+	}
+}
+
+func TestPhilosophersStone_GivesEveryEnemyStrength(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Philosopher's Stone") })
+	g.foes = []*en.Enemy{newDummyEnemy(20), newDummyEnemy(20)}
+
+	captureStdout(t, func() { g.initCombat() })
+
+	for i, foe := range g.foes {
+		if got := foe.Strength; got != 1 {
+			t.Fatalf("expected enemy %d to start with 1 Strength, got %d", i+1, got)
+		}
+	}
+}
+
+func TestSneckoEye_DrawsTwoExtraAndRandomizesCosts(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Snecko Eye") })
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	captureStdout(t, func() {
+		g.initCombat()
+		g.HandleUserTurn()
+	})
+
+	if got := len(g.player.Hand); got != 7 {
+		t.Fatalf("expected a 7-card opening hand, got %d", got)
+	}
+	for _, c := range g.player.Hand {
+		if c.CostForCombat == nil {
+			t.Fatalf("expected Snecko Eye to price %s at random, but its cost was untouched", c.Name)
+		}
+		if cost := c.EffectiveCost(); cost < 0 || cost > 3 {
+			t.Fatalf("expected a randomized cost in 0–3 for %s, got %d", c.Name, cost)
+		}
+	}
+}
+
+func TestRunicPyramid_KeepsTheHandAtEndOfTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Runic Pyramid") })
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Hand = []*core.Card{strike, defend}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if got := len(g.player.Hand); got != 2 {
+		t.Fatalf("expected the hand to be kept, got %d cards", got)
+	}
+	if got := len(g.player.DiscardPile); got != 0 {
+		t.Fatalf("expected nothing discarded, got %d cards", got)
+	}
+}
+
+func TestRunicPyramid_StillExhaustsEtherealCards(t *testing.T) {
+	g, catalog := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Runic Pyramid") })
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Hand = []*core.Card{strike, core.MakeDaze()}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if got := len(g.player.Hand); got != 1 || g.player.Hand[0].Name != "Strike" {
+		t.Fatalf("expected only the Ethereal Daze to leave the hand, got %v", g.player.Hand)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected the Daze to be exhausted, got %d exhausted", got)
+	}
+}
+
+func TestRunicCube_DrawsOnHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Runic Cube") })
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.Hand = nil
+
+	captureStdout(t, func() { g.LoseHP(3) })
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Runic Cube to draw 1 card on HP loss, got %d", got)
+	}
+}
+
+func TestBlackBlood_ReplacesBurningBloodAndHealsTwelve(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Black Blood") })
+
+	if core.HasRelic(g.player.Relics, "Burning Blood") {
+		t.Fatal("expected Black Blood to replace Burning Blood")
+	}
+
+	g.player.HP = 40
+	g.player.MAX_HP = 80
+	captureStdout(t, func() { g.finishCombat() })
+
+	if got := g.player.HP; got != 52 {
+		t.Fatalf("expected Black Blood to heal 12 HP, got %d", got)
+	}
+}
+
+func TestSacredBark_DoublesPotionEffects(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Sacred Bark") })
+	g.player.Potions = []core.Potion{{Name: "Strength Potion", Desc: "Gain 2 Strength."}}
+
+	captureStdout(t, func() { g.usePotion(0, true) })
+
+	if got := g.player.Strength; got != 4 {
+		t.Fatalf("expected Sacred Bark to double 2 Strength to 4, got %d", got)
+	}
+}
+
+func TestBlackStar_DropsASecondRelicFromElites(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Black Star") })
+	before := len(g.player.Relics)
+	g.lastCombatWasElite = true
+
+	captureStdout(t, func() { g.grantCombatRewards() })
+
+	if got := len(g.player.Relics) - before; got != 2 {
+		t.Fatalf("expected an elite to drop 2 relics with Black Star, got %d", got)
+	}
+}
+
+// ─── Pickup effects ──────────────────────────────────────────────────────────
+
+func TestEmptyCage_RemovesTwoChosenCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Deck)
+	g.queuedInputs = []uint{1, 1}
+
+	captureStdout(t, func() { giveRelic(g, "Empty Cage") })
+
+	if got := len(g.player.Deck); got != before-2 {
+		t.Fatalf("expected 2 cards removed, got deck %d -> %d", before, got)
+	}
+}
+
+func TestPandorasBox_TransformsEveryStrikeAndDefend(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Deck)
+
+	captureStdout(t, func() { giveRelic(g, "Pandora's Box") })
+
+	if got := len(g.player.Deck); got != before {
+		t.Fatalf("expected the deck size to be unchanged, got %d -> %d", before, got)
+	}
+	for _, c := range g.player.Deck {
+		if c.Name == "Strike" || c.Name == "Defend" {
+			t.Fatalf("expected no Strike or Defend to survive, found %s", c.Name)
+		}
+	}
+}
+
+func TestAstrolabe_TransformsAndUpgradesThreeCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Deck)
+	g.queuedInputs = []uint{1, 1, 1}
+
+	captureStdout(t, func() { giveRelic(g, "Astrolabe") })
+
+	if got := len(g.player.Deck); got != before {
+		t.Fatalf("expected the deck size to be unchanged, got %d -> %d", before, got)
+	}
+	upgraded := 0
+	for _, c := range g.player.Deck {
+		if c.Upgraded {
+			upgraded++
+		}
+	}
+	if upgraded != 3 {
+		t.Fatalf("expected 3 upgraded cards, got %d", upgraded)
+	}
+}
+
+func TestTinyHouse_GivesItsWholeShoppingList(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 50
+	g.player.MAX_HP = 80
+	beforeGold, beforeDeck := g.player.Gold, len(g.player.Deck)
+	g.queuedInputs = []uint{1} // take the offered card
+
+	captureStdout(t, func() { giveRelic(g, "Tiny House") })
+
+	if got := g.player.MAX_HP; got != 85 {
+		t.Fatalf("expected Max HP 80 -> 85, got %d", got)
+	}
+	if got := g.player.Gold; got != beforeGold+50 {
+		t.Fatalf("expected 50 gold, got %d -> %d", beforeGold, got)
+	}
+	if got := len(g.player.Potions); got != 1 {
+		t.Fatalf("expected 1 potion, got %d", got)
+	}
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected 1 card added, got deck %d -> %d", beforeDeck, got)
+	}
+}
+
+func TestCallingBell_GivesACurseAndThreeRelics(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics, beforeDeck := len(g.player.Relics), len(g.player.Deck)
+
+	captureStdout(t, func() { giveRelic(g, "Calling Bell") })
+
+	// Calling Bell itself, plus the 3 it summons.
+	if got := len(g.player.Relics) - beforeRelics; got != 4 {
+		t.Fatalf("expected Calling Bell plus 3 relics, got %d new relics", got)
+	}
+	if got := len(g.player.Deck) - beforeDeck; got != 1 {
+		t.Fatalf("expected 1 curse added, got %d cards", got)
+	}
+	if got := g.player.Deck[beforeDeck]; got.Type != core.TypeCurse {
+		t.Fatalf("expected a Curse, got %s (%s)", got.Name, got.Type)
+	}
+}
+
+// ─── Sources ─────────────────────────────────────────────────────────────────
+
+func TestRunBossChest_OffersThreeBossRelicsAndCanBeDeclined(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Relics)
+	g.queuedInputs = []uint{4} // Leave
+
+	out := captureStdout(t, func() { g.runBossChest() })
+
+	if got := strings.Count(out, " — "); got < 3 {
+		t.Fatalf("expected 3 relic offers to be listed, got:\n%s", out)
+	}
+	if got := len(g.player.Relics); got != before {
+		t.Fatalf("expected declining to grant nothing, got %d -> %d", before, got)
+	}
+}
+
+func TestRunBossChest_ClaimsTheChosenRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Relics)
+	g.queuedInputs = []uint{1, 1, 1, 1} // take the first; spare inputs for pickup prompts
+
+	captureStdout(t, func() { g.runBossChest() })
+
+	if got := len(g.player.Relics); got <= before {
+		t.Fatalf("expected the chosen relic to be claimed, got %d -> %d", before, got)
+	}
+}
+
+func TestBossRelicSwap_TradesTheStarterRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.queuedInputs = []uint{1, 1, 1, 1}
+
+	captureStdout(t, func() { BossRelicSwap{}.Apply(g) })
+
+	if core.HasRelic(g.player.Relics, "Burning Blood") {
+		t.Fatal("expected Neow to take the starter relic")
+	}
+	if len(g.player.Relics) == 0 {
+		t.Fatal("expected a boss relic in exchange")
+	}
+}
