@@ -258,9 +258,9 @@ func (g *Game) randomFaceRelic() core.Relic {
 	return faces[g.rng.Intn(len(faces))]
 }
 
-func (g *Game) availableAct1Events() []Act1EventDef {
-	all := EasyAct1Events()
-	available := make([]Act1EventDef, 0, len(all))
+func (g *Game) availableEvents() []EventDef {
+	all := EventsForAct(g.act)
+	available := make([]EventDef, 0, len(all))
 	for _, event := range all {
 		if event.CanShow == nil || event.CanShow(g) {
 			available = append(available, event)
@@ -269,10 +269,10 @@ func (g *Game) availableAct1Events() []Act1EventDef {
 	return available
 }
 
-func (g *Game) randomAct1Event() Act1EventDef {
-	events := g.availableAct1Events()
+func (g *Game) randomEvent() EventDef {
+	events := g.availableEvents()
 	if len(events) == 0 {
-		return Act1EventDef{}
+		return EventDef{}
 	}
 	return events[g.rng.Intn(len(events))]
 }
@@ -423,8 +423,8 @@ func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable 
 	return options[choice]
 }
 
-func (g *Game) runAct1Event() {
-	event := g.randomAct1Event()
+func (g *Game) runEvent() {
+	event := g.randomEvent()
 	if len(event.Choices) == 0 {
 		fmt.Println("  You encounter a mysterious shrine. (Events not yet implemented)")
 		return
@@ -432,7 +432,7 @@ func (g *Game) runAct1Event() {
 
 	choices := event.Choices
 	if event.Name == "We Meet Again" {
-		filtered := make([]Act1EventChoice, 0, len(event.Choices))
+		filtered := make([]EventChoice, 0, len(event.Choices))
 		for _, choice := range event.Choices {
 			switch choice.Label {
 			case "Give Potion":
@@ -521,6 +521,8 @@ type Game struct {
 	testNoInput          bool
 
 	// act map state
+	act          int  // 1 = the Exordium, 2 = the City
+	actCompleted bool // the current act's boss has fallen; runRun may move on
 	actMap       *ActMap
 	mapVisited   map[[2]int]bool
 	mapNextFloor int
@@ -672,25 +674,37 @@ func (g *Game) start_event() {
 
 // ─── Act navigation ───────────────────────────────────────────────────────────
 
-// runAct1 generates the Act 1 map and walks the player through it room by room.
-// A resumed run skips generation and continues from the saved phase instead.
-func (g *Game) runAct1() {
+// runRun plays the whole run: act after act, each one generated, walked room by
+// room and finished at its boss. A resumed run picks up mid-act instead, then
+// carries on into the acts that follow.
+func (g *Game) runRun() {
 	if g.resuming {
-		g.resumeAct1()
-		return
+		g.resumeAct()
+	} else {
+		g.player.Gold = 99 // starting gold
+		if core.HasRelic(g.player.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
+			g.neowsLamentCharges = 3
+		}
+		g.potionDropChance = 40
+		g.act = 1
+		g.beginAct()
 	}
 
-	fmt.Println("\n═══ Act 1: The Exordium ═══")
-	g.player.Gold = 99 // starting gold
-	g.combatCount = 0
-	if core.HasRelic(g.player.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
-		g.neowsLamentCharges = 3
+	// Each act sets actCompleted when its boss falls; anything else (death,
+	// quitting at a prompt) ends the run here.
+	for g.actCompleted && g.player.HP > 0 && g.act < finalAct {
+		g.act++
+		g.beginAct()
 	}
+	if g.actCompleted && g.player.HP > 0 && g.act >= finalAct {
+		fmt.Println("\nYou have climbed as far as the Spire has been built. The run is yours!")
+	}
+}
 
-	g.mapVisited = make(map[[2]int]bool)
-	g.eventRamp = NewEventRampState()
-	g.potionDropChance = 40
-	g.actMap = GenerateAct1(g.rng)
+// beginAct generates the current act's map and walks it from the first room.
+func (g *Game) beginAct() {
+	fmt.Printf("\n═══ Act %d: %s ═══\n", g.act, actName(g.act))
+	g.startActState(GenerateAct(g.rng, g.act))
 
 	// Show initial map with starting columns highlighted as {X}.
 	startCols := g.actMap.StartingCols()
@@ -704,22 +718,34 @@ func (g *Game) runAct1() {
 		return
 	}
 
-	g.runAct1Loop(current)
+	g.runActLoop(current)
 }
 
-// resumeAct1 continues a run loaded from the autosave slot, dispatching on the
+// startActState installs a freshly generated map and resets everything that is
+// scoped to one act: the visited rooms, the ? room ramp, and the encounter
+// bookkeeping that decides which pool a fight is drawn from.
+func (g *Game) startActState(m *ActMap) {
+	g.actMap = m
+	g.mapVisited = make(map[[2]int]bool)
+	g.eventRamp = NewEventRampState()
+	g.combatCount = 0
+	g.lastNormalEncounter = ""
+	g.actCompleted = false
+}
+
+// resumeAct continues a run loaded from the autosave slot, dispatching on the
 // phase captured when the run was suspended.
-func (g *Game) resumeAct1() {
-	fmt.Println("\n═══ Act 1: The Exordium (resumed) ═══")
+func (g *Game) resumeAct() {
+	fmt.Printf("\n═══ Act %d: %s (resumed) ═══\n", g.act, actName(g.act))
 	switch g.resumePhase {
 	case phaseBoss:
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		g.runBoss()
 		if g.player.HP <= 0 {
 			fmt.Println("\nYou have been defeated.")
-		} else {
-			fmt.Println("\nAct 1 complete!")
+			return
 		}
+		g.finishAct()
 	case phaseRoom:
 		if g.resumeCurrent == nil {
 			return
@@ -728,7 +754,7 @@ func (g *Game) resumeAct1() {
 		if current == nil {
 			return
 		}
-		g.runAct1Loop(current)
+		g.runActLoop(current)
 	case phaseRewards:
 		if g.resumeCurrent == nil {
 			return
@@ -738,20 +764,26 @@ func (g *Game) resumeAct1() {
 			return
 		}
 		g.resumeRewards = true
-		g.runAct1Loop(current)
+		g.runActLoop(current)
 	default: // phaseChoose
 		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 		current := g.chooseNextRoom(g.mapNextFloor, g.mapNextCols)
 		if g.player.HP <= 0 {
 			return
 		}
-		g.runAct1Loop(current)
+		g.runActLoop(current)
 	}
 }
 
-// runAct1Loop walks room-by-room starting from current, autosaving at every
+// finishAct marks the act beaten, which is what lets runRun move on to the next.
+func (g *Game) finishAct() {
+	g.actCompleted = true
+	fmt.Printf("\nAct %d complete!\n", g.act)
+}
+
+// runActLoop walks room-by-room starting from current, autosaving at every
 // decision boundary, until the player dies or reaches the boss.
-func (g *Game) runAct1Loop(current *MapNode) {
+func (g *Game) runActLoop(current *MapNode) {
 	for {
 		g.floor = uint8(current.Floor + 1)
 		g.currentRoomNode = current
@@ -805,9 +837,9 @@ func (g *Game) runAct1Loop(current *MapNode) {
 			g.runBoss()
 			if g.player.HP <= 0 {
 				fmt.Println("\nYou have been defeated.")
-			} else {
-				fmt.Println("\nAct 1 complete!")
+				return
 			}
+			g.finishAct()
 			return
 		}
 
@@ -936,14 +968,21 @@ func (g *Game) enterRoom(node *MapNode) {
 		g.roomCheckpointActive = true
 		fmt.Printf("\n  %v │ Gold %d\n", g.player, g.player.Gold)
 		fmt.Printf("  Potions: %s\n", g.PotionSummary())
-		g.runAct1Event()
+		g.runEvent()
 	}
 }
 
 // ─── Room handlers ────────────────────────────────────────────────────────────
 
+// shouldUseFirstThreeEncounterPool reports whether this fight comes from the
+// act's opening pool — the first three encounters in the Exordium, the first two
+// in the City (act1.md / act2.md).
 func (g *Game) shouldUseFirstThreeEncounterPool(elite bool) bool {
-	return !elite && g.combatCount < 3
+	opening := 3
+	if g.act >= 2 {
+		opening = 2
+	}
+	return !elite && g.combatCount < opening
 }
 
 func (g *Game) encounterSignature(foes []*en.Enemy) string {
@@ -1059,6 +1098,9 @@ func (g *Game) runEventCombat(foes []*en.Enemy, elite bool) {
 // spawnFirstThreeEncounter picks from the First Three Encounters pool.
 // Weights from act1.md: Cultist 2, Jaw Worm 2, 2 Louse 2, Small Slimes 2.
 func (g *Game) spawnFirstThreeEncounter() []*en.Enemy {
+	if g.act >= 2 {
+		return g.spawnCityFirstTwo()
+	}
 	switch core.WeightedIndex(g.rng, []int{2, 2, 2, 2}) {
 	case 0:
 		return []*en.Enemy{en.NewCultist(g.rng)}
@@ -1085,6 +1127,9 @@ func (g *Game) spawnFirstThreeEncounter() []*en.Enemy {
 //	Red Slaver 2   | 3 Louse 4     | 2 Fungi Beasts 4 | Exordium Thugs 3
 //	Exordium Wildlife 3 | Looter 4
 func (g *Game) spawnRemainingEncounter() []*en.Enemy {
+	if g.act >= 2 {
+		return g.spawnCityRemaining()
+	}
 	weights := []int{2, 4, 2, 4, 2, 4, 4, 3, 3, 4}
 	switch core.WeightedIndex(g.rng, weights) {
 	case 0: // Gremlin Gang — 4 random gremlins from the 8-member pool
@@ -1123,8 +1168,11 @@ func (g *Game) spawnRemainingEncounter() []*en.Enemy {
 	}
 }
 
-// spawnEliteEncounter picks from the three Act 1 Elite encounters (equal weight).
+// spawnEliteEncounter picks from the act's three Elite encounters (equal weight).
 func (g *Game) spawnEliteEncounter() []*en.Enemy {
+	if g.act >= 2 {
+		return g.spawnCityElite()
+	}
 	switch g.rng.Intn(3) {
 	case 0:
 		return []*en.Enemy{en.NewGremlinNob(g.rng)}
@@ -1132,6 +1180,65 @@ func (g *Game) spawnEliteEncounter() []*en.Enemy {
 		return []*en.Enemy{en.NewLagavulin(g.rng)}
 	default:
 		return en.NewThreeSentries(g.rng)
+	}
+}
+
+// ── The City's encounters (act2.md) ───────────────────────────────────────────
+
+// spawnCityFirstTwo picks from the City's First Two Encounters pool, all of
+// equal weight: Spheric Guardian, Chosen, Shelled Parasite, 3 Byrds, 2 Thieves.
+func (g *Game) spawnCityFirstTwo() []*en.Enemy {
+	switch g.rng.Intn(5) {
+	case 0:
+		return []*en.Enemy{en.NewSphericGuardian(g.rng)}
+	case 1:
+		return []*en.Enemy{en.NewChosen(g.rng)}
+	case 2:
+		return []*en.Enemy{en.NewShelledParasite(g.rng)}
+	case 3:
+		return []*en.Enemy{en.NewByrd(g.rng), en.NewByrd(g.rng), en.NewByrd(g.rng)}
+	default: // 2 Thieves — Looter on the left, Mugger on the right
+		return []*en.Enemy{en.NewLooter(g.rng), en.NewMugger(g.rng)}
+	}
+}
+
+// spawnCityRemaining picks from the City's Remaining Encounters pool.
+//
+//	Chosen and Byrds 2 | Cultist and Chosen 3 | Sentry and Sphere 2
+//	Snake Plant 6      | Snecko 4             | Centurion and Healer 6
+//	3 Cultists 3       | Shelled Parasite and Fungi 3
+func (g *Game) spawnCityRemaining() []*en.Enemy {
+	weights := []int{2, 3, 2, 6, 4, 6, 3, 3}
+	switch core.WeightedIndex(g.rng, weights) {
+	case 0: // Chosen and Byrds
+		return []*en.Enemy{en.NewChosen(g.rng), en.NewByrd(g.rng)}
+	case 1: // Cultist and Chosen
+		return []*en.Enemy{en.NewChosen(g.rng), en.NewCultist(g.rng)}
+	case 2: // Sentry and Sphere
+		return []*en.Enemy{en.NewSentry(g.rng, true), en.NewSphericGuardian(g.rng)}
+	case 3:
+		return []*en.Enemy{en.NewSnakePlant(g.rng)}
+	case 4:
+		return []*en.Enemy{en.NewSnecko(g.rng)}
+	case 5: // Centurion and Healer
+		return []*en.Enemy{en.NewCenturion(g.rng), en.NewMystic(g.rng)}
+	case 6: // 3 Cultists
+		return []*en.Enemy{en.NewCultist(g.rng), en.NewCultist(g.rng), en.NewCultist(g.rng)}
+	default: // Shelled Parasite and Fungi
+		return []*en.Enemy{en.NewShelledParasite(g.rng), en.NewFungiBeast(g.rng)}
+	}
+}
+
+// spawnCityElite picks from the City's three Elite encounters (equal weight):
+// Gremlin Leader, the Slavers, and the Book of Stabbing.
+func (g *Game) spawnCityElite() []*en.Enemy {
+	switch g.rng.Intn(3) {
+	case 0:
+		return en.NewGremlinLeaderEncounter(g.rng)
+	case 1:
+		return en.NewSlaversEncounter(g.rng)
+	default:
+		return []*en.Enemy{en.NewBookOfStabbing(g.rng)}
 	}
 }
 
@@ -1352,10 +1459,9 @@ func (g *Game) randomCurseName() string {
 	return g.catalog.Curses[g.rng.Intn(len(g.catalog.Curses))].Name
 }
 
-// runBoss runs one of the three real Act 1 boss encounters:
-// Slime Boss, Hexaghost, or The Guardian.
-// spawnBoss constructs the boss the map committed to at generation time. If the
-// map has no boss recorded (e.g. an older save), it falls back to a random pick.
+// spawnBoss constructs the boss the map committed to at generation time — one of
+// the Exordium's three or the City's three. If the map has no boss recorded
+// (e.g. an older save), it falls back to a random Act 1 pick.
 func (g *Game) spawnBoss() *en.Enemy {
 	name := ""
 	if g.actMap != nil {
@@ -1368,6 +1474,12 @@ func (g *Game) spawnBoss() *en.Enemy {
 		return en.NewGuardian(g.rng)
 	case "Slime Boss":
 		return en.NewSlimeBoss(g.rng)
+	case "The Champ":
+		return en.NewChamp(g.rng)
+	case "Bronze Automaton":
+		return en.NewBronzeAutomaton(g.rng)
+	case "The Collector":
+		return en.NewCollector(g.rng)
 	default:
 		switch g.rng.Intn(3) {
 		case 0:

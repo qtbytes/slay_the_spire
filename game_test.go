@@ -1406,7 +1406,7 @@ func TestMushrooms_EatHeals25Percent(t *testing.T) {
 
 func TestMushroomsAndDeadAdventurer_GatedToFloor7(t *testing.T) {
 	g, _ := newTestGame(t)
-	for _, ev := range []Act1EventDef{NewMushroomsEvent(), NewDeadAdventurerEvent()} {
+	for _, ev := range []EventDef{NewMushroomsEvent(), NewDeadAdventurerEvent()} {
 		g.floor = 6
 		if ev.CanShow(g) {
 			t.Fatalf("expected %q not to show on floor 6", ev.Name)
@@ -1453,12 +1453,12 @@ func TestBonfireSpirits_CurseYieldsRelic_BasicYieldsNothing(t *testing.T) {
 
 func TestNewAct1Events_Registered(t *testing.T) {
 	names := map[string]bool{}
-	for _, ev := range EasyAct1Events() {
+	for _, ev := range Act1Events() {
 		names[ev.Name] = true
 	}
 	for _, want := range []string{"Mushrooms", "Dead Adventurer", "Bonfire Spirits", "Wheel of Change", "A Note For Yourself"} {
 		if !names[want] {
-			t.Fatalf("expected %q to be registered in EasyAct1Events", want)
+			t.Fatalf("expected %q to be registered in Act1Events", want)
 		}
 	}
 }

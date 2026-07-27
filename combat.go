@@ -1500,6 +1500,35 @@ func (g *Game) resolveSplit(parent *en.Enemy) {
 	}
 }
 
+// actUpgradeChance is the chance an offered card arrives already upgraded: none
+// in the Exordium, 25 % in the City ("Chance for upgraded cards" in act1.md /
+// act2.md). Deeper acts raise it again.
+func (g *Game) actUpgradeChance() int {
+	if g.act >= 2 {
+		return 25
+	}
+	return 0
+}
+
+// applyActUpgradeChance rolls each offered card against the act's upgrade chance.
+// It runs inside reward generation so a restart from the reward checkpoint, which
+// replays the same RNG, offers the same upgraded cards.
+func (g *Game) applyActUpgradeChance(cards []core.CardData) []core.CardData {
+	chance := g.actUpgradeChance()
+	if chance <= 0 {
+		return cards
+	}
+	for i := range cards {
+		if cards[i].Upgraded {
+			continue
+		}
+		if g.rng.Intn(100) < chance {
+			cards[i].Upgraded = true
+		}
+	}
+	return cards
+}
+
 // grantCombatRewards gives post-combat healing, then lets the player claim rewards in any order.
 func (g *Game) grantCombatRewards() {
 	g.finishCombat()
@@ -1623,7 +1652,7 @@ func (g *Game) presentCombatRewards() {
 		} else {
 			rewards = g.player.GenCardReward(g.rng, rewardCount)
 		}
-		return rewards
+		return g.applyActUpgradeChance(rewards)
 	}
 	if rewards := generateCardReward(); len(rewards) > 0 {
 		cardRewards = append(cardRewards, rewards)

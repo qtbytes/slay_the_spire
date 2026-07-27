@@ -90,7 +90,7 @@ func printSaveSummary(g *Game) {
 	p := g.player
 	fmt.Println("A saved run was found:")
 	fmt.Printf("    Class:    %s\n", p.Name)
-	fmt.Printf("    Progress: Act 1, Floor %d — %s\n", saveDisplayFloor(g), resumeDescription(g))
+	fmt.Printf("    Progress: Act %d, Floor %d — %s\n", g.act, saveDisplayFloor(g), resumeDescription(g))
 	fmt.Printf("    HP:       %d/%d\n", p.HP, p.MAX_HP)
 	fmt.Printf("    Gold:     %d\n", p.Gold)
 	fmt.Printf("    Deck:     %d cards\n", len(p.Deck))

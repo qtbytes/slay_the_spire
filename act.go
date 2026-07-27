@@ -61,25 +61,60 @@ type ActMap struct {
 	Floors int          // number of playable floors before the boss
 	Cols   int
 	Boss   string // the boss awaiting at the end of the act, chosen at generation
+	Act    int    // which act this map is (1 = the Exordium, 2 = the City)
 }
 
-// act1Bosses lists the Act 1 boss encounters and the single-letter marker shown
-// on the map's boss row, so the player can see which boss awaits from the start.
-var act1Bosses = []struct {
+type bossEntry struct {
 	Name string
 	Icon string
-}{
-	{Name: "Slime Boss", Icon: "S"},
-	{Name: "Hexaghost", Icon: "H"},
-	{Name: "The Guardian", Icon: "G"},
+}
+
+// actBossPools lists each act's boss encounters with the single-letter marker
+// shown on the map's boss row, so the player can see which one awaits from the
+// start. Index 0 is Act 1.
+var actBossPools = [][]bossEntry{
+	{
+		{Name: "Slime Boss", Icon: "S"},
+		{Name: "Hexaghost", Icon: "H"},
+		{Name: "The Guardian", Icon: "G"},
+	},
+	{
+		{Name: "The Champ", Icon: "C"},
+		{Name: "Bronze Automaton", Icon: "A"},
+		{Name: "The Collector", Icon: "K"},
+	},
+}
+
+// actNames labels each act, for headers and the resume summary.
+var actNames = []string{"The Exordium", "The City"}
+
+// finalAct is the last act implemented. Beating its boss ends the run.
+const finalAct = 2
+
+// actName returns the act's title, or a bare "Act N" for one with no name yet.
+func actName(act int) string {
+	if act >= 1 && act <= len(actNames) {
+		return actNames[act-1]
+	}
+	return fmt.Sprintf("Act %d", act)
+}
+
+// bossesForAct returns the boss pool for an act, defaulting to Act 1's.
+func bossesForAct(act int) []bossEntry {
+	if act >= 1 && act <= len(actBossPools) {
+		return actBossPools[act-1]
+	}
+	return actBossPools[0]
 }
 
 // bossIcon returns the map marker for a boss name, or "B" if the name is unknown
 // (e.g. a map generated before a boss was assigned).
 func bossIcon(name string) string {
-	for _, b := range act1Bosses {
-		if b.Name == name {
-			return b.Icon
+	for _, pool := range actBossPools {
+		for _, b := range pool {
+			if b.Name == name {
+				return b.Icon
+			}
 		}
 	}
 	return "B"
@@ -88,14 +123,18 @@ func bossIcon(name string) string {
 // ─── Generation constants ─────────────────────────────────────────────────────
 
 const (
-	act1Floors = 15 // playable floors; boss lives beyond floor act1Floors-1
-	mapCols    = 7
-	numPaths   = 6
+	actFloors = 15 // playable floors; the boss lives beyond floor actFloors-1
+	mapCols   = 7
+	numPaths  = 6
 )
 
 // ─── Map generation ───────────────────────────────────────────────────────────
 
 // GenerateAct1 builds a complete Act 1 map with the seeded RNG.
+func GenerateAct1(rng *core.Rng) *ActMap { return GenerateAct(rng, 1) }
+
+// GenerateAct builds a complete map for the given act with the seeded RNG.
+// Every act is laid out by the same rules; only the boss pool differs.
 //
 // Layout rules (based on the STS map oracle):
 //  1. 6 random column-walks form the skeleton; edge-crossings are fixed.
@@ -108,12 +147,12 @@ const (
 //     follow an Elite; only Rest→Rest, Elite→Elite and Shop→Shop are barred).
 //  8. From one room with ≥2 outgoing paths, no two special-type (Elite/Shop/Rest)
 //     destinations may share the same type.
-func GenerateAct1(rng *core.Rng) *ActMap {
+func GenerateAct(rng *core.Rng, act int) *ActMap {
 	paths := generatePaths(rng)
 
 	// Allocate node grid.
-	nodes := make([][]*MapNode, act1Floors)
-	for f := range act1Floors {
+	nodes := make([][]*MapNode, actFloors)
+	for f := range actFloors {
 		nodes[f] = make([]*MapNode, mapCols)
 	}
 
@@ -128,7 +167,7 @@ func GenerateAct1(rng *core.Rng) *ActMap {
 
 	// Wire edges; deduplicate and sort Next for deterministic display.
 	for _, p := range paths {
-		for f := range act1Floors - 1 {
+		for f := range actFloors - 1 {
 			src := nodes[f][p[f]]
 			dst := p[f+1]
 			if !containsInt(src.Next, dst) {
@@ -136,7 +175,7 @@ func GenerateAct1(rng *core.Rng) *ActMap {
 			}
 		}
 	}
-	for f := range act1Floors {
+	for f := range actFloors {
 		for col := range mapCols {
 			if n := nodes[f][col]; n != nil {
 				sort.Ints(n.Next)
@@ -150,18 +189,19 @@ func GenerateAct1(rng *core.Rng) *ActMap {
 
 	// Pick the boss last so it doesn't perturb node-layout RNG. Storing it on the
 	// map lets the boss row reveal which boss awaits and lets runBoss spawn it.
-	boss := act1Bosses[rng.Intn(len(act1Bosses))].Name
+	pool := bossesForAct(act)
+	boss := pool[rng.Intn(len(pool))].Name
 
-	return &ActMap{Nodes: nodes, Floors: act1Floors, Cols: mapCols, Boss: boss}
+	return &ActMap{Nodes: nodes, Floors: actFloors, Cols: mapCols, Boss: boss, Act: act}
 }
 
-// generatePaths creates numPaths random column-walks of length act1Floors,
+// generatePaths creates numPaths random column-walks of length actFloors,
 // fixing pairwise crossing edges after every floor step.
 // The first two paths are guaranteed to start at different columns.
 func generatePaths(rng *core.Rng) [][]int {
 	paths := make([][]int, numPaths)
 	for i := range numPaths {
-		paths[i] = make([]int, act1Floors)
+		paths[i] = make([]int, actFloors)
 	}
 
 	paths[0][0] = rng.Intn(mapCols)
@@ -174,7 +214,7 @@ func generatePaths(rng *core.Rng) [][]int {
 		paths[i][0] = col
 	}
 
-	for f := range act1Floors - 1 {
+	for f := range actFloors - 1 {
 		for i := range paths {
 			prev := paths[i][f]
 			paths[i][f+1] = clamp(prev+rng.Intn(3)-1, 0, mapCols-1)

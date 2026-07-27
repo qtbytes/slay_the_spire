@@ -624,13 +624,13 @@ func (l LoseRandomGold) Apply(g *Game) {
 	fmt.Printf("  Lost %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
-type Act1EventChoice struct {
+type EventChoice struct {
 	Label       string
 	Description string
 	Actions     []EventAction
 }
 
-func (c Act1EventChoice) String() string {
+func (c EventChoice) String() string {
 	parts := make([]string, 0, 1+len(c.Actions))
 	if c.Description != "" {
 		parts = append(parts, c.Description)
@@ -645,9 +645,9 @@ func (c Act1EventChoice) String() string {
 
 type EventPrereq func(*Game) bool
 
-type Act1EventDef struct {
+type EventDef struct {
 	Name    string
-	Choices []Act1EventChoice
+	Choices []EventChoice
 	CanShow EventPrereq
 }
 
@@ -761,11 +761,11 @@ func (d DuplicateChosenDeckCard) Apply(g *Game) {
 	fmt.Printf("  Duplicated %s.\n", copyCard.Name)
 }
 
-func NewBigFishEvent() Act1EventDef {
-	return Act1EventDef{
+func NewBigFishEvent() EventDef {
+	return EventDef{
 		Name:    "Big Fish",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Banana",
 				Description: "Heal 1/3 of your Max HP.",
@@ -858,11 +858,11 @@ func (d DraftCardReward) Apply(g *Game) {
 	fmt.Printf("  Added %s to your deck.\n", card.Name)
 }
 
-func NewGoldenShrineEvent() Act1EventDef {
-	return Act1EventDef{
+func NewGoldenShrineEvent() EventDef {
+	return EventDef{
 		Name:    "Golden Shrine",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Pray",
 				Description: "Gain 100 gold.",
@@ -884,11 +884,11 @@ func NewGoldenShrineEvent() Act1EventDef {
 	}
 }
 
-func NewSsssserpentEvent() Act1EventDef {
-	return Act1EventDef{
+func NewSsssserpentEvent() EventDef {
+	return EventDef{
 		Name:    "The Ssssserpent",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Agree",
 				Description: "Gain 175 gold. Become Cursed: Doubt.",
@@ -905,11 +905,11 @@ func NewSsssserpentEvent() Act1EventDef {
 	}
 }
 
-func NewPurifierEvent() Act1EventDef {
-	return Act1EventDef{
+func NewPurifierEvent() EventDef {
+	return EventDef{
 		Name:    "Purifier",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Pray",
 				Description: "Remove a card from your deck.",
@@ -923,11 +923,11 @@ func NewPurifierEvent() Act1EventDef {
 	}
 }
 
-func NewTransmogrifierEvent() Act1EventDef {
-	return Act1EventDef{
+func NewTransmogrifierEvent() EventDef {
+	return EventDef{
 		Name:    "Transmogrifier",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Pray",
 				Description: "Transform a card in your deck.",
@@ -941,11 +941,11 @@ func NewTransmogrifierEvent() Act1EventDef {
 	}
 }
 
-func NewUpgradeShrineEvent() Act1EventDef {
-	return Act1EventDef{
+func NewUpgradeShrineEvent() EventDef {
+	return EventDef{
 		Name:    "Upgrade Shrine",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Pray",
 				Description: "Upgrade a card in your deck.",
@@ -959,11 +959,11 @@ func NewUpgradeShrineEvent() Act1EventDef {
 	}
 }
 
-func NewLivingWallEvent() Act1EventDef {
-	return Act1EventDef{
+func NewLivingWallEvent() EventDef {
+	return EventDef{
 		Name:    "Living Wall",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Forget",
 				Description: "Remove a card from your deck.",
@@ -983,11 +983,11 @@ func NewLivingWallEvent() Act1EventDef {
 	}
 }
 
-func NewClericEvent() Act1EventDef {
-	return Act1EventDef{
+func NewClericEvent() EventDef {
+	return EventDef{
 		Name:    "The Cleric",
 		CanShow: minGold(35),
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Heal",
 				Description: "Pay 35 gold. Heal 25% of your Max HP.",
@@ -1012,11 +1012,11 @@ func NewClericEvent() Act1EventDef {
 	}
 }
 
-func NewOldBeggarEvent() Act1EventDef {
-	return Act1EventDef{
+func NewOldBeggarEvent() EventDef {
+	return EventDef{
 		Name:    "Old Beggar",
 		CanShow: minGold(75),
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Offer Gold",
 				Description: "Pay 75 gold. Remove a card from your deck.",
@@ -1033,11 +1033,11 @@ func NewOldBeggarEvent() Act1EventDef {
 	}
 }
 
-func NewShiningLightEvent() Act1EventDef {
-	return Act1EventDef{
+func NewShiningLightEvent() EventDef {
+	return EventDef{
 		Name:    "Shining Light",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Enter",
 				Description: "Upgrade 2 random cards. Lose 20% of your Max HP.",
@@ -1054,11 +1054,11 @@ func NewShiningLightEvent() Act1EventDef {
 	}
 }
 
-func NewWorldOfGoopEvent() Act1EventDef {
-	return Act1EventDef{
+func NewWorldOfGoopEvent() EventDef {
+	return EventDef{
 		Name:    "World of Goop",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Gather Gold",
 				Description: "Gain 75 gold. Lose 11 HP.",
@@ -1076,11 +1076,11 @@ func NewWorldOfGoopEvent() Act1EventDef {
 	}
 }
 
-func NewFaceTraderEvent() Act1EventDef {
-	return Act1EventDef{
+func NewFaceTraderEvent() EventDef {
+	return EventDef{
 		Name:    "Face Trader",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Touch",
 				Description: "Lose 10% of your Max HP. Gain 75 gold.",
@@ -1104,11 +1104,11 @@ func NewFaceTraderEvent() Act1EventDef {
 	}
 }
 
-func NewOminousForgeEvent() Act1EventDef {
-	return Act1EventDef{
+func NewOminousForgeEvent() EventDef {
+	return EventDef{
 		Name:    "Ominous Forge",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Forge",
 				Description: "Upgrade a card in your deck.",
@@ -1133,11 +1133,11 @@ func NewOminousForgeEvent() Act1EventDef {
 	}
 }
 
-func NewLabEvent() Act1EventDef {
-	return Act1EventDef{
+func NewLabEvent() EventDef {
+	return EventDef{
 		Name:    "Lab",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Find Some Potions!",
 				Description: "Obtain 3 random potions.",
@@ -1147,11 +1147,11 @@ func NewLabEvent() Act1EventDef {
 	}
 }
 
-func NewWingStatueEvent() Act1EventDef {
-	return Act1EventDef{
+func NewWingStatueEvent() EventDef {
+	return EventDef{
 		Name:    "Wing Statue",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Pray",
 				Description: "Remove a card from your deck. Lose 7 HP.",
@@ -1173,11 +1173,11 @@ func NewWingStatueEvent() Act1EventDef {
 	}
 }
 
-func NewPleadingVagrantEvent() Act1EventDef {
-	return Act1EventDef{
+func NewPleadingVagrantEvent() EventDef {
+	return EventDef{
 		Name:    "Pleading Vagrant",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Offer Gold",
 				Description: "Lose 85 gold. Obtain a random relic.",
@@ -1202,11 +1202,11 @@ func NewPleadingVagrantEvent() Act1EventDef {
 	}
 }
 
-func NewGoldenIdolEvent() Act1EventDef {
-	return Act1EventDef{
+func NewGoldenIdolEvent() EventDef {
+	return EventDef{
 		Name:    "Golden Idol",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Outrun",
 				Description: "Obtain Golden Idol. Become Cursed: Injury.",
@@ -1244,11 +1244,11 @@ func NewGoldenIdolEvent() Act1EventDef {
 	}
 }
 
-func NewNestEvent() Act1EventDef {
-	return Act1EventDef{
+func NewNestEvent() EventDef {
+	return EventDef{
 		Name:    "The Nest",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Smash and Grab",
 				Description: "Gain 99 gold.",
@@ -1275,11 +1275,11 @@ func NewNestEvent() Act1EventDef {
 	}
 }
 
-func NewScrapOozeEvent() Act1EventDef {
-	return Act1EventDef{
+func NewScrapOozeEvent() EventDef {
+	return EventDef{
 		Name:    "Scrap Ooze",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Reach Inside",
 				Description: "Repeatedly lose HP for increasing relic odds until you stop or find a relic.",
@@ -1300,11 +1300,11 @@ func NewScrapOozeEvent() Act1EventDef {
 	}
 }
 
-func NewMausoleumEvent() Act1EventDef {
-	return Act1EventDef{
+func NewMausoleumEvent() EventDef {
+	return EventDef{
 		Name:    "The Mausoleum",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Open Coffin",
 				Description: "50% chance to become Cursed: Writhe. Obtain a random relic.",
@@ -1324,11 +1324,11 @@ func NewMausoleumEvent() Act1EventDef {
 	}
 }
 
-func NewJoustEvent() Act1EventDef {
-	return Act1EventDef{
+func NewJoustEvent() EventDef {
+	return EventDef{
 		Name:    "The Joust",
 		CanShow: minGold(50),
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Bet on Murderer",
 				Description: "Lose 50 gold. 70% chance to gain 100 gold.",
@@ -1355,8 +1355,8 @@ func NewJoustEvent() Act1EventDef {
 	}
 }
 
-func NewDivineFountainEvent() Act1EventDef {
-	return Act1EventDef{
+func NewDivineFountainEvent() EventDef {
+	return EventDef{
 		Name: "The Divine Fountain",
 		CanShow: func(g *Game) bool {
 			if g == nil || g.player == nil {
@@ -1369,7 +1369,7 @@ func NewDivineFountainEvent() Act1EventDef {
 			}
 			return false
 		},
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Drink",
 				Description: "Remove all Curses from your deck.",
@@ -1383,11 +1383,11 @@ func NewDivineFountainEvent() Act1EventDef {
 	}
 }
 
-func NewDuplicatorEvent() Act1EventDef {
-	return Act1EventDef{
+func NewDuplicatorEvent() EventDef {
+	return EventDef{
 		Name:    "Duplicator",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Pray",
 				Description: "Duplicate a card in your deck.",
@@ -1401,11 +1401,11 @@ func NewDuplicatorEvent() Act1EventDef {
 	}
 }
 
-func NewWindingHallsEvent() Act1EventDef {
-	return Act1EventDef{
+func NewWindingHallsEvent() EventDef {
+	return EventDef{
 		Name:    "Winding Halls",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Embrace Madness",
 				Description: "Obtain 2 copies of Madness. Take 12.5% of your Max HP as damage.",
@@ -1450,11 +1450,11 @@ func NewWindingHallsEvent() Act1EventDef {
 	}
 }
 
-func NewWomanInBlueEvent() Act1EventDef {
-	return Act1EventDef{
+func NewWomanInBlueEvent() EventDef {
+	return EventDef{
 		Name:    "The Woman in Blue",
 		CanShow: minGold(50),
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Buy 1 Potion",
 				Description: "Lose 20 gold. Choose 1 random potion.",
@@ -1479,11 +1479,11 @@ func NewWomanInBlueEvent() Act1EventDef {
 	}
 }
 
-func NewWeMeetAgainEvent() Act1EventDef {
-	return Act1EventDef{
+func NewWeMeetAgainEvent() EventDef {
+	return EventDef{
 		Name:    "We Meet Again",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Give Potion",
 				Description: "Lose a chosen potion. Obtain a random relic.",
@@ -1536,11 +1536,11 @@ func (e EnterEventCombat) Apply(g *Game) {
 }
 
 // NewMushroomsEvent (floor 7+): stomp the mushrooms for a fight, or eat them.
-func NewMushroomsEvent() Act1EventDef {
-	return Act1EventDef{
+func NewMushroomsEvent() EventDef {
+	return EventDef{
 		Name:    "Mushrooms",
 		CanShow: minFloor(7),
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Stomp",
 				Description: "Enter combat with 3 Fungi Beasts.",
@@ -1629,11 +1629,11 @@ func (deadAdventurerSearch) Apply(g *Game) {
 }
 
 // NewDeadAdventurerEvent (floor 7+).
-func NewDeadAdventurerEvent() Act1EventDef {
-	return Act1EventDef{
+func NewDeadAdventurerEvent() EventDef {
+	return EventDef{
 		Name:    "Dead Adventurer",
 		CanShow: minFloor(7),
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Search",
 				Description: "Search the corpse, risking an ambush by its killer for its loot.",
@@ -1685,11 +1685,11 @@ func (bonfireOffer) Apply(g *Game) {
 }
 
 // NewBonfireSpiritsEvent (shrine).
-func NewBonfireSpiritsEvent() Act1EventDef {
-	return Act1EventDef{
+func NewBonfireSpiritsEvent() EventDef {
+	return EventDef{
 		Name:    "Bonfire Spirits",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Offer",
 				Description: "Remove a card; the reward scales with its rarity (Basic: nothing, Common/Status: heal 5, Uncommon: heal fully, Rare: +10 Max HP and heal, Curse: a relic).",
@@ -1735,11 +1735,11 @@ func (wheelOfChangeSpin) Apply(g *Game) {
 }
 
 // NewWheelOfChangeEvent (shrine).
-func NewWheelOfChangeEvent() Act1EventDef {
-	return Act1EventDef{
+func NewWheelOfChangeEvent() EventDef {
+	return EventDef{
 		Name:    "Wheel of Change",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Spin the wheel!",
 				Description: "Gold, a relic, healing, a curse, a card removal, or damage — one at random.",
@@ -1768,11 +1768,11 @@ func (c GainCardByName) Apply(g *Game) {
 
 // NewNoteForYourselfEvent (shrine): take a stored card in exchange for removing
 // one of yours. The stored card is Iron Wave for the Ironclad.
-func NewNoteForYourselfEvent() Act1EventDef {
-	return Act1EventDef{
+func NewNoteForYourselfEvent() EventDef {
+	return EventDef{
 		Name:    "A Note For Yourself",
 		CanShow: alwaysAvailable,
-		Choices: []Act1EventChoice{
+		Choices: []EventChoice{
 			{
 				Label:       "Take and Give",
 				Description: "Obtain Iron Wave, then remove a card from your deck.",
@@ -1786,38 +1786,60 @@ func NewNoteForYourselfEvent() Act1EventDef {
 	}
 }
 
-func EasyAct1Events() []Act1EventDef {
-	return []Act1EventDef{
-		NewBigFishEvent(),
+// sharedShrineEvents are the shrines both acts draw from — the ones act1.md and
+// act2.md list under "Shrine Events" in each act.
+func sharedShrineEvents() []EventDef {
+	return []EventDef{
+		NewBonfireSpiritsEvent(),
+		NewDivineFountainEvent(),
+		NewFaceTraderEvent(),
 		NewGoldenShrineEvent(),
-		NewSsssserpentEvent(),
+		NewLabEvent(),
+		NewNoteForYourselfEvent(),
+		NewOminousForgeEvent(),
 		NewPurifierEvent(),
 		NewTransmogrifierEvent(),
 		NewUpgradeShrineEvent(),
-		NewLivingWallEvent(),
-		NewClericEvent(),
-		NewOldBeggarEvent(),
-		NewShiningLightEvent(),
-		NewWorldOfGoopEvent(),
-		NewFaceTraderEvent(),
-		NewOminousForgeEvent(),
-		NewLabEvent(),
-		NewWomanInBlueEvent(),
 		NewWeMeetAgainEvent(),
-		NewWingStatueEvent(),
-		NewPleadingVagrantEvent(),
-		NewGoldenIdolEvent(),
-		NewNestEvent(),
-		NewScrapOozeEvent(),
-		NewMausoleumEvent(),
-		NewJoustEvent(),
-		NewDivineFountainEvent(),
-		NewDuplicatorEvent(),
-		NewMushroomsEvent(),
-		NewDeadAdventurerEvent(),
-		NewBonfireSpiritsEvent(),
 		NewWheelOfChangeEvent(),
-		NewNoteForYourselfEvent(),
-		// NewWindingHallsEvent(), Act 3 Only
+		NewWomanInBlueEvent(),
 	}
+}
+
+// Act1Events is the Exordium's event pool (data/act1.md).
+func Act1Events() []EventDef {
+	return append([]EventDef{
+		NewBigFishEvent(),
+		NewClericEvent(),
+		NewDeadAdventurerEvent(),
+		NewGoldenIdolEvent(),
+		NewLivingWallEvent(),
+		NewMushroomsEvent(),
+		NewScrapOozeEvent(),
+		NewShiningLightEvent(),
+		NewSsssserpentEvent(),
+		NewWingStatueEvent(),
+		NewWorldOfGoopEvent(),
+	}, sharedShrineEvents()...)
+}
+
+// Act2Events is the City's event pool (data/act2.md). The City keeps every
+// shared shrine and adds two of its own, on top of its regular events.
+func Act2Events() []EventDef {
+	return append([]EventDef{
+		NewMausoleumEvent(),
+		NewNestEvent(),
+		NewOldBeggarEvent(),
+		NewPleadingVagrantEvent(),
+		NewJoustEvent(),
+		NewDuplicatorEvent(),
+	}, sharedShrineEvents()...)
+}
+
+// EventsForAct returns the pool a ? room draws from in the given act.
+func EventsForAct(act int) []EventDef {
+	if act >= 2 {
+		return Act2Events()
+	}
+	return Act1Events()
 }

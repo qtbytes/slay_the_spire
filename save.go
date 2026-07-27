@@ -120,6 +120,7 @@ type SaveState struct {
 	StrangeSpoonSet     bool
 	StrangeSpoonValue   bool
 
+	Act          int // which act the run is in; 0 in saves written before Act 2
 	ActMap       *ActMap
 	MapVisited   []nodeRef
 	MapNextFloor int
@@ -204,6 +205,7 @@ func (g *Game) snapshot(phase string, current *MapNode) (*SaveState, error) {
 		LastCombatWasElite:  g.lastCombatWasElite,
 		PendingCombatGold:   g.pendingCombatGold,
 		SeenRelicPools:      g.seenRelicPools,
+		Act:                 g.act,
 		ActMap:              g.actMap,
 		MapVisited:          visited,
 		MapNextFloor:        g.mapNextFloor,
@@ -269,7 +271,7 @@ func (g *Game) runWithRestart() (restart bool) {
 			panic(r)
 		}
 	}()
-	g.runAct1()
+	g.runRun()
 	return false
 }
 
@@ -318,7 +320,7 @@ func characterByID(id uint) Character {
 }
 
 // LoadGame reads the autosave slot and reconstructs a *Game positioned to resume.
-// The returned game has g.resuming set; runAct1 continues from the saved phase.
+// The returned game has g.resuming set; runRun continues from the saved phase.
 func LoadGame(catalog *CardCatalog) (*Game, error) {
 	data, err := os.ReadFile(savePath())
 	if err != nil {
@@ -379,6 +381,7 @@ func LoadGame(catalog *CardCatalog) (*Game, error) {
 		lastCombatWasElite:  st.LastCombatWasElite,
 		pendingCombatGold:   st.PendingCombatGold,
 		seenRelicPools:      st.SeenRelicPools,
+		act:                 max(st.Act, 1),
 		actMap:              st.ActMap,
 		mapVisited:          visited,
 		mapNextFloor:        st.MapNextFloor,
