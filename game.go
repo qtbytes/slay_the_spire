@@ -1171,18 +1171,37 @@ func (g *Game) runTreasure() {
 		fmt.Println("  The chest holds no relic.")
 		return
 	}
-	// The relic is shown before it is claimed: some relics are a downgrade for a
-	// given run (Ectoplasm on a gold build, a starter-conflicting relic), so
-	// taking it is a decision, not an automatic pickup.
-	fmt.Printf("  The chest holds %v\n", relic)
-	fmt.Println("    1. Take it")
-	fmt.Println("    2. Leave it")
-	if g.Read(2) != 1 {
-		fmt.Printf("  You leave %s in the chest.\n", relic.Name)
-		return
+	g.claimChestRelics([]core.Relic{relic})
+}
+
+// claimChestRelics offers the chest's contents as a menu: each relic is its own
+// choice, with Leave last. Taking one re-offers whatever is left, so a chest
+// holding two relics lets the player take both, take one, or take neither —
+// nothing is forced into the inventory.
+func (g *Game) claimChestRelics(relics []core.Relic) {
+	for len(relics) > 0 {
+		fmt.Println("  The chest holds:")
+		for i, r := range relics {
+			fmt.Printf("    %d. %v\n", i+1, r)
+		}
+		fmt.Printf("    %d. Leave\n", len(relics)+1)
+
+		choice := int(g.Read(uint8(len(relics) + 1)))
+		if choice < 1 || choice > len(relics) {
+			names := make([]string, len(relics))
+			for i, r := range relics {
+				names[i] = r.Name
+			}
+			fmt.Printf("  You leave %s in the chest.\n", strings.Join(names, " and "))
+			return
+		}
+
+		taken := relics[choice-1]
+		relics = append(relics[:choice-1], relics[choice:]...)
+		// Name only — the menu above just showed the description.
+		fmt.Printf("  You obtain %s.\n", taken.Name)
+		g.obtainRelic(taken)
 	}
-	fmt.Printf("  You obtain %v.\n", relic)
-	g.obtainRelic(relic)
 }
 
 // runBoss runs one of the three real Act 1 boss encounters:

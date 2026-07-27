@@ -2548,6 +2548,51 @@ func TestRunTreasure_ObtainsChestRelic(t *testing.T) {
 	}
 }
 
+// A chest holding more than one relic offers each as its own choice and
+// re-offers what is left, so the player can take both, one, or neither.
+func TestClaimChestRelics_TakesRelicsOneAtATime(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Relics)
+	first := core.Relic{Name: "Centennial Puzzle", Desc: "The first time you lose HP each combat, draw 3 cards."}
+	second := core.Relic{Name: "Anchor", Desc: "Start each combat with 10 Block."}
+	g.queuedInputs = []uint{2, 1} // take Anchor, then take the remaining Centennial Puzzle
+
+	out := captureStdout(t, func() { g.claimChestRelics([]core.Relic{first, second}) })
+
+	if !strings.Contains(out, "1. Centennial Puzzle — The first time you lose HP each combat, draw 3 cards.") {
+		t.Fatalf("expected each relic listed as its own numbered choice, got:\n%s", out)
+	}
+	if !strings.Contains(out, "3. Leave") {
+		t.Fatalf("expected Leave to follow the two relics, got:\n%s", out)
+	}
+	if got := len(g.player.Relics); got != before+2 {
+		t.Fatalf("expected both relics to be claimed, got %d -> %d", before, got)
+	}
+	if !core.HasRelic(g.player.Relics, "Anchor") || !core.HasRelic(g.player.Relics, "Centennial Puzzle") {
+		t.Fatalf("expected both chest relics in inventory, got %v", g.player.Relics)
+	}
+}
+
+func TestClaimChestRelics_LeaveSkipsWhatRemains(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Relics)
+	first := core.Relic{Name: "Centennial Puzzle", Desc: "Draw 3 cards."}
+	second := core.Relic{Name: "Anchor", Desc: "Start each combat with 10 Block."}
+	g.queuedInputs = []uint{1, 2} // take Centennial Puzzle, then leave Anchor
+
+	out := captureStdout(t, func() { g.claimChestRelics([]core.Relic{first, second}) })
+
+	if got := len(g.player.Relics); got != before+1 {
+		t.Fatalf("expected exactly 1 relic claimed, got %d -> %d", before, got)
+	}
+	if core.HasRelic(g.player.Relics, "Anchor") {
+		t.Fatal("expected the declined relic to stay in the chest")
+	}
+	if !strings.Contains(out, "You leave Anchor in the chest.") {
+		t.Fatalf("expected the left-behind relic to be named, got:\n%s", out)
+	}
+}
+
 // Opening the chest shows the relic; taking it is a separate choice, so a relic
 // the run does not want can be left behind.
 func TestRunTreasure_DecliningTheRelicKeepsTheGold(t *testing.T) {
