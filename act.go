@@ -89,7 +89,7 @@ func bossIcon(name string) string {
 
 const (
 	act1Floors = 15 // playable floors; boss lives beyond floor act1Floors-1
-	mapCols    = 6
+	mapCols    = 7
 	numPaths   = 6
 )
 
@@ -221,8 +221,19 @@ func buildPrevMap(nodes [][]*MapNode) [][][]int {
 	return prev
 }
 
+// treasureFloor is floor 8 (display 9), the forced all-Treasure row.
+const treasureFloor = 8
+
 // assignRoomTypes fills in Type for every non-nil node, obeying all placement
 // rules. Nodes are processed floor-by-floor, column-by-column.
+//
+// Rooms come from a shuffled pool sized to the whole map rather than from an
+// independent roll per node. That distinction matters: Rest and Elite are
+// illegal on 6 of the 13 rollable floors, so per-node rolls threw away every
+// rest that landed on floors 1-5 or 14 and the map ended up with roughly half
+// the campfires the percentages promise. A pool defers a room that does not fit
+// here to the next node that can take it, so the map lands on its intended
+// composition.
 //
 // Fixed floors are pre-assigned first so that the forward consecutive check
 // in isValidRoomType can see them when processing adjacent floors.
@@ -234,7 +245,6 @@ func assignRoomTypes(rng *core.Rng, nodes [][]*MapNode, prev [][][]int) {
 	// Floor  0 (display  1): all Monster
 	// Floor  8 (display  9): all Treasure
 	// Floor 14 (display 15): all Rest
-	const treasureFloor = 8
 	for c := range cols {
 		if n := nodes[0][c]; n != nil {
 			n.Type = RoomMonster
@@ -247,67 +257,103 @@ func assignRoomTypes(rng *core.Rng, nodes [][]*MapNode, prev [][][]int) {
 		}
 	}
 
+	rolled := func(f int) bool { return f != 0 && f != treasureFloor && f != floors-1 }
+
+	assignable := 0
 	for f := range floors {
-		// Skip fixed floors — already assigned above.
-		if f == 0 || f == treasureFloor || f == floors-1 {
+		if !rolled(f) {
 			continue
 		}
-
 		for c := range cols {
-			n := nodes[f][c]
-			if n == nil {
-				continue
-			}
-
-			// Try up to maxRetries random rolls, then fall back systematically.
-			const maxRetries = 20
-			assigned := false
-			for retry := range maxRetries {
-				_ = retry
-				t := rollRoomTypeForFloor(rng, f)
-				if isValidRoomType(t, f, c, nodes, prev) {
-					n.Type = t
-					assigned = true
-					break
-				}
-			}
-			if !assigned {
-				// Systematic fallback: try each type in priority order.
-				for _, ft := range []RoomType{RoomMonster, RoomEvent, RoomShop, RoomElite, RoomRest} {
-					if isValidRoomType(ft, f, c, nodes, prev) {
-						n.Type = ft
-						assigned = true
-						break
-					}
-				}
-				if !assigned {
-					n.Type = RoomMonster
-				}
+			if nodes[f][c] != nil {
+				assignable++
 			}
 		}
+	}
+
+	pool := newRoomPool(rng, assignable)
+
+	// Visit nodes in random order. Assigning floor-by-floor would dump every
+	// Rest and Elite the early floors could not take onto floor 5, the first
+	// floor that accepts them — a wall of campfires on display floor 6. Random
+	// order spreads the held-back rooms evenly over the floors that allow them.
+	order := make([]*MapNode, 0, assignable)
+	for f := range floors {
+		if !rolled(f) {
+			continue
+		}
+		for c := range cols {
+			if n := nodes[f][c]; n != nil {
+				order = append(order, n)
+			}
+		}
+	}
+	for i := len(order) - 1; i > 0; i-- {
+		j := rng.Intn(i + 1)
+		order[i], order[j] = order[j], order[i]
+	}
+
+	for _, n := range order {
+		n.Type = takeRoomFromPool(&pool, n.Floor, n.Col, nodes, prev)
 	}
 }
 
-// rollRoomTypeForFloor returns a weighted-random room type valid for the floor.
-//
-//   - Floors  0-4 : Monster 53 / Shop 5 / Event 22  (no Elite, no Rest)
-//   - Floor  13   : Monster 53 / Elite 8 / Shop 5 / Event 22  (no Rest)
-//   - Others      : Monster 53 / Elite 8 / Rest 12 / Shop 5 / Event 22
-func rollRoomTypeForFloor(rng *core.Rng, floor int) RoomType {
-	switch {
-	case floor < 5:
-		w := []int{53, 5, 22}
-		t := []RoomType{RoomMonster, RoomShop, RoomEvent}
-		return t[core.WeightedIndex(rng, w)]
-	case floor == 13:
-		w := []int{53, 8, 5, 22}
-		t := []RoomType{RoomMonster, RoomElite, RoomShop, RoomEvent}
-		return t[core.WeightedIndex(rng, w)]
-	default:
-		w := []int{53, 8, 12, 5, 22}
-		t := []RoomType{RoomMonster, RoomElite, RoomRest, RoomShop, RoomEvent}
-		return t[core.WeightedIndex(rng, w)]
+// roomPoolShares is the map's intended composition: 5% Shop, 12% Rest, 8% Elite,
+// 22% Event, and the remaining ~53% Monster.
+var roomPoolShares = []struct {
+	Type  RoomType
+	Share float64
+}{
+	{RoomShop, 0.05},
+	{RoomRest, 0.12},
+	{RoomElite, 0.08},
+	{RoomEvent, 0.22},
+}
+
+// newRoomPool builds the shuffled bag of rooms to distribute over the map's
+// assignable nodes, topped up with Monsters and shuffled with the map RNG.
+func newRoomPool(rng *core.Rng, assignable int) []RoomType {
+	pool := make([]RoomType, 0, assignable)
+	for _, share := range roomPoolShares {
+		for range int(float64(assignable)*share.Share + 0.5) {
+			pool = append(pool, share.Type)
+		}
 	}
+	for len(pool) < assignable {
+		pool = append(pool, RoomMonster)
+	}
+	for i := len(pool) - 1; i > 0; i-- {
+		j := rng.Intn(i + 1)
+		pool[i], pool[j] = pool[j], pool[i]
+	}
+	return pool
+}
+
+// takeRoomFromPool removes and returns the first pooled room that may sit at
+// (floor, col), leaving the rest of the pool for later nodes. A node no pooled
+// room fits becomes a Monster, which is always legal.
+func takeRoomFromPool(pool *[]RoomType, floor, col int, nodes [][]*MapNode, prev [][][]int) RoomType {
+	for i, t := range *pool {
+		if !floorAllowsRoomType(t, floor) || !isValidRoomType(t, floor, col, nodes, prev) {
+			continue
+		}
+		*pool = append((*pool)[:i], (*pool)[i+1:]...)
+		return t
+	}
+	return RoomMonster
+}
+
+// floorAllowsRoomType applies the per-floor bans: Elite and Rest may not appear
+// on floors 0-4 (display 1-5), and Rest may not appear on floor 13 (display 14),
+// the floor below the forced Rest row.
+func floorAllowsRoomType(t RoomType, floor int) bool {
+	switch t {
+	case RoomRest:
+		return floor >= 5 && floor != 13
+	case RoomElite:
+		return floor >= 5
+	}
+	return true
 }
 
 // isValidRoomType reports whether type t may be placed at node (floor, col)

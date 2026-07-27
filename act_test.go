@@ -401,3 +401,101 @@ func TestActMap_Print_DoesNotPanic(t *testing.T) {
 	m.Print(visited, -1, nil)
 	m.Print(map[[2]int]bool{}, 0, m.StartingCols())
 }
+
+// The map's composition comes from a pool sized to the whole map, so the room
+// shares are a property of every map rather than an average the RNG drifts
+// around. Per-node rolls could not hold these: rooms rolled onto floors that
+// ban them were simply lost, leaving the map short of Rests and Elites.
+func TestGenerateAct1_RoomSharesMatchTheIntendedComposition(t *testing.T) {
+	const maps = 200
+	counts := map[RoomType]int{}
+	assignable := 0
+
+	for seed := range uint64(maps) {
+		m := GenerateAct1(core.NewRng(seed))
+		for f := range m.Floors {
+			if f == 0 || f == treasureFloor || f == m.Floors-1 {
+				continue // fixed rows are not drawn from the pool
+			}
+			for c := range m.Cols {
+				if n := m.Nodes[f][c]; n != nil {
+					counts[n.Type]++
+					assignable++
+				}
+			}
+		}
+	}
+
+	for _, want := range []struct {
+		Type     RoomType
+		Lo, Hi   float64
+		Expected float64
+	}{
+		{RoomRest, 0.10, 0.13, 0.12},
+		{RoomElite, 0.065, 0.09, 0.08},
+		{RoomShop, 0.04, 0.06, 0.05},
+		{RoomEvent, 0.20, 0.24, 0.22},
+	} {
+		got := float64(counts[want.Type]) / float64(assignable)
+		if got < want.Lo || got > want.Hi {
+			t.Errorf("%s share %.3f, want ~%.2f (within %.3f–%.3f)", want.Type, got, want.Expected, want.Lo, want.Hi)
+		}
+	}
+}
+
+// Rooms held back from the floors that ban them must spread over the floors that
+// allow them, not pile onto the first legal floor. Assigning in floor order put
+// a wall of campfires on display floor 6.
+func TestGenerateAct1_RestsSpreadEvenlyOverEligibleFloors(t *testing.T) {
+	const maps = 200
+	eligible := []int{5, 6, 7, 9, 10, 11, 12}
+	perFloor := map[int]int{}
+
+	for seed := range uint64(maps) {
+		m := GenerateAct1(core.NewRng(seed))
+		for _, f := range eligible {
+			for c := range m.Cols {
+				if n := m.Nodes[f][c]; n != nil && n.Type == RoomRest {
+					perFloor[f]++
+				}
+			}
+		}
+	}
+
+	lo, hi := perFloor[eligible[0]], perFloor[eligible[0]]
+	for _, f := range eligible {
+		lo = min(lo, perFloor[f])
+		hi = max(hi, perFloor[f])
+	}
+	if lo == 0 || float64(hi) > 2*float64(lo) {
+		t.Errorf("Rests are not spread over eligible floors: per-floor totals %v (min %d, max %d)", perFloor, lo, hi)
+	}
+}
+
+// Pooling also means a map is never left without campfires to route through.
+func TestGenerateAct1_EveryMapHasRolledRestsAndElites(t *testing.T) {
+	for seed := range uint64(200) {
+		m := GenerateAct1(core.NewRng(seed))
+		rests, elites := 0, 0
+		for f := 0; f < m.Floors-1; f++ {
+			for c := range m.Cols {
+				n := m.Nodes[f][c]
+				if n == nil {
+					continue
+				}
+				switch n.Type {
+				case RoomRest:
+					rests++
+				case RoomElite:
+					elites++
+				}
+			}
+		}
+		if rests < 2 {
+			t.Errorf("seed %d: only %d Rest sites outside the forced row", seed, rests)
+		}
+		if elites < 2 {
+			t.Errorf("seed %d: only %d Elites", seed, elites)
+		}
+	}
+}
