@@ -794,8 +794,13 @@ func (g *Game) runAct1Loop(current *MapNode) {
 			return
 		}
 
-		// After the last playable floor, fight the boss.
+		// After the last playable floor, the boss awaits — but it is never entered
+		// automatically. The prompt sits *before* the phaseBoss checkpoint, so the
+		// room just played (the pre-boss rest site) is still the restore point: a
+		// quick restart here goes back to it instead of into the boss fight.
 		if current.Floor+1 >= g.actMap.Floors {
+			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			g.chooseBossRoom()
 			g.autosave(phaseBoss, nil)
 			g.runBoss()
 			if g.player.HP <= 0 {
@@ -848,6 +853,23 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *MapNode {
 	}
 	choice := g.Read(uint8(len(options)))
 	return options[choice-1]
+}
+
+// chooseBossRoom is the boss room's counterpart to chooseNextRoom: a single
+// option the player must confirm. It exists so the step into the boss is a
+// deliberate one — it is the last point where a quick restart still rewinds to
+// the rest site below, and the last chance to drink an out-of-combat potion.
+func (g *Game) chooseBossRoom() {
+	fmt.Println("\n  Choose your path to the Boss:")
+	if g.actMap != nil && g.actMap.Boss != "" {
+		fmt.Printf("    1. %s — %s\n", RoomBoss, g.actMap.Boss)
+	} else {
+		fmt.Printf("    1. %s\n", RoomBoss)
+	}
+	if g.hasOutOfCombatPotion() {
+		fmt.Println("    [V] use a potion")
+	}
+	g.Read(1)
 }
 
 // enterRoom dispatches to the correct handler for the node's room type.

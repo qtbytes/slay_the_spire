@@ -37,6 +37,23 @@ func TestActMapPrint_RevealsBossMarkerAndName(t *testing.T) {
 	}
 }
 
+// The boss is never walked into automatically: the act loop stops at a prompt
+// first, which is the last point a quick restart still rewinds to the rest site.
+func TestChooseBossRoom_PromptsWithTheBossName(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.actMap = GenerateAct1(core.NewRng(1))
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() { g.chooseBossRoom() })
+
+	if !strings.Contains(out, "1. Boss — "+g.actMap.Boss) {
+		t.Fatalf("expected a Boss entry option naming %q, got:\n%s", g.actMap.Boss, out)
+	}
+	if len(g.queuedInputs) != 0 {
+		t.Fatal("expected the prompt to consume an input rather than auto-entering")
+	}
+}
+
 func TestBossIcon(t *testing.T) {
 	cases := map[string]string{
 		"Slime Boss":   "S",
