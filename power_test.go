@@ -465,3 +465,25 @@ func TestEntangle_MarksAttackCardsUnplayableInHand(t *testing.T) {
 		t.Fatalf("expected non-Attacks to be unaffected, got:\n%s", after)
 	}
 }
+
+// Clash can only be played from an all-Attack hand, so while anything else is
+// held it reads as unplayable instead of showing a cost it will refuse.
+func TestClash_ReadsAsUnplayableWhileTheHandHoldsANonAttack(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	clash := mustIroncladCard(t, catalog, "Clash")
+	g.player.Hand = []*core.Card{clash, mustIroncladCard(t, catalog, "Defend")}
+	g.player.Energy = 3
+
+	blocked := captureStdout(t, func() { g.printCombatState() })
+	if !strings.Contains(blocked, "! 1. [U] Clash") {
+		t.Fatalf("expected Clash to read as unplayable beside a Skill, got:\n%s", blocked)
+	}
+
+	// Drop the Skill and Clash becomes playable again, cost and all.
+	g.player.Hand = []*core.Card{clash, mustIroncladCard(t, catalog, "Strike")}
+	allAttacks := captureStdout(t, func() { g.printCombatState() })
+	if !strings.Contains(allAttacks, "1. [0] Clash") {
+		t.Fatalf("expected Clash to show its cost in an all-Attack hand, got:\n%s", allAttacks)
+	}
+}

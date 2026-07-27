@@ -68,15 +68,16 @@ func (g *Game) printCombatState() {
 				desc = c.DescPlus
 			}
 		}
-		// Entangle locks every Attack for the turn, so they read as unplayable
-		// rather than showing a price the player cannot spend.
+		// A card a rule forbids this turn reads as unplayable rather than
+		// showing a price: Entangle locks every Attack, and Clash locks itself
+		// while the hand holds anything that is not an Attack.
 		entangled := c.Type == core.TypeAttack && g.player.PowerAmount(core.PowerEntangle) > 0
+		clashBlocked := c.Name == "Clash" && !g.canPlayClash()
+		blocked := c.Unplayable || entangled || clashBlocked
 		costLabel := formatCost(cost)
-		if c.Unplayable || entangled {
+		if blocked {
 			costLabel = "U"
 		}
-		affordable := " "
-		clashBlocked := c.Name == "Clash" && !g.canPlayClash()
 		// An X card is affordable whenever the pool holds anything at all; every
 		// other card needs its printed cost. This mirrors the play-time check,
 		// so a card marked playable always is.
@@ -84,7 +85,8 @@ func (g *Game) printCombatState() {
 		if cost == CostX {
 			unaffordable = g.player.Energy <= 0
 		}
-		if c.Type == core.TypeCurse || c.Unplayable || clashBlocked || entangled || unaffordable {
+		affordable := " "
+		if blocked || c.Type == core.TypeCurse || unaffordable {
 			affordable = "!"
 		}
 		fmt.Printf("  %s%2d. [%s] %-20s %s%s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c), g.blockGainTag(c))
