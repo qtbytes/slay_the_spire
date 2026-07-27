@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/core"
@@ -2538,12 +2539,33 @@ func TestGrantCombatRewards_EliteCombatOffersRelicReward(t *testing.T) {
 func TestRunTreasure_ObtainsChestRelic(t *testing.T) {
 	g, _ := newTestGame(t)
 	beforeRelics := len(g.player.Relics)
-	g.queuedInputs = []uint{1} // choose "Open the chest"
+	g.queuedInputs = []uint{1, 1} // open the chest, then take the relic
 
 	g.runTreasure()
 
 	if got := len(g.player.Relics); got != beforeRelics+1 {
 		t.Fatalf("expected treasure room to grant 1 relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+// Opening the chest shows the relic; taking it is a separate choice, so a relic
+// the run does not want can be left behind.
+func TestRunTreasure_DecliningTheRelicKeepsTheGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics := len(g.player.Relics)
+	beforeGold := g.player.Gold
+	g.queuedInputs = []uint{1, 2} // open the chest, then leave the relic
+
+	out := captureStdout(t, func() { g.runTreasure() })
+
+	if got := len(g.player.Relics); got != beforeRelics {
+		t.Fatalf("declining the relic should grant none: %d -> %d", beforeRelics, got)
+	}
+	if !strings.Contains(out, "The chest holds") {
+		t.Fatalf("expected the relic to be shown before the choice, got:\n%s", out)
+	}
+	if g.player.Gold < beforeGold {
+		t.Fatalf("declining the relic should not take gold back: %d -> %d", beforeGold, g.player.Gold)
 	}
 }
 

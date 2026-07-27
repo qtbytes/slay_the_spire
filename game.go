@@ -1171,6 +1171,16 @@ func (g *Game) runTreasure() {
 		fmt.Println("  The chest holds no relic.")
 		return
 	}
+	// The relic is shown before it is claimed: some relics are a downgrade for a
+	// given run (Ectoplasm on a gold build, a starter-conflicting relic), so
+	// taking it is a decision, not an automatic pickup.
+	fmt.Printf("  The chest holds %v\n", relic)
+	fmt.Println("    1. Take it")
+	fmt.Println("    2. Leave it")
+	if g.Read(2) != 1 {
+		fmt.Printf("  You leave %s in the chest.\n", relic.Name)
+		return
+	}
 	fmt.Printf("  You obtain %v.\n", relic)
 	g.obtainRelic(relic)
 }
