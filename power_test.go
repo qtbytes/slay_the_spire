@@ -300,3 +300,78 @@ func TestCultistRitualGrantsStrength(t *testing.T) {
 		t.Fatalf("expected Cultist to gain 3 Strength from Ritual next turn, got %d", cultist.Strength)
 	}
 }
+
+// Sentries are innately Artifact 1, so the first debuff aimed at one is eaten.
+func TestSentry_StartsWithArtifactThatAbsorbsFirstDebuff(t *testing.T) {
+	g, _ := newTestGame(t)
+	sentry := en.NewSentry(core.NewRng(1), true)
+
+	if got := sentry.PowerAmount(core.PowerArtifact); got != 1 {
+		t.Fatalf("expected a Sentry to start with 1 Artifact, got %d", got)
+	}
+
+	g.player.ApplyBuff(&sentry.Combatant, core.BuffVulnerable, 2)
+	if sentry.HasPower(core.PowerVulnerable) {
+		t.Fatalf("expected the Sentry's Artifact to absorb Vulnerable, got %d", sentry.PowerAmount(core.PowerVulnerable))
+	}
+	if sentry.HasPower(core.PowerArtifact) {
+		t.Fatal("expected the Artifact charge to be spent")
+	}
+
+	g.player.ApplyBuff(&sentry.Combatant, core.BuffVulnerable, 2)
+	if got := sentry.PowerAmount(core.PowerVulnerable); got != 2 {
+		t.Fatalf("expected Vulnerable to land once Artifact is gone, got %d", got)
+	}
+}
+
+func TestThreeSentries_AllStartWithArtifact(t *testing.T) {
+	for i, sentry := range en.NewThreeSentries(core.NewRng(3)) {
+		if got := sentry.PowerAmount(core.PowerArtifact); got != 1 {
+			t.Fatalf("expected Sentry %d to start with 1 Artifact, got %d", i+1, got)
+		}
+	}
+}
+
+// Strength reduction from another combatant (Disarm, Dark Shackles) is a debuff,
+// so Artifact absorbs it instead of letting the Strength drop.
+func TestArtifactAbsorbsStrengthReductionFromAnother(t *testing.T) {
+	g, _ := newTestGame(t)
+	sentry := en.NewSentry(core.NewRng(1), true)
+	sentry.Strength = 3
+
+	g.player.ApplyBuff(&sentry.Combatant, core.BuffStrength, -2)
+	if got := sentry.Strength; got != 3 {
+		t.Fatalf("expected Artifact to absorb the Strength loss, got Strength %d", got)
+	}
+	if sentry.HasPower(core.PowerArtifact) {
+		t.Fatal("expected the Artifact charge to be spent")
+	}
+
+	g.player.ApplyBuff(&sentry.Combatant, core.BuffStrength, -2)
+	if got := sentry.Strength; got != 1 {
+		t.Fatalf("expected the Strength loss to land once Artifact is gone, got %d", got)
+	}
+}
+
+// Flex's end-of-turn payback reduces the owner's own Strength. That is not a
+// debuff, so an Artifact charge must not absorb it (which would let the player
+// keep the Strength permanently).
+func TestArtifactIgnoresSelfInflictedStrengthLoss(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.AddPower(core.PowerArtifact, 1)
+	flex := mustIroncladCard(t, catalog, "Flex")
+
+	flex.Effect(g, g.player, nil, flex)
+	if got := g.player.Strength; got != 2 {
+		t.Fatalf("expected Flex to grant 2 Strength, got %d", got)
+	}
+
+	g.endPlayerTurn()
+
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected Flex's Strength to expire at end of turn, got %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerArtifact); got != 1 {
+		t.Fatalf("expected the Artifact charge to be untouched, got %d", got)
+	}
+}

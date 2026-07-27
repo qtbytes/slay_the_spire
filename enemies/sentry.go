@@ -14,6 +14,8 @@ import (
 //
 // The two actions strictly alternate each turn.
 // startWithBolt controls which action is used first.
+//
+// Sentries start with Artifact 1, which absorbs the first debuff put on them.
 func NewSentry(rng *core.Rng, startWithBolt bool) *Enemy {
 	hp := uint(38 + rng.Intn(5)) // 38–42
 
@@ -22,7 +24,7 @@ func NewSentry(rng *core.Rng, startWithBolt bool) *Enemy {
 		startIdx = 1
 	}
 
-	return &Enemy{
+	e := &Enemy{
 		Combatant: core.Combatant{
 			Name:   "Sentry",
 			HP:     hp,
@@ -55,6 +57,10 @@ func NewSentry(rng *core.Rng, startWithBolt bool) *Enemy {
 			},
 		},
 	}
+
+	e.AddPower(core.PowerArtifact, 1)
+
+	return e
 }
 
 // NewThreeSentries creates the three-Sentry elite encounter.

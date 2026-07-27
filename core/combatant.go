@@ -434,16 +434,17 @@ func (r *Combatant) EndAttackSequence() {
 
 // ApplyBuff applies stacks of the given buff from source to target.
 // stacks may be negative to reduce a buff (clamped at 0 for unsigned fields).
-func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) {
+// It reports whether the buff landed — false means Artifact absorbed it, which
+// callers with side effects tied to the application (Dark Shackles' end-of-turn
+// Strength restore) must respect.
+func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool {
 	if target == nil {
-		return
+		return false
 	}
-	if stacks > 0 && target.PowerAmount(PowerArtifact) > 0 {
-		switch buff {
-		case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle:
-			target.adjustPowerStacks(PowerArtifact, -1) // consume one charge
-			return
-		}
+	if target.PowerAmount(PowerArtifact) > 0 && r.isDebuffApplication(target, buff, stacks) {
+		target.adjustPowerStacks(PowerArtifact, -1) // consume one charge
+		fmt.Printf("  %v's Artifact absorbs the %s.\n", target.Name, buff)
+		return false
 	}
 
 	appliedDebuff := false
@@ -480,4 +481,22 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) {
 	if appliedDebuff && r != nil && r.OnDebuffApplied != nil {
 		r.OnDebuffApplied(r, target, buff, stacks)
 	}
+	return true
+}
+
+// isDebuffApplication reports whether applying stacks of buff to target counts
+// as a debuff — what an Artifact charge absorbs.
+//
+// The duration debuffs always do. Strength and Dexterity are buffs that go
+// negative, so only a reduction counts, and only one coming from someone else:
+// a combatant reducing its own Strength is undoing its own temporary buff (Flex
+// expiring at end of turn), which Artifact must not eat.
+func (r *Combatant) isDebuffApplication(target *Combatant, buff BuffType, stacks int) bool {
+	switch buff {
+	case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle:
+		return stacks > 0
+	case BuffStrength, BuffDexterity:
+		return stacks < 0 && r != target
+	}
+	return false
 }

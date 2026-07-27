@@ -124,8 +124,12 @@ func init() {
 			if card != nil && card.IsUpgraded() {
 				amt = -15
 			}
-			r.ApplyBuff(target, BuffStrength, amt)
-			target.TempStrengthLoss -= amt
+			// Only bank the end-of-turn restore if the Strength loss actually
+			// landed — an Artifact charge absorbing it would otherwise hand the
+			// enemy the Strength back as a gain.
+			if r.ApplyBuff(target, BuffStrength, amt) {
+				target.TempStrengthLoss -= amt
+			}
 		},
 		"Deep Breath": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {
