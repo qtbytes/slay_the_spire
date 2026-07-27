@@ -125,6 +125,7 @@ type durationDebuff interface {
 	Power
 	tickArmed() // player: start-of-turn, armed decrement
 	tickPlain() // enemy: end-of-turn, plain decrement
+	arm()       // spend this turn: the next start-of-turn tick counts
 }
 
 // durationDebuffPower is the shared implementation for Weak, Vulnerable, Frail,
@@ -139,6 +140,14 @@ func (p *durationDebuffPower) tickArmed() {
 	if p.armed && p.Stacks > 0 {
 		p.Stacks--
 	}
+	p.armed = p.Stacks > 0
+}
+
+// arm marks the debuff as having already had the current turn, so the next
+// start-of-turn tick decrements it. A debuff the player inflicts on themselves
+// mid-turn (Berserk's Vulnerable) is in exactly that position: it is live for
+// the enemy phase that follows, and must not also survive the turn after.
+func (p *durationDebuffPower) arm() {
 	p.armed = p.Stacks > 0
 }
 

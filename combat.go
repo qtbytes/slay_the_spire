@@ -96,6 +96,7 @@ func (g *Game) initCombat() {
 	g.player.DoubleTapCharges = 0
 	g.player.Barricade = false
 	g.player.Corruption = false
+	g.player.TurnActive = false
 	g.player.Powers = nil
 	g.player.NoBlockFromCardsTurns = 0
 
@@ -1021,6 +1022,9 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 // endPlayerTurn discards the remaining hand (Ethereal cards are exhausted instead)
 // and decrements all status-effect durations by one.
 func (g *Game) endPlayerTurn() {
+	// End-of-turn effects are no longer "during your turn": a Weak that Doubt
+	// inflicts here is meant for the turn to come, so it must not start armed.
+	g.player.TurnActive = false
 	keepHand := core.HasRelic(g.player.Relics, "Runic Pyramid")
 	var kept []*core.Card
 	for _, c := range g.player.Hand {
@@ -1117,6 +1121,9 @@ func (g *Game) HandleUserTurn() {
 		g.player.NoBlockFromCardsTurns--
 	}
 	g.player.TickDebuffDurationsPlayer()
+	// From here until end-of-turn processing it is the player's turn, which is
+	// what tells ApplyBuff that a self-inflicted debuff has already had it.
+	g.player.TurnActive = true
 	g.player.Energy = g.player.MaxEnergy + g.player.CombatStartEnergy
 	g.player.CombatStartEnergy = 0
 	// Slaver's Collar pays out only in the fights that matter.

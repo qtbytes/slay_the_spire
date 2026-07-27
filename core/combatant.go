@@ -28,7 +28,11 @@ type Combatant struct {
 	// TempStrengthLoss, HPDamageTakenThisCombat and NoBlockFromCardsTurns are
 	// read or written by the shared combat methods, so they live here even
 	// though only the player uses them today.
-	TempStrengthLoss        int // Strength to lose at end of turn (e.g. Flex)
+	TempStrengthLoss int // Strength to lose at end of turn (e.g. Flex)
+	// TurnActive marks the owner's own turn, between the start-of-turn tick and
+	// end-of-turn processing. Self-inflicted duration debuffs applied while it is
+	// set have already had this turn (see ApplyBuff).
+	TurnActive              bool
 	HPDamageTakenThisCombat int // Blood for Blood
 	NoBlockFromCardsTurns   int // Cannot gain Block from cards for N turns
 
@@ -492,10 +496,37 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 		target.adjustPowerStacks(PowerArtifact, stacks)
 	}
 
+	// A debuff you inflict on yourself mid-turn (Berserk's Vulnerable) has
+	// already had this turn: it is live for the enemy phase that follows, so the
+	// next start-of-turn tick must count. Debuffs an enemy lands on you, and the
+	// ones relics apply before the first turn, stay unarmed so they are not spent
+	// before they ever bite.
+	if appliedDebuff && r == target && target.TurnActive {
+		if d, ok := target.GetPower(durationDebuffID(buff)).(durationDebuff); ok {
+			d.arm()
+		}
+	}
+
 	if appliedDebuff && r != nil && r.OnDebuffApplied != nil {
 		r.OnDebuffApplied(r, target, buff, stacks)
 	}
 	return true
+}
+
+// durationDebuffID maps a buff to the duration-debuff power it drives, or "" for
+// buffs that do not count down.
+func durationDebuffID(buff BuffType) PowerID {
+	switch buff {
+	case BuffVulnerable:
+		return PowerVulnerable
+	case BuffWeak:
+		return PowerWeak
+	case BuffFrail:
+		return PowerFrail
+	case BuffEntangle:
+		return PowerEntangle
+	}
+	return ""
 }
 
 // isDebuffApplication reports whether applying stacks of buff to target counts

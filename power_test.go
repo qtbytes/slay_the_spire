@@ -487,3 +487,104 @@ func TestClash_ReadsAsUnplayableWhileTheHandHoldsANonAttack(t *testing.T) {
 		t.Fatalf("expected Clash to show its cost in an all-Attack hand, got:\n%s", allAttacks)
 	}
 }
+
+// Berserk hands the player 2 Vulnerable mid-turn. That covers the enemy phase
+// that follows plus one more — not three. Before the fix the arming rule, which
+// exists so an enemy-applied debuff is not spent before it bites, also spared
+// self-inflicted ones and gave them an extra turn.
+func TestVulnerable_SelfInflictedMidTurnDecaysOnTheNextTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	berserk := mustIroncladCard(t, catalog, "Berserk")
+	captureStdout(t, func() { g.initCombat() })
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+	g.player.Hand = []*core.Card{berserk}
+	g.player.Energy = 3
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 2 {
+		t.Fatalf("expected Berserk to apply 2 Vulnerable, got %d", got)
+	}
+
+	// It is live for the enemy phase of this turn, then decays.
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 1 {
+		t.Fatalf("expected Vulnerable to decay to 1 on the next turn, got %d", got)
+	}
+
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 0 {
+		t.Fatalf("expected Vulnerable to be gone after 2 turns, got %d", got)
+	}
+}
+
+// The arming rule still protects debuffs an enemy lands during its own phase:
+// they must survive the player's next start-of-turn tick.
+func TestVulnerable_EnemyAppliedSurvivesTheNextTurnTick(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+	captureStdout(t, func() { g.HandleUserTurn() })
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	// Applied during the enemy phase, with the player's turn over.
+	foe.ApplyBuff(&g.player.Combatant, core.BuffVulnerable, 2)
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 2 {
+		t.Fatalf("expected an enemy-applied debuff to survive the next tick, got %d", got)
+	}
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 1 {
+		t.Fatalf("expected it to decay on the turn after, got %d", got)
+	}
+}
+
+// A combat-start debuff (Gremlin Visage's Weak) lands before the first tick, so
+// it must still cover turn 1.
+func TestWeak_CombatStartDebuffSurvivesTheFirstTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Gremlin Visage",
+		Desc: "Start each combat with 1 Weak.",
+	})
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	captureStdout(t, func() {
+		g.initCombat()
+		g.HandleUserTurn()
+	})
+
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected the combat-start Weak to still be on for turn 1, got %d", got)
+	}
+}
+
+// Doubt applies its Weak during end-of-turn processing, for the turn to come.
+func TestDoubt_EndOfTurnWeakSurvivesIntoTheNextTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	captureStdout(t, func() { g.initCombat() })
+	captureStdout(t, func() { g.HandleUserTurn() })
+	g.player.Hand = []*core.Card{mustCurseCard(t, catalog, "Doubt")}
+
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected Doubt's Weak to be live on the next turn, got %d", got)
+	}
+}
