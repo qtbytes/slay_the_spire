@@ -804,10 +804,11 @@ func TestThinkingAhead_DrawsTwoThenPutsChosenCardOnTopOfDrawPile(t *testing.T) {
 func TestTransmutation_SpendsAllEnergyAndAddsZeroCostColorlessCardsToHand(t *testing.T) {
 	g, _ := newTestGame(t)
 	card := mustColorlessCard(t, g.catalog, "Transmutation")
-	g.player.Hand = nil
+	g.player.Hand = []*core.Card{card}
 	g.player.Energy = 3
 
-	card.Effect(g, g.player, nil, card)
+	// Played through the driver, which is what charges an X card and fixes X.
+	g.playCard(0)
 
 	if got := g.player.Energy; got != 0 {
 		t.Fatalf("expected Transmutation to spend all energy, got %d", got)

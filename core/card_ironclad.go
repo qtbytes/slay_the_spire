@@ -414,12 +414,7 @@ func init() {
 			if g == nil {
 				return
 			}
-			energySpent := g.CurrentEnergy()
-			hits := energySpent
-			if r != nil && HasRelic(r.Relics, "Chemical X") {
-				hits += 2
-			}
-			g.SetCurrentEnergy(0)
+			hits := g.XCostEnergy()
 			dmg := 5
 			if card != nil && card.IsUpgraded() {
 				dmg = 8

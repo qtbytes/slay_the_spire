@@ -973,9 +973,12 @@ func TestWhirlwind_ChemicalXAddsTwoExtraHits(t *testing.T) {
 		Desc: "The effects of your cost X cards are increased by 2.",
 	})
 	g.foes = []*en.Enemy{enemy}
+	g.player.Hand = []*core.Card{card}
 	g.player.Energy = 3
 
-	card.Effect(g, g.player, nil, card)
+	// Played through the driver: it charges the X card and banks the X value,
+	// so an effect that reads the energy pool directly would see 0 here.
+	g.playCard(0)
 
 	if got := enemy.HP; got != 75 {
 		t.Fatalf("expected Chemical X Whirlwind to deal 25 total damage from 5 hits, got enemy HP %d", got)

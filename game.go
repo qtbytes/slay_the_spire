@@ -444,6 +444,7 @@ type Game struct {
 
 	// combat bookkeeping
 	inCombat             bool
+	xCostEnergy          int // X of the card resolving now (see XCostEnergy)
 	currentEnemyAttacker *en.Enemy
 	attackCards          []core.CardData
 	skipCombatLoop       bool

@@ -855,3 +855,61 @@ func TestAttackDamageTag_NonAttackRendersNothing(t *testing.T) {
 		t.Fatalf("expected no damage tag for a non-attack, got %q", got)
 	}
 }
+
+// The reported bug: the driver charges an X card before its effect runs, so
+// Whirlwind read an already-empty energy pool and hit zero times — it spent all
+// three energy and did nothing.
+func TestWhirlwind_PlayedThroughDriverHitsOncePerEnergySpent(t *testing.T) {
+	g, catalog := newTestGame(t)
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	first, second := newDummyEnemy(100), newDummyEnemy(100)
+	g.foes = []*en.Enemy{first, second}
+	g.player.Hand = []*core.Card{whirlwind}
+	g.player.Energy = 3
+
+	g.playCard(0)
+
+	for i, foe := range []*en.Enemy{first, second} {
+		if got := foe.HP; got != 100-15 {
+			t.Fatalf("enemy %d: expected 3 hits of 5 damage, got HP %d", i+1, got)
+		}
+	}
+	if got := g.player.Energy; got != 0 {
+		t.Fatalf("expected Whirlwind to spend all energy, got %d", got)
+	}
+}
+
+func TestWhirlwind_UpgradedHitsForEight(t *testing.T) {
+	g, catalog := newTestGame(t)
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	whirlwind.Upgrade()
+	foe := newDummyEnemy(100)
+	g.foes = []*en.Enemy{foe}
+	g.player.Hand = []*core.Card{whirlwind}
+	g.player.Energy = 2
+
+	g.playCard(0)
+
+	if got := foe.HP; got != 100-16 {
+		t.Fatalf("expected 2 hits of 8 damage, got HP %d", got)
+	}
+}
+
+// Corruption makes Skills free, but a free X card would resolve as X = 0 — the
+// card would cost nothing and do nothing. X-cost Skills keep charging the pool.
+func TestCorruption_DoesNotZeroXCostSkills(t *testing.T) {
+	g, _ := newTestGame(t)
+	transmutation := mustColorlessCard(t, g.catalog, "Transmutation")
+	g.player.Corruption = true
+	g.player.Hand = []*core.Card{transmutation}
+	g.player.Energy = 3
+
+	g.playCard(0)
+
+	if got := g.player.Energy; got != 0 {
+		t.Fatalf("expected an X-cost Skill to still spend all energy under Corruption, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected X=3 colorless cards in hand, got %d", got)
+	}
+}

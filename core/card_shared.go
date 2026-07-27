@@ -65,8 +65,11 @@ type CombatState interface {
 	EnemyCount() int
 	EnemyIntendsToAttack(target *Combatant) bool
 
-	CurrentEnergy() int
-	SetCurrentEnergy(n int)
+	// XCostEnergy is the X of the card currently resolving — the energy it
+	// spent, including Chemical X's bonus. The driver charges an X card before
+	// its effect runs, so an effect must read X from here rather than from the
+	// energy pool, which is already drained by then.
+	XCostEnergy() int
 }
 
 // CombatBookkeepingState covers attack/self-damage bookkeeping used by card effects.

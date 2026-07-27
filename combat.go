@@ -529,12 +529,10 @@ func (g *Game) EnemyIntendsToAttack(target *core.Combatant) bool {
 	return false
 }
 
-func (g *Game) CurrentEnergy() int {
-	return g.player.Energy
-}
-
-func (g *Game) SetCurrentEnergy(n int) {
-	g.player.Energy = max(0, n)
+// XCostEnergy reports the X of the card being played: the energy it drained,
+// plus Chemical X's 2 free points. It is 0 for every non-X card.
+func (g *Game) XCostEnergy() int {
+	return g.xCostEnergy
 }
 
 func (g *Game) CurrentHand() []*core.Card {
@@ -803,11 +801,21 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	}
 
 	cost := card.EffectiveCost()
-	if g.player.Corruption && card.Type == core.TypeSkill {
+	// Corruption frees Skills, but never an X-cost one: X is defined by the
+	// energy actually spent, so a free X card would resolve as X = 0.
+	if g.player.Corruption && card.Type == core.TypeSkill && cost != CostX {
 		cost = 0
 	}
+	// An X card drains the pool, and the effect needs to know how much it got.
+	// The driver banks that here because it charges the card before the effect
+	// runs — an effect reading the energy pool itself would always see 0.
+	g.xCostEnergy = 0
 	if cost == CostX {
 		cost = g.player.Energy
+		g.xCostEnergy = cost
+		if core.HasRelic(g.player.Relics, "Chemical X") {
+			g.xCostEnergy += 2
+		}
 	}
 	g.player.Energy -= cost
 	g.RecordCardPlayed(card)

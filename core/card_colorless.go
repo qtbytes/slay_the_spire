@@ -403,14 +403,10 @@ func init() {
 			if g == nil {
 				return
 			}
-			count := g.CurrentEnergy()
+			count := g.XCostEnergy()
 			if count <= 0 {
 				return
 			}
-			if r != nil && HasRelic(r.Relics, "Chemical X") {
-				count += 2
-			}
-			g.SetCurrentEnergy(0)
 			zero := 0
 			if card != nil && card.IsUpgraded() {
 				addRandomCardsToHand(g, g.RandomColorlessCardsUpgraded(count), &zero)
