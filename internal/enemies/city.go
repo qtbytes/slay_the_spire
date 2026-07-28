@@ -213,7 +213,11 @@ func NewChosen(rng *core.Rng) *Enemy {
 				Name:   "Hex",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.AddPower(core.PowerHex, 1)
+					// Through ApplyBuff, not AddPower, so an Artifact charge can
+					// absorb it like any other debuff the Chosen lands.
+					if !e.ApplyBuff(&target.Combatant, core.BuffHex, 1) {
+						return
+					}
 					fmt.Printf("  %v hexes %v: non-Attack cards now shuffle Dazed into your draw pile.\n", e.Name, target.Name)
 				},
 			},

@@ -705,11 +705,35 @@ func (g *Game) runRun() {
 	// quitting at a prompt) ends the run here.
 	for g.actCompleted && g.player.HP > 0 && g.act < actmap.FinalAct {
 		g.act++
+		g.healBetweenActs()
 		g.beginAct()
 	}
 	if g.actCompleted && g.player.HP > 0 && g.act >= actmap.FinalAct {
 		fmt.Println("\nYou have climbed as far as the Spire has been built. The run is yours!")
 	}
+}
+
+// actFloor is the 1-indexed row within the current act, recovered from the
+// run's continuous floor number. Event prerequisites are stated per act, so
+// they gate on this rather than on g.floor.
+func (g *Game) actFloor() uint8 {
+	within := int(g.floor) - actmap.FirstFloor(g.act) + 1
+	if within < 1 {
+		return 1
+	}
+	return uint8(within)
+}
+
+// healBetweenActs restores every point of missing HP as the run climbs into the
+// next act — the reward for putting down a boss. Ascension 5 and above cut this
+// to 75% of the missing HP; this game has no Ascension, so it is always full.
+func (g *Game) healBetweenActs() {
+	missing := int(g.player.MAX_HP) - int(g.player.HP)
+	if missing <= 0 {
+		return
+	}
+	fmt.Printf("\n  The climb behind you, your wounds close over.\n")
+	g.Heal(missing)
 }
 
 // beginAct generates the current act's map and walks it from the first room.
@@ -796,7 +820,7 @@ func (g *Game) finishAct() {
 // decision boundary, until the player dies or reaches the boss.
 func (g *Game) runActLoop(current *actmap.MapNode) {
 	for {
-		g.floor = uint8(current.Floor + 1)
+		g.floor = uint8(actmap.FirstFloor(g.act) + current.Floor)
 		g.currentRoomNode = current
 		g.rewardsCheckpointActive = false
 		g.roomCheckpointActive = false
@@ -1504,8 +1528,16 @@ func (g *Game) spawnBoss() *en.Enemy {
 }
 
 func (g *Game) runBoss() {
+	// The boss sits one floor past the last playable row (16 in the Exordium,
+	// 33 in the City), which is what the save summary reports.
+	g.floor = uint8(actmap.FirstFloor(g.act) + actmap.ActFloors)
+
 	fmt.Println("\n═══ Boss Encounter ═══")
-	fmt.Println("  A massive creature blocks the path to Act 2!")
+	if g.act < actmap.FinalAct {
+		fmt.Printf("  A massive creature blocks the path to Act %d!\n", g.act+1)
+	} else {
+		fmt.Println("  A massive creature blocks the way to the Spire's summit!")
+	}
 
 	// The boss reward screen is not separately checkpointed; a restart during the
 	// boss re-fights it (the phaseBoss checkpoint).

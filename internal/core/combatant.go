@@ -553,6 +553,8 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 		}
 	case BuffArtifact:
 		target.adjustPowerStacks(PowerArtifact, stacks)
+	case BuffHex:
+		appliedDebuff = target.adjustPowerStacks(PowerHex, stacks)
 	}
 
 	// Decide whether this debuff has already had the turn it landed on, which is
@@ -601,7 +603,7 @@ func durationDebuffID(buff BuffType) PowerID {
 // expiring at end of turn), which Artifact must not eat.
 func (r *Combatant) isDebuffApplication(target *Combatant, buff BuffType, stacks int) bool {
 	switch buff {
-	case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle:
+	case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle, BuffHex:
 		return stacks > 0
 	case BuffStrength, BuffDexterity:
 		return stacks < 0 && r != target

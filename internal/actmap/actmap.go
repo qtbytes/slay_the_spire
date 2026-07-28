@@ -126,6 +126,20 @@ func BossIcon(name string) string {
 // floor ActFloors-1.
 const ActFloors = 15
 
+// FloorsPerAct is how many numbers one act consumes in the game's continuous
+// floor count: the 15 playable rows, the boss, and the boss chest. Act 1 is
+// floors 1-17, Act 2 is 18-34, so an act's boss sits on FirstFloor(act)+15.
+const FloorsPerAct = ActFloors + 2
+
+// FirstFloor is the continuous floor number of an act's first playable row —
+// 1 for the Exordium, 18 for the City.
+func FirstFloor(act int) int {
+	if act < 1 {
+		act = 1
+	}
+	return (act-1)*FloorsPerAct + 1
+}
+
 const (
 	mapCols  = 7
 	numPaths = 6
@@ -622,10 +636,12 @@ func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int
 	fmt.Println(hdr.String())
 	fmt.Printf("──────┼%s\n", ruler)
 
-	// Floor rows (top = floor 1, bottom = floor 15).
+	// Floor rows, labelled with the run's continuous floor number: 1-15 in the
+	// Exordium, 18-32 in the City.
+	first := FirstFloor(m.Act)
 	for f := range m.Floors {
 		var row strings.Builder
-		fmt.Fprintf(&row, "  %3d │", f+1)
+		fmt.Fprintf(&row, "  %3d │", first+f)
 		for col := range m.Cols {
 			n := m.Nodes[f][col]
 			switch {

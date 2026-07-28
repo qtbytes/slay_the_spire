@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 )
@@ -114,13 +115,16 @@ func printSaveSummary(g *Game) {
 	fmt.Println()
 }
 
-// saveDisplayFloor returns the 1-indexed floor the resumed run sits on.
+// saveDisplayFloor returns the run's continuous floor number for the resume
+// summary. The map node coordinates are act-local rows, so they are offset onto
+// the run-wide count the rest of the UI shows.
 func saveDisplayFloor(g *Game) int {
+	first := actmap.FirstFloor(g.act)
 	if g.resumeCurrent != nil {
-		return g.resumeCurrent.Floor + 1
+		return first + g.resumeCurrent.Floor
 	}
 	if g.resumePhase == phaseChoose {
-		return g.mapNextFloor + 1
+		return first + g.mapNextFloor
 	}
 	return int(g.floor)
 }

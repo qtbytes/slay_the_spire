@@ -8,10 +8,14 @@ import (
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
 
-// minFloor gates an event to floors at or above n (1-indexed, matching g.floor).
+// minFloor gates an event to floors at or above n, counted within the act
+// (1-15) rather than by the run's continuous floor number. The game states these
+// gates per act — the Colosseum sits "above the guaranteed chest floor", meaning
+// row 9 of whichever act it appears in — so they must not drift as g.floor grows
+// across acts.
 func minFloor(n uint8) EventPrereq {
 	return func(g *Game) bool {
-		return g != nil && g.floor >= n
+		return g != nil && g.actFloor() >= n
 	}
 }
 

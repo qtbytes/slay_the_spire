@@ -393,6 +393,55 @@ func TestArtifactNegatesNextDebuff(t *testing.T) {
 	}
 }
 
+// Hex is a debuff like any other, so an Artifact charge absorbs it. It used to
+// bypass Artifact entirely by calling AddPower directly instead of ApplyBuff.
+func TestArtifactNegatesHex(t *testing.T) {
+	g, _ := newTestGame(t)
+	chosen := en.NewChosen(core.NewRng(1))
+	g.foes = []*en.Enemy{chosen}
+	g.player.AddPower(core.PowerArtifact, 1)
+
+	// The charge eats the Hex.
+	chosen.ApplyBuff(&g.player.Combatant, core.BuffHex, 1)
+	if g.player.HasPower(core.PowerHex) {
+		t.Fatalf("expected Artifact to negate Hex, got %d", g.player.PowerAmount(core.PowerHex))
+	}
+	if g.player.HasPower(core.PowerArtifact) {
+		t.Fatalf("expected Artifact charge to be consumed, got %d", g.player.PowerAmount(core.PowerArtifact))
+	}
+
+	// With no charge left, the next Hex lands.
+	chosen.ApplyBuff(&g.player.Combatant, core.BuffHex, 1)
+	if got := g.player.PowerAmount(core.PowerHex); got != 1 {
+		t.Fatalf("expected Hex to apply once Artifact is gone, got %d", got)
+	}
+}
+
+// The Chosen's Hex action itself must route through ApplyBuff, and must not
+// announce a hex that Artifact absorbed.
+func TestChosenHexActionRespectsArtifact(t *testing.T) {
+	g, _ := newTestGame(t)
+	chosen := en.NewChosen(core.NewRng(1))
+	g.foes = []*en.Enemy{chosen}
+	g.player.AddPower(core.PowerArtifact, 1)
+
+	// The Chosen opens Poke, then Hex on its second turn.
+	out := captureStdout(t, func() {
+		chosen.TakeTurn(g.player, g.rng)
+		chosen.TakeTurn(g.player, g.rng)
+	})
+
+	if g.player.HasPower(core.PowerHex) {
+		t.Fatalf("expected the Chosen's Hex to be absorbed by Artifact, got %d", g.player.PowerAmount(core.PowerHex))
+	}
+	if !strings.Contains(out, "Artifact absorbs") {
+		t.Fatalf("expected the Artifact absorption to be announced, got:\n%s", out)
+	}
+	if strings.Contains(out, "hexes") {
+		t.Fatalf("expected no hex announcement when Artifact absorbed it, got:\n%s", out)
+	}
+}
+
 // TestCultistRitualGrantsStrength proves the enemy Ritual path still works
 // through the power: Cultist's Incantation grants 3 Ritual on turn 1 (no
 // Strength that turn), then gains 3 Strength at the end of each later turn.

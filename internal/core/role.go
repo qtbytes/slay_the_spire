@@ -14,6 +14,10 @@ const (
 	BuffDexterity  BuffType = "Dexterity"
 	BuffEntangle   BuffType = "Entangle"
 	BuffArtifact   BuffType = "Artifact"
+	// BuffHex is the Chosen's debuff. It routes through ApplyBuff like any other
+	// debuff so Artifact can absorb it; unlike Weak/Vulnerable/Frail it does not
+	// count down, so it has no durationDebuffID.
+	BuffHex BuffType = "Hex"
 )
 
 // Role is the player: a Combatant plus the deck, piles, relics, energy economy,

@@ -291,3 +291,74 @@ func TestForgottenAltar_OffersTheIdolOnlyWhenHeld(t *testing.T) {
 		t.Fatalf("expected the idol to be traded, relics: %v", g.player.Relics)
 	}
 }
+
+// Beating a boss heals every point of missing HP on the way into the next act.
+func TestHealBetweenActs_RestoresAllMissingHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 31
+
+	captureStdout(t, func() { g.healBetweenActs() })
+
+	if g.player.HP != g.player.MAX_HP {
+		t.Fatalf("expected a full heal between acts, got %d/%d", g.player.HP, g.player.MAX_HP)
+	}
+}
+
+// At full HP it stays quiet rather than reporting a heal of nothing.
+func TestHealBetweenActs_SaysNothingAtFullHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 80
+
+	out := captureStdout(t, func() { g.healBetweenActs() })
+
+	if strings.TrimSpace(out) != "" {
+		t.Fatalf("expected no output when already at full HP, got:\n%s", out)
+	}
+	if g.player.HP != 80 {
+		t.Fatalf("expected HP unchanged, got %d", g.player.HP)
+	}
+}
+
+// The run numbers floors continuously across acts: the Exordium is 1-15 with
+// its boss on 16, and the City picks up at 18 with its boss on 33.
+func TestFloorNumbering_IsContinuousAcrossActs(t *testing.T) {
+	for _, tc := range []struct {
+		act, row, want int
+	}{
+		{act: 1, row: 0, want: 1},
+		{act: 1, row: 14, want: 15},
+		{act: 2, row: 0, want: 18},
+		{act: 2, row: 14, want: 32},
+	} {
+		if got := actmap.FirstFloor(tc.act) + tc.row; got != tc.want {
+			t.Errorf("act %d row %d: expected floor %d, got %d", tc.act, tc.row, tc.want, got)
+		}
+	}
+
+	if got := actmap.FirstFloor(1) + actmap.ActFloors; got != 16 {
+		t.Errorf("expected the Exordium's boss on floor 16, got %d", got)
+	}
+	if got := actmap.FirstFloor(2) + actmap.ActFloors; got != 33 {
+		t.Errorf("expected the City's boss on floor 33, got %d", got)
+	}
+}
+
+// Event prerequisites are stated per act, so they must gate on the row within
+// the act rather than drift as the continuous floor count grows.
+func TestMinFloor_GatesOnTheRowWithinTheAct(t *testing.T) {
+	g, _ := newTestGame(t)
+	gate := minFloor(7)
+
+	g.act = 2
+	g.floor = uint8(actmap.FirstFloor(2) + 2) // row 3 of the City
+	if gate(g) {
+		t.Fatal("expected a floor-7 gate to stay shut on row 3 of Act 2")
+	}
+
+	g.floor = uint8(actmap.FirstFloor(2) + 6) // row 7 of the City
+	if !gate(g) {
+		t.Fatal("expected a floor-7 gate to open on row 7 of Act 2")
+	}
+}
