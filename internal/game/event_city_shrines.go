@@ -11,66 +11,31 @@ import (
 
 // ─── Designer In-Spire ───────────────────────────────────────────────────────
 
-// designerAdjustments is the 40-gold option. The designer decides for you which
-// of the two services you get, so the choice is made at random on the spot.
-type designerAdjustments struct{}
-
-func (designerAdjustments) String() string {
-	return "Lose 40 gold. Upgrade a card of your choice, or 2 at random — the designer decides."
-}
-
-func (designerAdjustments) Apply(g *Game) {
-	if g == nil || g.rng == nil {
-		return
-	}
-	LoseGold{amount: 40}.Apply(g)
-	if g.rng.Intn(2) == 0 {
-		fmt.Println("  \"Let's refine what you have.\"")
-		UpgradeChosenDeckCard{}.Apply(g)
-		return
-	}
-	fmt.Println("  \"I'll take these two off your hands for a moment.\"")
-	UpgradeRandomDeckCards{count: 2}.Apply(g)
-}
-
-// designerCleanUp is the 60-gold option, likewise resolved at random.
-type designerCleanUp struct{}
-
-func (designerCleanUp) String() string {
-	return "Lose 60 gold. Remove a card of your choice, or transform 2 — the designer decides."
-}
-
-func (designerCleanUp) Apply(g *Game) {
-	if g == nil || g.rng == nil {
-		return
-	}
-	LoseGold{amount: 60}.Apply(g)
-	if g.rng.Intn(2) == 0 {
-		fmt.Println("  \"This one has to go.\"")
-		RemoveChosenDeckCard{}.Apply(g)
-		return
-	}
-	fmt.Println("  \"Let's try something different with these.\"")
-	TransformChosenDeckCard{}.Apply(g)
-	TransformChosenDeckCard{}.Apply(g)
-}
-
 // NewDesignerInSpireEvent — pay the designer to reshape the deck, or take a
 // swing at them. Only shows with enough gold to afford the cheapest service.
+//
+// Each service does exactly one thing for a fixed price; the designer does not
+// pick between two at random.
 func NewDesignerInSpireEvent() EventDef {
 	return EventDef{
 		Name:    "Designer In-Spire",
 		CanShow: minGold(75),
 		Choices: []EventChoice{
 			{
-				Label:   "Adjustments",
-				Prereq:  minGold(40),
-				Actions: []EventAction{designerAdjustments{}},
+				Label:  "Adjustments",
+				Prereq: minGold(40),
+				Actions: []EventAction{
+					LoseGold{amount: 40},
+					UpgradeChosenDeckCard{},
+				},
 			},
 			{
-				Label:   "Clean Up",
-				Prereq:  minGold(60),
-				Actions: []EventAction{designerCleanUp{}},
+				Label:  "Clean Up",
+				Prereq: minGold(60),
+				Actions: []EventAction{
+					LoseGold{amount: 60},
+					RemoveChosenDeckCard{},
+				},
 			},
 			{
 				Label:  "Full Service",

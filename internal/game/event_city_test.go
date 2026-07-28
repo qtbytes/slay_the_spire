@@ -495,3 +495,106 @@ func TestMutagenicStrength_GivesThreeStrengthForTheFirstTurnOnly(t *testing.T) {
 		t.Fatalf("expected no further Strength swings, got %d", got)
 	}
 }
+
+// ─── Designer In-Spire ───────────────────────────────────────────────────────
+
+// Adjustments is a flat 40 gold for one upgrade of your choosing.
+func TestDesignerInSpire_AdjustmentsUpgradesOneChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Gold = 200
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.queuedInputs = []uint{2} // upgrade the Defend
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewDesignerInSpireEvent(), "Adjustments").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if g.player.Gold != 160 {
+		t.Fatalf("expected Adjustments to cost 40 gold (200 -> 160), got %d", g.player.Gold)
+	}
+	if g.player.Deck[0].Upgraded {
+		t.Fatal("expected only the chosen card to be upgraded")
+	}
+	if !g.player.Deck[1].Upgraded {
+		t.Fatal("expected the chosen card to be upgraded")
+	}
+}
+
+// Clean Up is a flat 60 gold for one removal of your choosing.
+func TestDesignerInSpire_CleanUpRemovesOneChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Gold = 200
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Bash"),
+	}
+	g.queuedInputs = []uint{2} // remove the Bash
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewDesignerInSpireEvent(), "Clean Up").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if g.player.Gold != 140 {
+		t.Fatalf("expected Clean Up to cost 60 gold (200 -> 140), got %d", g.player.Gold)
+	}
+	if len(g.player.Deck) != 1 || g.player.Deck[0].Name != "Strike" {
+		t.Fatalf("expected only the chosen card removed, deck: %v", g.player.Deck)
+	}
+}
+
+// Both services are deterministic: the same choice always does the same thing,
+// whatever the RNG is doing.
+func TestDesignerInSpire_ServicesAreNotRandom(t *testing.T) {
+	for seed := uint64(0); seed < 12; seed++ {
+		g, catalog := newTestGame(t)
+		g.rng = core.NewRng(seed)
+		g.player.Gold = 200
+		g.player.Deck = []*core.Card{
+			mustIroncladCard(t, catalog, "Strike"),
+			mustIroncladCard(t, catalog, "Defend"),
+		}
+		g.queuedInputs = []uint{1}
+
+		captureStdout(t, func() {
+			for _, a := range findChoice(t, NewDesignerInSpireEvent(), "Adjustments").Actions {
+				a.Apply(g)
+			}
+		})
+
+		upgraded := 0
+		for _, c := range g.player.Deck {
+			if c.Upgraded {
+				upgraded++
+			}
+		}
+		if upgraded != 1 {
+			t.Fatalf("seed %d: expected exactly 1 upgrade every time, got %d", seed, upgraded)
+		}
+	}
+}
+
+// The price gates still hold.
+func TestDesignerInSpire_ServicesNeedTheirPrice(t *testing.T) {
+	g, _ := newTestGame(t)
+	def := NewDesignerInSpireEvent()
+
+	g.player.Gold = 50
+	if findChoice(t, def, "Clean Up").Prereq(g) {
+		t.Fatal("expected Clean Up to be hidden at 50 gold")
+	}
+	if !findChoice(t, def, "Adjustments").Prereq(g) {
+		t.Fatal("expected Adjustments to be offered at 50 gold")
+	}
+
+	g.player.Gold = 60
+	if !findChoice(t, def, "Clean Up").Prereq(g) {
+		t.Fatal("expected Clean Up to be offered at 60 gold")
+	}
+}
