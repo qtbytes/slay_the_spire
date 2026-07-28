@@ -152,6 +152,55 @@ func TestFlameBarrierIsTurnScopedButThornsIsPermanent(t *testing.T) {
 	}
 }
 
+// Malleable hardens its owner AFTER the hit that triggered it, so that hit
+// lands in full and only the next one meets the new Block. The bug was the
+// reverse: the Block appeared before absorption and ate 3 of the very hit that
+// caused it, so an 8-damage Bash read as 5.
+func TestMalleableBlocksTheNextAttackNotTheOneThatTriggeredIt(t *testing.T) {
+	g, _ := newTestGame(t)
+	target := newDummyEnemy(76)
+	target.AddPower(core.PowerMalleable, 3)
+	g.foes = []*en.Enemy{target}
+
+	// First hit lands in full, then Malleable hardens for 3.
+	g.player.DealDamage(&target.Combatant, 8)
+	if got := target.HP; got != 68 {
+		t.Fatalf("expected the first hit to land in full (76 -> 68), got HP %d", got)
+	}
+	if got := target.Block; got != 3 {
+		t.Fatalf("expected Malleable to grant 3 Block after the hit, got %d", got)
+	}
+
+	// Second hit: the 3 Block absorbs, 9 of 12 reaches HP, then it ramps to 4.
+	g.player.DealDamage(&target.Combatant, 12)
+	if got := target.HP; got != 59 {
+		t.Fatalf("expected 12 damage less 3 Block (68 -> 59), got HP %d", got)
+	}
+	if got := target.Block; got != 4 {
+		t.Fatalf("expected Malleable to ramp to 4 Block, got %d", got)
+	}
+}
+
+// The Block must be announced after the HP loss it follows, so the combat log
+// reads in the order things actually happened.
+func TestMalleableAnnouncesBlockAfterTheDamageLands(t *testing.T) {
+	g, _ := newTestGame(t)
+	target := newDummyEnemy(76)
+	target.AddPower(core.PowerMalleable, 3)
+	g.foes = []*en.Enemy{target}
+
+	out := captureStdout(t, func() { g.player.DealDamage(&target.Combatant, 8) })
+
+	loses := strings.Index(out, "Dummy loses 8 HP.")
+	grants := strings.Index(out, "Malleable grants Dummy 3 Block.")
+	if loses < 0 || grants < 0 {
+		t.Fatalf("expected both the HP loss and the Malleable lines, got:\n%s", out)
+	}
+	if grants < loses {
+		t.Fatalf("expected Malleable's Block to be announced after the HP loss, got:\n%s", out)
+	}
+}
+
 // A reflect announces itself before it lands, so the "deals N damage" line
 // reads above the "loses N HP" line it causes, as every other attack does.
 func TestReflectAnnouncesDamageBeforeHPLoss(t *testing.T) {

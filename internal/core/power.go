@@ -105,6 +105,11 @@ type Power interface {
 	// OnAttacked fires when the owner is targeted by an attack (before block),
 	// with the attacking Role. Dispatched from core via the stored PowerContext.
 	OnAttacked(owner *Combatant, ctx PowerContext, attacker *Combatant)
+	// OnAttackResolved fires for the same attack as OnAttacked but after Block
+	// has absorbed it and any HP has been lost. Use it for reactions that must
+	// not shield the very hit that triggered them (Malleable); use OnAttacked
+	// for reactions that read the incoming damage before Block eats it.
+	OnAttackResolved(owner *Combatant, ctx PowerContext, attacker *Combatant)
 }
 
 // BasePower supplies amount storage and no-op hook defaults. Embed it in a
@@ -114,18 +119,19 @@ type BasePower struct {
 	Stacks  int
 }
 
-func (b *BasePower) ID() PowerID                                     { return b.PowerID }
-func (b *BasePower) Amount() int                                     { return b.Stacks }
-func (b *BasePower) AddAmount(delta int)                             { b.Stacks += delta }
-func (b *BasePower) Describe() string                                { return fmt.Sprintf("%s %d", b.PowerID, b.Stacks) }
-func (b *BasePower) OnStartOfTurn(*Combatant, PowerContext)          {}
-func (b *BasePower) OnEndOfTurn(*Combatant, PowerContext)            {}
-func (b *BasePower) OnCardExhausted(*Combatant, PowerContext)        {}
-func (b *BasePower) OnCardDrawn(*Combatant, PowerContext, *Card)     {}
-func (b *BasePower) OnGainBlock(*Combatant, PowerContext, int)       {}
-func (b *BasePower) OnCardPlayed(*Combatant, PowerContext, CardType) {}
-func (b *BasePower) OnLoseHPFromCard(*Combatant, PowerContext)       {}
-func (b *BasePower) OnAttacked(*Combatant, PowerContext, *Combatant) {}
+func (b *BasePower) ID() PowerID                                           { return b.PowerID }
+func (b *BasePower) Amount() int                                           { return b.Stacks }
+func (b *BasePower) AddAmount(delta int)                                   { b.Stacks += delta }
+func (b *BasePower) Describe() string                                      { return fmt.Sprintf("%s %d", b.PowerID, b.Stacks) }
+func (b *BasePower) OnStartOfTurn(*Combatant, PowerContext)                {}
+func (b *BasePower) OnEndOfTurn(*Combatant, PowerContext)                  {}
+func (b *BasePower) OnCardExhausted(*Combatant, PowerContext)              {}
+func (b *BasePower) OnCardDrawn(*Combatant, PowerContext, *Card)           {}
+func (b *BasePower) OnGainBlock(*Combatant, PowerContext, int)             {}
+func (b *BasePower) OnCardPlayed(*Combatant, PowerContext, CardType)       {}
+func (b *BasePower) OnLoseHPFromCard(*Combatant, PowerContext)             {}
+func (b *BasePower) OnAttacked(*Combatant, PowerContext, *Combatant)       {}
+func (b *BasePower) OnAttackResolved(*Combatant, PowerContext, *Combatant) {}
 
 // durationDebuff is a status that counts down over turns. The two tick modes
 // preserve the game's asymmetric timing: a player-owned debuff ticks at the
@@ -387,12 +393,17 @@ func (p *platedArmorPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 // Malleable: every attack that lands hardens the owner for Stacks Block and
 // makes the next one harden it by one more. It springs back to the value it
 // started at when the owner's turn comes round.
+//
+// The hardening resolves AFTER the hit that caused it, so that hit lands in
+// full and only the following one meets the new Block. Triggering pre-Block
+// would let Malleable absorb its own trigger, which both blunts every attack by
+// 3 and hides the ramp: an 8-damage hit would read as 5.
 type malleablePower struct {
 	BasePower
 	base int
 }
 
-func (p *malleablePower) OnAttacked(owner *Combatant, _ PowerContext, _ *Combatant) {
+func (p *malleablePower) OnAttackResolved(owner *Combatant, _ PowerContext, _ *Combatant) {
 	if p.Stacks <= 0 {
 		return
 	}

@@ -226,6 +226,14 @@ func (r *Combatant) TriggerAttacked(attacker *Combatant) {
 	}
 }
 
+// TriggerAttackResolved broadcasts the same attack as TriggerAttacked, once
+// Block and HP loss have been applied.
+func (r *Combatant) TriggerAttackResolved(attacker *Combatant) {
+	for _, p := range r.Powers {
+		p.OnAttackResolved(r, r.powerCtx, attacker)
+	}
+}
+
 // TriggerCardExhausted broadcasts a card-exhaust event to every power.
 func (r *Combatant) TriggerCardExhausted(ctx PowerContext) {
 	for _, p := range r.Powers {
@@ -366,6 +374,12 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		} else if target.OnLoseHP != nil {
 			target.OnLoseHP(hpLost)
 		}
+	}
+	// Last, so a power reacting here (Malleable) cannot shield the hit that
+	// triggered it — only the next one. Fires on any attack that connected,
+	// including one Block fully absorbed.
+	if d > 0 {
+		target.TriggerAttackResolved(r)
 	}
 }
 
