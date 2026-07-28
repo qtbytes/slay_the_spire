@@ -118,7 +118,7 @@ func NewSpikeSlimeM(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Flame Tackle",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 8)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed())
@@ -187,7 +187,7 @@ func NewAcidSlimeM(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Corrosive Spit",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 7)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed())
@@ -263,7 +263,7 @@ func NewSpikeSlimeL(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Flame Tackle",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 16)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed(), core.MakeSlimed())
@@ -343,7 +343,7 @@ func NewAcidSlimeL(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Corrosive Spit",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 11)
 					target.DiscardPile = append(target.DiscardPile, core.MakeSlimed(), core.MakeSlimed())

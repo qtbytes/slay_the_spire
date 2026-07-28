@@ -111,3 +111,80 @@ func TestPrintEnemyRoster_PlatedArmorShowsTheLiveValue(t *testing.T) {
 		t.Fatalf("expected no stale Plated Armor 14, got:\n%s", out)
 	}
 }
+
+// An intent is a promise about what the move does. Attack/Defend has to mean
+// the enemy gains Block; a move that damages you and leaves a debuff behind is
+// Attack/Debuff. The Mystic used to claim Attack/Defend while never blocking.
+func TestEnemyIntents_AttackDebuffMovesAreLabelledAsSuch(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 100000, 100000
+
+	for name, build := range allEnemyBuilders() {
+		foe := build(core.NewRng(3))
+		g.foes = []*en.Enemy{foe}
+		foe.Allies = &g.foes
+
+		captureStdout(t, func() {
+			for range 10 {
+				intent := foe.Intent(g.player)
+				before := foe.Block
+
+				beforeDebuffs := playerDebuffCount(g)
+				foe.TakeTurn(g.player, g.rng)
+				gainedBlock := foe.Block > before
+				debuffed := playerDebuffCount(g) > beforeDebuffs
+
+				if strings.Contains(intent, "Attack/Defend") && debuffed && !gainedBlock {
+					t.Errorf("%s: %q debuffed without gaining Block — that is Attack/Debuff", name, intent)
+					return
+				}
+				if strings.Contains(intent, "Attack/Debuff") && gainedBlock {
+					t.Errorf("%s: %q gained Block — that is Attack/Defend", name, intent)
+					return
+				}
+				foe.HP = foe.MAX_HP
+				if len(g.foes) == 0 {
+					return
+				}
+			}
+		})
+	}
+}
+
+// playerDebuffCount totals the debuff stacks on the player, so a move that
+// leaves one behind can be spotted.
+func playerDebuffCount(g *Game) int {
+	total := 0
+	for _, id := range []core.PowerID{
+		core.PowerWeak, core.PowerVulnerable, core.PowerFrail,
+		core.PowerEntangle, core.PowerHex, core.PowerConfused,
+	} {
+		total += g.player.PowerAmount(id)
+	}
+	return total
+}
+
+// The Mystic specifically: the move that started this.
+func TestMystic_AttackIsLabelledAttackDebuff(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 500, 500
+	mystic := en.NewMystic(core.NewRng(1))
+	g.foes = []*en.Enemy{mystic}
+	mystic.Allies = &g.foes
+
+	found := false
+	captureStdout(t, func() {
+		for range 8 {
+			if strings.Contains(mystic.Intent(g.player), "Attack") {
+				found = true
+				if !strings.Contains(mystic.Intent(g.player), "Attack/Debuff") {
+					t.Fatalf("expected the Mystic's attack to read Attack/Debuff, got %q", mystic.Intent(g.player))
+				}
+			}
+			mystic.TakeTurn(g.player, g.rng)
+		}
+	})
+	if !found {
+		t.Fatal("the Mystic never lined up its attack")
+	}
+}

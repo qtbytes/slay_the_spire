@@ -290,7 +290,7 @@ func NewChamp(_ *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Face Slap",
-				Intent: IntentAttackDefend,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 12)
 					e.ApplyBuff(&target.Combatant, core.BuffFrail, 2)

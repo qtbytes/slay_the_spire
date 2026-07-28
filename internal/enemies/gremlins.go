@@ -22,7 +22,7 @@ func NewFatGremlin(rng *core.Rng) *Enemy {
 		actions: []EnemyAction{
 			{
 				Name:   "Smash",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 4)
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)

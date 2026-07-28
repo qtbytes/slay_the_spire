@@ -25,7 +25,7 @@ func NewTaskmaster(rng *core.Rng) *Enemy {
 		actions: []EnemyAction{
 			{
 				Name:   "Scouring Whip",
-				Intent: IntentAttackDefend,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 7)
 					target.DiscardPile = append(target.DiscardPile, core.MakeWound())

@@ -44,7 +44,7 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Skull Bash",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 6)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 2)

@@ -15,6 +15,10 @@ const (
 	IntentBuff         IntentType = "Buff"
 	IntentDebuff       IntentType = "Debuff"
 	IntentAttackDefend IntentType = "Attack/Defend"
+	// IntentAttackDebuff is damage plus something that sticks to you — Weak,
+	// Frail, Vulnerable, or a status card shoved into a pile. Distinct from
+	// IntentAttackDefend, which promises Block the enemy actually gains.
+	IntentAttackDebuff IntentType = "Attack/Debuff"
 	IntentBuffDefend   IntentType = "Buff/Defend"
 	IntentUnknown      IntentType = "Unknown"
 	// IntentStun is a turn the enemy loses outright — Lagavulin woken early by

@@ -229,7 +229,7 @@ func NewChosen(rng *core.Rng) *Enemy {
 			{
 				// index 2
 				Name:   "Debilitate",
-				Intent: IntentAttackDefend,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 10)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 2)
@@ -349,7 +349,7 @@ func NewShelledParasite(rng *core.Rng) *Enemy {
 			{
 				// index 2
 				Name:   "Fell",
-				Intent: IntentAttackDefend,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 18)
 					e.ApplyBuff(&target.Combatant, core.BuffFrail, 2)
@@ -423,7 +423,7 @@ func NewSphericGuardian(_ *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Attack-Debuff",
-				Intent: IntentAttackDefend,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 10)
 					e.ApplyBuff(&target.Combatant, core.BuffFrail, 5)
@@ -595,7 +595,7 @@ func NewSnecko(rng *core.Rng) *Enemy {
 			{
 				// index 2
 				Name:   "Tail Whip",
-				Intent: IntentAttackDefend,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 8)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 2)
@@ -719,7 +719,7 @@ func NewMystic(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Attack",
-				Intent: IntentAttackDefend,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 8)
 					e.ApplyBuff(&target.Combatant, core.BuffFrail, 2)

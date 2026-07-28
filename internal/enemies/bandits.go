@@ -73,7 +73,7 @@ func NewRomeo(rng *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Agonizing Slash",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 10)
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 2)

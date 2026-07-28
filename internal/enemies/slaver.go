@@ -46,7 +46,7 @@ func NewBlueSlaver(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Rake",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 7)
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
@@ -150,7 +150,7 @@ func NewRedSlaver(rng *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Scrape",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 8)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 1)
