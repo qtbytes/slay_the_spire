@@ -33,6 +33,12 @@ func NewByrd(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 	grounded := false
 
+	// Turn 1 is Peck or Caw only — never Swoop — at 62.5% / 37.5%, i.e. 5:3.
+	opening := idxPeck
+	if core.WeightedIndex(rng, []int{5, 3}) == 1 {
+		opening = idxCaw
+	}
+
 	byrd := &Enemy{
 		Combatant: core.Combatant{
 			Name:   "Byrd",
@@ -40,7 +46,7 @@ func NewByrd(rng *core.Rng) *Enemy {
 			MAX_HP: hp,
 		},
 		InnateDesc: "Flying (halves attack damage until grounded)",
-		currentIdx: idxPeck, // never opens with Swoop
+		currentIdx: opening,
 		selectNext: func(rng *core.Rng, current int) int {
 			// Grounded: lose the turn, headbutt, then climb back up.
 			switch current {
@@ -273,6 +279,12 @@ func NewShelledParasite(rng *core.Rng) *Enemy {
 	prevIdx, streak := -1, 0
 	armourBroken := false
 
+	// Turn 1 is an even split between Double Strike and Life Suck.
+	opening := idxDoubleStrike
+	if rng.Intn(2) == 1 {
+		opening = idxLifeSuck
+	}
+
 	sp := &Enemy{
 		Combatant: core.Combatant{
 			Name:   "Shelled Parasite",
@@ -280,7 +292,7 @@ func NewShelledParasite(rng *core.Rng) *Enemy {
 			MAX_HP: hp,
 		},
 		InnateDesc: "Plated Armor 14 (blocks, and only HP damage dents it)",
-		currentIdx: idxDoubleStrike,
+		currentIdx: opening,
 		selectNext: func(rng *core.Rng, current int) int {
 			if current == idxStunned {
 				// The stun costs one turn; the pattern resumes afterwards.

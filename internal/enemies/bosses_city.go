@@ -125,13 +125,18 @@ func NewBronzeOrb(rng *core.Rng) *Enemy {
 	stasisUsed := false
 	var stolen *core.Card
 
+	// The opening move is rolled from the same distribution as every other
+	// turn — 75% Stasis, 17.5% Support Beam, 7.5% Beam — rather than always
+	// being Stasis. Doubled to keep the weights whole.
+	opening := core.WeightedIndex(rng, []int{150, 35, 15}) // [Stasis, Support Beam, Beam]
+
 	orb := &Enemy{
 		Combatant: core.Combatant{
 			Name:   "Bronze Orb",
 			HP:     hp,
 			MAX_HP: hp,
 		},
-		currentIdx: idxStasis,
+		currentIdx: opening,
 		selectNext: func(rng *core.Rng, current int) int {
 			if !stasisUsed && rng.Intn(100) < 75 {
 				return idxStasis
