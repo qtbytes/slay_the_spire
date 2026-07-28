@@ -38,30 +38,6 @@ func (UpgradeBasicStrikesAndDefends) Apply(g *Game) {
 	fmt.Printf("  The writing sharpens %d card(s).\n", upgraded)
 }
 
-// RemoveBasicStrikesAndDefends strips every Strike and Defend from the deck.
-type RemoveBasicStrikesAndDefends struct{}
-
-func (RemoveBasicStrikesAndDefends) String() string {
-	return "Remove all your Strikes and Defends."
-}
-
-func (RemoveBasicStrikesAndDefends) Apply(g *Game) {
-	if g == nil || g.player == nil {
-		return
-	}
-	kept := make([]*core.Card, 0, len(g.player.Deck))
-	removed := 0
-	for _, c := range g.player.Deck {
-		if isBasicStrikeOrDefend(c) {
-			removed++
-			continue
-		}
-		kept = append(kept, c)
-	}
-	g.player.Deck = kept
-	fmt.Printf("  The writing erases %d card(s) from your deck.\n", removed)
-}
-
 // TradeRelic swaps one relic for another — the Forgotten Altar's offer.
 type TradeRelic struct {
 	give string
@@ -99,11 +75,11 @@ func NewAncientWritingEvent() EventDef {
 		Choices: []EventChoice{
 			{
 				Label:   "Elegance",
-				Actions: []EventAction{UpgradeBasicStrikesAndDefends{}},
+				Actions: []EventAction{RemoveChosenDeckCard{}},
 			},
 			{
 				Label:   "Simplicity",
-				Actions: []EventAction{RemoveBasicStrikesAndDefends{}},
+				Actions: []EventAction{UpgradeBasicStrikesAndDefends{}},
 			},
 		},
 	}

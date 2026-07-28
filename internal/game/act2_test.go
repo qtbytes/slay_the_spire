@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/actmap"
-	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
@@ -239,31 +238,52 @@ func TestSummonsJoinAfterTheTurnThatCalledThem(t *testing.T) {
 	}
 }
 
-// Ancient Writing works on the starting Strikes and Defends only.
-func TestAncientWriting_SharpensOrSweepsTheBasics(t *testing.T) {
-	build := func(t *testing.T) (*Game, *cards.Catalog) {
-		g, catalog := newTestGame(t)
-		g.player.Deck = []*core.Card{
-			mustIroncladCard(t, catalog, "Strike"),
-			mustIroncladCard(t, catalog, "Defend"),
-			mustIroncladCard(t, catalog, "Bash"),
-		}
-		return g, catalog
+// Simplicity upgrades the starting Strikes and Defends and nothing else.
+func TestAncientWriting_SimplicitySharpensTheBasicsOnly(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Bash"),
 	}
 
-	g, _ := build(t)
-	captureStdout(t, func() { UpgradeBasicStrikesAndDefends{}.Apply(g) })
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewAncientWritingEvent(), "Simplicity").Actions {
+			a.Apply(g)
+		}
+	})
+
 	if !g.player.Deck[0].Upgraded || !g.player.Deck[1].Upgraded {
-		t.Fatal("expected Elegance to upgrade the Strike and the Defend")
+		t.Fatal("expected Simplicity to upgrade the Strike and the Defend")
 	}
 	if g.player.Deck[2].Upgraded {
-		t.Fatal("Elegance must leave everything else alone")
+		t.Fatal("Simplicity must leave everything else alone")
 	}
+}
 
-	g, _ = build(t)
-	captureStdout(t, func() { RemoveBasicStrikesAndDefends{}.Apply(g) })
-	if len(g.player.Deck) != 1 || g.player.Deck[0].Name != "Bash" {
-		t.Fatalf("expected Simplicity to leave only Bash, got %v", g.player.Deck)
+// Elegance removes one card of your choosing — any card, not just a basic.
+func TestAncientWriting_EleganceRemovesOneChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Bash"),
+	}
+	g.queuedInputs = []uint{3} // remove Bash
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewAncientWritingEvent(), "Elegance").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if len(g.player.Deck) != 2 {
+		t.Fatalf("expected exactly one card removed, deck: %v", g.player.Deck)
+	}
+	for _, c := range g.player.Deck {
+		if c.Name == "Bash" {
+			t.Fatalf("expected the chosen card to be the one removed, deck: %v", g.player.Deck)
+		}
 	}
 }
 
