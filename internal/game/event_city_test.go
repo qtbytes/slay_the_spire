@@ -1,0 +1,497 @@
+package game
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/actmap"
+	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
+)
+
+// eventNames indexes a pool by event name.
+func eventNames(defs []EventDef) map[string]EventDef {
+	out := make(map[string]EventDef, len(defs))
+	for _, d := range defs {
+		out[d.Name] = d
+	}
+	return out
+}
+
+// Every event data/act2.md lists for the City must actually be in its pool.
+// This is the guard against an event being written but never registered.
+func TestAct2Events_CoversTheActsEventList(t *testing.T) {
+	pool := eventNames(Act2Events())
+
+	for _, name := range []string{
+		// Regular events.
+		"Ancient Writing", "Augmenter", "The Colosseum", "Council of Ghosts",
+		"Cursed Tome", "Forgotten Altar", "The Library", "Masked Bandits",
+		"The Mausoleum", "The Nest", "Pleading Vagrant", "Old Beggar",
+		"Vampires(?)",
+		// Shrines.
+		"Bonfire Spirits", "The Divine Fountain", "Designer In-Spire",
+		"Duplicator", "Face Trader", "Golden Shrine", "The Joust",
+		"Knowing Skull", "Lab", "Match and Keep!", "A Note For Yourself",
+		"N'loth", "Ominous Forge", "Purifier", "Transmogrifier",
+		"Upgrade Shrine", "We Meet Again", "Wheel of Change",
+		"The Woman in Blue",
+	} {
+		if _, ok := pool[name]; !ok {
+			t.Errorf("Act 2 pool is missing %q", name)
+		}
+	}
+}
+
+// Match and Keep is listed by both acts, so it belongs to the shared shrines.
+func TestMatchAndKeep_IsInBothActPools(t *testing.T) {
+	if _, ok := eventNames(Act1Events())["Match and Keep!"]; !ok {
+		t.Error("expected Match and Keep in the Act 1 pool")
+	}
+	if _, ok := eventNames(Act2Events())["Match and Keep!"]; !ok {
+		t.Error("expected Match and Keep in the Act 2 pool")
+	}
+}
+
+// Every choice of every Act 2 event must describe itself, or the event menu
+// prints a blank line where the consequence should be.
+func TestAct2Events_EveryChoiceDescribesItself(t *testing.T) {
+	for _, def := range Act2Events() {
+		if len(def.Choices) == 0 {
+			t.Errorf("%s has no choices", def.Name)
+		}
+		for _, c := range def.Choices {
+			if c.Label == "" {
+				t.Errorf("%s has an unlabelled choice", def.Name)
+			}
+			if strings.TrimSpace(c.String()) == "" {
+				t.Errorf("%s: choice %q says nothing about what it does", def.Name, c.Label)
+			}
+		}
+	}
+}
+
+// ─── Vampires ────────────────────────────────────────────────────────────────
+
+func TestVampires_AcceptTradesStrikesForBites(t *testing.T) {
+	g, _ := newTestGame(t)
+	strikesBefore := countDeckCards(g, "Strike")
+	if strikesBefore == 0 {
+		t.Fatal("expected the starting deck to contain Strikes")
+	}
+	maxBefore := g.player.MAX_HP
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewVampiresEvent(), "Accept").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if got := countDeckCards(g, "Strike"); got != 0 {
+		t.Fatalf("expected every Strike to be taken, %d left", got)
+	}
+	if got := countDeckCards(g, "Bite"); got != 5 {
+		t.Fatalf("expected 5 Bites, got %d", got)
+	}
+	if g.player.MAX_HP >= maxBefore {
+		t.Fatalf("expected Accept to cost Max HP, went from %d to %d", maxBefore, g.player.MAX_HP)
+	}
+}
+
+// The Blood Vial option costs the relic instead of the blood.
+func TestVampires_BloodVialOptionCostsTheRelicNotMaxHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Blood Vial", Desc: "At the start of each combat, heal 2 HP."})
+	maxBefore := g.player.MAX_HP
+
+	choice := findChoice(t, NewVampiresEvent(), "Offer the Blood Vial")
+	if choice.Prereq == nil || !choice.Prereq(g) {
+		t.Fatal("expected the Blood Vial option to be offered when the vial is held")
+	}
+	captureStdout(t, func() {
+		for _, a := range choice.Actions {
+			a.Apply(g)
+		}
+	})
+
+	if core.HasRelic(g.player.Relics, "Blood Vial") {
+		t.Fatal("expected the Blood Vial to be given up")
+	}
+	if g.player.MAX_HP != maxBefore {
+		t.Fatalf("expected no Max HP cost when paying with the vial, went from %d to %d", maxBefore, g.player.MAX_HP)
+	}
+	if got := countDeckCards(g, "Bite"); got != 5 {
+		t.Fatalf("expected 5 Bites, got %d", got)
+	}
+}
+
+// Without the vial the option must stay hidden.
+func TestVampires_BloodVialOptionHiddenWithoutIt(t *testing.T) {
+	g, _ := newTestGame(t)
+	choice := findChoice(t, NewVampiresEvent(), "Offer the Blood Vial")
+	if choice.Prereq != nil && choice.Prereq(g) {
+		t.Fatal("expected the Blood Vial option to be hidden without the vial")
+	}
+}
+
+// ─── Council of Ghosts ───────────────────────────────────────────────────────
+
+func TestCouncilOfGhosts_AcceptCostsHalfMaxHPForFiveApparitions(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 80
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewCouncilOfGhostsEvent(), "Accept").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if g.player.MAX_HP != 40 {
+		t.Fatalf("expected Max HP halved to 40, got %d", g.player.MAX_HP)
+	}
+	if got := countDeckCards(g, "Apparition"); got != 5 {
+		t.Fatalf("expected 5 Apparitions, got %d", got)
+	}
+}
+
+// ─── Augmenter ───────────────────────────────────────────────────────────────
+
+func TestAugmenter_TestJAXAddsTheCard(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewAugmenterEvent(), "Test J.A.X.").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if got := countDeckCards(g, "J.A.X."); got != 1 {
+		t.Fatalf("expected 1 J.A.X., got %d", got)
+	}
+}
+
+func TestAugmenter_IngestMutagensGrantsTheRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewAugmenterEvent(), "Ingest Mutagens").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if !core.HasRelic(g.player.Relics, "Mutagenic Strength") {
+		t.Fatalf("expected Mutagenic Strength, relics: %v", g.player.Relics)
+	}
+}
+
+// ─── Cursed Tome ─────────────────────────────────────────────────────────────
+
+// Reading and stopping costs 9 HP in total (1+2+3 for the pages, 3 to close it)
+// and yields no relic.
+func TestCursedTome_StoppingCostsNineHPAndGivesNothing(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	relicsBefore := len(g.player.Relics)
+	g.queuedInputs = []uint{1} // Stop
+
+	captureStdout(t, func() { cursedTomeReading{}.Apply(g) })
+
+	if got := 80 - int(g.player.HP); got != 9 {
+		t.Fatalf("expected stopping to cost 9 HP, cost %d", got)
+	}
+	if len(g.player.Relics) != relicsBefore {
+		t.Fatalf("expected no relic from stopping, relics: %v", g.player.Relics)
+	}
+}
+
+// Taking the book costs 16 HP in total and yields one of the three books.
+func TestCursedTome_TakingCostsSixteenHPAndGivesABook(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.queuedInputs = []uint{2} // Take
+
+	captureStdout(t, func() { cursedTomeReading{}.Apply(g) })
+
+	if got := 80 - int(g.player.HP); got != 16 {
+		t.Fatalf("expected taking the book to cost 16 HP, cost %d", got)
+	}
+	found := false
+	for _, want := range cursedTomeRelics {
+		if core.HasRelic(g.player.Relics, want.Name) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected one of the three books, relics: %v", g.player.Relics)
+	}
+}
+
+// ─── Masked Bandits ──────────────────────────────────────────────────────────
+
+func TestMaskedBandits_PayEmptiesThePurse(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 275
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewMaskedBanditsEvent(), "Pay").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if g.player.Gold != 0 {
+		t.Fatalf("expected the bandits to take everything, %d gold left", g.player.Gold)
+	}
+}
+
+// ─── N'loth ──────────────────────────────────────────────────────────────────
+
+func TestNloth_TradesAnOfferedRelicForTheGift(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = []core.Relic{
+		{Name: "Anchor", Desc: "Start each combat with 10 Block."},
+		{Name: "Lantern", Desc: "Gain 1 Energy on the first turn of each combat."},
+	}
+	g.queuedInputs = []uint{1} // offer the first relic shown
+
+	captureStdout(t, func() { nlothOffer{}.Apply(g) })
+
+	if !core.HasRelic(g.player.Relics, "N'loth's Gift") {
+		t.Fatalf("expected N'loth's Gift, relics: %v", g.player.Relics)
+	}
+	if len(g.player.Relics) != 2 {
+		t.Fatalf("expected one relic traded for the Gift, relics: %v", g.player.Relics)
+	}
+}
+
+// Leaving costs nothing.
+func TestNloth_LeavingKeepsEverything(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = []core.Relic{
+		{Name: "Anchor", Desc: "Start each combat with 10 Block."},
+		{Name: "Lantern", Desc: "Gain 1 Energy on the first turn of each combat."},
+	}
+	g.queuedInputs = []uint{3} // Leave
+
+	captureStdout(t, func() { nlothOffer{}.Apply(g) })
+
+	if core.HasRelic(g.player.Relics, "N'loth's Gift") || len(g.player.Relics) != 2 {
+		t.Fatalf("expected nothing to change on Leave, relics: %v", g.player.Relics)
+	}
+}
+
+// N'loth needs two relics to have anything to offer.
+func TestNloth_HiddenWithFewerThanTwoRelics(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = []core.Relic{{Name: "Anchor", Desc: "Start each combat with 10 Block."}}
+
+	if NewNlothEvent().CanShow(g) {
+		t.Fatal("expected N'loth to stay hidden with only one relic")
+	}
+}
+
+// ─── Knowing Skull ───────────────────────────────────────────────────────────
+
+// Each answer costs 1 more than the last; leaving is always a flat 6.
+func TestKnowingSkull_AnswersGetDearerAndLeavingCostsSix(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	// Riches, Riches, then leave: 6 + 7 + 6 = 19 HP for 180 gold.
+	g.player.Gold = 0
+	g.queuedInputs = []uint{3, 3, 4}
+
+	captureStdout(t, func() { knowingSkullBargain{}.Apply(g) })
+
+	if got := 80 - int(g.player.HP); got != 19 {
+		t.Fatalf("expected 6+7+6=19 HP spent, spent %d", got)
+	}
+	if g.player.Gold != 180 {
+		t.Fatalf("expected 180 gold from two Riches, got %d", g.player.Gold)
+	}
+}
+
+// The skull only shows itself to someone with the HP to bargain.
+func TestKnowingSkull_HiddenAtLowHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	def := NewKnowingSkullEvent()
+
+	g.player.HP = 12
+	if def.CanShow(g) {
+		t.Fatal("expected the skull to stay hidden at 12 HP")
+	}
+	g.player.HP = 13
+	if !def.CanShow(g) {
+		t.Fatal("expected the skull to appear above 12 HP")
+	}
+}
+
+// ─── helpers ─────────────────────────────────────────────────────────────────
+
+func countDeckCards(g *Game, name string) int {
+	n := 0
+	for _, c := range g.player.Deck {
+		if c != nil && c.Name == name {
+			n++
+		}
+	}
+	return n
+}
+
+func findChoice(t *testing.T, def EventDef, label string) EventChoice {
+	t.Helper()
+	for _, c := range def.Choices {
+		if c.Label == label {
+			return c
+		}
+	}
+	t.Fatalf("%s has no choice %q", def.Name, label)
+	return EventChoice{}
+}
+
+// ─── The Masked Bandits themselves ───────────────────────────────────────────
+
+// HP ranges come straight from the wiki's base-difficulty stats.
+func TestMaskedBandits_HaveTheirStatedHPRanges(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		build    func(*core.Rng) *en.Enemy
+		lo, hi   uint
+		wantName string
+	}{
+		{name: "Pointy", build: en.NewPointy, lo: 30, hi: 30, wantName: "Pointy"},
+		{name: "Romeo", build: en.NewRomeo, lo: 35, hi: 39, wantName: "Romeo"},
+		{name: "Bear", build: en.NewBear, lo: 38, hi: 42, wantName: "Bear"},
+	} {
+		for seed := uint64(0); seed < 40; seed++ {
+			e := tc.build(core.NewRng(seed))
+			if e.Name != tc.wantName {
+				t.Fatalf("expected name %q, got %q", tc.wantName, e.Name)
+			}
+			if e.HP < tc.lo || e.HP > tc.hi {
+				t.Fatalf("%s seed %d: HP %d outside %d-%d", tc.name, seed, e.HP, tc.lo, tc.hi)
+			}
+			if e.HP != e.MAX_HP {
+				t.Fatalf("%s: HP %d != MAX_HP %d", tc.name, e.HP, e.MAX_HP)
+			}
+		}
+	}
+}
+
+// Romeo always opens with Mock, then alternates Agonizing Slash and Cross Slash.
+func TestRomeo_OpensWithMockThenAlternates(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 500, 500
+	romeo := en.NewRomeo(g.rng)
+	g.foes = []*en.Enemy{romeo}
+
+	want := []string{"Mock", "Agonizing Slash", "Cross Slash", "Agonizing Slash", "Cross Slash"}
+	captureStdout(t, func() {
+		for i, name := range want {
+			if got := romeo.Intent(g.player); !strings.Contains(got, name) {
+				t.Errorf("turn %d: expected intent to mention %q, got %q", i+1, name, got)
+			}
+			romeo.TakeTurn(g.player, g.rng)
+		}
+	})
+}
+
+// Bear always opens with Bear Hug, then alternates Lunge and Maul.
+func TestBear_OpensWithBearHugThenAlternates(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 500, 500
+	bear := en.NewBear(g.rng)
+	g.foes = []*en.Enemy{bear}
+
+	want := []string{"Bear Hug", "Lunge", "Maul", "Lunge", "Maul"}
+	captureStdout(t, func() {
+		for i, name := range want {
+			if got := bear.Intent(g.player); !strings.Contains(got, name) {
+				t.Errorf("turn %d: expected intent to mention %q, got %q", i+1, name, got)
+			}
+			bear.TakeTurn(g.player, g.rng)
+		}
+	})
+}
+
+// Bear Hug saps Dexterity rather than dealing damage.
+func TestBear_BearHugDrainsDexterity(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 500, 500
+	bear := en.NewBear(g.rng)
+	g.foes = []*en.Enemy{bear}
+
+	hpBefore := g.player.HP
+	captureStdout(t, func() { bear.TakeTurn(g.player, g.rng) })
+
+	if g.player.Dexterity != -2 {
+		t.Fatalf("expected Bear Hug to drain 2 Dexterity, got %d", g.player.Dexterity)
+	}
+	if g.player.HP != hpBefore {
+		t.Fatalf("expected Bear Hug to deal no damage, HP went %d -> %d", hpBefore, g.player.HP)
+	}
+}
+
+// Pointy jabs twice for 5 every single turn.
+func TestPointy_HitsTwiceForFiveEveryTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 500, 500
+	pointy := en.NewPointy(g.rng)
+	g.foes = []*en.Enemy{pointy}
+
+	captureStdout(t, func() {
+		for range 3 {
+			before := g.player.HP
+			pointy.TakeTurn(g.player, g.rng)
+			if got := before - g.player.HP; got != 10 {
+				t.Fatalf("expected 2 hits of 5, took %d", got)
+			}
+		}
+	})
+}
+
+// ─── The Colosseum ───────────────────────────────────────────────────────────
+
+// The Colosseum only appears above the act's guaranteed chest floor (row 9).
+func TestColosseum_OnlyAppearsAboveTheChestFloor(t *testing.T) {
+	g, _ := newTestGame(t)
+	def := NewColosseumEvent()
+
+	g.act = 2
+	g.floor = uint8(actmap.FirstFloor(2) + 7) // row 8
+	if def.CanShow(g) {
+		t.Fatal("expected the Colosseum to stay hidden on row 8")
+	}
+	g.floor = uint8(actmap.FirstFloor(2) + 9) // row 10
+	if !def.CanShow(g) {
+		t.Fatal("expected the Colosseum to appear on row 10")
+	}
+}
+
+// Mutagenic Strength is a first-turn burst, not a permanent buff: 3 Strength at
+// combat start, gone at the end of turn 1.
+func TestMutagenicStrength_GivesThreeStrengthForTheFirstTurnOnly(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, mutagenicStrength)
+
+	captureStdout(t, func() {
+		g.initCombat()
+		g.HandleUserTurn()
+	})
+	if got := g.player.Strength; got != 3 {
+		t.Fatalf("expected 3 Strength on the first turn, got %d", got)
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected the Strength to wear off at the end of turn 1, got %d", got)
+	}
+
+	// It does not come back on later turns of the same combat.
+	captureStdout(t, func() {
+		g.HandleUserTurn()
+		g.endPlayerTurn()
+	})
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected no further Strength swings, got %d", got)
+	}
+}

@@ -184,6 +184,9 @@ func TestCityEnemies_TakeTurnsWithoutStalling(t *testing.T) {
 		"The Champ":        en.NewChamp,
 		"The Collector":    en.NewCollector,
 		"Torch Head":       en.NewTorchHead,
+		"Pointy":           en.NewPointy,
+		"Romeo":            en.NewRomeo,
+		"Bear":             en.NewBear,
 	}
 
 	for name, build := range builders {

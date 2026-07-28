@@ -161,6 +161,31 @@ func (b *incenseBurnerBehavior) OnPlayerTurnStart(ctx RelicContext) {
 	}
 }
 
+// mutagenicStrengthBehavior (Augmenter) opens every combat with 3 Strength and
+// takes it back at the end of the first turn — a burst for the opening round,
+// not a permanent buff.
+type mutagenicStrengthBehavior struct {
+	BaseRelicBehavior
+	spent bool
+}
+
+func (b *mutagenicStrengthBehavior) OnCombatStart(ctx RelicContext) {
+	b.spent = false
+	ctx.Player().CombatStartStrength += 3
+}
+
+func (b *mutagenicStrengthBehavior) OnPlayerTurnEnd(ctx RelicContext) {
+	if b.spent {
+		return
+	}
+	b.spent = true
+	p := ctx.Player()
+	// Self-applied, so Artifact does not eat it — the loss is the relic's own
+	// buff expiring, not a debuff someone landed.
+	p.ApplyBuff(&p.Combatant, BuffStrength, -3)
+	fmt.Println("  Mutagenic Strength wears off. (-3 Strength)")
+}
+
 // nunchakuBehavior grants 1 Energy on every 10th Attack played (cumulative).
 type nunchakuBehavior struct {
 	BaseRelicBehavior
@@ -480,6 +505,7 @@ func init() {
 
 	RegisterRelicBehavior("Happy Flower", func() RelicBehavior { return &happyFlowerBehavior{} })
 	RegisterRelicBehavior("Incense Burner", func() RelicBehavior { return &incenseBurnerBehavior{} })
+	RegisterRelicBehavior("Mutagenic Strength", func() RelicBehavior { return &mutagenicStrengthBehavior{} })
 	RegisterRelicBehavior("Nunchaku", func() RelicBehavior { return &nunchakuBehavior{} })
 	RegisterRelicBehavior("Kunai", func() RelicBehavior { return &kunaiBehavior{} })
 	RegisterRelicBehavior("Shuriken", func() RelicBehavior { return &shurikenBehavior{} })

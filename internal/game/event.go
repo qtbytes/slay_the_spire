@@ -1803,6 +1803,7 @@ func sharedShrineEvents() []EventDef {
 		NewFaceTraderEvent(),
 		NewGoldenShrineEvent(),
 		NewLabEvent(),
+		NewMatchAndKeepEvent(),
 		NewNoteForYourselfEvent(),
 		NewOminousForgeEvent(),
 		NewPurifierEvent(),
@@ -1835,14 +1836,25 @@ func Act1Events() []EventDef {
 // shared shrine and adds two of its own, on top of its regular events.
 func Act2Events() []EventDef {
 	return append([]EventDef{
+		// Regular events.
 		NewAncientWritingEvent(),
+		NewAugmenterEvent(),
+		NewColosseumEvent(),
+		NewCouncilOfGhostsEvent(),
+		NewCursedTomeEvent(),
 		NewForgottenAltarEvent(),
 		NewLibraryEvent(),
+		NewMaskedBanditsEvent(),
 		NewMausoleumEvent(),
 		NewNestEvent(),
 		NewOldBeggarEvent(),
 		NewPleadingVagrantEvent(),
+		NewVampiresEvent(),
+		// Shrines the City has and the Exordium does not.
+		NewDesignerInSpireEvent(),
 		NewJoustEvent(),
+		NewKnowingSkullEvent(),
+		NewNlothEvent(),
 		NewDuplicatorEvent(),
 	}, sharedShrineEvents()...)
 }
