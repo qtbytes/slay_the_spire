@@ -360,21 +360,43 @@ func NewChamp(_ *core.Rng) *Enemy {
 		},
 	}
 
-	// roll picks one of the four ordinary moves, honouring the "no repeats" rule
-	// and the two-Stance cap. bosses.md's fallback order is
+	// champFallback is bosses.md's chain for a move the Champ may not use:
 	// Defensive Stance → Gloat → Face Slap → Heavy Slash → Face Slap.
+	//
+	// The whole share of a barred move passes to the one move after it. That is
+	// not the same as dropping its weight and renormalising over the rest, which
+	// would spread it proportionally: with Heavy Slash barred, Face Slap should
+	// inherit all 45 points and answer 70% of rolls, not 45%.
+	champFallback := map[int]int{
+		idxDefensiveStance: idxGloat,
+		idxGloat:           idxFaceSlap,
+		idxFaceSlap:        idxHeavySlash,
+		idxHeavySlash:      idxFaceSlap,
+	}
+
+	// champMoveAllowed reports whether the Champ may use a move this turn: never
+	// the same one twice running, and never a third Defensive Stance.
+	champMoveAllowed := func(idx, current int) bool {
+		if idx == current {
+			return false
+		}
+		return !(idx == idxDefensiveStance && stanceUses >= 2)
+	}
+
+	// roll picks one of the four ordinary moves, then walks the fallback chain
+	// if that move is barred.
 	roll := func(rng *core.Rng, current int) int {
-		w := []int{45, 25, 15, 15} // [Heavy Slash, Face Slap, Defensive Stance, Gloat]
-		if stanceUses >= 2 {
-			w[idxDefensiveStance] = 0
+		idx := core.WeightedIndex(rng, []int{45, 25, 15, 15}) // by action index
+		// Only one move can be barred by the repeat rule and only Defensive
+		// Stance by the cap, so this settles in a step or two; the bound just
+		// guarantees termination.
+		for range len(champFallback) + 1 {
+			if champMoveAllowed(idx, current) {
+				return idx
+			}
+			idx = champFallback[idx]
 		}
-		if current >= 0 && current < len(w) {
-			w[current] = 0
-		}
-		if w[0]+w[1]+w[2]+w[3] == 0 {
-			return idxHeavySlash
-		}
-		return core.WeightedIndex(rng, w)
+		return idxHeavySlash
 	}
 
 	champ.selectNext = func(rng *core.Rng, current int) int {
