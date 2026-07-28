@@ -444,8 +444,9 @@ func TestNilrysCodex_NeverOffersHealingOrPermanentCards(t *testing.T) {
 	g.rng = core.NewRng(11)
 
 	for range 500 {
-		for _, cd := range g.player.GenRandomCards(g.rng, 3) {
-			if cd.Name == "Reaper" || cd.Name == "Feed" {
+		for _, cd := range core.PickRandomCards(g.rng, g.conjurableCards(), 3) {
+			switch cd.Name {
+			case "Reaper", "Feed", "Bandage Up":
 				t.Fatalf("%s must never be conjured at random", cd.Name)
 			}
 		}
@@ -468,8 +469,9 @@ func TestCardRewards_StillOfferHealingCards(t *testing.T) {
 	}
 }
 
-// The Codex offers class cards only — never a colorless card.
-func TestNilrysCodex_OffersClassCardsOnly(t *testing.T) {
+// Colorless cards are fair game — a shop sells them, so the Codex may offer
+// them alongside the class's own cards.
+func TestNilrysCodex_CanOfferColorlessCards(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.rng = core.NewRng(5)
 
@@ -478,10 +480,37 @@ func TestNilrysCodex_OffersClassCardsOnly(t *testing.T) {
 		colorless[cd.Name] = true
 	}
 
+	sawColorless, sawClass := false, false
 	for range 300 {
-		for _, cd := range g.player.GenRandomCards(g.rng, 3) {
+		for _, cd := range core.PickRandomCards(g.rng, g.conjurableCards(), 3) {
 			if colorless[cd.Name] {
-				t.Fatalf("expected class cards only, got colorless %s", cd.Name)
+				sawColorless = true
+			} else {
+				sawClass = true
+			}
+		}
+	}
+	if !sawColorless {
+		t.Error("expected the Codex to be able to offer colorless cards")
+	}
+	if !sawClass {
+		t.Error("expected the Codex to still offer the class's own cards")
+	}
+}
+
+// Only cards a shop or a card reward could have given you: never a Basic
+// starter, never a Special card that exists only through an event or another
+// card (J.A.X., Apparition, Bite, Ritual Dagger…).
+func TestNilrysCodex_OffersOnlyShopAndRewardObtainableCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.rng = core.NewRng(13)
+
+	for range 500 {
+		for _, cd := range core.PickRandomCards(g.rng, g.conjurableCards(), 3) {
+			switch cd.Rarity {
+			case core.RarityCommon, core.RarityUncommon, core.RarityRare:
+			default:
+				t.Fatalf("%s is %s — not obtainable from a shop or reward", cd.Name, cd.Rarity)
 			}
 		}
 	}
@@ -493,7 +522,7 @@ func TestNilrysCodex_OffersThreeDistinctCards(t *testing.T) {
 	g.rng = core.NewRng(9)
 
 	for range 200 {
-		offers := g.player.GenRandomCards(g.rng, 3)
+		offers := core.PickRandomCards(g.rng, g.conjurableCards(), 3)
 		if len(offers) != 3 {
 			t.Fatalf("expected 3 offers, got %d", len(offers))
 		}
@@ -518,7 +547,7 @@ func TestNilrysCodex_IsNotSkewedByNlothsGift(t *testing.T) {
 		}
 		rares := 0
 		for range 600 {
-			for _, cd := range g.player.GenRandomCards(g.rng, 3) {
+			for _, cd := range core.PickRandomCards(g.rng, g.conjurableCards(), 3) {
 				if cd.Rarity == core.RarityRare {
 					rares++
 				}

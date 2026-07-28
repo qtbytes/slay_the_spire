@@ -210,14 +210,6 @@ func (r *Role) GenCardReward(rng *Rng, n int) []CardData {
 	return r.Pool.RollCardsRareWeighted(rng, n, r.rareRewardWeight())
 }
 
-// GenRandomCards rolls up to n distinct random cards from this role's pool for
-// effects that conjure cards. It is deliberately not GenCardReward: nothing
-// here is a reward, so the rarity table and the relics that skew it stay out of
-// it, and the cards barred from random generation are excluded.
-func (r *Role) GenRandomCards(rng *Rng, n int) []CardData {
-	return r.Pool.RollRandomCards(rng, n)
-}
-
 // rareRewardWeight is the rare slice of the reward rarity table. N'loth's Gift
 // triples it. It is a passive read at the moment a reward is rolled rather than
 // a RelicBehavior, like the other reward-shaping relics.

@@ -429,6 +429,24 @@ func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
 	fmt.Printf("  %s shuffled into your draw pile.\n", cardMenuName(card))
 }
 
+// conjurableCards is every card a random-card effect may produce: the player's
+// class cards plus the colorless ones, since a shop sells those too. The
+// rarity and healing rules are applied by core.ConjurableCards.
+func (g *Game) conjurableCards() []core.CardData {
+	if g.player == nil || g.player.Pool == nil {
+		return nil
+	}
+	all := make([]core.CardData, 0,
+		len(g.player.Pool.Common)+len(g.player.Pool.Uncommon)+len(g.player.Pool.Rare))
+	all = append(all, g.player.Pool.Common...)
+	all = append(all, g.player.Pool.Uncommon...)
+	all = append(all, g.player.Pool.Rare...)
+	if g.catalog != nil {
+		all = append(all, g.catalog.Colorless...)
+	}
+	return core.ConjurableCards(all)
+}
+
 // AddRandomPowerCardToHand satisfies core.RelicContext for Enchiridion. The
 // card comes in at zero cost for the turn, which RandomPowerCard already sets.
 func (g *Game) AddRandomPowerCardToHand() {
@@ -449,7 +467,7 @@ func (g *Game) OfferCardToShuffleIntoDraw(prompt string, count int) {
 	}
 	// Conjured, not rewarded: unweighted by rarity and untouched by the relics
 	// that shape reward rolls.
-	offers := g.player.GenRandomCards(g.rng, count)
+	offers := core.PickRandomCards(g.rng, g.conjurableCards(), count)
 	if len(offers) == 0 {
 		return
 	}
