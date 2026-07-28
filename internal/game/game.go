@@ -637,6 +637,9 @@ type Game struct {
 	// forcedTurnEnd is set by an effect that ends the player's turn from inside a
 	// card play (Time Warp); the turn loop honours it once the card resolves.
 	forcedTurnEnd bool
+	// skipToBoss is set by the Secret Portal: the act loop stops walking the map
+	// and goes straight to the boss after the room that set it.
+	skipToBoss bool
 
 	// resume state, populated by LoadGame when continuing a saved run.
 	resuming      bool
@@ -853,6 +856,7 @@ func (g *Game) startActState(m *actmap.ActMap) {
 	g.eventRamp = actmap.NewEventRampState()
 	g.combatCount = 0
 	g.lastNormalEncounter = ""
+	g.skipToBoss = false
 	g.actCompleted = false
 }
 
@@ -953,7 +957,8 @@ func (g *Game) runActLoop(current *actmap.MapNode) {
 		// automatically. The prompt sits *before* the phaseBoss checkpoint, so the
 		// room just played (the pre-boss rest site) is still the restore point: a
 		// quick restart here goes back to it instead of into the boss fight.
-		if current.Floor+1 >= g.actMap.Floors {
+		if g.skipToBoss || current.Floor+1 >= g.actMap.Floors {
+			g.skipToBoss = false
 			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
 			g.chooseBossRoom()
 			g.autosave(phaseBoss, nil)

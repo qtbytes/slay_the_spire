@@ -1,0 +1,308 @@
+package game
+
+import (
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/core"
+)
+
+// Every event act3.md lists for The Beyond must actually be in its pool. This
+// is the guard against an event being written but never registered — which is
+// exactly what had happened to Winding Halls.
+func TestAct3Events_CoversTheActsEventList(t *testing.T) {
+	pool := eventNames(Act3Events())
+
+	for _, name := range []string{
+		// Regular events.
+		"Falling", "Mind Bloom", "The Moai Head", "Mysterious Sphere",
+		"Sensory Stone", "Tomb of Lord Red Mask", "Winding Halls",
+		// Shrines.
+		"Bonfire Spirits", "Designer In-Spire", "The Divine Fountain",
+		"Duplicator", "Golden Shrine", "Lab", "Match and Keep!",
+		"A Note For Yourself", "Ominous Forge", "Purifier", "Secret Portal",
+		"Transmogrifier", "Upgrade Shrine", "We Meet Again", "Wheel of Change",
+		"The Woman in Blue",
+	} {
+		if _, ok := pool[name]; !ok {
+			t.Errorf("Act 3 pool is missing %q", name)
+		}
+	}
+}
+
+// The Beyond's pool must not leak the earlier acts' own events, nor the one
+// shared shrine act3.md drops.
+func TestAct3Events_ExcludesWhatTheActDoesNotList(t *testing.T) {
+	pool := eventNames(Act3Events())
+	for _, name := range []string{
+		"Big Fish", "Dead Adventurer", "The Colosseum", "The Nest", "Face Trader",
+	} {
+		if _, ok := pool[name]; ok {
+			t.Errorf("Act 3 pool should not contain %q", name)
+		}
+	}
+}
+
+// Every choice of an event written for The Beyond must describe itself, or the
+// event menu prints a blank line where the consequence should be.
+func TestAct3Events_EveryChoiceDescribesItself(t *testing.T) {
+	own := []EventDef{
+		NewFallingEvent(), NewMindBloomEvent(), NewMoaiHeadEvent(),
+		NewMysteriousSphereEvent(), NewSensoryStoneEvent(),
+		NewTombOfLordRedMaskEvent(), NewSecretPortalEvent(),
+	}
+	for _, def := range own {
+		if len(def.Choices) == 0 {
+			t.Errorf("%s has no choices", def.Name)
+		}
+		for i, choice := range def.Choices {
+			if choice.Label == "" {
+				t.Errorf("%s choice %d has no label", def.Name, i)
+			}
+			if choice.Description == "" {
+				t.Errorf("%s choice %q has no description", def.Name, choice.Label)
+			}
+		}
+	}
+}
+
+// EventsForAct must hand The Beyond its own pool rather than falling through to
+// the City's.
+func TestEventsForAct_PicksTheBeyondsPool(t *testing.T) {
+	if _, ok := eventNames(EventsForAct(3))["Mind Bloom"]; !ok {
+		t.Fatal("expected act 3 to draw from the Beyond's pool")
+	}
+	if _, ok := eventNames(EventsForAct(2))["Mind Bloom"]; ok {
+		t.Fatal("expected the City's pool to be untouched")
+	}
+}
+
+// TestFallingOffersOnlyWhatYouCanLose proves each choice is gated on actually
+// owning a non-basic card of that type, with a do-nothing landing as the
+// fallback.
+func TestFallingOffersOnlyWhatYouCanLose(t *testing.T) {
+	g, catalog := newTestGame(t)
+	falling := NewFallingEvent()
+
+	// A starter deck is all basics, so only the fallback landing is offered.
+	offered := availableChoices(g, falling)
+	if len(offered) != 1 || offered[0].Description != "Nothing happens." {
+		t.Fatalf("expected only the empty landing on a basic deck, got %d choices", len(offered))
+	}
+
+	g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Shrug It Off"))
+	offered = availableChoices(g, falling)
+	if len(offered) != 1 || offered[0].Label != "Land" || offered[0].Description == "Nothing happens." {
+		t.Fatalf("expected the Skill landing once a Skill is in the deck, got %+v", offered)
+	}
+
+	before := len(g.player.Deck)
+	captureStdout(t, func() { offered[0].Actions[0].Apply(g) })
+	if len(g.player.Deck) != before-1 {
+		t.Fatalf("expected the Skill to be lost, deck went %d → %d", before, len(g.player.Deck))
+	}
+	for _, c := range g.player.Deck {
+		if c.Name == "Shrug It Off" {
+			t.Fatal("expected the added Skill to be the one lost")
+		}
+	}
+}
+
+// TestMindBloomTradesGoldForHealthByDepth proves the two mutually exclusive
+// rewards swap over at the act's seventh row.
+func TestMindBloomTradesGoldForHealthByDepth(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 3
+	bloom := NewMindBloomEvent()
+
+	g.floor = 36 // act floor 2
+	labels := choiceLabels(availableChoices(g, bloom))
+	if !labels["I am Rich"] || labels["I am Healthy"] {
+		t.Fatalf("expected gold early in the act, got %v", labels)
+	}
+
+	g.floor = 42 // act floor 8
+	labels = choiceLabels(availableChoices(g, bloom))
+	if labels["I am Rich"] || !labels["I am Healthy"] {
+		t.Fatalf("expected health deeper in the act, got %v", labels)
+	}
+}
+
+// TestMindBloomIAmAwakeUpgradesEverything proves the reward and its price both
+// land: a fully upgraded deck, and no more healing.
+func TestMindBloomIAmAwakeUpgradesEverything(t *testing.T) {
+	g, _ := newTestGame(t)
+	awake := NewMindBloomEvent().Choices[1]
+
+	captureStdout(t, func() {
+		for _, action := range awake.Actions {
+			action.Apply(g)
+		}
+	})
+
+	for _, c := range g.player.Deck {
+		if c != nil && !c.Upgraded && c.Type != core.TypeCurse {
+			t.Fatalf("expected every card upgraded, %s was not", c.Name)
+		}
+	}
+	if !core.HasRelic(g.player.Relics, "Mark of the Bloom") {
+		t.Fatal("expected Mark of the Bloom")
+	}
+
+	g.player.HP = 10
+	captureStdout(t, func() { g.Heal(20) })
+	if g.player.HP != 10 {
+		t.Fatalf("expected the Mark to refuse the heal, HP %d", g.player.HP)
+	}
+}
+
+// TestMoaiHeadOnlyAppearsWhenItIsWorthIt proves its two entry conditions.
+func TestMoaiHeadOnlyAppearsWhenItIsWorthIt(t *testing.T) {
+	g, _ := newTestGame(t)
+	head := NewMoaiHeadEvent()
+
+	g.player.MAX_HP, g.player.HP = 80, 80
+	if head.CanShow(g) {
+		t.Fatal("expected the Moai Head to stay away from a healthy idol-less run")
+	}
+
+	g.player.HP = 40
+	if !head.CanShow(g) {
+		t.Fatal("expected it to appear at half health")
+	}
+
+	g.player.HP = 80
+	captureStdout(t, func() { g.obtainRelic(core.Relic{Name: "Golden Idol", Desc: "Enemies drop 25% more Gold."}) })
+	if !head.CanShow(g) {
+		t.Fatal("expected it to appear to anyone carrying a Golden Idol")
+	}
+
+	// Offering the idol trades it for gold.
+	offer := head.Choices[1]
+	g.player.Gold = 0
+	captureStdout(t, func() {
+		for _, action := range offer.Actions {
+			action.Apply(g)
+		}
+	})
+	if core.HasRelic(g.player.Relics, "Golden Idol") {
+		t.Fatal("expected the Golden Idol to be eaten")
+	}
+	if g.player.Gold != 333 {
+		t.Fatalf("expected 333 gold, got %d", g.player.Gold)
+	}
+}
+
+// TestTombOfLordRedMaskBothWays proves the tomb sells the mask to someone
+// without one and pays out to someone who already has it.
+func TestTombOfLordRedMaskBothWays(t *testing.T) {
+	g, _ := newTestGame(t)
+	tomb := NewTombOfLordRedMaskEvent()
+
+	g.player.Gold = 275
+	labels := choiceLabels(availableChoices(g, tomb))
+	if !labels["Offer Gold"] || labels["Don the Mask"] {
+		t.Fatalf("expected only the offer without the mask, got %v", labels)
+	}
+
+	offer := tomb.Choices[0]
+	captureStdout(t, func() {
+		for _, action := range offer.Actions {
+			action.Apply(g)
+		}
+	})
+	if g.player.Gold != 0 || !core.HasRelic(g.player.Relics, "Red Mask") {
+		t.Fatalf("expected all gold traded for the mask, gold %d", g.player.Gold)
+	}
+
+	labels = choiceLabels(availableChoices(g, tomb))
+	if labels["Offer Gold"] || !labels["Don the Mask"] {
+		t.Fatalf("expected only the payout once the mask is worn, got %v", labels)
+	}
+	captureStdout(t, func() { tomb.Choices[1].Actions[0].Apply(g) })
+	if g.player.Gold != 222 {
+		t.Fatalf("expected 222 gold for donning the mask, got %d", g.player.Gold)
+	}
+}
+
+// TestSensoryStoneAddsColorlessCards proves each recollection adds exactly one
+// card, and that the deeper ones charge for it.
+func TestSensoryStoneAddsColorlessCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 60
+	stone := NewSensoryStoneEvent()
+
+	before := len(g.player.Deck)
+	g.queuedInputs = []uint{1, 1, 1}
+	captureStdout(t, func() {
+		for _, action := range stone.Choices[2].Actions {
+			action.Apply(g)
+		}
+	})
+	if got := len(g.player.Deck) - before; got != 3 {
+		t.Fatalf("expected 3 recollections to add 3 cards, got %d", got)
+	}
+	if g.player.HP != 50 {
+		t.Fatalf("expected the deepest recall to cost 10 HP, HP %d", g.player.HP)
+	}
+}
+
+// TestSecretPortalSkipsToTheBoss proves the portal sets the flag the act loop
+// reads.
+func TestSecretPortalSkipsToTheBoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	portal := NewSecretPortalEvent()
+
+	captureStdout(t, func() { portal.Choices[0].Actions[0].Apply(g) })
+	if !g.skipToBoss {
+		t.Fatal("expected the portal to send the run to the boss")
+	}
+
+	// Leaving does nothing.
+	g.skipToBoss = false
+	if len(portal.Choices[1].Actions) != 0 {
+		t.Fatal("expected leaving the portal to do nothing")
+	}
+}
+
+// TestNormalityCapsCardsPlayed proves Mind Bloom's curse actually bites: three
+// cards a turn while it is in hand, unlimited once it is not.
+func TestNormalityCapsCardsPlayed(t *testing.T) {
+	g, _ := newTestGame(t)
+	normality := core.NewCard(core.CardData{
+		Name: "Normality", Type: core.TypeCurse, Unplayable: true,
+	}, core.ResolveCardEffect("Normality"))
+	g.player.Hand = []*core.Card{normality}
+
+	g.player.CardsPlayedThisTurn = 2
+	if g.normalityBlocksPlay() {
+		t.Fatal("expected the third card of the turn to still be playable")
+	}
+	g.player.CardsPlayedThisTurn = 3
+	if !g.normalityBlocksPlay() {
+		t.Fatal("expected Normality to close the turn down after 3 cards")
+	}
+
+	g.player.Hand = nil
+	if g.normalityBlocksPlay() {
+		t.Fatal("expected the cap to lift once Normality left the hand")
+	}
+}
+
+// availableChoices filters an event's choices the way runEvent does.
+func availableChoices(g *Game, def EventDef) []EventChoice {
+	out := make([]EventChoice, 0, len(def.Choices))
+	for _, choice := range def.Choices {
+		if choice.Prereq == nil || choice.Prereq(g) {
+			out = append(out, choice)
+		}
+	}
+	return out
+}
+
+func choiceLabels(choices []EventChoice) map[string]bool {
+	out := make(map[string]bool, len(choices))
+	for _, choice := range choices {
+		out[choice.Label] = true
+	}
+	return out
+}

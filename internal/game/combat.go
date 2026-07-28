@@ -240,6 +240,25 @@ func (g *Game) velvetChokerBlocksPlay() bool {
 		g.player.CardsPlayedThisTurn >= velvetChokerLimit
 }
 
+// normalityLimit is the number of cards Normality allows per turn while it sits
+// in hand. Unlike Velvet Choker's, this cap can be shed by drawing the Curse
+// away or exhausting it.
+const normalityLimit = 3
+
+// normalityBlocksPlay reports whether a Normality in hand has closed the turn
+// down. Mind Bloom's "I am Rich" hands out two of them.
+func (g *Game) normalityBlocksPlay() bool {
+	if g.player.CardsPlayedThisTurn < normalityLimit {
+		return false
+	}
+	for _, c := range g.player.Hand {
+		if c != nil && c.Name == "Normality" {
+			return true
+		}
+	}
+	return false
+}
+
 // maxHandSize caps the hand at 10 cards, matching Slay the Spire. Drawing stops
 // once the hand is full (undrawn cards stay in the draw pile); cards generated
 // into a full hand go to the discard pile instead (see AddCardToHand).
@@ -1440,6 +1459,10 @@ func (g *Game) HandleUserTurn() {
 			}
 			if g.velvetChokerBlocksPlay() {
 				fmt.Printf("  Velvet Choker allows only %d cards per turn.\n", velvetChokerLimit)
+				continue
+			}
+			if g.normalityBlocksPlay() {
+				fmt.Printf("  Normality allows only %d cards per turn while it is in your hand.\n", normalityLimit)
 				continue
 			}
 			if card.Name == "Clash" && !g.canPlayClash() {

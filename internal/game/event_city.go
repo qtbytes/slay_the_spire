@@ -459,7 +459,8 @@ func NewMaskedBanditsEvent() EventDef {
 	}
 }
 
-// LoseAllGold empties the purse — the bandits' price for letting you pass.
+// LoseAllGold empties the purse — the bandits' price for letting you pass, and
+// the Tomb of Lord Red Mask's price for the mask.
 type LoseAllGold struct{}
 
 func (LoseAllGold) String() string { return "Lose all your gold." }
@@ -470,7 +471,7 @@ func (LoseAllGold) Apply(g *Game) {
 	}
 	lost := g.player.Gold
 	g.player.Gold = 0
-	fmt.Printf("  They take all %d of your gold. (Gold: 0)\n", lost)
+	fmt.Printf("  You part with all %d of your gold. (Gold: 0)\n", lost)
 }
 
 // GainRandomRelicOfTier grants a random relic from one rarity tier. The

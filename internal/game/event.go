@@ -1860,8 +1860,12 @@ func Act2Events() []EventDef {
 
 // EventsForAct returns the pool a ? room draws from in the given act.
 func EventsForAct(act int) []EventDef {
-	if act >= 2 {
+	switch {
+	case act >= 3:
+		return Act3Events()
+	case act == 2:
 		return Act2Events()
+	default:
+		return Act1Events()
 	}
-	return Act1Events()
 }
