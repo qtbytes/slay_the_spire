@@ -1916,6 +1916,86 @@ func TestHandleUserTurn_HappyFlowerGrantsEnergyEveryThirdTurn(t *testing.T) {
 	}
 }
 
+// Happy Flower counts turns for the whole run, not per combat: a fight won in
+// two turns leaves it one turn short, and the next fight opens with the Energy
+// on turn 1.
+func TestInitCombat_HappyFlowerCounterCarriesIntoNextCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Happy Flower",
+		Desc: "Every 3 turns, gain [E].",
+	})
+
+	// Win the first fight in two turns, leaving the counter at 2 of 3.
+	g.HandleUserTurn()
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+	g.endPlayerTurn()
+	if cur, _, ok := g.player.RelicCounter("Happy Flower"); !ok || cur != 2 {
+		t.Fatalf("expected counter 2/3 after two turns, got %d (ok=%v)", cur, ok)
+	}
+
+	// The next combat must not reset it, so its first turn is the third turn.
+	g.initCombat()
+	g.HandleUserTurn()
+	if got := g.player.Energy; got != 4 {
+		t.Fatalf("expected Happy Flower to grant Energy on the next combat's first turn, got %d energy", got)
+	}
+}
+
+func TestSaveLoad_HappyFlowerCounterSurvivesSave(t *testing.T) {
+	chdirTemp(t)
+
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	g := midRunGame(t, catalog)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Happy Flower",
+		Desc: "Every 3 turns, gain [E].",
+	})
+	g.player.RestorePersistentRelicCounters(map[string]int{"Happy Flower": 2})
+
+	st, err := g.snapshot(phaseChoose, nil)
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	if err := writeSave(st); err != nil {
+		t.Fatalf("writeSave: %v", err)
+	}
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if cur, _, ok := loaded.player.RelicCounter("Happy Flower"); !ok || cur != 2 {
+		t.Fatalf("expected Happy Flower counter 2/3 after load, got %d (ok=%v)", cur, ok)
+	}
+}
+
+// Combat-scoped counters must not be restored: a save is written between rooms,
+// where their value is meaningless and the next combat resets them anyway.
+func TestSaveLoad_CombatScopedRelicCountersAreNotSaved(t *testing.T) {
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	g := midRunGame(t, catalog)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Nunchaku",
+		Desc: "Every 10 Attacks played, gain [E].",
+	})
+	// Force the behavior to exist so it would be picked up if it were persistent.
+	if _, _, ok := g.player.RelicCounter("Nunchaku"); !ok {
+		t.Fatal("expected Nunchaku to have a counter behavior")
+	}
+
+	if _, ok := g.player.PersistentRelicCounters()["Nunchaku"]; ok {
+		t.Fatal("expected Nunchaku's combat-scoped counter to be excluded from the save")
+	}
+}
+
 func TestPlayCard_NunchakuGrantsEnergyAfterTenAttacks(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

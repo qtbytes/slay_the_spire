@@ -99,6 +99,12 @@ type playerSave struct {
 	ShopRemoveCost    int
 	ToolboxPending    bool
 	CombatStartEnergy int // queued out of combat by Ancient Tea Set
+
+	// RelicCounters holds the progress of relics whose counters span combats
+	// (Happy Flower). Combat-scoped counters are not saved — they reset on the
+	// next combat anyway. Absent in saves written before this field existed, in
+	// which case the counters simply start at zero.
+	RelicCounters map[string]int
 }
 
 // SaveState is the complete on-disk representation of a suspended run.
@@ -194,6 +200,7 @@ func (g *Game) snapshot(phase string, current *actmap.MapNode) (*SaveState, erro
 			ShopRemoveCost:    p.ShopRemoveCost,
 			ToolboxPending:    p.ToolboxPending,
 			CombatStartEnergy: p.CombatStartEnergy,
+			RelicCounters:     p.PersistentRelicCounters(),
 		},
 		Floor:               g.floor,
 		Successd:            g.successd,
@@ -353,6 +360,8 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 	role.ShopRemoveCost = st.Player.ShopRemoveCost
 	role.ToolboxPending = st.Player.ToolboxPending
 	role.CombatStartEnergy = st.Player.CombatStartEnergy
+	// After Relics, which is what decides who has a behavior to restore into.
+	role.RestorePersistentRelicCounters(st.Player.RelicCounters)
 
 	deck := make([]*core.Card, 0, len(st.Player.Deck))
 	for _, cs := range st.Player.Deck {

@@ -95,9 +95,11 @@ func newRelicBehavior(name string) RelicBehavior {
 
 // --- Counter relics ------------------------------------------------------
 //
-// These fire an effect on every Nth qualifying event. Two reset cadences:
-// cumulative relics reset only at combat start (OnCombatStart); per-turn
-// relics also reset each turn (OnPlayerTurnStart).
+// These fire an effect on every Nth qualifying event. Three reset cadences:
+// per-turn relics reset each turn (OnPlayerTurnStart); combat-scoped relics
+// reset at combat start (OnCombatStart); and run-scoped relics never reset, so
+// their progress carries from one fight into the next. Happy Flower is the only
+// run-scoped one so far — it is also the only counter that has to be saved.
 
 // CounterRelic is an optional interface for behaviors that accumulate toward a
 // threshold. The UI reads it to display progress, e.g. "Shuriken 0/3".
@@ -105,14 +107,29 @@ type CounterRelic interface {
 	Counter() (cur, threshold int)
 }
 
+// PersistentCounterRelic is a CounterRelic whose progress spans combats and so
+// must survive a save. Combat-scoped counters deliberately do not implement it:
+// a save is only ever written between rooms, where their value is already about
+// to be reset and carries no meaning.
+type PersistentCounterRelic interface {
+	CounterRelic
+	SetCounter(cur int)
+}
+
 // happyFlowerBehavior grants 1 Energy on every 3rd turn start (cumulative).
+//
+// The counter deliberately does NOT reset between combats: it counts turns for
+// the whole run, so a fight won in 2 turns leaves the flower one turn from
+// firing and the next fight opens with the extra Energy on turn 1. Adding an
+// OnCombatStart reset here would silently make the relic weaker than it is in
+// the real game.
 type happyFlowerBehavior struct {
 	BaseRelicBehavior
 	count int
 }
 
-func (b *happyFlowerBehavior) Counter() (int, int)        { return b.count, 3 }
-func (b *happyFlowerBehavior) OnCombatStart(RelicContext) { b.count = 0 }
+func (b *happyFlowerBehavior) Counter() (int, int) { return b.count, 3 }
+func (b *happyFlowerBehavior) SetCounter(cur int)  { b.count = cur }
 func (b *happyFlowerBehavior) OnPlayerTurnStart(ctx RelicContext) {
 	b.count++
 	if b.count >= 3 {

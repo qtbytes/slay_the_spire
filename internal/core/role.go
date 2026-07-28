@@ -136,6 +136,34 @@ func (r *Role) RelicCounter(name string) (cur, threshold int, ok bool) {
 	return 0, 0, false
 }
 
+// PersistentRelicCounters returns the progress of every owned relic whose
+// counter spans combats, keyed by relic name, so a save can capture it. Relics
+// with combat-scoped counters are omitted — restoring those would be wrong.
+func (r *Role) PersistentRelicCounters() map[string]int {
+	r.syncRelicBehaviors()
+	out := map[string]int{}
+	for name, b := range r.relicBehaviors {
+		if c, is := b.(PersistentCounterRelic); is {
+			cur, _ := c.Counter()
+			out[name] = cur
+		}
+	}
+	return out
+}
+
+// RestorePersistentRelicCounters reapplies counters captured by
+// PersistentRelicCounters. It must be called after Relics is populated, since
+// behaviors only exist for owned relics. Names that are not owned, or whose
+// counter is not persistent, are ignored — an old save simply restores nothing.
+func (r *Role) RestorePersistentRelicCounters(counters map[string]int) {
+	r.syncRelicBehaviors()
+	for name, cur := range counters {
+		if c, is := r.relicBehaviors[name].(PersistentCounterRelic); is {
+			c.SetCounter(cur)
+		}
+	}
+}
+
 // AddCard appends a card to the role's deck.
 func (r *Role) AddCard(c *Card) {
 	r.Deck = append(r.Deck, c)
