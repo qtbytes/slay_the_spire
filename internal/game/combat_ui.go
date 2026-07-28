@@ -22,11 +22,7 @@ func (g *Game) printCombatState() {
 	if len(g.player.Relics) > 0 {
 		names := make([]string, 0, len(g.player.Relics))
 		for _, relic := range g.player.Relics {
-			if cur, threshold, ok := g.player.RelicCounter(relic.Name); ok {
-				names = append(names, fmt.Sprintf("%s %d/%d", relic.Name, cur, threshold))
-			} else {
-				names = append(names, relic.Name)
-			}
+			names = append(names, g.relicDisplayName(relic))
 		}
 		fmt.Printf("  Relics: %s\n", strings.Join(names, ", "))
 	} else {
@@ -69,7 +65,7 @@ func (g *Game) printCombatState() {
 		fmt.Printf("  %s%2d. [%s] %-20s %s%s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c), g.blockGainTag(c))
 	}
 
-	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
+	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [L] relics   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
 }
 
 // printEnemyRoster renders one line per living enemy: name, HP, Block, statuses,
@@ -418,4 +414,36 @@ func (g *Game) ChooseDrawPileCard(prompt string, allowSkip bool) int {
 		return len(g.player.DrawPile) - 1 - choice
 	}
 	return g.ChooseCardFromSlice(prompt, g.player.DrawPile, allowSkip)
+}
+
+// relicDisplayName is a relic's name, with its progress appended when it counts
+// toward something ("Happy Flower 2/3"). Shared by the status line and the
+// relic view so the two can never disagree.
+func (g *Game) relicDisplayName(relic core.Relic) string {
+	if cur, threshold, ok := g.player.RelicCounter(relic.Name); ok {
+		return fmt.Sprintf("%s %d/%d", relic.Name, cur, threshold)
+	}
+	return relic.Name
+}
+
+// printRelicView lists every relic with what it actually does. The status line
+// has room for names only, so without this the description is visible just once,
+// at the moment the relic is picked up.
+func (g *Game) printRelicView() {
+	relics := g.player.Relics
+	fmt.Printf("  %s's Relics — %d\n\n", g.player.Name, len(relics))
+	if len(relics) == 0 {
+		fmt.Println("  (none)")
+		return
+	}
+
+	names := make([]string, len(relics))
+	width := 0
+	for i, relic := range relics {
+		names[i] = g.relicDisplayName(relic)
+		width = max(width, len(names[i]))
+	}
+	for i, relic := range relics {
+		fmt.Printf("  %2d. %-*s  %s\n", i+1, width, names[i], relic.Desc)
+	}
 }

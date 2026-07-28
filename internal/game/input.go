@@ -17,6 +17,10 @@ const keyDrawPile = 'p'
 const keyDiscardPile = 'i'
 const keyExhaustPile = 'x'
 const keyPotion = 'v'
+
+// keyRelics is 'l' ("list") rather than the obvious 'r', which quick-restart
+// already owns at every prompt.
+const keyRelics = 'l'
 const keyRestart = 'r'
 const keyEsc = 27
 
@@ -121,6 +125,9 @@ func (g *Game) handleGlobalKey(key byte) bool {
 		g.showOverlay("Exhaust Pile", func() {
 			g.printPileView("Exhaust Pile", g.player.ExhaustPile, true)
 		})
+		return true
+	case key == keyRelics && g.player != nil:
+		g.showOverlay("Relics", g.printRelicView)
 		return true
 	case key == keyPotion && !g.inCombat:
 		// In combat the turn loop handles potions itself (full menu); this
