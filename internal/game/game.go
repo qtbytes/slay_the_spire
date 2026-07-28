@@ -937,9 +937,6 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *actmap.MapNode {
 	for i, n := range options {
 		fmt.Printf("    %d. %s\n", i+1, n.Type)
 	}
-	if g.hasOutOfCombatPotion() {
-		fmt.Println("    [V] use a potion")
-	}
 	choice := g.Read(uint8(len(options)))
 	return options[choice-1]
 }
@@ -954,9 +951,6 @@ func (g *Game) chooseBossRoom() {
 		fmt.Printf("    1. %s — %s\n", actmap.RoomBoss, g.actMap.Boss)
 	} else {
 		fmt.Printf("    1. %s\n", actmap.RoomBoss)
-	}
-	if g.hasOutOfCombatPotion() {
-		fmt.Println("    [V] use a potion")
 	}
 	g.Read(1)
 }

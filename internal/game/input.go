@@ -200,6 +200,50 @@ func (g *Game) Read(limit uint8) uint {
 	}
 }
 
+// readSingleDigit waits for one digit in [1..limit] and returns it, never
+// waiting for a second.
+//
+// It exists for menus opened from inside another prompt — the potion list,
+// reached with 'v'. Those must consume exactly one keypress: the prompt they
+// interrupt may itself be mid-way through a two-digit choice (the shop runs to
+// well past ten rows), and a shared multi-digit read would let the potion's
+// digit be swallowed into the shop's pending number.
+//
+// limit must be 9 or less, which every such menu is.
+func (g *Game) readSingleDigit(limit uint8) uint {
+	if len(g.queuedInputs) > 0 {
+		choice := g.queuedInputs[0]
+		g.queuedInputs = g.queuedInputs[1:]
+		if choice >= 1 && choice <= uint(limit) {
+			return choice
+		}
+		fmt.Fprintf(os.Stderr, "(queued choice %d out of range 1–%d)\n", choice, limit)
+		return 1
+	}
+
+	if g.testNoInput {
+		return keyQuit
+	}
+
+	for {
+		key := g.ReadKey()
+		switch {
+		case g.handleGlobalKey(key):
+			continue
+		case key == keyQuit:
+			g.quitAndSave()
+		case key < '0' || key > '9':
+			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
+			continue
+		}
+
+		if choice := uint(key - '0'); choice >= 1 && choice <= uint(limit) {
+			return choice
+		}
+		fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
+	}
+}
+
 // resolveMultiDigit completes a possibly two-digit choice that begins with the
 // tens digit `choice`, given `limit` options. Enter (or an overlay key) confirms
 // the current single-digit choice; another digit extends it. It returns

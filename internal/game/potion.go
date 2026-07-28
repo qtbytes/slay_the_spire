@@ -252,7 +252,9 @@ func (g *Game) useOutOfCombatPotion() {
 		fmt.Printf("    %d. %s\n", n+1, g.player.Potions[idx])
 	}
 	fmt.Printf("    %d. Cancel\n", len(usable)+1)
-	choice := int(g.Read(uint8(len(usable) + 1)))
+	// One digit only: this menu is reached with 'v' from whatever prompt is
+	// waiting, and must not feed a digit into that prompt's own numbering.
+	choice := int(g.readSingleDigit(uint8(len(usable) + 1)))
 	if choice < 1 || choice > len(usable) {
 		return
 	}
