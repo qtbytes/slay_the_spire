@@ -1463,19 +1463,25 @@ func (g *Game) runCombat() {
 	}
 }
 
-// runEnemyTurns runs every living enemy's turn. Each enemy sheds last turn's
-// Block at the START of its turn — so Block it gains during the turn (defensive
-// intents like Hexaghost's Inflame) survives into the following player turn —
-// then acts. Debuff durations tick at the end (the asymmetric enemy tick).
-// Sleeping Lagavulin keeps its Metallicize shield.
+// runEnemyTurns runs every living enemy's turn. Last round's Block is shed from
+// all of them before any acts, so Block gained during the phase — by an enemy's
+// own defensive intent, or granted to it by an ally — survives into the
+// following player turn. Debuff durations tick at the end (the asymmetric enemy
+// tick). Sleeping Lagavulin keeps its Metallicize shield.
 func (g *Game) runEnemyTurns() {
-	// Ranging over the slice as it stood at the start of the phase: a split or a
-	// summon replaces g.foes, and what it adds must not also act this turn.
+	// One pass before anyone acts. Shedding inside the action loop instead threw
+	// away Block an ally had just granted: the Centurion protects the Mystic,
+	// and the Mystic's own turn, moments later in the same phase, wiped it.
 	for _, e := range g.foes {
 		if e.Block > 0 && !e.HasPower(core.PowerBarricade) &&
 			!(e.Name == "Lagavulin" && strings.Contains(e.InnateDesc, "Metallicize 8 (while asleep)")) {
 			e.Block = 0
 		}
+	}
+
+	// Ranging over the slice as it stood at the start of the phase: a split or a
+	// summon replaces g.foes, and what it adds must not also act this turn.
+	for _, e := range g.foes {
 		if e.WillSplit() {
 			g.resolveSplit(e)
 			continue
