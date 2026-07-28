@@ -60,6 +60,11 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 		g.resolveCallingBell()
 	case "Empty Cage":
 		g.resolveEmptyCage()
+	case "Necronomicon":
+		// The book's price. Taken from the catalog rather than built inline so
+		// it carries the Unremovable flag the loader infers for it.
+		fmt.Println("  The Necronomicon writes itself into your deck.")
+		GainNamedCards{name: "Necronomicurse", count: 1}.Apply(g)
 	case "Pandora's Box":
 		g.resolvePandorasBox()
 	case "Tiny House":
@@ -129,7 +134,7 @@ func (g *Game) resolveAstrolabe() {
 		if len(g.player.Deck) == 0 {
 			return
 		}
-		idx := g.chooseDeckCard(fmt.Sprintf("  Astrolabe: choose a card to Transform (%d of 3):", i+1), false, false)
+		idx := g.chooseDeckCard(fmt.Sprintf("  Astrolabe: choose a card to Transform (%d of 3):", i+1), false, removableDeckCards)
 		if idx < 0 || !g.transformDeckCard(idx) {
 			return
 		}
@@ -166,7 +171,7 @@ func (g *Game) resolveEmptyCage() {
 		if len(g.player.Deck) == 0 {
 			return
 		}
-		idx := g.chooseDeckCard(fmt.Sprintf("  Empty Cage: choose a card to remove (%d of 2):", i+1), false, false)
+		idx := g.chooseDeckCard(fmt.Sprintf("  Empty Cage: choose a card to remove (%d of 2):", i+1), false, removableDeckCards)
 		if idx < 0 || !g.removeDeckCardAt(idx) {
 			return
 		}

@@ -1,0 +1,285 @@
+package game
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/cards"
+	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
+)
+
+// relicByName pulls a relic definition out of the Cursed Tome's three books.
+func tomeRelic(t *testing.T, name string) core.Relic {
+	t.Helper()
+	for _, r := range cursedTomeRelics {
+		if r.Name == name {
+			return r
+		}
+	}
+	t.Fatalf("no Cursed Tome relic named %q", name)
+	return core.Relic{}
+}
+
+// ─── Enchiridion ─────────────────────────────────────────────────────────────
+
+// Enchiridion opens combat with a Power card in hand, free for that turn.
+func TestEnchiridion_AddsAFreePowerCardAtCombatStart(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, tomeRelic(t, "Enchiridion"))
+
+	captureStdout(t, func() { g.initCombat() })
+
+	if len(g.player.Hand) != 1 {
+		t.Fatalf("expected exactly the conjured card in hand, got %d cards", len(g.player.Hand))
+	}
+	card := g.player.Hand[0]
+	if card.Type != core.TypePower {
+		t.Fatalf("expected a Power card, got %s (%s)", card.Name, card.Type)
+	}
+	if card.EffectiveCost() != 0 {
+		t.Fatalf("expected the card to cost 0 this turn, costs %d", card.EffectiveCost())
+	}
+}
+
+// Without the relic nothing is conjured.
+func TestEnchiridion_DoesNothingWhenNotHeld(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	captureStdout(t, func() { g.initCombat() })
+
+	if len(g.player.Hand) != 0 {
+		t.Fatalf("expected an empty hand at combat start without Enchiridion, got %d", len(g.player.Hand))
+	}
+}
+
+// ─── Nilry's Codex ───────────────────────────────────────────────────────────
+
+// The Codex offers three cards at end of turn and shuffles the chosen one in.
+func TestNilrysCodex_ShufflesTheChosenCardIntoTheDrawPile(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, tomeRelic(t, "Nilry's Codex"))
+	captureStdout(t, func() { g.initCombat() })
+
+	before := len(g.player.DrawPile)
+	g.queuedInputs = []uint{1} // take the first offer
+
+	out := captureStdout(t, func() { g.endPlayerTurn() })
+
+	if !strings.Contains(out, "Nilry's Codex offers three cards") {
+		t.Fatalf("expected the Codex to make its offer, got:\n%s", out)
+	}
+	if got := len(g.player.DrawPile); got != before+1 {
+		t.Fatalf("expected one card shuffled into the draw pile (%d -> %d), got %d", before, before+1, got)
+	}
+}
+
+// "You may" — declining is allowed and costs nothing.
+func TestNilrysCodex_TakingNoneLeavesTheDrawPileAlone(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, tomeRelic(t, "Nilry's Codex"))
+	captureStdout(t, func() { g.initCombat() })
+
+	before := len(g.player.DrawPile)
+	g.queuedInputs = []uint{4} // "Take none"
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if got := len(g.player.DrawPile); got != before {
+		t.Fatalf("expected the draw pile untouched, %d -> %d", before, got)
+	}
+}
+
+// ─── Necronomicon ────────────────────────────────────────────────────────────
+
+// The first Attack each turn costing 2 or more is played twice.
+func TestNecronomicon_ReplaysTheFirstExpensiveAttackEachTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, tomeRelic(t, "Necronomicon"))
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	// Bash costs 2, so it qualifies.
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Hand = []*core.Card{bash}
+	g.player.Energy = 10
+
+	before := foe.HP
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "Necronomicon replays") {
+		t.Fatalf("expected the Necronomicon to replay Bash, got:\n%s", out)
+	}
+	// Bash applies Vulnerable on the first hit, so the replay lands for 12 rather
+	// than 8 — the same 8-then-12 the Double Tap replay produces.
+	if got := before - foe.HP; got != 20 {
+		t.Fatalf("expected Bash to land for 8 then 12 into Vulnerable (20 total), dealt %d", got)
+	}
+}
+
+// Only the first qualifying Attack of the turn is doubled.
+func TestNecronomicon_ReplaysOnlyOncePerTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, tomeRelic(t, "Necronomicon"))
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	captureStdout(t, func() { g.playCard(0) })
+
+	// A second Bash in the same turn must not be replayed.
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	before := foe.HP
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Necronomicon replays") {
+		t.Fatalf("expected only the first Attack to be replayed, got:\n%s", out)
+	}
+	// Bash applies Vulnerable, so the second one hits harder — the point is that
+	// it landed once, not that it dealt exactly 8.
+	if before-foe.HP == 0 {
+		t.Fatal("expected the second Bash to still deal damage")
+	}
+}
+
+// A cheap Attack does not qualify: the relic wants cost 2 or more.
+func TestNecronomicon_IgnoresAttacksCheaperThanTwo(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, tomeRelic(t, "Necronomicon"))
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	// Strike costs 1.
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.player.Energy = 10
+
+	before := foe.HP
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Necronomicon replays") {
+		t.Fatalf("expected a 1-cost Strike not to be replayed, got:\n%s", out)
+	}
+	if got := before - foe.HP; got != 6 {
+		t.Fatalf("expected a single Strike for 6, dealt %d", got)
+	}
+}
+
+// Picking the book up writes a Necronomicurse into the deck.
+func TestNecronomicon_PickupAddsTheCurse(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	captureStdout(t, func() { g.obtainRelic(tomeRelic(t, "Necronomicon")) })
+
+	if got := countDeckCards(g, "Necronomicurse"); got != 1 {
+		t.Fatalf("expected 1 Necronomicurse in the deck, got %d", got)
+	}
+}
+
+// ─── Unremovable cards ───────────────────────────────────────────────────────
+
+// The loader infers Unremovable from the card data, for all three curses that
+// carry it.
+func TestUnremovableFlag_IsInferredForTheThreeStuckCurses(t *testing.T) {
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	for _, name := range []string{"Ascender's Bane", "Curse of the Bell", "Necronomicurse"} {
+		cd, ok := catalog.FindCardData(name)
+		if !ok {
+			t.Fatalf("catalog has no %q", name)
+		}
+		if !cd.Unremovable {
+			t.Errorf("expected %q to be unremovable", name)
+		}
+	}
+	// An ordinary curse is still removable.
+	if cd, ok := catalog.FindCardData("Regret"); ok && cd.Unremovable {
+		t.Error("expected Regret to be removable")
+	}
+}
+
+// A removal prompt must not list an unremovable card at all.
+func TestChooseDeckCard_HidesUnremovableCardsFromRemoval(t *testing.T) {
+	g, catalog := newTestGame(t)
+	curse, ok := catalog.FindCardData("Necronomicurse")
+	if !ok {
+		t.Fatal("catalog has no Necronomicurse")
+	}
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		core.NewCard(curse, core.ResolveCardEffect(curse.Name)),
+	}
+	g.queuedInputs = []uint{1}
+
+	var idx int
+	out := captureStdout(t, func() {
+		idx = g.chooseDeckCard("  Choose a card to remove:", false, removableDeckCards)
+	})
+
+	if strings.Contains(out, "Necronomicurse") {
+		t.Fatalf("expected the curse to be hidden from a removal prompt, got:\n%s", out)
+	}
+	if idx != 0 {
+		t.Fatalf("expected the only removable card (Strike, index 0), got %d", idx)
+	}
+}
+
+// The same card is still listed where removal is not what is happening.
+func TestChooseDeckCard_ListsUnremovableCardsForOtherPrompts(t *testing.T) {
+	g, catalog := newTestGame(t)
+	curse, ok := catalog.FindCardData("Necronomicurse")
+	if !ok {
+		t.Fatal("catalog has no Necronomicurse")
+	}
+	g.player.Deck = []*core.Card{core.NewCard(curse, core.ResolveCardEffect(curse.Name))}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() {
+		g.chooseDeckCard("  Choose a card to duplicate:", false, anyDeckCard)
+	})
+
+	if !strings.Contains(out, "Necronomicurse") {
+		t.Fatalf("expected the curse to still be listed for a non-removal prompt, got:\n%s", out)
+	}
+}
+
+// ─── N'loth's Gift ───────────────────────────────────────────────────────────
+
+// The Gift triples the rare slice of the reward rarity table.
+func TestNlothsGift_TriplesTheRareRewardChance(t *testing.T) {
+	countRares := func(withGift bool) int {
+		g, _ := newTestGame(t)
+		g.rng = core.NewRng(7)
+		if withGift {
+			g.player.Relics = append(g.player.Relics, nlothsGift)
+		}
+		rares := 0
+		for range 2000 {
+			for _, cd := range g.player.GenCardReward(g.rng, 1) {
+				if cd.Rarity == core.RarityRare {
+					rares++
+				}
+			}
+		}
+		return rares
+	}
+
+	plain := countRares(false)
+	gifted := countRares(true)
+
+	if plain == 0 {
+		t.Fatal("expected some rare rewards without the Gift")
+	}
+	if gifted <= plain {
+		t.Fatalf("expected the Gift to raise rare rewards, got %d without and %d with", plain, gifted)
+	}
+	// Tripled odds should land far above double, well outside sampling noise.
+	if gifted < plain*2 {
+		t.Errorf("expected roughly triple the rares, got %d vs %d", gifted, plain)
+	}
+}

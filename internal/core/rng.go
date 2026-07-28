@@ -114,14 +114,15 @@ const (
 	// weightCommon is the remainder up to 100
 )
 
-// rollRarity picks a rarity using the weight table.
+// rollRarity picks a rarity using the weight table, with rareWeight standing in
+// for the default rare slice so a relic can widen it (N'loth's Gift triples it).
 // If the winning bucket is empty it falls back to the next lower rarity.
-func (pool *CardPool) rollRarity(rng *Rng) Rarity {
+func (pool *CardPool) rollRarity(rng *Rng, rareWeight int) Rarity {
 	n := rng.Intn(100)
-	if n < weightRare && len(pool.Rare) > 0 {
+	if n < rareWeight && len(pool.Rare) > 0 {
 		return RarityRare
 	}
-	if n < weightRare+weightUncommon && len(pool.Uncommon) > 0 {
+	if n < rareWeight+weightUncommon && len(pool.Uncommon) > 0 {
 		return RarityUncommon
 	}
 	return RarityCommon
@@ -156,11 +157,18 @@ func (pool *CardPool) RollRareCards(rng *Rng, n int) []CardData {
 // a random card is picked from that rarity bucket.
 // Duplicate names are rejected and re-rolled automatically.
 func (pool *CardPool) RollCards(rng *Rng, n int) []CardData {
+	return pool.RollCardsRareWeighted(rng, n, weightRare)
+}
+
+// RollCardsRareWeighted is RollCards with the rare slice of the weight table
+// widened to rareWeight, which is how N'loth's Gift triples the rare odds
+// without every caller having to know about the relic.
+func (pool *CardPool) RollCardsRareWeighted(rng *Rng, n, rareWeight int) []CardData {
 	seen := make(map[string]bool, n)
 	result := make([]CardData, 0, n)
 
 	for len(result) < n {
-		rarity := pool.rollRarity(rng)
+		rarity := pool.rollRarity(rng, rareWeight)
 
 		var bucket []CardData
 		switch rarity {

@@ -157,6 +157,11 @@ func inferFlags(cd *core.CardData) {
 	// card-play guard never sees it, and a Burn or Regret drawn from the catalog
 	// would be playable.
 	cd.Unplayable = cd.Cost == core.CostUnplayable
+
+	// Unremovable: two curses say so outright; Necronomicurse says it in
+	// character ("There is no escape from this Curse.") and means the same.
+	cd.Unremovable = strings.Contains(desc, "Cannot be removed from your deck.") ||
+		cd.Name == "Necronomicurse"
 }
 
 // targetedNonAttackCards lists Skills/Powers that are played on a single chosen

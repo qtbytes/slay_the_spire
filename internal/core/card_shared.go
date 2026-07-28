@@ -350,6 +350,10 @@ type CardData struct {
 	// (e.g. Spot Weakness). Attacks are already targeted via their type; this
 	// flag lets Skills/Powers request a target too.
 	Targeted bool
+	// Unremovable marks a card that no removal — shop, event or shrine — may
+	// take out of the deck: Ascender's Bane, Curse of the Bell, and the
+	// Necronomicurse that comes with the Necronomicon.
+	Unremovable bool
 }
 
 type Card struct {

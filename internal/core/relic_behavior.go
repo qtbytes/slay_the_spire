@@ -12,6 +12,13 @@ type RelicContext interface {
 	ApplyBuffToAllEnemies(buff BuffType, amount int)
 	// LastCombatWasElite reports whether the previous combat was an elite.
 	LastCombatWasElite() bool
+	// AddRandomPowerCardToHand puts a random Power card into hand, free for the
+	// turn — Enchiridion's gift at the start of each combat.
+	AddRandomPowerCardToHand()
+	// OfferCardToShuffleIntoDraw shows count random cards under prompt and
+	// shuffles the chosen one into the draw pile, or none. Nilry's Codex offers
+	// this at the end of every turn.
+	OfferCardToShuffleIntoDraw(prompt string, count int)
 }
 
 // RelicBehavior is the reactive logic behind a relic. The plain Relic struct
@@ -184,6 +191,38 @@ func (b *mutagenicStrengthBehavior) OnPlayerTurnEnd(ctx RelicContext) {
 	// buff expiring, not a debuff someone landed.
 	p.ApplyBuff(&p.Combatant, BuffStrength, -3)
 	fmt.Println("  Mutagenic Strength wears off. (-3 Strength)")
+}
+
+// enchiridionBehavior (Cursed Tome) opens every combat by conjuring a Power
+// card into hand, free for that first turn.
+type enchiridionBehavior struct{ BaseRelicBehavior }
+
+func (enchiridionBehavior) OnCombatStart(ctx RelicContext) {
+	fmt.Println("  Enchiridion falls open at a page of power.")
+	ctx.AddRandomPowerCardToHand()
+}
+
+// nilrysCodexBehavior (Cursed Tome) offers three cards at the end of each turn,
+// one of which may be shuffled into the draw pile. Taking none is always
+// allowed — the relic reads "you may".
+type nilrysCodexBehavior struct{ BaseRelicBehavior }
+
+func (nilrysCodexBehavior) OnPlayerTurnEnd(ctx RelicContext) {
+	ctx.OfferCardToShuffleIntoDraw("  Nilry's Codex offers three cards:", 3)
+}
+
+// necronomiconBehavior (Cursed Tome) arms the replay at the start of every
+// turn. Spending it is order-coupled with card resolution — the card has to be
+// played once before it can be played again — so playCard consumes the flag
+// inline, next to the Double Tap replay it shares the machinery with.
+type necronomiconBehavior struct{ BaseRelicBehavior }
+
+func (necronomiconBehavior) OnCombatStart(ctx RelicContext) {
+	ctx.Player().NecronomiconReady = true
+}
+
+func (necronomiconBehavior) OnPlayerTurnStart(ctx RelicContext) {
+	ctx.Player().NecronomiconReady = true
 }
 
 // nunchakuBehavior grants 1 Energy on every 10th Attack played (cumulative).
@@ -506,6 +545,9 @@ func init() {
 	RegisterRelicBehavior("Happy Flower", func() RelicBehavior { return &happyFlowerBehavior{} })
 	RegisterRelicBehavior("Incense Burner", func() RelicBehavior { return &incenseBurnerBehavior{} })
 	RegisterRelicBehavior("Mutagenic Strength", func() RelicBehavior { return &mutagenicStrengthBehavior{} })
+	RegisterRelicBehavior("Enchiridion", func() RelicBehavior { return &enchiridionBehavior{} })
+	RegisterRelicBehavior("Nilry's Codex", func() RelicBehavior { return &nilrysCodexBehavior{} })
+	RegisterRelicBehavior("Necronomicon", func() RelicBehavior { return &necronomiconBehavior{} })
 	RegisterRelicBehavior("Nunchaku", func() RelicBehavior { return &nunchakuBehavior{} })
 	RegisterRelicBehavior("Kunai", func() RelicBehavior { return &kunaiBehavior{} })
 	RegisterRelicBehavior("Shuriken", func() RelicBehavior { return &shurikenBehavior{} })

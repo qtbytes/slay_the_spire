@@ -95,6 +95,7 @@ func (g *Game) initCombat() {
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
 	g.player.DoubleTapCharges = 0
+	g.player.NecronomiconReady = false
 	g.player.Barricade = false
 	g.player.Corruption = false
 	g.player.TurnActive = false
@@ -426,6 +427,43 @@ func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
 	g.player.DrawPile = append(g.player.DrawPile, card)
 	g.ShuffleDraw()
 	fmt.Printf("  %s shuffled into your draw pile.\n", cardMenuName(card))
+}
+
+// AddRandomPowerCardToHand satisfies core.RelicContext for Enchiridion. The
+// card comes in at zero cost for the turn, which RandomPowerCard already sets.
+func (g *Game) AddRandomPowerCardToHand() {
+	card := g.RandomPowerCard()
+	if card == nil {
+		return
+	}
+	g.AddCardToHand(card)
+	fmt.Printf("  %s joins your hand, free this turn.\n", cardMenuName(card))
+}
+
+// OfferCardToShuffleIntoDraw satisfies core.RelicContext for Nilry's Codex:
+// count random cards, one of which may go into the draw pile. Declining is
+// always an option, so the last entry takes nothing.
+func (g *Game) OfferCardToShuffleIntoDraw(prompt string, count int) {
+	if g.player == nil || g.rng == nil || count <= 0 {
+		return
+	}
+	offers := g.player.GenCardReward(g.rng, count)
+	if len(offers) == 0 {
+		return
+	}
+
+	fmt.Println(prompt)
+	for i, cd := range offers {
+		fmt.Printf("    %d. %s [%s] %s\n", i+1, cd.Name, core.FormatCost(cd.Cost), cd.Desc)
+	}
+	fmt.Printf("    %d. Take none.\n", len(offers)+1)
+
+	choice := g.Read(uint8(len(offers) + 1))
+	if int(choice) < 1 || int(choice) > len(offers) {
+		return
+	}
+	cd := offers[choice-1]
+	g.ShuffleCardIntoDraw(core.NewCard(cd, core.ResolveCardEffect(cd.Name)))
 }
 
 func (g *Game) recordExhaust(card *core.Card) {
@@ -1000,9 +1038,22 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	// below), each of which announces itself.
 	blockBefore := g.player.Block
 	resolve(target)
-	if card.Type == core.TypeAttack && g.player.DoubleTapCharges > 0 {
+	// Two sources can replay an Attack. Double Tap is spent first when both are
+	// live, so its charge is not wasted on a card the Necronomicon would have
+	// doubled for free.
+	replaySource := ""
+	switch {
+	case card.Type == core.TypeAttack && g.player.DoubleTapCharges > 0:
 		g.player.DoubleTapCharges--
-		fmt.Printf("  Double Tap replays %v.\n", cardMenuName(card))
+		replaySource = "Double Tap"
+	case card.Type == core.TypeAttack && g.player.NecronomiconReady && card.EffectiveCost() >= 2:
+		// The first Attack of the turn costing 2 or more, and only the first.
+		// A sentinel cost (X, Unplayable) is negative and so never qualifies.
+		g.player.NecronomiconReady = false
+		replaySource = "Necronomicon"
+	}
+	if replaySource != "" {
+		fmt.Printf("  %s replays %v.\n", replaySource, cardMenuName(card))
 		// The replay lands on the same target, or on another enemy if the first
 		// attack already killed it.
 		replayTarget := target

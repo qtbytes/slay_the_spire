@@ -390,7 +390,22 @@ func printCardMenu(cards []*core.Card, upgradePreview bool) {
 	}
 }
 
-func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable bool) int {
+// deckCardFilter narrows which of the deck's cards a prompt will list.
+type deckCardFilter int
+
+const (
+	// anyDeckCard lists everything (duplicating a card, for instance).
+	anyDeckCard deckCardFilter = iota
+	// upgradeableDeckCards lists only cards that can still be upgraded, and
+	// shows each with its upgrade preview.
+	upgradeableDeckCards
+	// removableDeckCards hides the cards that may never leave the deck, so a
+	// removal or transform cannot be pointed at Ascender's Bane, Curse of the
+	// Bell or a Necronomicurse.
+	removableDeckCards
+)
+
+func (g *Game) chooseDeckCard(prompt string, allowSkip bool, filter deckCardFilter) int {
 	if len(g.player.Deck) == 0 {
 		return -1
 	}
@@ -398,15 +413,22 @@ func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable 
 	options := make([]int, 0, len(g.player.Deck))
 	listed := make([]*core.Card, 0, len(g.player.Deck))
 	for i, c := range g.player.Deck {
-		if requireUpgradeable && !canUpgrade(c) {
-			continue
+		switch filter {
+		case upgradeableDeckCards:
+			if !canUpgrade(c) {
+				continue
+			}
+		case removableDeckCards:
+			if c != nil && c.Unremovable {
+				continue
+			}
 		}
 		options = append(options, i)
 		listed = append(listed, c)
 	}
 
 	fmt.Println(prompt)
-	printCardMenu(listed, requireUpgradeable)
+	printCardMenu(listed, filter == upgradeableDeckCards)
 
 	if len(options) == 0 {
 		return -1

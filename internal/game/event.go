@@ -540,7 +540,7 @@ func (r RemoveChosenDeckCard) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	idx := g.chooseDeckCard("  Choose a card to remove:", false, false)
+	idx := g.chooseDeckCard("  Choose a card to remove:", false, removableDeckCards)
 	if idx >= 0 {
 		g.removeDeckCardAt(idx)
 	}
@@ -556,7 +556,7 @@ func (u UpgradeChosenDeckCard) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	idx := g.chooseDeckCard("  Choose a card to upgrade:", false, true)
+	idx := g.chooseDeckCard("  Choose a card to upgrade:", false, upgradeableDeckCards)
 	if idx >= 0 {
 		g.UpgradeDeckCard(idx)
 	}
@@ -572,7 +572,7 @@ func (t TransformChosenDeckCard) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	idx := g.chooseDeckCard("  Choose a card to transform:", false, false)
+	idx := g.chooseDeckCard("  Choose a card to transform:", false, removableDeckCards)
 	if idx >= 0 {
 		g.transformDeckCard(idx)
 	}
@@ -760,7 +760,7 @@ func (d DuplicateChosenDeckCard) Apply(g *Game) {
 	if g == nil || g.player == nil || len(g.player.Deck) == 0 {
 		return
 	}
-	idx := g.chooseDeckCard("  Choose a card to duplicate:", false, false)
+	idx := g.chooseDeckCard("  Choose a card to duplicate:", false, anyDeckCard)
 	if idx < 0 || idx >= len(g.player.Deck) {
 		return
 	}
@@ -1668,7 +1668,7 @@ func (bonfireOffer) Apply(g *Game) {
 	if g == nil || g.player == nil || len(g.player.Deck) == 0 {
 		return
 	}
-	idx := g.chooseDeckCard("  Offer a card to the bonfire:", true, false)
+	idx := g.chooseDeckCard("  Offer a card to the bonfire:", true, removableDeckCards)
 	if idx < 0 || idx >= len(g.player.Deck) {
 		return
 	}

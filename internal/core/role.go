@@ -42,8 +42,11 @@ type Role struct {
 	CannotDrawThisTurn     bool // Battle Trance
 	ArmamentsAllThisCombat bool // Armaments+
 	DoubleTapCharges       int  // Next N Attacks are played twice
-	Barricade              bool // Block is not removed at start of turn
-	Corruption             bool // Skills cost 0 and exhaust when played
+	// NecronomiconReady is set at the start of each turn while the Necronomicon
+	// is held and spent by the first Attack of the turn costing 2 or more.
+	NecronomiconReady bool
+	Barricade         bool // Block is not removed at start of turn
+	Corruption        bool // Skills cost 0 and exhaust when played
 	// Migrated to Powers: Demon Form, Metallicize, Combust, Berserk, Brutality,
 	// Dark Embrace, Feel No Pain, Fire Breathing, Evolve, Juggernaut, Rupture,
 	// Rage, Thorns, Flame Barrier.
@@ -204,7 +207,17 @@ func (r *Role) PrintDeck() {
 // GenCardReward rolls n distinct cards from this role's card pool.
 // Pass the run's Rng so results are seed-deterministic.
 func (r *Role) GenCardReward(rng *Rng, n int) []CardData {
-	return r.Pool.RollCards(rng, n)
+	return r.Pool.RollCardsRareWeighted(rng, n, r.rareRewardWeight())
+}
+
+// rareRewardWeight is the rare slice of the reward rarity table. N'loth's Gift
+// triples it. It is a passive read at the moment a reward is rolled rather than
+// a RelicBehavior, like the other reward-shaping relics.
+func (r *Role) rareRewardWeight() int {
+	if HasRelic(r.Relics, "N'loth's Gift") {
+		return weightRare * 3
+	}
+	return weightRare
 }
 
 // GenBossCardReward rolls n distinct Rare cards — an act boss's card reward.
