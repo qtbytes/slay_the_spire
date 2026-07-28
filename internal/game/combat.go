@@ -111,10 +111,8 @@ func (g *Game) initCombat() {
 
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCombatStart(g) })
 
-	if g.player.CombatStartHeal > 0 {
-		before := g.player.HP
-		g.player.HP = min(g.player.HP+uint(g.player.CombatStartHeal), g.player.MAX_HP)
-		fmt.Printf("  Combat-start healing restores %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+	if healed := g.restoreHP(g.player.CombatStartHeal); healed > 0 {
+		fmt.Printf("  Combat-start healing restores %d HP. (%d/%d)\n", healed, g.player.HP, g.player.MAX_HP)
 	}
 	if g.player.CombatStartBlock > 0 {
 		g.player.GainRawBlock(uint(g.player.CombatStartBlock))
@@ -361,13 +359,27 @@ func (g *Game) takeCardDamage(source string, amount int) {
 	g.player.TakeRawDamage(amount)
 }
 
-func (g *Game) Heal(amount int) {
-	if amount <= 0 {
-		return
+// restoreHP raises the player's HP by amount, capped at Max HP, and reports how
+// much actually landed. Every heal funnels through here, which is what makes
+// "You can no longer heal" (Mark of the Bloom) impossible to dodge by adding
+// one more relic or potion. Raising Max HP is not healing and does not.
+func (g *Game) restoreHP(amount int) uint {
+	if amount <= 0 || g.player == nil {
+		return 0
 	}
-	old := g.player.HP
+	if core.HasRelic(g.player.Relics, "Mark of the Bloom") {
+		fmt.Println("  Mark of the Bloom refuses the healing.")
+		return 0
+	}
+	before := g.player.HP
 	g.player.HP = min(g.player.HP+uint(amount), g.player.MAX_HP)
-	fmt.Printf("  Healed %d HP. (%d/%d)\n", g.player.HP-old, g.player.HP, g.player.MAX_HP)
+	return g.player.HP - before
+}
+
+func (g *Game) Heal(amount int) {
+	if healed := g.restoreHP(amount); healed > 0 {
+		fmt.Printf("  Healed %d HP. (%d/%d)\n", healed, g.player.HP, g.player.MAX_HP)
+	}
 }
 
 func (g *Game) AddCardToHand(card *core.Card) {
@@ -1679,19 +1691,19 @@ func (g *Game) finishCombat() {
 	meatOnTheBoneActive := core.HasRelic(g.player.Relics, "Meat on the Bone") && g.player.HP*2 <= g.player.MAX_HP
 
 	if core.HasRelic(g.player.Relics, "Burning Blood") {
-		before := g.player.HP
-		g.player.HP = min(g.player.HP+6, g.player.MAX_HP)
-		fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+		if healed := g.restoreHP(6); healed > 0 {
+			fmt.Printf("  Burning Blood heals %d HP. (%d/%d)\n", healed, g.player.HP, g.player.MAX_HP)
+		}
 	}
 	if core.HasRelic(g.player.Relics, "Black Blood") {
-		before := g.player.HP
-		g.player.HP = min(g.player.HP+12, g.player.MAX_HP)
-		fmt.Printf("  Black Blood heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+		if healed := g.restoreHP(12); healed > 0 {
+			fmt.Printf("  Black Blood heals %d HP. (%d/%d)\n", healed, g.player.HP, g.player.MAX_HP)
+		}
 	}
 	if meatOnTheBoneActive {
-		before := g.player.HP
-		g.player.HP = min(g.player.HP+12, g.player.MAX_HP)
-		fmt.Printf("  Meat on the Bone heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+		if healed := g.restoreHP(12); healed > 0 {
+			fmt.Printf("  Meat on the Bone heals %d HP. (%d/%d)\n", healed, g.player.HP, g.player.MAX_HP)
+		}
 	}
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCombatEnd(g) })
 	g.resetPlayerPostCombatState()

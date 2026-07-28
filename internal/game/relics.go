@@ -7,6 +7,12 @@ import (
 	"github.com/qtbytes/slay_the_spire/internal/core"
 )
 
+// markOfTheBloom is the Beyond's price for a fully upgraded deck: Mind Bloom's
+// "I am Awake" hands it over, and from then on nothing heals — see
+// Game.restoreHP, the single point every heal in the game passes through. It is
+// in no random pool; the event is the only way to it.
+var markOfTheBloom = core.Relic{Name: "Mark of the Bloom", Desc: "You can no longer heal."}
+
 func (g *Game) relicRewardCardCount(base int) int {
 	if g == nil || g.player == nil {
 		return base
@@ -74,7 +80,7 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 	switch relic.Name {
 	case "Lee's Waffle":
 		g.player.MAX_HP += 7
-		g.player.HP = g.player.MAX_HP
+		g.restoreHP(int(g.player.MAX_HP))
 		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.player.MAX_HP)
 	case "Strawberry":
 		g.player.MAX_HP += 7

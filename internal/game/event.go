@@ -161,8 +161,7 @@ func (h Heal) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	amount := h.value(g.player)
-	g.player.HP = min(g.player.HP+amount, g.player.MAX_HP)
+	g.restoreHP(int(h.value(g.player)))
 	fmt.Println(g.player)
 }
 

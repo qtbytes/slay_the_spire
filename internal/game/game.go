@@ -158,11 +158,69 @@ func (g *Game) randomBossRelics(n int) []core.Relic {
 	return picks
 }
 
+// relicFloorGates is the last floor on which a relic may still be offered, from
+// the "Conditions for Spawning" column of data/relics.md. Nearly all of them
+// are relics whose payoff needs a run still ahead of it: a Dream Catcher found
+// on floor 50 has one Rest left to trigger on, and Prayer Wheel two fights.
+// The gates only start to bite in The Beyond, which is the point. A relic
+// absent from the map has no gate.
+var relicFloorGates = map[string]int{
+	// Below floor 49.
+	"Ancient Tea Set":   48,
+	"Ceramic Fish":      48,
+	"Darkstone Periapt": 48,
+	"Dream Catcher":     48,
+	"Frozen Egg":        48,
+	"Girya":             48,
+	"Juzu Bracelet":     48,
+	"Maw Bank":          48,
+	"Meal Ticket":       48,
+	"Meat on the Bone":  48,
+	"Molten Egg":        48,
+	"Old Coin":          48,
+	"Omamori":           48,
+	"Peace Pipe":        48,
+	"Potion Belt":       48,
+	"Prayer Wheel":      48,
+	"Question Card":     48,
+	"Regal Pillow":      48,
+	"Shovel":            48,
+	"Singing Bowl":      48,
+	"Smiling Mask":      48,
+	"The Courier":       48,
+	"Toxic Egg":         48,
+	// Deeper and shallower gates.
+	"Preserved Insect": 52,
+	"Matryoshka":       40,
+	"Wing Boots":       40,
+	"Tiny Chest":       35,
+}
+
+// relicActGates restricts a relic to a single act. Ectoplasm buys its energy
+// with every scrap of gold you would earn afterwards, which is only a trade
+// worth offering while the whole run is still ahead.
+var relicActGates = map[string]int{"Ectoplasm": 1}
+
+// relicAvailableHere reports whether a relic may still be offered at the run's
+// current depth.
+func (g *Game) relicAvailableHere(name string) bool {
+	if act, ok := relicActGates[name]; ok && g.act != act {
+		return false
+	}
+	if last, ok := relicFloorGates[name]; ok && int(g.floor) > last {
+		return false
+	}
+	return true
+}
+
 func (g *Game) availableRelics(poolKey string, pool []core.Relic) []core.Relic {
 	g.initRelicPools()
 	available := make([]core.Relic, 0, len(pool))
 	for _, relic := range pool {
 		if core.HasRelic(g.player.Relics, relic.Name) || g.seenRelicPools[poolKey+":"+relic.Name] {
+			continue
+		}
+		if !g.relicAvailableHere(relic.Name) {
 			continue
 		}
 		available = append(available, relic)
@@ -619,9 +677,9 @@ func (g *Game) GainGold(amount int) {
 	}
 	g.player.Gold += amount
 	if core.HasRelic(g.player.Relics, "Bloody Idol") {
-		before := g.player.HP
-		g.player.HP = min(g.player.HP+5, g.player.MAX_HP)
-		fmt.Printf("  Bloody Idol heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+		if healed := g.restoreHP(5); healed > 0 {
+			fmt.Printf("  Bloody Idol heals %d HP. (%d/%d)\n", healed, g.player.HP, g.player.MAX_HP)
+		}
 	}
 	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
@@ -1000,20 +1058,17 @@ func (g *Game) enterRoom(node *actmap.MapNode) {
 			fmt.Printf("  Ancient Tea Set readies 2 extra Energy for your next combat. (%d queued)\n", g.player.CombatStartEnergy)
 		}
 		if core.HasRelic(g.player.Relics, "Eternal Feather") {
-			heal := uint((len(g.player.Deck) / 5) * 3)
-			if heal > 0 {
-				before := g.player.HP
-				g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
-				fmt.Printf("  Eternal Feather heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+			if healed := g.restoreHP((len(g.player.Deck) / 5) * 3); healed > 0 {
+				fmt.Printf("  Eternal Feather heals %d HP. (%d/%d)\n", healed, g.player.HP, g.player.MAX_HP)
 			}
 		}
 		fmt.Printf("\n  %v\n", g.player)
 		g.runRestSite()
 	case actmap.RoomShop:
 		if core.HasRelic(g.player.Relics, "Meal Ticket") {
-			before := g.player.HP
-			g.player.HP = min(g.player.HP+15, g.player.MAX_HP)
-			fmt.Printf("  Meal Ticket heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+			if healed := g.restoreHP(15); healed > 0 {
+				fmt.Printf("  Meal Ticket heals %d HP. (%d/%d)\n", healed, g.player.HP, g.player.MAX_HP)
+			}
 		}
 		// runShop prints the HP/gold status line itself, refreshed per purchase.
 		g.runShop()
@@ -1391,7 +1446,7 @@ func (g *Game) runRestSite() {
 			if core.HasRelic(g.player.Relics, "Regal Pillow") {
 				heal += 15
 			}
-			g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
+			g.restoreHP(int(heal))
 			fmt.Printf("  You rest and recover. %v\n", g.player)
 			if core.HasRelic(g.player.Relics, "Dream Catcher") && g.player.Pool != nil {
 				rewardCount := 3
