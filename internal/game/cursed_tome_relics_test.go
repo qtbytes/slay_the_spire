@@ -283,3 +283,57 @@ func TestNlothsGift_TriplesTheRareRewardChance(t *testing.T) {
 		t.Errorf("expected roughly triple the rares, got %d vs %d", gifted, plain)
 	}
 }
+
+// countPileCards counts copies of a card by name in a combat pile.
+func countPileCards(pile []*core.Card, name string) int {
+	n := 0
+	for _, c := range pile {
+		if c != nil && c.Name == name {
+			n++
+		}
+	}
+	return n
+}
+
+// "There is no escape from this Curse" is modelled by the deck, not by the
+// exhaust pile: exhausting Necronomicurse clears it for the current combat
+// only. The master deck is untouched, so the next combat deals it out again.
+func TestNecronomicurse_ExhaustedInCombatButBackTheNext(t *testing.T) {
+	g, catalog := newTestGame(t)
+	curse, ok := catalog.FindCardData("Necronomicurse")
+	if !ok {
+		t.Fatal("catalog has no Necronomicurse")
+	}
+	g.player.Deck = append(g.player.Deck, core.NewCard(curse, core.ResolveCardEffect(curse.Name)))
+
+	captureStdout(t, func() { g.initCombat() })
+	if got := countPileCards(g.player.DrawPile, "Necronomicurse"); got != 1 {
+		t.Fatalf("expected the curse to be dealt into the draw pile, got %d", got)
+	}
+
+	// Exhaust it, the way Burning Pact or Second Wind would.
+	idx := -1
+	for i, c := range g.player.DrawPile {
+		if c != nil && c.Name == "Necronomicurse" {
+			idx = i
+		}
+	}
+	g.player.Hand = []*core.Card{g.player.DrawPile[idx]}
+	captureStdout(t, func() { g.ExhaustHandCard(0) })
+
+	if got := countPileCards(g.player.ExhaustPile, "Necronomicurse"); got != 1 {
+		t.Fatalf("expected the curse in the exhaust pile, got %d", got)
+	}
+	if got := countDeckCards(g, "Necronomicurse"); got != 1 {
+		t.Fatalf("exhausting must not touch the master deck, deck has %d", got)
+	}
+
+	// Next combat deals it out again, and the exhaust pile starts empty.
+	captureStdout(t, func() { g.initCombat() })
+	if got := countPileCards(g.player.DrawPile, "Necronomicurse"); got != 1 {
+		t.Fatalf("expected the curse back in the draw pile next combat, got %d", got)
+	}
+	if len(g.player.ExhaustPile) != 0 {
+		t.Fatalf("expected a fresh exhaust pile, got %d cards", len(g.player.ExhaustPile))
+	}
+}
