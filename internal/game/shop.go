@@ -375,17 +375,16 @@ func (g *Game) shopRemoveCard() bool {
 		return false
 	}
 
-	fmt.Printf("\n  Remove a card for %d gold:\n", cost)
-	for i, c := range g.player.Deck {
-		name := c.Name
-		if c.Upgraded {
-			name += "+"
-		}
-		fmt.Printf("    %2d. %s\n", i+1, name)
+	// Through the shared chooser, so the menu shows each card's cost and text
+	// like every other card prompt, and the cards that may never leave the deck
+	// are not offered.
+	idx := g.chooseDeckCard(fmt.Sprintf("\n  Remove a card for %d gold:", cost), false, removableDeckCards)
+	if idx < 0 {
+		fmt.Println("  Nothing in your deck can be removed.")
+		return false
 	}
-	choice := g.Read(uint8(len(g.player.Deck)))
-	removed := g.player.Deck[choice-1]
-	g.player.Deck = append(g.player.Deck[:choice-1], g.player.Deck[choice:]...)
+	removed := g.player.Deck[idx]
+	g.player.Deck = append(g.player.Deck[:idx], g.player.Deck[idx+1:]...)
 	g.player.Gold -= cost
 	g.player.Relics = core.RemoveRelic(g.player.Relics, "Maw Bank")
 	if core.HasRelic(g.player.Relics, "Smiling Mask") {

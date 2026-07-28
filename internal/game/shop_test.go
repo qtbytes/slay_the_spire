@@ -3,6 +3,8 @@ package game
 import (
 	"strings"
 	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/core"
 )
 
 // The merchant purges one card per visit. Once it has been used the row leaves
@@ -45,5 +47,79 @@ func TestRunShop_FailedRemovalKeepsTheOffer(t *testing.T) {
 	}
 	if got := strings.Count(out, ". Remove a card"); got != 2 {
 		t.Fatalf("expected the removal row to survive a failed purchase, got %d listings:\n%s", got, out)
+	}
+}
+
+// The removal menu lists each card's cost and text, like every other card
+// prompt — a bare list of names is not enough to choose from.
+func TestShopRemoveCard_ShowsCostAndDescription(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Gold = 500
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Bash"),
+		mustIroncladCard(t, catalog, "Flex"),
+	}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() { g.shopRemoveCard() })
+
+	for _, want := range []string{
+		"Remove a card for",
+		"Bash", "Deal 8 damage. Apply 2 Vulnerable.",
+		"Flex", "Gain 2 Strength.",
+		"[2]", // Bash's cost
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected the removal menu to show %q, got:\n%s", want, out)
+		}
+	}
+}
+
+// The shop must not offer to remove a card that can never leave the deck.
+func TestShopRemoveCard_HidesUnremovableCards(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Gold = 500
+	curse, ok := catalog.FindCardData("Necronomicurse")
+	if !ok {
+		t.Fatal("catalog has no Necronomicurse")
+	}
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Bash"),
+		core.NewCard(curse, core.ResolveCardEffect(curse.Name)),
+	}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() { g.shopRemoveCard() })
+
+	if strings.Contains(out, "Necronomicurse") {
+		t.Fatalf("expected the shop not to offer the unremovable curse, got:\n%s", out)
+	}
+	// The removable card is the one that went.
+	if len(g.player.Deck) != 1 || g.player.Deck[0].Name != "Necronomicurse" {
+		t.Fatalf("expected Bash to be removed and the curse to stay, deck: %v", g.player.Deck)
+	}
+}
+
+// A deck of nothing but unremovable cards charges nothing.
+func TestShopRemoveCard_ChargesNothingWhenNothingCanGo(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Gold = 500
+	curse, ok := catalog.FindCardData("Necronomicurse")
+	if !ok {
+		t.Fatal("catalog has no Necronomicurse")
+	}
+	g.player.Deck = []*core.Card{core.NewCard(curse, core.ResolveCardEffect(curse.Name))}
+
+	var removed bool
+	captureStdout(t, func() { removed = g.shopRemoveCard() })
+
+	if removed {
+		t.Fatal("expected the removal to report failure")
+	}
+	if g.player.Gold != 500 {
+		t.Fatalf("expected no gold to be spent, got %d", g.player.Gold)
+	}
+	if len(g.player.Deck) != 1 {
+		t.Fatalf("expected the deck untouched, got %v", g.player.Deck)
 	}
 }
