@@ -1943,6 +1943,96 @@ func TestInitCombat_HappyFlowerCounterCarriesIntoNextCombat(t *testing.T) {
 	}
 }
 
+func TestHandleUserTurn_IncenseBurnerGrantsIntangibleEverySixthTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Incense Burner",
+		Desc: "Every 6 turns, gain 1 Intangible.",
+	})
+
+	for turn := 1; turn <= 5; turn++ {
+		g.HandleUserTurn()
+		if g.player.HasPower(core.PowerIntangible) {
+			t.Fatalf("expected no Intangible on turn %d", turn)
+		}
+		g.endPlayerTurn()
+	}
+
+	g.HandleUserTurn()
+	if got := g.player.PowerAmount(core.PowerIntangible); got != 1 {
+		t.Fatalf("expected 1 Intangible on the sixth turn, got %d", got)
+	}
+
+	// It covers that turn and the enemy phase, then the seventh turn's tick
+	// spends it — it must not linger into a turn it was not paid for.
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+	if g.player.HasPower(core.PowerIntangible) {
+		t.Fatalf("expected Intangible to expire by the seventh turn, still had %d", g.player.PowerAmount(core.PowerIntangible))
+	}
+}
+
+// The 6-turn count is run-scoped: turns spread across two fights still add up.
+func TestInitCombat_IncenseBurnerCounterCarriesIntoNextCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Incense Burner",
+		Desc: "Every 6 turns, gain 1 Intangible.",
+	})
+
+	// Four turns, then the fight ends.
+	for range 4 {
+		g.HandleUserTurn()
+		g.endPlayerTurn()
+	}
+	if cur, _, ok := g.player.RelicCounter("Incense Burner"); !ok || cur != 4 {
+		t.Fatalf("expected counter 4/6 after four turns, got %d (ok=%v)", cur, ok)
+	}
+
+	// The next fight picks up at 5, so its second turn is the sixth overall.
+	g.initCombat()
+	g.HandleUserTurn()
+	if g.player.HasPower(core.PowerIntangible) {
+		t.Fatal("expected no Intangible on the fifth turn overall")
+	}
+	g.endPlayerTurn()
+	g.HandleUserTurn()
+	if got := g.player.PowerAmount(core.PowerIntangible); got != 1 {
+		t.Fatalf("expected Intangible on the sixth turn overall, got %d", got)
+	}
+}
+
+func TestSaveLoad_IncenseBurnerCounterSurvivesSave(t *testing.T) {
+	chdirTemp(t)
+
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	g := midRunGame(t, catalog)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Incense Burner",
+		Desc: "Every 6 turns, gain 1 Intangible.",
+	})
+	g.player.RestorePersistentRelicCounters(map[string]int{"Incense Burner": 5})
+
+	st, err := g.snapshot(phaseChoose, nil)
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	if err := writeSave(st); err != nil {
+		t.Fatalf("writeSave: %v", err)
+	}
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if cur, _, ok := loaded.player.RelicCounter("Incense Burner"); !ok || cur != 5 {
+		t.Fatalf("expected Incense Burner counter 5/6 after load, got %d (ok=%v)", cur, ok)
+	}
+}
+
 func TestSaveLoad_HappyFlowerCounterSurvivesSave(t *testing.T) {
 	chdirTemp(t)
 

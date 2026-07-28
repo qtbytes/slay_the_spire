@@ -140,6 +140,27 @@ func (b *happyFlowerBehavior) OnPlayerTurnStart(ctx RelicContext) {
 	}
 }
 
+// incenseBurnerBehavior grants 1 Intangible on every 6th turn start.
+//
+// Run-scoped like Happy Flower: the count carries from one fight into the next,
+// so six turns spread across two combats still pay out. It is therefore a
+// PersistentCounterRelic and rides along in the save.
+type incenseBurnerBehavior struct {
+	BaseRelicBehavior
+	count int
+}
+
+func (b *incenseBurnerBehavior) Counter() (int, int) { return b.count, 6 }
+func (b *incenseBurnerBehavior) SetCounter(cur int)  { b.count = cur }
+func (b *incenseBurnerBehavior) OnPlayerTurnStart(ctx RelicContext) {
+	b.count++
+	if b.count >= 6 {
+		b.count = 0
+		ctx.Player().GainIntangible(1)
+		fmt.Println("  Incense Burner grants 1 Intangible.")
+	}
+}
+
 // nunchakuBehavior grants 1 Energy on every 10th Attack played (cumulative).
 type nunchakuBehavior struct {
 	BaseRelicBehavior
@@ -458,6 +479,7 @@ func init() {
 	RegisterRelicBehavior("Art of War", func() RelicBehavior { return artOfWarBehavior{} })
 
 	RegisterRelicBehavior("Happy Flower", func() RelicBehavior { return &happyFlowerBehavior{} })
+	RegisterRelicBehavior("Incense Burner", func() RelicBehavior { return &incenseBurnerBehavior{} })
 	RegisterRelicBehavior("Nunchaku", func() RelicBehavior { return &nunchakuBehavior{} })
 	RegisterRelicBehavior("Kunai", func() RelicBehavior { return &kunaiBehavior{} })
 	RegisterRelicBehavior("Shuriken", func() RelicBehavior { return &shurikenBehavior{} })

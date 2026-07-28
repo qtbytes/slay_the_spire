@@ -43,6 +43,7 @@ const (
 	PowerFlying       PowerID = "Flying"
 	PowerPlatedArmor  PowerID = "Plated Armor"
 	PowerMalleable    PowerID = "Malleable"
+	PowerIntangible   PowerID = "Intangible"
 	PowerBarricade    PowerID = "Barricade"
 	PowerPainfulStabs PowerID = "Painful Stabs"
 	PowerHex          PowerID = "Hex"
@@ -390,6 +391,19 @@ func (p *platedArmorPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 	fmt.Printf("  Plated Armor grants %s %d Block.\n", owner.Name, p.Stacks)
 }
 
+// Intangible: while it lasts, every source of damage or HP loss against the
+// owner is cut to 1 — attacks, reflected damage, and the self-inflicted losses
+// from cards and statuses alike. Stacks are turns, ticked like any other
+// duration effect: the player's armed decrement, the enemy's plain one.
+//
+// The cut happens before Block, matching the real game: 1 damage into any Block
+// at all is 0, so an Intangible turn behind a Defend takes nothing.
+type intangiblePower struct{ durationDebuffPower }
+
+func (p *intangiblePower) Describe() string {
+	return fmt.Sprintf("Intangible %d (damage taken reduced to 1)", p.Stacks)
+}
+
 // Malleable: every attack that lands hardens the owner for Stacks Block and
 // makes the next one harden it by one more. It springs back to the value it
 // started at when the owner's turn comes round.
@@ -494,6 +508,8 @@ func newPower(id PowerID, amount int) Power {
 		return &barricadePower{base}
 	case PowerHex:
 		return &hexPower{base}
+	case PowerIntangible:
+		return &intangiblePower{durationDebuffPower{BasePower: base}}
 	case PowerWeak, PowerVulnerable, PowerFrail:
 		return &durationDebuffPower{BasePower: base}
 	case PowerEntangle:

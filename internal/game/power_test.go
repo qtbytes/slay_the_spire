@@ -152,6 +152,71 @@ func TestFlameBarrierIsTurnScopedButThornsIsPermanent(t *testing.T) {
 	}
 }
 
+// Intangible cuts every damage source to 1, before Block, for as long as it
+// lasts.
+func TestIntangibleReducesAllDamageToOne(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(50)
+	g.foes = []*en.Enemy{attacker}
+	g.currentEnemyAttacker = attacker
+
+	g.player.GainIntangible(1)
+	startHP := g.player.HP
+
+	// An attack: 30 damage becomes 1.
+	attacker.DealDamage(&g.player.Combatant, 30)
+	if got := startHP - g.player.HP; got != 1 {
+		t.Fatalf("expected a 30-damage attack to cost 1 HP while Intangible, got %d", got)
+	}
+
+	// Direct HP loss (Burn, Brutality, Offering) is capped the same way.
+	before := g.player.HP
+	g.LoseHP(9)
+	if got := before - g.player.HP; got != 1 {
+		t.Fatalf("expected 9 direct HP loss to cost 1 HP while Intangible, got %d", got)
+	}
+
+	// Reflected/raw damage too.
+	before = g.player.HP
+	g.player.TakeRawDamage(7)
+	if got := before - g.player.HP; got != 1 {
+		t.Fatalf("expected 7 raw damage to cost 1 HP while Intangible, got %d", got)
+	}
+}
+
+// The cap lands before Block, so any Block at all absorbs the single point.
+func TestIntangibleCapsBeforeBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(50)
+	g.foes = []*en.Enemy{attacker}
+
+	g.player.GainIntangible(1)
+	g.player.GainBlock(1)
+	startHP := g.player.HP
+
+	attacker.DealDamage(&g.player.Combatant, 30)
+	if g.player.HP != startHP {
+		t.Fatalf("expected 1 Block to absorb the capped damage entirely, lost %d HP", startHP-g.player.HP)
+	}
+}
+
+// "Gain 1 Intangible" covers the turn it lands on plus the enemy phase that
+// follows, then expires at the next turn's tick — not the turn after that.
+func TestIntangibleFromTurnStartExpiresAtTheNextTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	g.player.GainIntangible(1)
+	if !g.player.HasPower(core.PowerIntangible) {
+		t.Fatal("expected Intangible to be active on the turn it was gained")
+	}
+
+	// Next player turn begins: the duration tick spends it.
+	g.player.TickDebuffDurationsPlayer()
+	if g.player.HasPower(core.PowerIntangible) {
+		t.Fatalf("expected Intangible to expire at the next turn's tick, still had %d", g.player.PowerAmount(core.PowerIntangible))
+	}
+}
+
 // Malleable hardens its owner AFTER the hit that triggered it, so that hit
 // lands in full and only the next one meets the new Block. The bug was the
 // reverse: the Block appeared before absorption and ate 3 of the very hit that

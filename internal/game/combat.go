@@ -303,6 +303,7 @@ func (g *Game) LoseHP(amount int) {
 	if amount <= 0 {
 		return
 	}
+	amount = g.player.ReduceForIntangible(amount)
 	// Block never applies to direct HP loss (Burn, Brutality, Offering), but
 	// Buffer does — it prevents the loss outright.
 	if g.player.ConsumeBuffer(amount) {
@@ -813,6 +814,7 @@ func (g *Game) dealRawDamageToEnemy(target *core.Combatant, dmg int) {
 	if target == nil || dmg <= 0 {
 		return
 	}
+	dmg = target.ReduceForIntangible(dmg)
 	if remaining := target.AbsorbWithBlock(dmg); remaining > 0 {
 		target.HP = uint(max(0, int(target.HP)-remaining))
 		target.HPDamageTakenThisCombat += remaining

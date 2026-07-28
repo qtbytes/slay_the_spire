@@ -325,7 +325,33 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	if target.PowerAmount(PowerFlying) > 0 {
 		d = int(float64(d) * 0.5)
 	}
-	return d
+	// Last, like Flying, so the intent preview and the hit agree on the figure.
+	return target.ReduceForIntangible(d)
+}
+
+// ReduceForIntangible caps incoming damage at 1 while the owner is Intangible.
+// Every path that can cost this combatant HP routes through it, so no damage
+// source can slip past the cap.
+func (r *Combatant) ReduceForIntangible(dmg int) int {
+	if dmg > 1 && r.PowerAmount(PowerIntangible) > 0 {
+		return 1
+	}
+	return dmg
+}
+
+// GainIntangible grants turns of Intangible, marking it as having already had
+// the turn it lands on. Incense Burner fires at the start of the player's turn,
+// after the duration tick has already run; an unarmed stack would then survive
+// a turn too long. Armed, it covers this turn and the enemy phase that follows,
+// then expires at the next tick — which is what "gain 1 Intangible" means.
+func (r *Combatant) GainIntangible(turns int) {
+	if turns <= 0 {
+		return
+	}
+	r.AddPower(PowerIntangible, turns)
+	if d, ok := r.GetPower(PowerIntangible).(durationDebuff); ok {
+		d.setArmed(true)
+	}
 }
 
 // tickPlatedArmor spends a stack of Plated Armor. Only damage that reaches HP
@@ -390,6 +416,7 @@ func (r *Combatant) TakeRawDamage(amount int) {
 	if amount <= 0 {
 		return
 	}
+	amount = r.ReduceForIntangible(amount)
 	if remaining := r.AbsorbWithBlock(amount); remaining > 0 && !r.ConsumeBuffer(remaining) {
 		r.HP = uint(max(0, int(r.HP)-remaining))
 		r.HPDamageTakenThisCombat += remaining
