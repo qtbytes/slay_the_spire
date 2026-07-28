@@ -447,7 +447,9 @@ func (g *Game) OfferCardToShuffleIntoDraw(prompt string, count int) {
 	if g.player == nil || g.rng == nil || count <= 0 {
 		return
 	}
-	offers := g.player.GenCardReward(g.rng, count)
+	// Conjured, not rewarded: unweighted by rarity and untouched by the relics
+	// that shape reward rolls.
+	offers := g.player.GenRandomCards(g.rng, count)
 	if len(offers) == 0 {
 		return
 	}
@@ -838,7 +840,9 @@ func (g *Game) randomCardFromPoolByType(pool []core.CardData, cardType core.Card
 	}
 	filtered := make([]core.CardData, 0, len(pool))
 	for _, data := range pool {
-		if data.Type == cardType {
+		// The bar on conjuring healing / permanently-changing cards applies to
+		// every random-card effect, not just Nilry's Codex.
+		if data.Type == cardType && core.CanBeRandomlyGenerated(data) {
 			filtered = append(filtered, data)
 		}
 	}

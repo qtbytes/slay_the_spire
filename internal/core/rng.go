@@ -85,6 +85,27 @@ type CardPool struct {
 	Rare     []CardData
 }
 
+// noRandomGeneration lists cards that an effect conjuring a "random card" must
+// never produce, even though they are ordinary reward cards. The game bars two
+// kinds from random generation, so a relic cannot mint them every turn:
+// anything that heals, and anything that changes the run permanently.
+//
+// For the Ironclad that is Reaper (heals for the damage it deals) and Feed
+// (raises Max HP). Cards that are already unreachable — Basic starters and the
+// Special cards only made in combat or given by an event — never enter a
+// CardPool in the first place.
+var noRandomGeneration = map[string]bool{
+	"Feed":   true,
+	"Reaper": true,
+}
+
+// CanBeRandomlyGenerated reports whether a random-card effect may produce this
+// card. Reward rolls ignore it: these cards are perfectly legal to be offered
+// as a reward, just not to be conjured.
+func CanBeRandomlyGenerated(cd CardData) bool {
+	return !noRandomGeneration[cd.Name]
+}
+
 // NewCardPool builds a CardPool from a flat slice of cards.
 // Basic cards (Starter) and unplayable cards are excluded — they are never
 // offered as rewards.
@@ -150,6 +171,33 @@ func (pool *CardPool) RollRareCards(rng *Rng, n int) []CardData {
 		result = append(result, card)
 	}
 	return result
+}
+
+// RollRandomCards draws up to n distinct cards for an effect that conjures
+// random cards rather than offering a reward (Nilry's Codex).
+//
+// It differs from RollCards in two ways that matter. Rarity is unweighted — a
+// conjured card is as likely to be rare as common, so this must not go through
+// the reward table, which relics like N'loth's Gift deliberately skew. And the
+// cards barred from random generation are filtered out.
+func (pool *CardPool) RollRandomCards(rng *Rng, n int) []CardData {
+	if n <= 0 {
+		return nil
+	}
+	all := make([]CardData, 0, len(pool.Common)+len(pool.Uncommon)+len(pool.Rare))
+	for _, group := range [][]CardData{pool.Common, pool.Uncommon, pool.Rare} {
+		for _, cd := range group {
+			if CanBeRandomlyGenerated(cd) {
+				all = append(all, cd)
+			}
+		}
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	// Shuffle and take, so the results are distinct without a reject loop.
+	Shuffle(rng, all)
+	return all[:min(n, len(all))]
 }
 
 // RollCards draws n distinct cards from the pool for a reward screen.

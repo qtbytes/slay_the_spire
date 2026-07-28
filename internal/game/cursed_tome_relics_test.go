@@ -434,3 +434,121 @@ func TestNecronomicurse_GoesToDiscardWhenTheHandIsFull(t *testing.T) {
 		t.Fatalf("hand overflowed its cap: %d cards", len(g.player.Hand))
 	}
 }
+
+// ─── Nilry's Codex: what it may and may not offer ────────────────────────────
+
+// The Codex never conjures a card that heals or permanently changes the run —
+// for the Ironclad, Reaper and Feed.
+func TestNilrysCodex_NeverOffersHealingOrPermanentCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.rng = core.NewRng(11)
+
+	for range 500 {
+		for _, cd := range g.player.GenRandomCards(g.rng, 3) {
+			if cd.Name == "Reaper" || cd.Name == "Feed" {
+				t.Fatalf("%s must never be conjured at random", cd.Name)
+			}
+		}
+	}
+}
+
+// Those cards are still perfectly legal as ordinary combat rewards.
+func TestCardRewards_StillOfferHealingCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.rng = core.NewRng(3)
+
+	seen := map[string]bool{}
+	for range 4000 {
+		for _, cd := range g.player.GenCardReward(g.rng, 3) {
+			seen[cd.Name] = true
+		}
+	}
+	if !seen["Reaper"] && !seen["Feed"] {
+		t.Fatal("expected Reaper or Feed to still appear among card rewards")
+	}
+}
+
+// The Codex offers class cards only — never a colorless card.
+func TestNilrysCodex_OffersClassCardsOnly(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.rng = core.NewRng(5)
+
+	colorless := map[string]bool{}
+	for _, cd := range catalog.Colorless {
+		colorless[cd.Name] = true
+	}
+
+	for range 300 {
+		for _, cd := range g.player.GenRandomCards(g.rng, 3) {
+			if colorless[cd.Name] {
+				t.Fatalf("expected class cards only, got colorless %s", cd.Name)
+			}
+		}
+	}
+}
+
+// It offers three distinct cards.
+func TestNilrysCodex_OffersThreeDistinctCards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.rng = core.NewRng(9)
+
+	for range 200 {
+		offers := g.player.GenRandomCards(g.rng, 3)
+		if len(offers) != 3 {
+			t.Fatalf("expected 3 offers, got %d", len(offers))
+		}
+		seen := map[string]bool{}
+		for _, cd := range offers {
+			if seen[cd.Name] {
+				t.Fatalf("expected distinct offers, saw %s twice", cd.Name)
+			}
+			seen[cd.Name] = true
+		}
+	}
+}
+
+// The Codex is a conjuring effect, not a reward, so N'loth's Gift must not skew
+// what it offers — only the reward roll is the Gift's business.
+func TestNilrysCodex_IsNotSkewedByNlothsGift(t *testing.T) {
+	countRares := func(withGift bool) int {
+		g, _ := newTestGame(t)
+		g.rng = core.NewRng(21)
+		if withGift {
+			g.player.Relics = append(g.player.Relics, nlothsGift)
+		}
+		rares := 0
+		for range 600 {
+			for _, cd := range g.player.GenRandomCards(g.rng, 3) {
+				if cd.Rarity == core.RarityRare {
+					rares++
+				}
+			}
+		}
+		return rares
+	}
+
+	if plain, gifted := countRares(false), countRares(true); plain != gifted {
+		t.Fatalf("expected N'loth's Gift not to touch conjured cards, got %d without and %d with", plain, gifted)
+	}
+}
+
+// The chosen card lands in the draw pile, not the permanent deck, so it is gone
+// after the combat.
+func TestNilrysCodex_ChosenCardDoesNotJoinTheDeck(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, tomeRelic(t, "Nilry's Codex"))
+	captureStdout(t, func() { g.initCombat() })
+
+	deckBefore := len(g.player.Deck)
+	drawBefore := len(g.player.DrawPile)
+	g.queuedInputs = []uint{1}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if got := len(g.player.Deck); got != deckBefore {
+		t.Fatalf("expected the deck untouched (%d), got %d", deckBefore, got)
+	}
+	if got := len(g.player.DrawPile); got != drawBefore+1 {
+		t.Fatalf("expected the card in the draw pile, %d -> %d", drawBefore, got)
+	}
+}
