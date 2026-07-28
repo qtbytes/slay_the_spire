@@ -168,6 +168,13 @@ func (g *Game) initCombat() {
 func (g *Game) installCombatHooks() {
 	// Let core-fired power hooks (e.g. Juggernaut's OnGainBlock) reach combat ops.
 	g.player.SetPowerContext(g)
+	// Enemies get one too, from the first player turn rather than from their own:
+	// a trait that answers the player's cards (Time Warp) fires long before the
+	// enemy phase re-installs it.
+	for _, foe := range g.foes {
+		foe.SetPowerContext(g)
+	}
+	g.forcedTurnEnd = false
 
 	// Hand Drill: when the player's attack breaks an enemy's Block, apply 2
 	// Vulnerable. Lives here as a relic hook rather than in core.DealDamage.
@@ -260,6 +267,11 @@ func (g *Game) drawCards(n int) {
 			// combat. SetCombatCost leaves X and Unplayable costs alone.
 			card.RandomizeCostForCombat(g.rng.Intn(4))
 		}
+		// The Void's whole effect happens on the way into the hand.
+		if card != nil && card.Name == "Void" && g.player.Energy > 0 {
+			g.player.Energy--
+			fmt.Printf("  The Void drains 1 Energy. (%d/%d)\n", g.player.Energy, g.player.MaxEnergy)
+		}
 		if g.player.OnCardDrawn != nil {
 			g.player.OnCardDrawn(card)
 		}
@@ -270,6 +282,10 @@ func (g *Game) drawCards(n int) {
 func (g *Game) DrawCards(n int) {
 	g.drawCards(n)
 }
+
+// EndPlayerTurn asks the combat loop to close the player's turn once the card
+// in flight has finished resolving. Time Warp is the only caller.
+func (g *Game) EndPlayerTurn() { g.forcedTurnEnd = true }
 
 func (g *Game) GainEnergy(n int) {
 	g.player.Energy += n
@@ -1261,6 +1277,12 @@ func (g *Game) HandleUserTurn() {
 	if core.HasRelic(g.player.Relics, "Snecko Eye") {
 		draw += 2
 	}
+	// Draw Reduction (the Time Eater's Head Slam) costs a card off the top of
+	// every turn it lasts.
+	if g.player.HasPower(core.PowerDrawReduction) {
+		draw = max(0, draw-1)
+		fmt.Println("  Draw Reduction costs you a card this turn.")
+	}
 	g.drawCards(draw)
 	if g.player.GamblingChipPending {
 		g.resolveGamblingChip()
@@ -1416,6 +1438,13 @@ func (g *Game) HandleUserTurn() {
 			g.queueSplits()
 			g.removeDead()
 			if len(g.foes) == 0 {
+				return
+			}
+			// Time Warp cuts the turn off here rather than mid-card, so the card
+			// that tripped it still resolves in full.
+			if g.forcedTurnEnd {
+				g.forcedTurnEnd = false
+				g.endPlayerTurn()
 				return
 			}
 		}

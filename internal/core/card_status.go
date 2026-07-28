@@ -1,7 +1,7 @@
 package core
 
 func init() {
-	registerNoOpCards("Slimed", "Daze", "Wound", "Burn")
+	registerNoOpCards("Slimed", "Daze", "Wound", "Burn", "Void")
 }
 
 func MakeSlimed() *Card {
@@ -51,6 +51,27 @@ func MakeWound() *Card {
 			Unplayable: true,
 		},
 		Effect: ResolveCardEffect("Wound"),
+	}
+}
+
+// MakeVoid builds the Void status: it cannot be played, it evaporates at the
+// end of the turn, and drawing it costs a point of Energy. The driver spends
+// the Energy as the card is drawn (see Game.drawCards) — nothing about a card
+// sitting in hand can do it.
+func MakeVoid() *Card {
+	return &Card{
+		CardData: CardData{
+			Name:       "Void",
+			Type:       TypeStatus,
+			Rarity:     RarityBasic,
+			Cost:       0,
+			CostPlus:   0,
+			Desc:       "Unplayable. Ethereal. Whenever this card is drawn, lose 1 Energy.",
+			DescPlus:   "Unplayable. Ethereal. Whenever this card is drawn, lose 1 Energy.",
+			Unplayable: true,
+			Ethereal:   true,
+		},
+		Effect: ResolveCardEffect("Void"),
 	}
 }
 

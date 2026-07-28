@@ -576,6 +576,9 @@ type Game struct {
 	lastNormalEncounter string
 	seenRelicPools      map[string]bool
 	pendingCombatGold   int
+	// forcedTurnEnd is set by an effect that ends the player's turn from inside a
+	// card play (Time Warp); the turn loop honours it once the card resolves.
+	forcedTurnEnd bool
 
 	// resume state, populated by LoadGame when continuing a saved run.
 	resuming      bool

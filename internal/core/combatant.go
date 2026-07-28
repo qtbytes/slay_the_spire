@@ -322,6 +322,11 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	if target.PowerAmount(PowerVulnerable) > 0 {
 		d = int(float64(d) * 1.5)
 	}
+	// Slow: the target takes 10% more per card it has played this turn, so the
+	// same attack hits a busy turn far harder than a quiet one.
+	if n := target.slowCardsPlayed(); n > 0 {
+		d = int(float64(d) * (1 + float64(n*slowDamagePercent)/100))
+	}
 	// Flying: an airborne target takes half (floor). Applied last so the intent
 	// preview and the hit agree on the halved figure.
 	if target.PowerAmount(PowerFlying) > 0 {
@@ -557,6 +562,17 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 		target.adjustPowerStacks(PowerArtifact, stacks)
 	case BuffHex:
 		appliedDebuff = target.adjustPowerStacks(PowerHex, stacks)
+	case BuffConstricted:
+		appliedDebuff = target.adjustPowerStacks(PowerConstricted, stacks)
+	case BuffDrawReduction:
+		appliedDebuff = target.adjustPowerStacks(PowerDrawReduction, stacks)
+	case BuffSlow:
+		// Slow does not stack: the tally of cards played is what grows, not the
+		// status itself.
+		if stacks > 0 && !target.HasPower(PowerSlow) {
+			target.AddPower(PowerSlow, 1)
+			appliedDebuff = true
+		}
 	case BuffConfused:
 		// Confusion does not stack: it is on or off for the combat.
 		if stacks > 0 && !target.HasPower(PowerConfused) {
@@ -598,6 +614,8 @@ func durationDebuffID(buff BuffType) PowerID {
 		return PowerFrail
 	case BuffEntangle:
 		return PowerEntangle
+	case BuffDrawReduction:
+		return PowerDrawReduction
 	}
 	return ""
 }
@@ -611,7 +629,8 @@ func durationDebuffID(buff BuffType) PowerID {
 // expiring at end of turn), which Artifact must not eat.
 func (r *Combatant) isDebuffApplication(target *Combatant, buff BuffType, stacks int) bool {
 	switch buff {
-	case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle, BuffHex:
+	case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle, BuffHex,
+		BuffConstricted, BuffSlow, BuffDrawReduction:
 		return stacks > 0
 	case BuffStrength, BuffDexterity:
 		return stacks < 0 && r != target

@@ -48,6 +48,22 @@ const (
 	PowerBarricade    PowerID = "Barricade"
 	PowerPainfulStabs PowerID = "Painful Stabs"
 	PowerHex          PowerID = "Hex"
+
+	// The Beyond (Act 3): three more player debuffs and the traits its residents
+	// carry (see power_beyond.go).
+	PowerConstricted   PowerID = "Constricted"
+	PowerSlow          PowerID = "Slow"
+	PowerDrawReduction PowerID = "Draw Reduction"
+	PowerFading        PowerID = "Fading"
+	PowerShifting      PowerID = "Shifting"
+	PowerExplosive     PowerID = "Explosive"
+	PowerRegenerate    PowerID = "Regenerate"
+	PowerStrengthUp    PowerID = "Strength Up"
+	PowerCuriosity     PowerID = "Curiosity"
+	PowerLifeLink      PowerID = "Life Link"
+	PowerUnawakened    PowerID = "Unawakened"
+	PowerReactive      PowerID = "Reactive"
+	PowerTimeWarp      PowerID = "Time Warp"
 )
 
 // debuffPowerIDs are the statuses a cleanse strips. It is the four that count
@@ -60,6 +76,11 @@ var debuffPowerIDs = map[PowerID]bool{
 	PowerEntangle:   true,
 	PowerHex:        true,
 	PowerConfused:   true,
+	// The Beyond's three: all of them are something done to the player, and all
+	// are stripped by a cleanse.
+	PowerConstricted:   true,
+	PowerSlow:          true,
+	PowerDrawReduction: true,
 }
 
 // IsDebuffPower reports whether a status counts as a debuff, which is what a
@@ -90,6 +111,9 @@ type PowerContext interface {
 	// ShuffleCardIntoDraw serves Hex, the Chosen's debuff, which answers every
 	// non-Attack the player casts with a handful of Dazed.
 	ShuffleCardIntoDraw(card *Card)
+	// EndPlayerTurn cuts the player's turn short after the card in flight has
+	// resolved. Time Warp is what needs it.
+	EndPlayerTurn()
 }
 
 // Power is a stackable status effect attached to a Role. Concrete powers embed
@@ -569,6 +593,32 @@ func newPower(id PowerID, amount int) Power {
 		return &intangiblePower{durationDebuffPower{BasePower: base}}
 	case PowerConfused:
 		return &confusedPower{base}
+	case PowerConstricted:
+		return &constrictedPower{base}
+	case PowerSlow:
+		return &slowPower{BasePower: base}
+	case PowerDrawReduction:
+		return &drawReductionPower{durationDebuffPower{BasePower: base}}
+	case PowerFading:
+		return &fadingPower{base}
+	case PowerShifting:
+		return &shiftingPower{base}
+	case PowerExplosive:
+		return &explosivePower{base}
+	case PowerRegenerate:
+		return &regeneratePower{base}
+	case PowerStrengthUp:
+		return &strengthUpPower{base}
+	case PowerCuriosity:
+		return &curiosityPower{base}
+	case PowerLifeLink:
+		return &lifeLinkPower{base}
+	case PowerUnawakened:
+		return &unawakenedPower{base}
+	case PowerReactive:
+		return &reactivePower{base}
+	case PowerTimeWarp:
+		return &timeWarpPower{BasePower: base}
 	case PowerWeak, PowerVulnerable, PowerFrail:
 		return &durationDebuffPower{BasePower: base}
 	case PowerEntangle:

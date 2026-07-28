@@ -22,6 +22,11 @@ const (
 	// inflicts it and Snecko Eye self-applies it, which is why it only counts as
 	// a debuff — and so only meets Artifact — when it comes from someone else.
 	BuffConfused BuffType = "Confused"
+	// The Beyond's debuffs. Constricted and Slow last the fight; Draw Reduction
+	// counts down, so it alone has a durationDebuffID.
+	BuffConstricted   BuffType = "Constricted"
+	BuffSlow          BuffType = "Slow"
+	BuffDrawReduction BuffType = "Draw Reduction"
 )
 
 // Role is the player: a Combatant plus the deck, piles, relics, energy economy,
