@@ -159,6 +159,15 @@ func (g *Game) initCombat() {
 		fmt.Println("  Snecko Eye confuses you: card costs are randomized.")
 	}
 
+	// Enemies with an opening of their own get it last, once every relic and
+	// potion opener has resolved — the Giant Head's Slow lands on a player who
+	// is otherwise ready to take their first turn.
+	for _, foe := range g.foes {
+		if foe != nil && foe.OnCombatStart != nil {
+			foe.OnCombatStart(foe, g.player)
+		}
+	}
+
 	if g.player.ToolboxPending {
 		g.resolveToolbox()
 	}
