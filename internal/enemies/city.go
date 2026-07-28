@@ -45,7 +45,6 @@ func NewByrd(rng *core.Rng) *Enemy {
 			HP:     hp,
 			MAX_HP: hp,
 		},
-		InnateDesc: "Flying (halves attack damage until grounded)",
 		currentIdx: opening,
 		selectNext: func(rng *core.Rng, current int) int {
 			// Grounded: lose the turn, headbutt, then climb back up.
@@ -291,7 +290,6 @@ func NewShelledParasite(rng *core.Rng) *Enemy {
 			HP:     hp,
 			MAX_HP: hp,
 		},
-		InnateDesc: "Plated Armor 14 (blocks, and only HP damage dents it)",
 		currentIdx: opening,
 		selectNext: func(rng *core.Rng, current int) int {
 			if current == idxStunned {
@@ -401,7 +399,6 @@ func NewSphericGuardian(_ *core.Rng) *Enemy {
 			MAX_HP: 20,
 			Block:  40,
 		},
-		InnateDesc: "Barricade, Artifact 3",
 		currentIdx: idxActivate,
 		selectNext: func(_ *core.Rng, current int) int {
 			switch current {
@@ -488,7 +485,6 @@ func NewSnakePlant(rng *core.Rng) *Enemy {
 			HP:     hp,
 			MAX_HP: hp,
 		},
-		InnateDesc: "Malleable 3 (hardens as it is hit)",
 		currentIdx: idxChomp,
 		selectNext: func(rng *core.Rng, current int) int {
 			if current == prevIdx {

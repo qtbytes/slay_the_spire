@@ -202,7 +202,6 @@ func NewBookOfStabbing(rng *core.Rng) *Enemy {
 			HP:     hp,
 			MAX_HP: hp,
 		},
-		InnateDesc: "Painful Stabs (each hit adds a Wound to your discard)",
 		currentIdx: idxMultiStab,
 		selectNext: func(rng *core.Rng, current int) int {
 			if current == prevIdx {

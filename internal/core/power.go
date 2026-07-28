@@ -400,6 +400,10 @@ func (p *flyingPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 // Block soaks leaves it intact (see Combatant.tickPlatedArmor).
 type platedArmorPower struct{ BasePower }
 
+func (p *platedArmorPower) Describe() string {
+	return fmt.Sprintf("Plated Armor %d (blocks, and only HP damage dents it)", p.Stacks)
+}
+
 func (p *platedArmorPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 	if p.Stacks <= 0 {
 		return
@@ -444,6 +448,10 @@ type malleablePower struct {
 	base int
 }
 
+func (p *malleablePower) Describe() string {
+	return fmt.Sprintf("Malleable %d (hardens as it is hit)", p.Stacks)
+}
+
 func (p *malleablePower) OnAttackResolved(owner *Combatant, _ PowerContext, _ *Combatant) {
 	if p.Stacks <= 0 {
 		return
@@ -464,6 +472,15 @@ func (p *malleablePower) OnStartOfTurn(_ *Combatant, _ PowerContext) {
 type barricadePower struct{ BasePower }
 
 func (p *barricadePower) Describe() string { return "Barricade (Block is never lost)" }
+
+// Painful Stabs: every hit the owner lands puts a Wound in the player's discard
+// pile. The Book of Stabbing fires it from its attacks; the power exists so the
+// trait names and explains itself on the enemy's line.
+type painfulStabsPower struct{ BasePower }
+
+func (p *painfulStabsPower) Describe() string {
+	return "Painful Stabs (each hit adds a Wound to your discard)"
+}
 
 // hexDazedPerStack is how many Dazed one stack of Hex shuffles in per non-Attack.
 const hexDazedPerStack = 3
@@ -533,6 +550,8 @@ func newPower(id PowerID, amount int) Power {
 		return &malleablePower{BasePower: base, base: amount}
 	case PowerBarricade:
 		return &barricadePower{base}
+	case PowerPainfulStabs:
+		return &painfulStabsPower{base}
 	case PowerHex:
 		return &hexPower{base}
 	case PowerIntangible:

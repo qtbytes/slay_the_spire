@@ -33,7 +33,6 @@ func NewBronzeAutomaton(rng *core.Rng) *Enemy {
 			HP:     300,
 			MAX_HP: 300,
 		},
-		InnateDesc: "Artifact 3",
 		currentIdx: idxSpawnOrbs,
 		selectNext: func(_ *core.Rng, _ int) int {
 			step++
