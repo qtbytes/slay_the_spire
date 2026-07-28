@@ -258,7 +258,7 @@ func (g *Game) drawCards(n int) {
 		if card != nil && g.player.HasPower(core.PowerConfused) {
 			// Snecko Eye prices each card as it is drawn, for the rest of the
 			// combat. SetCombatCost leaves X and Unplayable costs alone.
-			card.SetCombatCost(g.rng.Intn(4))
+			card.RandomizeCostForCombat(g.rng.Intn(4))
 		}
 		if g.player.OnCardDrawn != nil {
 			g.player.OnCardDrawn(card)
@@ -1032,7 +1032,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 
 	if core.HasRelic(g.player.Relics, "Orange Pellets") &&
 		g.player.PlayedAttackThisTurn && g.player.PlayedSkillThisTurn && g.player.PlayedPowerThisTurn {
-		g.player.ClearDurationDebuffs()
+		g.player.ClearDebuffs()
 		fmt.Println("  Orange Pellets removes your debuffs.")
 		g.player.PlayedAttackThisTurn = false
 		g.player.PlayedSkillThisTurn = false

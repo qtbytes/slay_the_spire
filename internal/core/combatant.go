@@ -155,12 +155,14 @@ func (r *Combatant) adjustPowerStacks(id PowerID, delta int) bool {
 	return r.PowerAmount(id) > before
 }
 
-// ClearDurationDebuffs removes all duration debuffs (Weak, Vulnerable, Frail,
-// Entangle), e.g. for the Orange Pellets relic.
-func (r *Combatant) ClearDurationDebuffs() {
+// ClearDebuffs removes every debuff: the four that count down, and the two that
+// last the fight (Hex, Confusion). Used by Orange Pellets and the Champ's
+// Anger, both of which are stated as removing all debuffs rather than only the
+// ones with a timer.
+func (r *Combatant) ClearDebuffs() {
 	kept := r.Powers[:0]
 	for _, p := range r.Powers {
-		if _, ok := p.(durationDebuff); ok {
+		if IsDebuffPower(p.ID()) {
 			continue
 		}
 		kept = append(kept, p)

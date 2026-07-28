@@ -178,3 +178,118 @@ func TestConfused_IsShownInThePowersList(t *testing.T) {
 		t.Fatalf("expected Confused among the powers, got %q", summaries)
 	}
 }
+
+// Orange Pellets removes all debuffs, and Confusion is one of them — it is the
+// only way to shed a Snecko roll mid-combat.
+func TestConfused_OrangePelletsRemovesIt(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() {
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
+		g.player.AddPower(core.PowerHex, 1)
+		g.player.AddPower(core.PowerWeak, 2)
+		g.player.AddPower(core.PowerArtifact, 1) // a charge, not a debuff
+		g.player.ClearDebuffs()
+	})
+
+	for _, id := range []core.PowerID{core.PowerConfused, core.PowerHex, core.PowerWeak} {
+		if g.player.HasPower(id) {
+			t.Errorf("expected %s to be cleansed", id)
+		}
+	}
+	if !g.player.HasPower(core.PowerArtifact) {
+		t.Error("expected Artifact to survive a debuff cleanse")
+	}
+}
+
+// Upgrading a card mid-combat re-prices it at its printed cost, which is how
+// Armaments rescues a card Confusion priced at 3.
+func TestConfused_UpgradingClearsTheRandomisedCost(t *testing.T) {
+	_, catalog := newTestGame(t)
+	cd, ok := catalog.FindCardData("Strike")
+	if !ok {
+		t.Fatal("catalog has no Strike")
+	}
+	card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
+
+	card.RandomizeCostForCombat(3)
+	if got := card.EffectiveCost(); got != 3 {
+		t.Fatalf("expected the Confused roll to price it at 3, got %d", got)
+	}
+
+	card.UpgradeForCombat()
+	if got := card.EffectiveCost(); got != cd.CostPlus {
+		t.Fatalf("expected the upgrade to restore the printed cost %d, got %d", cd.CostPlus, got)
+	}
+}
+
+// A cost a card effect set is not a Confusion roll, so an upgrade must leave it
+// alone — otherwise Armaments would undo Madness.
+func TestConfused_UpgradingKeepsACostSetByACardEffect(t *testing.T) {
+	_, catalog := newTestGame(t)
+	cd, ok := catalog.FindCardData("Strike")
+	if !ok {
+		t.Fatal("catalog has no Strike")
+	}
+	card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
+
+	card.SetCombatCost(0) // Madness
+	card.UpgradeForCombat()
+
+	if got := card.EffectiveCost(); got != 0 {
+		t.Fatalf("expected the effect-set cost of 0 to survive an upgrade, got %d", got)
+	}
+}
+
+// A Confusion roll is not re-rolled for a card put into hand rather than drawn,
+// and X-cost cards are never priced at all.
+func TestConfused_LeavesSentinelCostsAlone(t *testing.T) {
+	_, catalog := newTestGame(t)
+	cd, ok := catalog.FindCardData("Whirlwind") // an X-cost Attack
+	if !ok {
+		t.Skip("catalog has no X-cost card to check")
+	}
+	card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
+
+	card.RandomizeCostForCombat(3)
+	if got := card.EffectiveCost(); got != core.CostX {
+		t.Fatalf("expected an X cost to survive Confusion, got %d", got)
+	}
+}
+
+// A duplicate keeps the cost the original rolled.
+func TestConfused_DuplicatesKeepTheRolledCost(t *testing.T) {
+	_, catalog := newTestGame(t)
+	cd, ok := catalog.FindCardData("Strike")
+	if !ok {
+		t.Fatal("catalog has no Strike")
+	}
+	card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
+	card.RandomizeCostForCombat(2)
+
+	if got := card.Clone().EffectiveCost(); got != 2 {
+		t.Fatalf("expected the duplicate to keep the rolled cost 2, got %d", got)
+	}
+}
+
+// The other half of the relic: two extra cards at the start of each turn.
+func TestSneckoEye_DrawsTwoExtraCardsEachTurn(t *testing.T) {
+	withRelic := func(hasEye bool) int {
+		g, _ := newTestGame(t)
+		if hasEye {
+			g.player.Relics = append(g.player.Relics, sneckoEye)
+		}
+		captureStdout(t, func() {
+			g.initCombat()
+			g.HandleUserTurn()
+		})
+		return len(g.player.Hand)
+	}
+
+	plain, eye := withRelic(false), withRelic(true)
+	if plain != 5 {
+		t.Fatalf("expected a 5-card opening hand, got %d", plain)
+	}
+	if eye != 7 {
+		t.Fatalf("expected Snecko Eye to draw 2 more (7 cards), got %d", eye)
+	}
+}

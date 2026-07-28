@@ -336,7 +336,7 @@ func NewChamp(_ *core.Rng) *Enemy {
 				Name:   "Anger",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					e.ClearDurationDebuffs()
+					e.ClearDebuffs()
 					e.ApplyBuff(&e.Combatant, core.BuffStrength, 6)
 					fmt.Printf("  %v roars, shrugs off every debuff and gains 6 Strength!\n", e.Name)
 				},

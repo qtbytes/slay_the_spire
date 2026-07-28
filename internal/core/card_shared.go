@@ -364,6 +364,11 @@ type Card struct {
 	CostForCombat *int
 	Misc          int
 	CombatMisc    int
+
+	// costRandomized marks a CostForCombat that came from Confusion rather than
+	// from a card effect, so an upgrade knows which it may undo. It is a plain
+	// value, so Clone carries it with the copy.
+	costRandomized bool
 }
 
 func NewCard(data CardData, effect CardEffect) *Card {
@@ -484,6 +489,31 @@ func (c *Card) SetCombatCost(cost int) {
 		return
 	}
 	c.CostForCombat = &cost
+	c.costRandomized = false
+}
+
+// RandomizeCostForCombat prices the card at random for the rest of the combat,
+// which is what Confusion does on every draw.
+//
+// It is kept apart from SetCombatCost because an upgrade undoes a Confusion
+// roll — the point of holding Armaments with Snecko Eye — but must not undo a
+// cost a card deliberately set (Madness pricing something at 0, Blood for Blood
+// growing cheaper as you bleed).
+func (c *Card) RandomizeCostForCombat(cost int) {
+	if c.hasSentinelCost() {
+		return
+	}
+	c.CostForCombat = &cost
+	c.costRandomized = true
+}
+
+// clearRandomizedCost drops a Confusion roll so the card falls back to its
+// printed cost, upgraded or not. A cost set by a card effect is left alone.
+func (c *Card) clearRandomizedCost() {
+	if c.costRandomized {
+		c.CostForCombat = nil
+		c.costRandomized = false
+	}
 }
 
 func (c *Card) ClearTempCost() {
@@ -492,10 +522,12 @@ func (c *Card) ClearTempCost() {
 
 func (c *Card) Upgrade() {
 	c.Upgraded = true
+	c.clearRandomizedCost()
 }
 
 func (c *Card) UpgradeForCombat() {
 	c.CombatUpgrade = true
+	c.clearRandomizedCost()
 }
 
 // CanUpgradeForCombat reports whether a rest-of-combat upgrade would do

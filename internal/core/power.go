@@ -50,6 +50,22 @@ const (
 	PowerHex          PowerID = "Hex"
 )
 
+// debuffPowerIDs are the statuses a cleanse strips. It is the four that count
+// down plus the two that simply sit there until the fight ends. Ritual and
+// Artifact are not debuffs, and neither is anything an owner does to itself.
+var debuffPowerIDs = map[PowerID]bool{
+	PowerWeak:       true,
+	PowerVulnerable: true,
+	PowerFrail:      true,
+	PowerEntangle:   true,
+	PowerHex:        true,
+	PowerConfused:   true,
+}
+
+// IsDebuffPower reports whether a status counts as a debuff, which is what a
+// cleanse (Orange Pellets, the Champ's Anger) removes.
+func IsDebuffPower(id PowerID) bool { return debuffPowerIDs[id] }
+
 // statusLinePowerIDs are rendered inline by Role.String() (the compact status
 // line), so PowerSummaries omits them to avoid displaying them twice.
 var statusLinePowerIDs = map[PowerID]bool{
