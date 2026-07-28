@@ -1668,13 +1668,17 @@ func (g *Game) resolveSplit(parent *en.Enemy) {
 }
 
 // actUpgradeChance is the chance an offered card arrives already upgraded: none
-// in the Exordium, 25 % in the City ("Chance for upgraded cards" in act1.md /
-// act2.md). Deeper acts raise it again.
+// in the Exordium, 25 % in the City, 50 % in the Beyond ("Chance for upgraded
+// cards" in act1.md / act2.md / act3.md).
 func (g *Game) actUpgradeChance() int {
-	if g.act >= 2 {
+	switch {
+	case g.act >= 3:
+		return 50
+	case g.act == 2:
 		return 25
+	default:
+		return 0
 	}
-	return 0
 }
 
 // applyActUpgradeChance rolls each offered card against the act's upgrade chance.

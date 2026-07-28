@@ -61,7 +61,7 @@ type ActMap struct {
 	Floors int          // number of playable floors before the boss
 	Cols   int
 	Boss   string // the boss awaiting at the end of the act, chosen at generation
-	Act    int    // which act this map is (1 = the Exordium, 2 = the City)
+	Act    int    // which act this map is (1 = the Exordium, 2 = the City, 3 = the Beyond)
 }
 
 type bossEntry struct {
@@ -83,13 +83,18 @@ var actBossPools = [][]bossEntry{
 		{Name: "Bronze Automaton", Icon: "A"},
 		{Name: "The Collector", Icon: "K"},
 	},
+	{
+		{Name: "The Awakened One", Icon: "O"},
+		{Name: "Donu and Deca", Icon: "D"},
+		{Name: "Time Eater", Icon: "T"},
+	},
 }
 
 // actNames labels each act, for headers and the resume summary.
-var actNames = []string{"The Exordium", "The City"}
+var actNames = []string{"The Exordium", "The City", "The Beyond"}
 
 // FinalAct is the last act implemented. Beating its boss ends the run.
-const FinalAct = 2
+const FinalAct = 3
 
 // ActName returns the act's title, or a bare "Act N" for one with no name yet.
 func ActName(act int) string {

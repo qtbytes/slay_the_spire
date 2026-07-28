@@ -1095,7 +1095,7 @@ func (g *Game) enterRoom(node *actmap.MapNode) {
 
 // shouldUseFirstThreeEncounterPool reports whether this fight comes from the
 // act's opening pool — the first three encounters in the Exordium, the first two
-// in the City (act1.md / act2.md).
+// in the City and the Beyond (act1.md / act2.md / act3.md).
 func (g *Game) shouldUseFirstThreeEncounterPool(elite bool) bool {
 	opening := 3
 	if g.act >= 2 {
@@ -1217,7 +1217,10 @@ func (g *Game) runEventCombat(foes []*en.Enemy, elite bool) {
 // spawnFirstThreeEncounter picks from the First Three Encounters pool.
 // Weights from act1.md: Cultist 2, Jaw Worm 2, 2 Louse 2, Small Slimes 2.
 func (g *Game) spawnFirstThreeEncounter() []*en.Enemy {
-	if g.act >= 2 {
+	if g.act >= 3 {
+		return g.spawnBeyondFirstTwo()
+	}
+	if g.act == 2 {
 		return g.spawnCityFirstTwo()
 	}
 	switch core.WeightedIndex(g.rng, []int{2, 2, 2, 2}) {
@@ -1246,7 +1249,10 @@ func (g *Game) spawnFirstThreeEncounter() []*en.Enemy {
 //	Red Slaver 2   | 3 Louse 4     | 2 Fungi Beasts 4 | Exordium Thugs 3
 //	Exordium Wildlife 3 | Looter 4
 func (g *Game) spawnRemainingEncounter() []*en.Enemy {
-	if g.act >= 2 {
+	if g.act >= 3 {
+		return g.spawnBeyondRemaining()
+	}
+	if g.act == 2 {
 		return g.spawnCityRemaining()
 	}
 	weights := []int{2, 4, 2, 4, 2, 4, 4, 3, 3, 4}
@@ -1289,7 +1295,10 @@ func (g *Game) spawnRemainingEncounter() []*en.Enemy {
 
 // spawnEliteEncounter picks from the act's three Elite encounters (equal weight).
 func (g *Game) spawnEliteEncounter() []*en.Enemy {
-	if g.act >= 2 {
+	if g.act >= 3 {
+		return g.spawnBeyondElite()
+	}
+	if g.act == 2 {
 		return g.spawnCityElite()
 	}
 	switch g.rng.Intn(3) {
@@ -1358,6 +1367,108 @@ func (g *Game) spawnCityElite() []*en.Enemy {
 		return en.NewSlaversEncounter(g.rng)
 	default:
 		return []*en.Enemy{en.NewBookOfStabbing(g.rng)}
+	}
+}
+
+// ── The Beyond's encounters (act3.md) ─────────────────────────────────────────
+
+// newShape builds one of the Beyond's three Shapes by index.
+func (g *Game) newShape(kind int) *en.Enemy {
+	switch kind {
+	case 0:
+		return en.NewRepulsor(g.rng)
+	case 1:
+		return en.NewExploder(g.rng)
+	default:
+		return en.NewSpiker(g.rng)
+	}
+}
+
+// drawShapes deals n Shapes out of a bag holding two of each kind, without
+// replacement — act3.md's "3 from [2x Repulsor, 2x Exploder, 2x Spiker]". A
+// party of Shapes therefore never doubles up more than twice on one kind.
+func (g *Game) drawShapes(n int) []*en.Enemy {
+	bag := []int{0, 0, 1, 1, 2, 2}
+	out := make([]*en.Enemy, 0, n)
+	for range n {
+		if len(bag) == 0 {
+			break
+		}
+		i := g.rng.Intn(len(bag))
+		out = append(out, g.newShape(bag[i]))
+		bag = append(bag[:i], bag[i+1:]...)
+	}
+	return out
+}
+
+// newDarklingTrio builds the three Darklings. The middle one has no Chomp, so
+// where it stands in the line-up matters.
+func (g *Game) newDarklingTrio() []*en.Enemy {
+	return []*en.Enemy{
+		en.NewDarkling(g.rng, true),
+		en.NewDarkling(g.rng, false),
+		en.NewDarkling(g.rng, true),
+	}
+}
+
+// spawnBeyondFirstTwo picks from the Beyond's First Two Encounters pool, all of
+// equal weight: 3 Darklings, an Orb Walker, or 3 Shapes.
+func (g *Game) spawnBeyondFirstTwo() []*en.Enemy {
+	switch g.rng.Intn(3) {
+	case 0:
+		return g.newDarklingTrio()
+	case 1:
+		return []*en.Enemy{en.NewOrbWalker(g.rng)}
+	default:
+		return g.drawShapes(3)
+	}
+}
+
+// spawnBeyondRemaining picks from the Beyond's Remaining Encounters pool. Every
+// entry carries the same weight (act3.md), so this is a flat roll of eight.
+//
+//	4 Shapes | Maw | Spheric Guardian + 2 Shapes | 3 Darklings
+//	Spire Growth | Transient | Jaw Worm Horde | Writhing Mass
+func (g *Game) spawnBeyondRemaining() []*en.Enemy {
+	switch g.rng.Intn(8) {
+	case 0:
+		return g.drawShapes(4)
+	case 1:
+		return []*en.Enemy{en.NewMaw(g.rng)}
+	case 2:
+		// The two Shapes here are chosen independently, so this one can double up.
+		return []*en.Enemy{
+			en.NewSphericGuardian(g.rng),
+			g.newShape(g.rng.Intn(3)),
+			g.newShape(g.rng.Intn(3)),
+		}
+	case 3:
+		return g.newDarklingTrio()
+	case 4:
+		return []*en.Enemy{en.NewSpireGrowth(g.rng)}
+	case 5:
+		return []*en.Enemy{en.NewTransient(g.rng)}
+	case 6: // Jaw Worm Horde — three of the hard version
+		return []*en.Enemy{
+			en.NewJawWormHard(g.rng),
+			en.NewJawWormHard(g.rng),
+			en.NewJawWormHard(g.rng),
+		}
+	default:
+		return []*en.Enemy{en.NewWrithingMass(g.rng)}
+	}
+}
+
+// spawnBeyondElite picks from the Beyond's three Elite encounters (equal
+// weight): the Giant Head, the Nemesis, and the Reptomancer with its Daggers.
+func (g *Game) spawnBeyondElite() []*en.Enemy {
+	switch g.rng.Intn(3) {
+	case 0:
+		return []*en.Enemy{en.NewGiantHead(g.rng)}
+	case 1:
+		return []*en.Enemy{en.NewNemesis(g.rng)}
+	default:
+		return en.NewReptomancerEncounter(g.rng)
 	}
 }
 
@@ -1578,35 +1689,43 @@ func (g *Game) randomCurseName() string {
 	return g.catalog.Curses[g.rng.Intn(len(g.catalog.Curses))].Name
 }
 
-// spawnBoss constructs the boss the map committed to at generation time — one of
-// the Exordium's three or the City's three. If the map has no boss recorded
-// (e.g. an older save), it falls back to a random Act 1 pick.
-func (g *Game) spawnBoss() *en.Enemy {
+// spawnBossEncounter constructs the boss the map committed to at generation
+// time — one from each act's pool of three. It returns a slice because the
+// Beyond's bosses do not come alone: the Awakened One arrives with the two
+// Cultists that raised it, and Donu and Deca are a pair. If the map has no boss
+// recorded (e.g. an older save), it falls back to a random Act 1 pick.
+func (g *Game) spawnBossEncounter() []*en.Enemy {
 	name := ""
 	if g.actMap != nil {
 		name = g.actMap.Boss
 	}
 	switch name {
 	case "Hexaghost":
-		return en.NewHexaghost(g.rng)
+		return []*en.Enemy{en.NewHexaghost(g.rng)}
 	case "The Guardian":
-		return en.NewGuardian(g.rng)
+		return []*en.Enemy{en.NewGuardian(g.rng)}
 	case "Slime Boss":
-		return en.NewSlimeBoss(g.rng)
+		return []*en.Enemy{en.NewSlimeBoss(g.rng)}
 	case "The Champ":
-		return en.NewChamp(g.rng)
+		return []*en.Enemy{en.NewChamp(g.rng)}
 	case "Bronze Automaton":
-		return en.NewBronzeAutomaton(g.rng)
+		return []*en.Enemy{en.NewBronzeAutomaton(g.rng)}
 	case "The Collector":
-		return en.NewCollector(g.rng)
+		return []*en.Enemy{en.NewCollector(g.rng)}
+	case "The Awakened One":
+		return en.NewAwakenedOneEncounter(g.rng)
+	case "Donu and Deca":
+		return en.NewDonuAndDecaEncounter(g.rng)
+	case "Time Eater":
+		return []*en.Enemy{en.NewTimeEater(g.rng)}
 	default:
 		switch g.rng.Intn(3) {
 		case 0:
-			return en.NewSlimeBoss(g.rng)
+			return []*en.Enemy{en.NewSlimeBoss(g.rng)}
 		case 1:
-			return en.NewHexaghost(g.rng)
+			return []*en.Enemy{en.NewHexaghost(g.rng)}
 		default:
-			return en.NewGuardian(g.rng)
+			return []*en.Enemy{en.NewGuardian(g.rng)}
 		}
 	}
 }
@@ -1627,11 +1746,21 @@ func (g *Game) runBoss() {
 	// boss re-fights it (the phaseBoss checkpoint).
 	g.rewardCheckpointNode = nil
 
-	boss := g.spawnBoss()
+	foes := g.spawnBossEncounter()
+	if g.actMap != nil && g.actMap.Boss != "" {
+		fmt.Printf("  Boss: %s\n", g.actMap.Boss)
+	} else if len(foes) > 0 {
+		fmt.Printf("  Boss: %s\n", foes[0].Name)
+	}
 
-	fmt.Printf("  Boss: %s\n", boss.Name)
-
-	g.foes = []*en.Enemy{boss}
+	g.foes = foes
+	// A boss that brings company needs the same ally wiring a normal encounter
+	// gets, or Donu's Circle of Power reaches only Donu.
+	if len(g.foes) > 1 {
+		for _, foe := range g.foes {
+			foe.Allies = &g.foes
+		}
+	}
 	g.inBossCombat = true
 	// The boss is not an elite, so the flag the last fight left behind must not
 	// carry in — combat-start relics such as Sling of Courage read it.

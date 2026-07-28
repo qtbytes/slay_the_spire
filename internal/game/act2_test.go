@@ -30,14 +30,18 @@ func TestGenerateAct_UsesTheActsBossPool(t *testing.T) {
 	}
 }
 
-// spawnBoss builds whichever boss the map committed to, in either act.
+// spawnBossEncounter builds whichever boss the map committed to, in any act.
 func TestSpawnBoss_BuildsTheCityBosses(t *testing.T) {
 	for _, name := range []string{"The Champ", "Bronze Automaton", "The Collector"} {
 		g, _ := newTestGame(t)
 		g.act = 2
 		g.actMap = &actmap.ActMap{Boss: name, Act: 2}
 
-		boss := g.spawnBoss()
+		foes := g.spawnBossEncounter()
+		if len(foes) != 1 {
+			t.Fatalf("%s: expected the City's bosses to fight alone, got %d foes", name, len(foes))
+		}
+		boss := foes[0]
 		if boss.Name != name {
 			t.Fatalf("expected %q, got %q", name, boss.Name)
 		}

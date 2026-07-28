@@ -2,9 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A terminal (TUI) reimplementation of Slay the Spire in Go. Current scope: **Act 1 and Act 2** and the **Ironclad** class. The other three classes (Silent, Defect, Watcher) have card *data* but no card *effects* yet.
+A terminal (TUI) reimplementation of Slay the Spire in Go. Current scope: **Acts 1–3** and the **Ironclad** class. The other three classes (Silent, Defect, Watcher) have card *data* but no card *effects* yet.
 
-Acts share one generator and one room loop: `actmap.GenerateAct(rng, act)` builds the map, `runRun` walks act after act up to `actmap.FinalAct`, and what differs per act (boss pool, encounter pools, event pool, upgraded-reward chance) is selected from `g.act`. Adding Act 3 means adding those tables, not a new loop.
+Acts share one generator and one room loop: `actmap.GenerateAct(rng, act)` builds the map, `runRun` walks act after act up to `actmap.FinalAct`, and what differs per act (boss pool, encounter pools, event pool, upgraded-reward chance) is selected from `g.act`. Act 3 was added by filling in those tables, not by adding a loop; a fourth act would be the same work.
 
 ## Commands
 
