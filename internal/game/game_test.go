@@ -938,7 +938,7 @@ func TestChooseDeckCard_UpgradeMenuPreviewsCostAndDescChange(t *testing.T) {
 	g.queuedInputs = []uint{1}
 
 	out := captureStdout(t, func() {
-		g.chooseDeckCard("  Choose a card to upgrade:", false, upgradeableDeckCards)
+		g.chooseDeckCard("  Choose a card to upgrade:", "", upgradeableDeckCards)
 	})
 
 	if !strings.Contains(out, "[4 (3)]") || !strings.Contains(out, "Deal 18 (22) damage.") {
@@ -955,7 +955,7 @@ func TestChooseDeckCard_RewrittenUpgradeKeepsArrowPreview(t *testing.T) {
 	g.queuedInputs = []uint{1}
 
 	out := captureStdout(t, func() {
-		g.chooseDeckCard("  Choose a card to upgrade:", false, upgradeableDeckCards)
+		g.chooseDeckCard("  Choose a card to upgrade:", "", upgradeableDeckCards)
 	})
 
 	if !strings.Contains(out, "Deal 9 damage. Draw 1 card.  →  Deal 10 damage. Draw 2 cards.") {
@@ -1010,7 +1010,7 @@ func TestChooseDeckCard_NonUpgradeMenuHasNoPreview(t *testing.T) {
 	g.queuedInputs = []uint{1}
 
 	out := captureStdout(t, func() {
-		g.chooseDeckCard("  Choose a card to remove:", false, removableDeckCards)
+		g.chooseDeckCard("  Choose a card to remove:", "", removableDeckCards)
 	})
 
 	if strings.Contains(out, "→") {

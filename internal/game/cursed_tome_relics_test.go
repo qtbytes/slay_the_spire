@@ -218,7 +218,7 @@ func TestChooseDeckCard_HidesUnremovableCardsFromRemoval(t *testing.T) {
 
 	var idx int
 	out := captureStdout(t, func() {
-		idx = g.chooseDeckCard("  Choose a card to remove:", false, removableDeckCards)
+		idx = g.chooseDeckCard("  Choose a card to remove:", "", removableDeckCards)
 	})
 
 	if strings.Contains(out, "Necronomicurse") {
@@ -240,7 +240,7 @@ func TestChooseDeckCard_ListsUnremovableCardsForOtherPrompts(t *testing.T) {
 	g.queuedInputs = []uint{1}
 
 	out := captureStdout(t, func() {
-		g.chooseDeckCard("  Choose a card to duplicate:", false, anyDeckCard)
+		g.chooseDeckCard("  Choose a card to duplicate:", "", anyDeckCard)
 	})
 
 	if !strings.Contains(out, "Necronomicurse") {

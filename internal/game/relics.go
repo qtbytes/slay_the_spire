@@ -134,7 +134,7 @@ func (g *Game) resolveAstrolabe() {
 		if len(g.player.Deck) == 0 {
 			return
 		}
-		idx := g.chooseDeckCard(fmt.Sprintf("  Astrolabe: choose a card to Transform (%d of 3):", i+1), false, removableDeckCards)
+		idx := g.chooseDeckCard(fmt.Sprintf("  Astrolabe: choose a card to Transform (%d of 3):", i+1), "", removableDeckCards)
 		if idx < 0 || !g.transformDeckCard(idx) {
 			return
 		}
@@ -171,7 +171,7 @@ func (g *Game) resolveEmptyCage() {
 		if len(g.player.Deck) == 0 {
 			return
 		}
-		idx := g.chooseDeckCard(fmt.Sprintf("  Empty Cage: choose a card to remove (%d of 2):", i+1), false, removableDeckCards)
+		idx := g.chooseDeckCard(fmt.Sprintf("  Empty Cage: choose a card to remove (%d of 2):", i+1), "", removableDeckCards)
 		if idx < 0 || !g.removeDeckCardAt(idx) {
 			return
 		}

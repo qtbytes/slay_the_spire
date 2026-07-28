@@ -364,6 +364,20 @@ func (g *Game) shopBuyRelic(relic core.Relic, price int) bool {
 	return true
 }
 
+// hasRemovableCard reports whether the deck holds anything a removal could
+// take, so the merchant can say so before opening an empty menu.
+func (g *Game) hasRemovableCard() bool {
+	if g == nil || g.player == nil {
+		return false
+	}
+	for _, c := range g.player.Deck {
+		if c != nil && !c.Unremovable {
+			return true
+		}
+	}
+	return false
+}
+
 func (g *Game) shopRemoveCard() bool {
 	if len(g.player.Deck) == 0 {
 		fmt.Println("  You have no cards to remove.")
@@ -375,12 +389,17 @@ func (g *Game) shopRemoveCard() bool {
 		return false
 	}
 
+	if !g.hasRemovableCard() {
+		fmt.Println("  Nothing in your deck can be removed.")
+		return false
+	}
+
 	// Through the shared chooser, so the menu shows each card's cost and text
 	// like every other card prompt, and the cards that may never leave the deck
-	// are not offered.
-	idx := g.chooseDeckCard(fmt.Sprintf("\n  Remove a card for %d gold:", cost), false, removableDeckCards)
+	// are not offered. Cancel costs nothing and leaves the row on the shelf.
+	idx := g.chooseDeckCard(fmt.Sprintf("\n  Remove a card for %d gold:", cost), "Cancel", removableDeckCards)
 	if idx < 0 {
-		fmt.Println("  Nothing in your deck can be removed.")
+		fmt.Println("  You keep your deck as it is.")
 		return false
 	}
 	removed := g.player.Deck[idx]

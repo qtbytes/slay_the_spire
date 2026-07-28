@@ -123,3 +123,73 @@ func TestShopRemoveCard_ChargesNothingWhenNothingCanGo(t *testing.T) {
 		t.Fatalf("expected the deck untouched, got %v", g.player.Deck)
 	}
 }
+
+// Backing out of the removal costs nothing and leaves the deck alone.
+func TestShopRemoveCard_CancelChargesNothing(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Gold = 500
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Bash"),
+		mustIroncladCard(t, catalog, "Flex"),
+	}
+	g.queuedInputs = []uint{3} // the Cancel row, after the two cards
+
+	var removed bool
+	out := captureStdout(t, func() { removed = g.shopRemoveCard() })
+
+	if !strings.Contains(out, "3. Cancel") {
+		t.Fatalf("expected a Cancel row after the cards, got:\n%s", out)
+	}
+	if removed {
+		t.Fatal("expected Cancel to report that nothing was removed")
+	}
+	if g.player.Gold != 500 {
+		t.Fatalf("expected no gold spent on Cancel, got %d", g.player.Gold)
+	}
+	if len(g.player.Deck) != 2 {
+		t.Fatalf("expected the deck untouched, got %v", g.player.Deck)
+	}
+}
+
+// Cancelling leaves the removal on the shelf, so it can still be bought later.
+func TestShopRemoveCard_CancelKeepsTheOptionAvailable(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Gold = 500
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+
+	// Cancel, then actually remove.
+	g.queuedInputs = []uint{2}
+	var first bool
+	captureStdout(t, func() { first = g.shopRemoveCard() })
+	if first {
+		t.Fatal("expected the first attempt to be cancelled")
+	}
+
+	g.queuedInputs = []uint{1}
+	var second bool
+	captureStdout(t, func() { second = g.shopRemoveCard() })
+	if !second {
+		t.Fatal("expected the removal to still be available after cancelling")
+	}
+	if len(g.player.Deck) != 0 {
+		t.Fatalf("expected Bash to be removed, got %v", g.player.Deck)
+	}
+}
+
+// Picking a card still works, and still charges.
+func TestShopRemoveCard_ChoosingACardStillCharges(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Gold = 500
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.queuedInputs = []uint{1}
+
+	var removed bool
+	captureStdout(t, func() { removed = g.shopRemoveCard() })
+
+	if !removed || len(g.player.Deck) != 0 {
+		t.Fatalf("expected Bash removed, removed=%v deck=%v", removed, g.player.Deck)
+	}
+	if g.player.Gold != 425 {
+		t.Fatalf("expected 75 gold spent, got %d", g.player.Gold)
+	}
+}

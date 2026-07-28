@@ -405,7 +405,12 @@ const (
 	removableDeckCards
 )
 
-func (g *Game) chooseDeckCard(prompt string, allowSkip bool, filter deckCardFilter) int {
+// chooseDeckCard lists the deck and returns the chosen index, or -1.
+//
+// backOut labels the escape row and enables it; "" offers no way out. The word
+// matters: "Skip" declines something free, "Cancel" backs out of a transaction,
+// and the rest of the UI keeps that distinction.
+func (g *Game) chooseDeckCard(prompt string, backOut string, filter deckCardFilter) int {
 	if len(g.player.Deck) == 0 {
 		return -1
 	}
@@ -435,13 +440,13 @@ func (g *Game) chooseDeckCard(prompt string, allowSkip bool, filter deckCardFilt
 	}
 
 	limit := len(options)
-	if allowSkip {
+	if backOut != "" {
 		limit++
-		fmt.Printf("    %2d. Skip\n", limit)
+		fmt.Printf("    %2d. %s\n", limit, backOut)
 	}
 
 	choice := int(g.Read(uint8(limit))) - 1
-	if allowSkip && choice == len(options) {
+	if backOut != "" && choice == len(options) {
 		return -1
 	}
 	return options[choice]
