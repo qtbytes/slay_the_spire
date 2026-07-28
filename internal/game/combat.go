@@ -152,8 +152,10 @@ func (g *Game) initCombat() {
 		}
 		fmt.Println("  Philosopher's Stone grants every enemy 1 Strength.")
 	}
-	g.player.Confused = core.HasRelic(g.player.Relics, "Snecko Eye")
-	if g.player.Confused {
+	if core.HasRelic(g.player.Relics, "Snecko Eye") {
+		// Self-applied, so Artifact leaves it alone — the charge is there for
+		// what enemies do to you, not for your own relic.
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
 		fmt.Println("  Snecko Eye confuses you: card costs are randomized.")
 	}
 
@@ -253,7 +255,7 @@ func (g *Game) drawCards(n int) {
 		card := g.player.DrawPile[top]
 		g.player.Hand = append(g.player.Hand, card)
 		g.player.DrawPile = g.player.DrawPile[:top]
-		if g.player.Confused && card != nil {
+		if card != nil && g.player.HasPower(core.PowerConfused) {
 			// Snecko Eye prices each card as it is drawn, for the rest of the
 			// combat. SetCombatCost leaves X and Unplayable costs alone.
 			card.SetCombatCost(g.rng.Intn(4))

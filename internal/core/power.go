@@ -44,6 +44,7 @@ const (
 	PowerPlatedArmor  PowerID = "Plated Armor"
 	PowerMalleable    PowerID = "Malleable"
 	PowerIntangible   PowerID = "Intangible"
+	PowerConfused     PowerID = "Confused"
 	PowerBarricade    PowerID = "Barricade"
 	PowerPainfulStabs PowerID = "Painful Stabs"
 	PowerHex          PowerID = "Hex"
@@ -391,6 +392,16 @@ func (p *platedArmorPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 	fmt.Printf("  Plated Armor grants %s %d Block.\n", owner.Name, p.Stacks)
 }
 
+// Confused: every card is priced at random as it is drawn, for the rest of the
+// combat. Snecko's Perplexing Glare inflicts it and Snecko Eye brings it on
+// yourself; either way it lasts the fight, so it carries no stack count and the
+// draw code simply reads whether it is present.
+type confusedPower struct{ BasePower }
+
+func (p *confusedPower) Describe() string {
+	return "Confused (card costs are randomized)"
+}
+
 // Intangible: while it lasts, every source of damage or HP loss against the
 // owner is cut to 1 — attacks, reflected damage, and the self-inflicted losses
 // from cards and statuses alike. Stacks are turns, ticked like any other
@@ -510,6 +521,8 @@ func newPower(id PowerID, amount int) Power {
 		return &hexPower{base}
 	case PowerIntangible:
 		return &intangiblePower{durationDebuffPower{BasePower: base}}
+	case PowerConfused:
+		return &confusedPower{base}
 	case PowerWeak, PowerVulnerable, PowerFrail:
 		return &durationDebuffPower{BasePower: base}
 	case PowerEntangle:

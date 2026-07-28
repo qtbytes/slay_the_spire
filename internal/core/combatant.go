@@ -555,6 +555,12 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 		target.adjustPowerStacks(PowerArtifact, stacks)
 	case BuffHex:
 		appliedDebuff = target.adjustPowerStacks(PowerHex, stacks)
+	case BuffConfused:
+		// Confusion does not stack: it is on or off for the combat.
+		if stacks > 0 && !target.HasPower(PowerConfused) {
+			target.AddPower(PowerConfused, 1)
+			appliedDebuff = r != target
+		}
 	}
 
 	// Decide whether this debuff has already had the turn it landed on, which is
@@ -607,6 +613,10 @@ func (r *Combatant) isDebuffApplication(target *Combatant, buff BuffType, stacks
 		return stacks > 0
 	case BuffStrength, BuffDexterity:
 		return stacks < 0 && r != target
+	case BuffConfused:
+		// Snecko Eye confuses its own owner, and your Artifact must not eat
+		// that: only a Confusion an enemy inflicts is a debuff to absorb.
+		return stacks > 0 && r != target
 	}
 	return false
 }

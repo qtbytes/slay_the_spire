@@ -578,7 +578,10 @@ func NewSnecko(rng *core.Rng) *Enemy {
 				Name:   "Perplexing Glare",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.Confused = true
+					// Through ApplyBuff so an Artifact charge can absorb it.
+					if !e.ApplyBuff(&target.Combatant, core.BuffConfused, 1) {
+						return
+					}
 					fmt.Printf("  %v stares you down: your card costs are randomized.\n", e.Name)
 				},
 			},

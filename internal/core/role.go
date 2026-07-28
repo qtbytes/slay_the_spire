@@ -18,6 +18,10 @@ const (
 	// debuff so Artifact can absorb it; unlike Weak/Vulnerable/Frail it does not
 	// count down, so it has no durationDebuffID.
 	BuffHex BuffType = "Hex"
+	// BuffConfused randomises card costs for the rest of the combat. Snecko
+	// inflicts it and Snecko Eye self-applies it, which is why it only counts as
+	// a debuff — and so only meets Artifact — when it comes from someone else.
+	BuffConfused BuffType = "Confused"
 )
 
 // Role is the player: a Combatant plus the deck, piles, relics, energy economy,
@@ -62,9 +66,8 @@ type Role struct {
 	CombatTurnCount int  // Current player turn number within this combat
 	ArtOfWarReady   bool // Gain 1 extra Energy next turn if no Attacks were played this turn
 
-	// Boss-relic combat state.
-	Confused            bool // Snecko Eye: each drawn card is priced at random
-	CardsPlayedThisTurn int  // Velvet Choker counts against its 6-card ceiling
+	// Boss-relic combat state. Confusion is PowerConfused, not a field here.
+	CardsPlayedThisTurn int // Velvet Choker counts against its 6-card ceiling
 
 	CombatStartBlock      int // Start each combat with this much Block
 	CombatStartStrength   int // Start each combat with this much Strength
