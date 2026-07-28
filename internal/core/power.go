@@ -205,7 +205,14 @@ func (p *entanglePower) Describe() string { return "Entangled" }
 type demonFormPower struct{ BasePower }
 
 func (p *demonFormPower) OnStartOfTurn(owner *Combatant, _ PowerContext) {
+	if p.Stacks <= 0 {
+		return
+	}
 	owner.ApplyBuff(owner, BuffStrength, p.Stacks)
+	// Announced like Metallicize and Combust: a power that changes the board
+	// every turn has to say so, or the Strength on the header appears from
+	// nowhere.
+	fmt.Printf("  Demon Form grants %d Strength. (Str %d)\n", p.Stacks, owner.Strength)
 }
 
 // Metallicize: at the end of each turn, gain Block equal to the stack count.
@@ -220,7 +227,11 @@ func (p *metallicizePower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 type berserkPower struct{ BasePower }
 
 func (p *berserkPower) OnStartOfTurn(owner *Combatant, _ PowerContext) {
+	if p.Stacks <= 0 {
+		return
+	}
 	owner.Energy += p.Stacks
+	fmt.Printf("  Berserk grants %d Energy. (%d/%d)\n", p.Stacks, owner.Energy, owner.MaxEnergy)
 }
 
 // Brutality: at the start of each turn, lose 1 HP and draw 1 card per stack.
