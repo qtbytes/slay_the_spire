@@ -648,6 +648,34 @@ func registerNoOpCards(names ...string) {
 	RegisterCardEffects(m)
 }
 
+// ── Exhaust effects ──────────────────────────────────────────────────────────
+//
+// A handful of cards react to being exhausted rather than to being played.
+// They get their own name-keyed registry alongside the play effects, so adding
+// one is a single entry and not an edit to the exhaust path.
+
+// CardExhaustEffect runs as a card reaches the exhaust pile.
+type CardExhaustEffect func(g GameState, r *Role, card *Card)
+
+var cardExhaustEffects = map[string]CardExhaustEffect{}
+
+// RegisterCardExhaustEffects wires names to exhaust reactions, panicking on a
+// duplicate just as RegisterCardEffects does.
+func RegisterCardExhaustEffects(m map[string]CardExhaustEffect) {
+	for name, effect := range m {
+		if _, dup := cardExhaustEffects[name]; dup {
+			panic("duplicate card exhaust effect registered: " + name)
+		}
+		cardExhaustEffects[name] = effect
+	}
+}
+
+// ResolveCardExhaustEffect returns a card's exhaust reaction, or nil — which is
+// the case for all but a few cards, so callers must check.
+func ResolveCardExhaustEffect(name string) CardExhaustEffect {
+	return cardExhaustEffects[name]
+}
+
 func resolveCardEffectByName(name string) CardEffect {
 	return cardEffects[name] // nil if the name is not registered
 }

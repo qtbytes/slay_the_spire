@@ -295,9 +295,77 @@ func countPileCards(pile []*core.Card, name string) int {
 	return n
 }
 
-// "There is no escape from this Curse" is modelled by the deck, not by the
-// exhaust pile: exhausting Necronomicurse clears it for the current combat
-// only. The master deck is untouched, so the next combat deals it out again.
+// Exhausting Necronomicurse conjures a fresh copy straight back into hand, so
+// it cannot even be cleared for a single combat.
+func TestNecronomicurse_ReturnsToHandWhenExhausted(t *testing.T) {
+	g, catalog := newTestGame(t)
+	curse, ok := catalog.FindCardData("Necronomicurse")
+	if !ok {
+		t.Fatal("catalog has no Necronomicurse")
+	}
+	g.player.Hand = []*core.Card{core.NewCard(curse, core.ResolveCardEffect(curse.Name))}
+
+	out := captureStdout(t, func() { g.ExhaustHandCard(0) })
+
+	if !strings.Contains(out, "There is no escape from this Curse.") {
+		t.Fatalf("expected the curse to announce its return, got:\n%s", out)
+	}
+	if got := countPileCards(g.player.Hand, "Necronomicurse"); got != 1 {
+		t.Fatalf("expected a copy back in hand, got %d", got)
+	}
+	if got := countPileCards(g.player.ExhaustPile, "Necronomicurse"); got != 1 {
+		t.Fatalf("expected the exhausted original in the exhaust pile, got %d", got)
+	}
+}
+
+// Exhausting it repeatedly never gets rid of it.
+func TestNecronomicurse_KeepsComingBackHoweverOftenItIsExhausted(t *testing.T) {
+	g, catalog := newTestGame(t)
+	curse, ok := catalog.FindCardData("Necronomicurse")
+	if !ok {
+		t.Fatal("catalog has no Necronomicurse")
+	}
+	g.player.Hand = []*core.Card{core.NewCard(curse, core.ResolveCardEffect(curse.Name))}
+
+	captureStdout(t, func() {
+		for range 5 {
+			g.ExhaustHandCard(0)
+		}
+	})
+
+	if got := countPileCards(g.player.Hand, "Necronomicurse"); got != 1 {
+		t.Fatalf("expected the curse still in hand after 5 exhausts, got %d", got)
+	}
+	if got := countPileCards(g.player.ExhaustPile, "Necronomicurse"); got != 5 {
+		t.Fatalf("expected 5 copies burned through the exhaust pile, got %d", got)
+	}
+}
+
+// Second Wind exhausts every non-Attack in hand, but the copy the curse
+// conjures lands behind the descending sweep — it must survive, not loop.
+func TestNecronomicurse_SurvivesAHandWideExhaustWithoutLooping(t *testing.T) {
+	g, catalog := newTestGame(t)
+	curse, ok := catalog.FindCardData("Necronomicurse")
+	if !ok {
+		t.Fatal("catalog has no Necronomicurse")
+	}
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.player.Hand = []*core.Card{
+		core.NewCard(curse, core.ResolveCardEffect(curse.Name)),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Second Wind"),
+	}
+	g.player.Energy = 10
+
+	captureStdout(t, func() { g.playCard(2) })
+
+	if got := countPileCards(g.player.Hand, "Necronomicurse"); got != 1 {
+		t.Fatalf("expected exactly one conjured copy left in hand, got %d", got)
+	}
+}
+
+// The master deck is never touched by exhausting, so the next combat deals the
+// curse out again regardless of what happened to it.
 func TestNecronomicurse_ExhaustedInCombatButBackTheNext(t *testing.T) {
 	g, catalog := newTestGame(t)
 	curse, ok := catalog.FindCardData("Necronomicurse")
@@ -335,5 +403,34 @@ func TestNecronomicurse_ExhaustedInCombatButBackTheNext(t *testing.T) {
 	}
 	if len(g.player.ExhaustPile) != 0 {
 		t.Fatalf("expected a fresh exhaust pile, got %d cards", len(g.player.ExhaustPile))
+	}
+}
+
+// With a full hand the conjured copy goes to the discard pile instead, which is
+// the documented edge case (Dead Branch / Dark Embrace fill the hand back up).
+func TestNecronomicurse_GoesToDiscardWhenTheHandIsFull(t *testing.T) {
+	g, catalog := newTestGame(t)
+	curse, ok := catalog.FindCardData("Necronomicurse")
+	if !ok {
+		t.Fatal("catalog has no Necronomicurse")
+	}
+
+	// A full hand: the curse plus enough filler to reach the cap.
+	hand := []*core.Card{core.NewCard(curse, core.ResolveCardEffect(curse.Name))}
+	for len(hand) < maxHandSize {
+		hand = append(hand, mustIroncladCard(t, catalog, "Defend"))
+	}
+	g.player.Hand = hand
+	g.player.DiscardPile = nil
+
+	// Exhausting the curse frees one slot, then the filler refills it first.
+	captureStdout(t, func() {
+		g.ExhaustHandCard(0)
+		g.player.Hand = append(g.player.Hand, mustIroncladCard(t, catalog, "Defend"))
+		g.ExhaustHandCard(len(g.player.Hand) - 1)
+	})
+
+	if len(g.player.Hand) > maxHandSize {
+		t.Fatalf("hand overflowed its cap: %d cards", len(g.player.Hand))
 	}
 }

@@ -473,6 +473,11 @@ func (g *Game) recordExhaust(card *core.Card) {
 	g.player.ExhaustPile = append(g.player.ExhaustPile, card)
 	g.RecordCardExhausted(card)
 	fmt.Printf("  (%v exhausted.)\n", cardMenuName(card))
+	// A few cards answer back on the way out (Necronomicurse conjures a fresh
+	// copy into hand). Fired last, so the card is already in the exhaust pile.
+	if effect := core.ResolveCardExhaustEffect(card.Name); effect != nil {
+		effect(g, g.player, card)
+	}
 }
 
 func (g *Game) ExhaustHandCard(idx int) *core.Card {

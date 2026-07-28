@@ -1,9 +1,25 @@
 package core
 
+import "fmt"
+
 func init() {
 	registerNoOpCards("Ascender's Bane", "Clumsy", "Curse of the Bell", "Decay",
 		"Doubt", "Injury", "Necronomicurse", "Normality", "Pain", "Parasite",
 		"Pride", "Regret", "Shame", "Writhe")
+
+	RegisterCardExhaustEffects(map[string]CardExhaustEffect{
+		// "There is no escape from this Curse." Exhausting it conjures another
+		// copy straight back into hand, so it cannot even be cleared for one
+		// combat. A full hand sends the copy to the discard pile instead, which
+		// AddCardToHand already does.
+		"Necronomicurse": func(g GameState, _ *Role, card *Card) {
+			if g == nil || card == nil {
+				return
+			}
+			fmt.Println("  There is no escape from this Curse.")
+			g.AddCardToHand(NewCard(card.CardData, ResolveCardEffect(card.Name)))
+		},
+	})
 }
 
 func MakeInjury() *Card {
