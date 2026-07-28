@@ -1,0 +1,276 @@
+package game
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
+)
+
+func TestCurseCards_ResolveCardEffectExists(t *testing.T) {
+	tests := []string{
+		"Ascender's Bane",
+		"Clumsy",
+		"Curse of the Bell",
+		"Decay",
+		"Doubt",
+		"Injury",
+		"Necronomicurse",
+		"Normality",
+		"Pain",
+		"Parasite",
+		"Pride",
+		"Regret",
+		"Shame",
+		"Writhe",
+	}
+
+	for _, name := range tests {
+		t.Run(name, func(t *testing.T) {
+			effect := core.ResolveCardEffect(name)
+			if effect == nil {
+				t.Fatalf("expected resolver for curse %q to return a non-nil effect", name)
+			}
+		})
+	}
+}
+
+func TestCurseDoubt_ShowsUnplayableDescriptionInCombatUI(t *testing.T) {
+	g, catalog := newTestGame(t)
+	doubt := mustCurseCard(t, catalog, "Doubt")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Hand = []*core.Card{strike, doubt}
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	out := captureStdout(t, func() {
+		g.printCombatState()
+	})
+
+	// Unplayable cards show "U", not their negative cost sentinel.
+	if !strings.Contains(out, "! 2. [U] Doubt") {
+		t.Fatalf("expected Doubt to render as unplayable in combat UI, got %q", out)
+	}
+	if !strings.Contains(out, "Unplayable. At the end of your turn, gain 1 Weak.") {
+		t.Fatalf("expected Doubt description to be shown in combat UI, got %q", out)
+	}
+}
+
+func TestCurseDecay_LosesTwoHPAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeDecay()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 18 {
+		t.Fatalf("expected Decay to make player lose 2 HP at end of turn, got %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Decay to move to discard pile, got %d cards", got)
+	}
+}
+
+// Decay deals damage rather than draining HP, so Block soaks it.
+func TestCurseDecay_DamageIsAbsorbedByBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.GainRawBlock(5)
+	g.player.Hand = []*core.Card{core.MakeDecay()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Block to absorb Decay's damage, got HP %d", got)
+	}
+	if got := g.player.Block; got != 3 {
+		t.Fatalf("expected Decay's 2 damage to eat 2 Block, got %d", got)
+	}
+}
+
+func TestCurseDoubt_AppliesWeakAtEndOfTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	doubt := mustCurseCard(t, catalog, "Doubt")
+	g.player.Hand = []*core.Card{doubt}
+
+	g.endPlayerTurn()
+
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected Doubt to apply 1 Weak at end of turn and persist into next turn, got %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Doubt to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseShame_AppliesFrailAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Hand = []*core.Card{core.MakeShame()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.PowerAmount(core.PowerFrail); got != 1 {
+		t.Fatalf("expected Shame to apply 1 Frail at end of turn and persist into next turn, got %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Shame to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseRegret_LosesHPEqualToCardsInHandAtEndOfTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	regret := mustCurseCard(t, catalog, "Regret")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{regret, strike, defend}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 17 {
+		t.Fatalf("expected Regret to make player lose HP equal to hand size 3, got %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 3 {
+		t.Fatalf("expected Regret hand to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseInjury_HasNoEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeInjury()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Injury to have no end-of-turn HP effect, got HP %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
+		t.Fatalf("expected Injury to apply no Weak, got %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerFrail); got != 0 {
+		t.Fatalf("expected Injury to apply no Frail, got %d", got)
+	}
+}
+
+func TestCurseWrithe_HasNoEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeWrithe()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Writhe to have no end-of-turn HP effect, got HP %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
+		t.Fatalf("expected Writhe to apply no Weak, got %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerFrail); got != 0 {
+		t.Fatalf("expected Writhe to apply no Frail, got %d", got)
+	}
+}
+
+func TestCurseClumsy_IsEtherealAndExhaustsAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Hand = []*core.Card{core.MakeClumsy()}
+
+	g.endPlayerTurn()
+
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected Clumsy to exhaust at end of turn, got %d exhausted cards", got)
+	}
+	if got := len(g.player.DiscardPile); got != 0 {
+		t.Fatalf("expected Clumsy not to move to discard pile, got %d cards", got)
+	}
+	if got := g.player.ExhaustPile[0].Name; got != "Clumsy" {
+		t.Fatalf("expected exhausted card to be Clumsy, got %q", got)
+	}
+}
+
+func TestCurseAscendersBane_IsEtherealAndExhaustsAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Hand = []*core.Card{core.MakeAscendersBane()}
+
+	g.endPlayerTurn()
+
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected Ascender's Bane to exhaust at end of turn, got %d exhausted cards", got)
+	}
+	if got := len(g.player.DiscardPile); got != 0 {
+		t.Fatalf("expected Ascender's Bane not to move to discard pile, got %d cards", got)
+	}
+	if got := g.player.ExhaustPile[0].Name; got != "Ascender's Bane" {
+		t.Fatalf("expected exhausted card to be Ascender's Bane, got %q", got)
+	}
+}
+
+func TestCursePride_CopiesItselfToTopOfDrawPileAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	pride := core.MakePride()
+	g.player.Hand = []*core.Card{pride}
+	g.player.DrawPile = nil
+
+	g.endPlayerTurn()
+
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Pride to add a copy to draw pile, got %d cards", got)
+	}
+	if got := g.player.DrawPile[0].Name; got != "Pride" {
+		t.Fatalf("expected Pride copy on top of draw pile, got %q", got)
+	}
+	if got := len(g.player.ExhaustPile); got != 0 {
+		t.Fatalf("expected end-of-turn Pride copy behavior without exhausting original, got %d exhausted cards", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected original Pride to move to discard pile, got %d cards", got)
+	}
+	if got := g.player.DiscardPile[0].Name; got != "Pride" {
+		t.Fatalf("expected discarded card to be Pride, got %q", got)
+	}
+}
+
+func TestCurseParasite_HasNoCombatEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeParasite()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Parasite to have no combat HP effect, got HP %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Parasite to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseOfTheBell_HasNoCombatEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeCurseOfTheBell()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Curse of the Bell to have no combat HP effect, got HP %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Curse of the Bell to move to discard pile, got %d cards", got)
+	}
+}
+
+func TestCurseNecronomicurse_HasNoCombatEndOfTurnEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.player.Hand = []*core.Card{core.MakeNecronomicurse()}
+
+	g.endPlayerTurn()
+
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected Necronomicurse to have no combat HP effect, got HP %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Necronomicurse to move to discard pile, got %d cards", got)
+	}
+}

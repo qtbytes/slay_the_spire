@@ -26,7 +26,8 @@ with open("./data/cards.csv", encoding="utf-8") as f:
         cards.append(card)
 
 for name, cards in all_cards.items():
-    with open(f"./data/{name}.json", "w", encoding="utf8") as f:
+    # The JSON is embedded by internal/cards, so it must live in that package.
+    with open(f"./internal/cards/data/{name}.json", "w", encoding="utf8") as f:
         json.dump(cards, f, indent=2, ensure_ascii=False)
 
     print(f"{name} cards:", len(cards))

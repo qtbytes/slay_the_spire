@@ -1,0 +1,111 @@
+package game
+
+import (
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/cards"
+	"github.com/qtbytes/slay_the_spire/internal/core"
+)
+
+func loadTestCatalog(t *testing.T) *cards.Catalog {
+	t.Helper()
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("failed to load card catalog: %v", err)
+	}
+	return catalog
+}
+
+func deckCounts(role *core.Role) map[string]int {
+	counts := map[string]int{}
+	for _, c := range role.Deck {
+		counts[c.Name]++
+	}
+	return counts
+}
+
+// TestIroncladCharacterBuildsStartingState pins the Ironclad build so the move
+// to the declarative Character abstraction is behavior-preserving.
+func TestIroncladCharacterBuildsStartingState(t *testing.T) {
+	catalog := loadTestCatalog(t)
+	role := ironcladCharacter.build(catalog)
+
+	if role.Name != "Ironclad" || role.MAX_HP != 80 || role.HP != 80 || role.MaxEnergy != 3 {
+		t.Fatalf("unexpected Ironclad base stats: %+v", role)
+	}
+	if len(role.Relics) != 1 || role.Relics[0].Name != "Burning Blood" {
+		t.Fatalf("expected Ironclad to start with Burning Blood, got %+v", role.Relics)
+	}
+	if got := len(role.Deck); got != 10 {
+		t.Fatalf("expected a 10-card starting deck, got %d", got)
+	}
+	counts := deckCounts(role)
+	for name, want := range map[string]int{"Strike": 5, "Defend": 4, "Bash": 1} {
+		if counts[name] != want {
+			t.Fatalf("expected %d %s in starting deck, got %d", want, name, counts[name])
+		}
+	}
+}
+
+// TestStubClassesBuildFromOwnPool proves the abstraction generalizes: each
+// not-yet-implemented class builds with its canonical stats and its own
+// starting deck drawn from its own catalog pool. Their card effects are no-ops
+// until resolvers are written, which is why they are gated as not Implemented.
+func TestStubClassesBuildFromOwnPool(t *testing.T) {
+	catalog := loadTestCatalog(t)
+
+	cases := []struct {
+		char      Character
+		maxHP     uint
+		relic     string
+		deckSize  int
+		signature string // a class-unique starter card
+	}{
+		{silentCharacter, 70, "Ring of the Snake", 12, "Neutralize"},
+		{defectCharacter, 75, "Cracked Core", 10, "Zap"},
+		{watcherCharacter, 72, "Pure Water", 10, "Eruption"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.char.Name, func(t *testing.T) {
+			if tc.char.Implemented {
+				t.Fatalf("%s is marked Implemented but has no card effects yet", tc.char.Name)
+			}
+			role := tc.char.build(catalog)
+			if role.MAX_HP != tc.maxHP {
+				t.Fatalf("expected %s to have %d Max HP, got %d", tc.char.Name, tc.maxHP, role.MAX_HP)
+			}
+			if len(role.Relics) != 1 || role.Relics[0].Name != tc.relic {
+				t.Fatalf("expected %s to start with %s, got %+v", tc.char.Name, tc.relic, role.Relics)
+			}
+			if got := len(role.Deck); got != tc.deckSize {
+				t.Fatalf("expected %s to have a %d-card deck, got %d", tc.char.Name, tc.deckSize, got)
+			}
+			if deckCounts(role)[tc.signature] != 1 {
+				t.Fatalf("expected %s starting deck to contain %s from its own pool", tc.char.Name, tc.signature)
+			}
+		})
+	}
+}
+
+// TestAllCharactersRegistry checks the menu registry is consistent: IDs are
+// 1..N in order and exactly Ironclad is currently playable.
+func TestAllCharactersRegistry(t *testing.T) {
+	chars := allCharacters()
+	if len(chars) != 4 {
+		t.Fatalf("expected 4 characters, got %d", len(chars))
+	}
+	for i, c := range chars {
+		if c.ID != uint(i+1) {
+			t.Fatalf("expected character %d to have ID %d, got %d", i, i+1, c.ID)
+		}
+	}
+	if !ironcladCharacter.Implemented {
+		t.Fatal("Ironclad should be Implemented")
+	}
+	for _, c := range []Character{silentCharacter, defectCharacter, watcherCharacter} {
+		if c.Implemented {
+			t.Fatalf("%s should not yet be Implemented", c.Name)
+		}
+	}
+}

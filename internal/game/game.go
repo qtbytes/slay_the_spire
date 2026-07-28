@@ -1,0 +1,1557 @@
+package game
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/qtbytes/slay_the_spire/internal/actmap"
+	"github.com/qtbytes/slay_the_spire/internal/cards"
+	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
+)
+
+func (g *Game) randomShopRelic() (core.Relic, bool) {
+	pool := g.shopExclusiveRelicPool()
+	if len(pool) == 0 {
+		return core.Relic{}, false
+	}
+
+	available := make([]core.Relic, 0, len(pool))
+	for _, relic := range pool {
+		if !core.HasRelic(g.player.Relics, relic.Name) {
+			available = append(available, relic)
+		}
+	}
+	if len(available) == 0 {
+		return core.Relic{}, false
+	}
+	return available[g.rng.Intn(len(available))], true
+}
+
+func (g *Game) initRelicPools() {
+	if g == nil {
+		return
+	}
+	if g.seenRelicPools == nil {
+		g.seenRelicPools = make(map[string]bool)
+	}
+}
+
+func (g *Game) commonCombatRelicPool() []core.Relic {
+	return []core.Relic{
+		{Name: "Anchor", Desc: "Start each combat with 10 Block."},
+		{Name: "Bag of Marbles", Desc: "At the start of each combat, apply 1 Vulnerable to ALL enemies."},
+		{Name: "Blood Vial", Desc: "At the start of each combat, heal 2 HP."},
+		{Name: "Bronze Scales", Desc: "Start each combat with 3 Thorns."},
+		{Name: "Dream Catcher", Desc: "Whenever you Rest, you may add a card into your deck."},
+		{Name: "Happy Flower", Desc: "Every 3 turns, gain [E]."},
+		{Name: "Juzu Bracelet", Desc: "Normal enemy combats are no longer encountered in ? rooms."},
+		{Name: "Lantern", Desc: "Start each combat with an additional [E]."},
+		{Name: "Oddly Smooth Stone", Desc: "Start each combat with 1 Dexterity."},
+		{Name: "Orichalcum", Desc: "If you end your turn without Block, gain 6 Block."},
+		{Name: "Preserved Insect", Desc: "Enemies in Elite combats have 25% less HP."},
+		{Name: "Regal Pillow", Desc: "Whenever you Rest, heal an additional 15 HP."},
+		{Name: "Vajra", Desc: "Start each combat with 1 Strength."},
+	}
+}
+
+func (g *Game) uncommonCombatRelicPool() []core.Relic {
+	return []core.Relic{
+		{Name: "Bag of Preparation", Desc: "At the start of each combat, draw 2 additional cards."},
+		{Name: "Centennial Puzzle", Desc: "The first time you lose HP each combat, draw 3 cards."},
+		{Name: "Horn Cleat", Desc: "At the start of your 2nd turn, gain 14 Block."},
+		{Name: "Letter Opener", Desc: "Every time you play 3 Skills in a single turn, deal 5 damage to ALL enemies."},
+		{Name: "Mercury Hourglass", Desc: "At the start of your turn, deal 3 damage to ALL enemies."},
+		{Name: "Prayer Wheel", Desc: "Normal enemies drop an additional card reward."},
+		{Name: "Question Card", Desc: "Future card rewards have 1 additional card to choose from."},
+		{Name: "Red Mask", Desc: "At the start of each combat, apply 1 Weak to ALL enemies."},
+		{Name: "Shuriken", Desc: "Every time you play 3 Attacks in a single turn, gain 1 Strength."},
+		{Name: "Sundial", Desc: "Every 3 times you shuffle your draw pile, gain [E] [E]."},
+		{Name: "The Courier", Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%."},
+		{Name: "White Beast Statue", Desc: "Potions always appear in combat rewards."},
+	}
+}
+
+func (g *Game) rareCombatRelicPool() []core.Relic {
+	return []core.Relic{
+		{Name: "Bird-Faced Urn", Desc: "Whenever you play a Power, heal 2 HP."},
+		{Name: "Calipers", Desc: "At the start of your turn, lose 15 less Block than normal."},
+		{Name: "Captain's Wheel", Desc: "At the start of your 3rd turn, gain 18 Block."},
+		{Name: "Dead Branch", Desc: "Whenever you Exhaust a card, add a random card to your hand."},
+		{Name: "Fossilized Helix", Desc: "Prevent the first time you would lose HP each combat."},
+		{Name: "Gambling Chip", Desc: "At the start of each combat, discard any number of cards, then draw that many cards."},
+		{Name: "Incense Burner", Desc: "Every 6 turns, gain 1 Intangible."},
+		{Name: "Ice Cream", Desc: "Energy is now conserved between turns."},
+		{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."},
+		{Name: "Mummified Hand", Desc: "Whenever you play a Power card, a random card in your hand costs 0 that turn."},
+		{Name: "Torii", Desc: "Whenever you would receive 5 or less unblocked Attack damage, reduce it to 1."},
+	}
+}
+
+// bossRelicPool is the Boss-tier pool: the reward for felling an act boss, and
+// what Neow trades for your starter relic. Nearly every one is a large upside
+// bought with a real drawback, which is why they are their own tier rather than
+// the top of the rare pool.
+//
+// Class relics are included for the implemented class only. Black Blood upgrades
+// Burning Blood, so it is offered only while that starter is still held.
+func (g *Game) bossRelicPool() []core.Relic {
+	pool := []core.Relic{
+		{Name: "Astrolabe", Desc: "Upon pickup, Transform 3 cards, then Upgrade them."},
+		{Name: "Black Star", Desc: "Elites drop an additional relic when defeated."},
+		{Name: "Busted Crown", Desc: "Gain [E] at the start of your turn. Future card rewards have 2 less cards to choose from."},
+		{Name: "Calling Bell", Desc: "Upon pickup, obtain a unique Curse and 3 relics."},
+		{Name: "Coffee Dripper", Desc: "Gain [E] at the start of your turn. You can no longer Rest at Rest Sites."},
+		{Name: "Cursed Key", Desc: "Gain [E] at the start of your turn. Whenever you open a non-Boss chest, obtain a Curse."},
+		{Name: "Ectoplasm", Desc: "Gain [E] at the start of your turn. You can no longer gain Gold."},
+		{Name: "Empty Cage", Desc: "Upon pickup, remove 2 cards from your deck."},
+		{Name: "Fusion Hammer", Desc: "Gain [E] at the start of your turn. You can no longer Smith at Rest Sites."},
+		{Name: "Mark of Pain", Desc: "Gain [E] at the start of your turn. At the start of combat, shuffle 2 Wounds into your draw pile."},
+		{Name: "Pandora's Box", Desc: "Upon pickup, Transform all Strike and Defend cards."},
+		{Name: "Philosopher's Stone", Desc: "Gain [E] at the start of your turn. ALL enemies start combat with 1 Strength."},
+		{Name: "Runic Cube", Desc: "Whenever you lose HP, draw 1 card."},
+		{Name: "Runic Dome", Desc: "Gain [E] at the start of your turn. You can no longer see enemy intents."},
+		{Name: "Runic Pyramid", Desc: "At the end of your turn, you no longer discard your hand."},
+		{Name: "Sacred Bark", Desc: "Double the effectiveness of potions."},
+		{Name: "Slaver's Collar", Desc: "During Boss and Elite combats, gain [E] at the start of your turn."},
+		{Name: "Snecko Eye", Desc: "At the start of your turn, draw 2 additional cards. Start each combat Confused."},
+		{Name: "Sozu", Desc: "Gain [E] at the start of your turn. You can no longer obtain potions."},
+		{Name: "Tiny House", Desc: "Upon pickup, obtain 1 potion. Gain 50 Gold. Raise your Max HP by 5. Obtain 1 card. Upgrade 1 random card."},
+		{Name: "Velvet Choker", Desc: "Gain [E] at the start of your turn. You cannot play more than 6 cards per turn."},
+	}
+	if g != nil && g.player != nil && core.HasRelic(g.player.Relics, "Burning Blood") {
+		pool = append(pool, core.Relic{Name: "Black Blood", Desc: "Replaces Burning Blood. At the end of combat, heal 12 HP."})
+	}
+	return pool
+}
+
+// bossEnergyRelics are the Boss relics whose upside is "Gain [E] at the start of
+// your turn" — they permanently raise the energy the player refills to. Slaver's
+// Collar is not among them: its energy is conditional on the fight, so it is
+// granted per combat instead.
+var bossEnergyRelics = map[string]bool{
+	"Busted Crown":        true,
+	"Coffee Dripper":      true,
+	"Cursed Key":          true,
+	"Ectoplasm":           true,
+	"Fusion Hammer":       true,
+	"Mark of Pain":        true,
+	"Philosopher's Stone": true,
+	"Runic Dome":          true,
+	"Sozu":                true,
+	"Velvet Choker":       true,
+}
+
+// randomBossRelics draws up to n distinct Boss relics the player does not own.
+func (g *Game) randomBossRelics(n int) []core.Relic {
+	g.initRelicPools()
+	available := g.availableRelics("boss", g.bossRelicPool())
+	picks := make([]core.Relic, 0, n)
+	for len(picks) < n && len(available) > 0 {
+		i := g.rng.Intn(len(available))
+		relic := available[i]
+		available = append(available[:i], available[i+1:]...)
+		g.seenRelicPools["boss:"+relic.Name] = true
+		picks = append(picks, relic)
+	}
+	return picks
+}
+
+func (g *Game) availableRelics(poolKey string, pool []core.Relic) []core.Relic {
+	g.initRelicPools()
+	available := make([]core.Relic, 0, len(pool))
+	for _, relic := range pool {
+		if core.HasRelic(g.player.Relics, relic.Name) || g.seenRelicPools[poolKey+":"+relic.Name] {
+			continue
+		}
+		available = append(available, relic)
+	}
+	return available
+}
+
+func (g *Game) randomRelicFromPool(poolKey string, pool []core.Relic) (core.Relic, bool) {
+	available := g.availableRelics(poolKey, pool)
+	if len(available) == 0 {
+		return core.Relic{}, false
+	}
+	relic := available[g.rng.Intn(len(available))]
+	g.seenRelicPools[poolKey+":"+relic.Name] = true
+	return relic, true
+}
+
+func (g *Game) randomCombatRelic() (core.Relic, bool) {
+	rarity := core.WeightedIndex(g.rng, []int{50, 33, 17})
+	pools := []struct {
+		key  string
+		pool []core.Relic
+	}{
+		{key: "combat-common", pool: g.commonCombatRelicPool()},
+		{key: "combat-uncommon", pool: g.uncommonCombatRelicPool()},
+		{key: "combat-rare", pool: g.rareCombatRelicPool()},
+	}
+	for _, idx := range []int{rarity, (rarity + 1) % 3, (rarity + 2) % 3} {
+		if relic, ok := g.randomRelicFromPool(pools[idx].key, pools[idx].pool); ok {
+			return relic, true
+		}
+	}
+	return core.Relic{}, false
+}
+
+// chestSpec describes a treasure-room chest size: the relic-rarity weights it
+// rolls (common / uncommon / rare) plus its gold pile — a per-size chance to
+// contain gold and the amount range it awards. Values follow the Treasure Room
+// wiki.
+type chestSpec struct {
+	name       string
+	relicWts   []int
+	goldChance int
+	goldMin    int
+	goldMax    int
+}
+
+// chestSpecForRoll maps a d100 roll to a chest size: Small 50%, Medium 33%,
+// Large 17%.
+func chestSpecForRoll(roll int) chestSpec {
+	switch {
+	case roll < 50:
+		return chestSpec{name: "small", relicWts: []int{75, 25, 0}, goldChance: 50, goldMin: 23, goldMax: 27}
+	case roll < 83:
+		return chestSpec{name: "medium", relicWts: []int{35, 50, 15}, goldChance: 35, goldMin: 45, goldMax: 55}
+	default:
+		return chestSpec{name: "large", relicWts: []int{0, 75, 25}, goldChance: 50, goldMin: 68, goldMax: 82}
+	}
+}
+
+// chestRelic rolls a relic whose rarity is chosen by the given weights, falling
+// back to the other rarities (uncommon, rare, common) if the chosen pool is
+// exhausted.
+func (g *Game) chestRelic(weights []int) (core.Relic, bool) {
+	pools := []struct {
+		key  string
+		pool []core.Relic
+	}{
+		{key: "chest-common", pool: g.commonCombatRelicPool()},
+		{key: "chest-uncommon", pool: g.uncommonCombatRelicPool()},
+		{key: "chest-rare", pool: g.rareCombatRelicPool()},
+	}
+	order := []int{core.WeightedIndex(g.rng, weights), 1, 2, 0}
+	seen := map[int]bool{}
+	for _, idx := range order {
+		if seen[idx] {
+			continue
+		}
+		seen[idx] = true
+		if relic, ok := g.randomRelicFromPool(pools[idx].key, pools[idx].pool); ok {
+			return relic, true
+		}
+	}
+	return core.Relic{}, false
+}
+
+func (g *Game) randomFaceRelic() core.Relic {
+	faces := []core.Relic{
+		{Name: "Cultist Headpiece", Desc: "You feel more talkative."},
+		{Name: "Face Of Cleric", Desc: "The face smiles benevolently."},
+		{Name: "Gremlin Visage", Desc: "Start each combat with 1 Weak."},
+		{Name: "N'Loth's Hungry Face", Desc: "The face looks hungry."},
+		{Name: "Ssserpent Head", Desc: "Whenever you enter a ? room, gain 50 Gold."},
+	}
+	return faces[g.rng.Intn(len(faces))]
+}
+
+func (g *Game) availableEvents() []EventDef {
+	all := EventsForAct(g.act)
+	available := make([]EventDef, 0, len(all))
+	for _, event := range all {
+		if event.CanShow == nil || event.CanShow(g) {
+			available = append(available, event)
+		}
+	}
+	return available
+}
+
+func (g *Game) randomEvent() EventDef {
+	events := g.availableEvents()
+	if len(events) == 0 {
+		return EventDef{}
+	}
+	return events[g.rng.Intn(len(events))]
+}
+
+func (g *Game) removeDeckCardAt(idx int) bool {
+	if idx < 0 || idx >= len(g.player.Deck) {
+		return false
+	}
+	removed := g.player.Deck[idx]
+	g.player.Deck = append(g.player.Deck[:idx], g.player.Deck[idx+1:]...)
+	fmt.Printf("  Removed %s from your deck.\n", removed.Name)
+	return true
+}
+
+func (g *Game) randomTransformTarget(excludeName string) (*core.Card, bool) {
+	if g.catalog == nil || g.player == nil || g.player.Pool == nil {
+		return nil, false
+	}
+
+	pool := make([]core.CardData, 0, len(g.player.Pool.Common)+len(g.player.Pool.Uncommon)+len(g.player.Pool.Rare))
+	pool = append(pool, g.player.Pool.Common...)
+	pool = append(pool, g.player.Pool.Uncommon...)
+	pool = append(pool, g.player.Pool.Rare...)
+
+	candidates := make([]core.CardData, 0, len(pool))
+	for _, data := range pool {
+		if data.Name != excludeName {
+			candidates = append(candidates, data)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil, false
+	}
+
+	data := candidates[g.rng.Intn(len(candidates))]
+	return core.NewCard(data, core.ResolveCardEffect(data.Name)), true
+}
+
+func (g *Game) transformDeckCard(idx int) bool {
+	if idx < 0 || idx >= len(g.player.Deck) {
+		return false
+	}
+	oldCard := g.player.Deck[idx]
+	newCard, ok := g.randomTransformTarget(oldCard.Name)
+	if !ok {
+		return false
+	}
+	// Remove the original card and append the transformed card at the end of
+	// the deck, rather than replacing it in place.
+	g.player.Deck = append(g.player.Deck[:idx], g.player.Deck[idx+1:]...)
+	g.player.Deck = append(g.player.Deck, newCard)
+	fmt.Printf("  Transformed %s into %s.\n", oldCard.Name, newCard.Name)
+	return true
+}
+
+// canUpgrade reports whether a card may be picked in an upgrade menu. Statuses
+// and curses never can, and an upgraded card is done — except Searing Blow,
+// which upgrades any number of times.
+func canUpgrade(c *core.Card) bool {
+	if c == nil || c.Type == core.TypeStatus || c.Type == core.TypeCurse {
+		return false
+	}
+	return !c.Upgraded || c.Name == "Searing Blow"
+}
+
+// upgradeChoiceDesc renders a card's description for an upgrade menu, showing
+// what the upgrade changes. Cards whose upgrade only moves numbers carry a
+// merged "Deal 8 (10) damage." description from the card data, which reads far
+// better than repeating the entire line either side of an arrow; cards that
+// rewrite their text have no merged form and fall back to "before  →  after".
+// Searing Blow builds its pair live, since its next upgrade depends on how many
+// it has already had.
+func upgradeChoiceDesc(c *core.Card) string {
+	if c.Name == "Searing Blow" {
+		return core.SearingBlowDesc(c, true)
+	}
+	if c.DescUpgrade != "" {
+		return c.DescUpgrade
+	}
+	if c.DescPlus != "" && c.DescPlus != c.Desc {
+		return fmt.Sprintf("%s  →  %s", c.Desc, c.DescPlus)
+	}
+	return c.Desc
+}
+
+// upgradeChoiceCost renders the cost cell for an upgrade menu, using the same
+// "1 (0)" form as the merged descriptions when the upgrade would change it.
+func upgradeChoiceCost(c *core.Card) string {
+	cost := c.EffectiveCost()
+	if !c.Upgraded && c.CostPlus != c.Cost && c.CostPlus != core.CostX {
+		return fmt.Sprintf("[%s (%d)]", formatCost(cost), c.CostPlus)
+	}
+	return fmt.Sprintf("[%s]", formatCost(cost))
+}
+
+// printCardMenu lists cards as numbered menu rows. With upgradePreview set the
+// rows show what one upgrade would change (merged "8 (10)" values); otherwise
+// they show each card as it stands. The cost column is sized to its widest cell
+// so the names line up whether or not any card's cost changes on upgrade.
+func printCardMenu(cards []*core.Card, upgradePreview bool) {
+	costOf := func(c *core.Card) string { return fmt.Sprintf("[%s]", formatCost(c.EffectiveCost())) }
+	descOf := cardMenuDesc
+	if upgradePreview {
+		costOf, descOf = upgradeChoiceCost, upgradeChoiceDesc
+	}
+
+	width := 0
+	for _, c := range cards {
+		width = max(width, len(costOf(c)))
+	}
+	for i, c := range cards {
+		fmt.Printf("    %2d. %-*s %-20s %s\n", i+1, width, costOf(c), cardMenuName(c), descOf(c))
+	}
+}
+
+func (g *Game) chooseDeckCard(prompt string, allowSkip bool, requireUpgradeable bool) int {
+	if len(g.player.Deck) == 0 {
+		return -1
+	}
+
+	options := make([]int, 0, len(g.player.Deck))
+	listed := make([]*core.Card, 0, len(g.player.Deck))
+	for i, c := range g.player.Deck {
+		if requireUpgradeable && !canUpgrade(c) {
+			continue
+		}
+		options = append(options, i)
+		listed = append(listed, c)
+	}
+
+	fmt.Println(prompt)
+	printCardMenu(listed, requireUpgradeable)
+
+	if len(options) == 0 {
+		return -1
+	}
+
+	limit := len(options)
+	if allowSkip {
+		limit++
+		fmt.Printf("    %2d. Skip\n", limit)
+	}
+
+	choice := int(g.Read(uint8(limit))) - 1
+	if allowSkip && choice == len(options) {
+		return -1
+	}
+	return options[choice]
+}
+
+func (g *Game) runEvent() {
+	event := g.randomEvent()
+	if len(event.Choices) == 0 {
+		fmt.Println("  You encounter a mysterious shrine. (Events not yet implemented)")
+		return
+	}
+
+	choices := event.Choices
+	if event.Name == "We Meet Again" {
+		filtered := make([]EventChoice, 0, len(event.Choices))
+		for _, choice := range event.Choices {
+			switch choice.Label {
+			case "Give Potion":
+				if len(g.CurrentPotions()) > 0 {
+					filtered = append(filtered, choice)
+				}
+			case "Give Gold":
+				if g.player.Gold >= 50 {
+					filtered = append(filtered, choice)
+				}
+			case "Give Card":
+				hasValidCard := false
+				for _, c := range g.player.Deck {
+					if c.Rarity != core.RarityBasic && c.Type != core.TypeCurse {
+						hasValidCard = true
+						break
+					}
+				}
+				if hasValidCard {
+					filtered = append(filtered, choice)
+				}
+			default:
+				filtered = append(filtered, choice)
+			}
+		}
+		choices = filtered
+	}
+
+	// Choices that carry their own prerequisite are only offered when it holds.
+	available := make([]EventChoice, 0, len(choices))
+	for _, choice := range choices {
+		if choice.Prereq == nil || choice.Prereq(g) {
+			available = append(available, choice)
+		}
+	}
+	choices = available
+
+	if len(choices) == 0 {
+		fmt.Println("  Nothing here seems available right now.")
+		return
+	}
+
+	fmt.Printf("  Event: %s\n", event.Name)
+	// Potions are already shown by the room-entry status line (enterRoom); don't
+	// print them again here.
+	for i, choice := range choices {
+		desc := choice.Description
+		if desc == "" {
+			desc = "Nothing happens."
+		}
+		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, desc)
+	}
+
+	choiceIdx := int(g.Read(uint8(len(choices)))) - 1
+	choice := choices[choiceIdx]
+	desc := choice.Description
+	if desc == "" {
+		desc = "Nothing happens."
+	}
+	fmt.Printf("  Chose: %s — %s\n", choice.Label, desc)
+	for _, action := range choice.Actions {
+		if action != nil {
+			action.Apply(g)
+		}
+	}
+}
+
+// the floor you meet boss
+
+type Game struct {
+	// you have climbed to which floor
+	floor uint8
+	// you can choose from 4 roles
+	player *core.Role
+	foes   []*en.Enemy
+	// whether successfully meet the first boss (start event depends on it)
+	successd bool
+	// seeded rng shared across all game systems (card rewards, enemies, events, etc.)
+	rng *core.Rng
+	// loaded card catalog used by rewards, shops, and other generators
+	catalog *cards.Catalog
+
+	// per-turn / per-combat relic bookkeeping
+	queuedInputs         []uint
+	queuedKeys           []byte // scripted raw keys drained by ReadKey (tests)
+	strangeSpoonOverride *bool
+
+	// combat bookkeeping
+	inCombat             bool
+	inBossCombat         bool // this fight is the act boss (Slaver's Collar)
+	xCostEnergy          int  // X of the card resolving now (see XCostEnergy)
+	currentEnemyAttacker *en.Enemy
+	attackCards          []core.CardData
+	skipCombatLoop       bool
+	testNoInput          bool
+
+	// act map state
+	act          int  // 1 = the Exordium, 2 = the City
+	actCompleted bool // the current act's boss has fallen; runRun may move on
+	actMap       *actmap.ActMap
+	mapVisited   map[[2]int]bool
+	mapNextFloor int
+	mapNextCols  []int
+	eventRamp    *actmap.EventRampState
+
+	// combat reward / relic state
+	lastCombatWasElite  bool
+	neowsLamentCharges  int
+	combatCount         int
+	questionRoomCount   int
+	potionDropChance    int
+	lastNormalEncounter string
+	seenRelicPools      map[string]bool
+	pendingCombatGold   int
+
+	// resume state, populated by LoadGame when continuing a saved run.
+	resuming      bool
+	resumePhase   string
+	resumeCurrent *nodeRef
+
+	// currentRoomNode is the map node currently being played; rewardCheckpointNode
+	// is that node when the current combat's rewards should be checkpointed (set
+	// for monster/elite rooms, nil for event combats and the boss). resumeRewards
+	// is set when a loaded run must re-open a combat's reward screen without
+	// re-fighting.
+	currentRoomNode      *actmap.MapNode
+	rewardCheckpointNode *actmap.MapNode
+	resumeRewards        bool
+	// rewardsCheckpointActive is set for the current room once a reward-phase
+	// checkpoint has been written, so the following map-choice does not overwrite
+	// it with a phaseChoose checkpoint — a quick restart at the map still returns
+	// to the reward screen rather than locking in the claimed reward.
+	rewardsCheckpointActive bool
+	// roomCheckpointActive is the event analogue: set for an event room so the
+	// following map-choice keeps the pre-room (phaseRoom) checkpoint instead of
+	// overwriting it with phaseChoose. A quick restart at the map then re-enters
+	// the event and replays its choices rather than locking in the outcome.
+	roomCheckpointActive bool
+}
+
+func (g *Game) SetDrawPile(cards []*core.Card) {
+	g.player.DrawPile = cards
+}
+
+func (g *Game) GainGold(amount int) {
+	if amount <= 0 || g == nil || g.player == nil {
+		return
+	}
+	if core.HasRelic(g.player.Relics, "Ectoplasm") {
+		fmt.Printf("  Ectoplasm consumes the %d gold.\n", amount)
+		return
+	}
+	g.player.Gold += amount
+	if core.HasRelic(g.player.Relics, "Bloody Idol") {
+		before := g.player.HP
+		g.player.HP = min(g.player.HP+5, g.player.MAX_HP)
+		fmt.Printf("  Bloody Idol heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+	}
+	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.player.Gold)
+}
+
+func (g *Game) AddCardToDeck(card *core.Card) {
+	if g == nil || g.player == nil || card == nil {
+		return
+	}
+	g.player.Deck = append(g.player.Deck, card)
+	if core.HasRelic(g.player.Relics, "Ceramic Fish") {
+		fmt.Println("  Ceramic Fish grants 9 Gold.")
+		g.GainGold(9)
+	}
+}
+
+func (g *Game) resetPlayerPostCombatState() {
+	if g == nil || g.player == nil {
+		return
+	}
+
+	for _, c := range g.player.Deck {
+		if c != nil {
+			c.ClearCombatUpgrade()
+		}
+	}
+
+	g.player.Block = 0
+	g.player.Powers = nil // no powers persist between combats
+	g.player.Strength = 0
+	g.player.Dexterity = 0
+	g.player.Focus = 0
+	g.player.TempStrengthLoss = 0
+	g.player.CannotDrawThisTurn = false
+	g.player.HPDamageTakenThisCombat = 0
+	g.player.ArmamentsAllThisCombat = false
+	g.player.DoubleTapCharges = 0
+	g.player.Barricade = false
+	g.player.Corruption = false
+	g.player.Powers = nil
+	g.player.NoBlockFromCardsTurns = 0
+	g.player.OnCardExhausted = nil
+	g.player.OnCardDrawn = nil
+	g.player.OnGainBlock = nil
+	g.player.OnLoseHP = nil
+	g.player.OnAttackSequenceLoseHP = nil
+	g.player.OnAttacked = nil
+	g.player.PlayedAttackThisTurn = false
+	g.player.PlayedSkillThisTurn = false
+	g.player.PlayedPowerThisTurn = false
+	g.player.Energy = 0
+}
+
+func (g *Game) select_role() {
+	chars := allCharacters()
+
+	fmt.Print("Select a role:\n ")
+	for _, c := range chars {
+		label := c.Name
+		if !c.Implemented {
+			label += " (coming soon)"
+		}
+		fmt.Printf(" %d. %s ", c.ID, label)
+	}
+	fmt.Println()
+
+	roleID := g.Read(uint8(len(chars)))
+	pick := chars[roleID-1]
+	if !pick.Implemented {
+		fmt.Printf("%s is not yet playable — starting as Ironclad.\n", pick.Name)
+		pick = ironcladCharacter
+	}
+	g.player = pick.build(g.catalog)
+	fmt.Printf("You selected %v\n", g.player)
+}
+
+// https://slay-the-spire.fandom.com/wiki/Neow
+func (g *Game) start_event() {
+	fmt.Println("Select a start option:")
+	var startEvent []Event
+	if !g.successd {
+		startEvent = append(startEvent, Event{Actions: []EventAction{AddMaxHP{percent: 10}}})
+		startEvent = append(startEvent, Event{Actions: []EventAction{NeowsBlessing{}}})
+		startEvent = append(startEvent, Event{Actions: []EventAction{BossRelicSwap{}}})
+	}
+	for i, event := range startEvent {
+		fmt.Printf("  %d. %v\n", i+1, event)
+	}
+	option := g.Read(uint8(len(startEvent))) - 1
+	startEvent[option].Apply(g)
+}
+
+// ─── Act navigation ───────────────────────────────────────────────────────────
+
+// runRun plays the whole run: act after act, each one generated, walked room by
+// room and finished at its boss. A resumed run picks up mid-act instead, then
+// carries on into the acts that follow.
+func (g *Game) runRun() {
+	if g.resuming {
+		g.resumeAct()
+	} else {
+		g.player.Gold = 99 // starting gold
+		if core.HasRelic(g.player.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
+			g.neowsLamentCharges = 3
+		}
+		g.potionDropChance = 40
+		g.act = 1
+		g.beginAct()
+	}
+
+	// Each act sets actCompleted when its boss falls; anything else (death,
+	// quitting at a prompt) ends the run here.
+	for g.actCompleted && g.player.HP > 0 && g.act < actmap.FinalAct {
+		g.act++
+		g.beginAct()
+	}
+	if g.actCompleted && g.player.HP > 0 && g.act >= actmap.FinalAct {
+		fmt.Println("\nYou have climbed as far as the Spire has been built. The run is yours!")
+	}
+}
+
+// beginAct generates the current act's map and walks it from the first room.
+func (g *Game) beginAct() {
+	fmt.Printf("\n═══ Act %d: %s ═══\n", g.act, actmap.ActName(g.act))
+	g.startActState(actmap.GenerateAct(g.rng, g.act))
+
+	// Show initial map with starting columns highlighted as {X}.
+	startCols := g.actMap.StartingCols()
+	g.mapNextFloor = 0
+	g.mapNextCols = startCols
+	g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+
+	g.autosave(phaseChoose, nil)
+	current := g.chooseNextRoom(0, startCols)
+	if g.player.HP <= 0 {
+		return
+	}
+
+	g.runActLoop(current)
+}
+
+// startActState installs a freshly generated map and resets everything that is
+// scoped to one act: the visited rooms, the ? room ramp, and the encounter
+// bookkeeping that decides which pool a fight is drawn from.
+func (g *Game) startActState(m *actmap.ActMap) {
+	g.actMap = m
+	g.mapVisited = make(map[[2]int]bool)
+	g.eventRamp = actmap.NewEventRampState()
+	g.combatCount = 0
+	g.lastNormalEncounter = ""
+	g.actCompleted = false
+}
+
+// resumeAct continues a run loaded from the autosave slot, dispatching on the
+// phase captured when the run was suspended.
+func (g *Game) resumeAct() {
+	fmt.Printf("\n═══ Act %d: %s (resumed) ═══\n", g.act, actmap.ActName(g.act))
+	switch g.resumePhase {
+	case phaseBoss:
+		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		g.runBoss()
+		if g.player.HP <= 0 {
+			fmt.Println("\nYou have been defeated.")
+			return
+		}
+		g.finishAct()
+	case phaseRoom:
+		if g.resumeCurrent == nil {
+			return
+		}
+		current := g.actMap.NodeAt(g.resumeCurrent.Floor, g.resumeCurrent.Col)
+		if current == nil {
+			return
+		}
+		g.runActLoop(current)
+	case phaseRewards:
+		if g.resumeCurrent == nil {
+			return
+		}
+		current := g.actMap.NodeAt(g.resumeCurrent.Floor, g.resumeCurrent.Col)
+		if current == nil {
+			return
+		}
+		g.resumeRewards = true
+		g.runActLoop(current)
+	default: // phaseChoose
+		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		current := g.chooseNextRoom(g.mapNextFloor, g.mapNextCols)
+		if g.player.HP <= 0 {
+			return
+		}
+		g.runActLoop(current)
+	}
+}
+
+// finishAct marks the act beaten, which is what lets runRun move on to the next.
+func (g *Game) finishAct() {
+	g.actCompleted = true
+	fmt.Printf("\nAct %d complete!\n", g.act)
+}
+
+// runActLoop walks room-by-room starting from current, autosaving at every
+// decision boundary, until the player dies or reaches the boss.
+func (g *Game) runActLoop(current *actmap.MapNode) {
+	for {
+		g.floor = uint8(current.Floor + 1)
+		g.currentRoomNode = current
+		g.rewardsCheckpointActive = false
+		g.roomCheckpointActive = false
+
+		// Mark current room as visited; pre-compute exits for mid-combat map view.
+		g.mapVisited[[2]int{current.Floor, current.Col}] = true
+		nextCols := append([]int(nil), current.Next...)
+		sort.Ints(nextCols)
+		g.mapNextFloor = current.Floor + 1
+		g.mapNextCols = nextCols
+
+		if g.resumeRewards {
+			// Resumed straight into a won combat's reward screen: re-open the
+			// rewards (regenerated deterministically) without re-fighting, then
+			// fall through to the next-room choice.
+			g.resumeRewards = false
+			g.rewardCheckpointNode = current
+			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			fmt.Printf("  ── Floor %d: %s (rewards) ──\n", g.floor, current.Type)
+			g.presentCombatRewards()
+		} else {
+			// Autosave the committed room before entering it. On resume the room
+			// is re-entered from this exact pre-room state; mid-combat progress is
+			// not preserved (a restart re-fights the room from the start).
+			g.autosave(phaseRoom, current)
+
+			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			fmt.Printf("  ── Floor %d: %s ──\n", g.floor, current.Type)
+			if core.HasRelic(g.player.Relics, "Maw Bank") {
+				fmt.Println("  Maw Bank grants 12 Gold.")
+				g.GainGold(12)
+			}
+			g.enterRoom(current)
+		}
+
+		if g.player.HP <= 0 {
+			fmt.Println("\nYou have been defeated.")
+			return
+		}
+
+		// After the last playable floor, the boss awaits — but it is never entered
+		// automatically. The prompt sits *before* the phaseBoss checkpoint, so the
+		// room just played (the pre-boss rest site) is still the restore point: a
+		// quick restart here goes back to it instead of into the boss fight.
+		if current.Floor+1 >= g.actMap.Floors {
+			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			g.chooseBossRoom()
+			g.autosave(phaseBoss, nil)
+			g.runBoss()
+			if g.player.HP <= 0 {
+				fmt.Println("\nYou have been defeated.")
+				return
+			}
+			g.finishAct()
+			return
+		}
+
+		// Show updated map then let the player explicitly choose next room.
+		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		g.checkpointMapChoice()
+		current = g.chooseNextRoom(current.Floor+1, nextCols)
+		if g.player.HP <= 0 {
+			return
+		}
+	}
+}
+
+// checkpointMapChoice writes the pre-choice (phaseChoose) autosave before the
+// player picks the next room — unless the room just played already holds a
+// restore checkpoint that should survive the choice: a combat's reward-phase
+// checkpoint (rewardsCheckpointActive) or an event's pre-room checkpoint
+// (roomCheckpointActive). Keeping those lets a quick restart at the map re-open
+// the rewards / replay the event instead of locking in the outcome.
+func (g *Game) checkpointMapChoice() {
+	if g.rewardsCheckpointActive || g.roomCheckpointActive {
+		return
+	}
+	g.autosave(phaseChoose, nil)
+}
+
+// chooseNextRoom shows the player the available nodes at `floor` limited to
+// `cols` and returns the chosen one. Always prompts — never auto-selects.
+func (g *Game) chooseNextRoom(floor int, cols []int) *actmap.MapNode {
+	var options []*actmap.MapNode
+	for _, col := range cols {
+		if n := g.actMap.NodeAt(floor, col); n != nil {
+			options = append(options, n)
+		}
+	}
+
+	fmt.Printf("\n  Choose your path to Floor %d:\n", floor+1)
+	for i, n := range options {
+		fmt.Printf("    %d. %s\n", i+1, n.Type)
+	}
+	if g.hasOutOfCombatPotion() {
+		fmt.Println("    [V] use a potion")
+	}
+	choice := g.Read(uint8(len(options)))
+	return options[choice-1]
+}
+
+// chooseBossRoom is the boss room's counterpart to chooseNextRoom: a single
+// option the player must confirm. It exists so the step into the boss is a
+// deliberate one — it is the last point where a quick restart still rewinds to
+// the rest site below, and the last chance to drink an out-of-combat potion.
+func (g *Game) chooseBossRoom() {
+	fmt.Println("\n  Choose your path to the Boss:")
+	if g.actMap != nil && g.actMap.Boss != "" {
+		fmt.Printf("    1. %s — %s\n", actmap.RoomBoss, g.actMap.Boss)
+	} else {
+		fmt.Printf("    1. %s\n", actmap.RoomBoss)
+	}
+	if g.hasOutOfCombatPotion() {
+		fmt.Println("    [V] use a potion")
+	}
+	g.Read(1)
+}
+
+// enterRoom dispatches to the correct handler for the node's room type.
+// Unknown (Event) rooms are resolved first, then the resolved type is run.
+func (g *Game) enterRoom(node *actmap.MapNode) {
+	roomType := node.Type
+	if roomType == actmap.RoomEvent {
+		g.questionRoomCount++
+		if core.HasRelic(g.player.Relics, "Tiny Chest") && g.questionRoomCount%4 == 0 {
+			fmt.Println("  Tiny Chest transforms this ? room into a Treasure room.")
+			roomType = actmap.RoomTreasure
+		} else {
+			if core.HasRelic(g.player.Relics, "Ssserpent Head") {
+				fmt.Println("  Ssserpent Head grants 50 Gold.")
+				g.GainGold(50)
+			}
+			if g.eventRamp != nil {
+				resolved := g.eventRamp.Resolve(g.rng)
+				if core.HasRelic(g.player.Relics, "Juzu Bracelet") && resolved == actmap.RoomMonster {
+					fmt.Println("  Juzu Bracelet wards off a normal enemy from the ? room.")
+					resolved = actmap.RoomEvent
+				}
+				fmt.Printf("  The unknown room reveals: %s!\n", resolved)
+				roomType = resolved
+			}
+		}
+	}
+
+	switch roomType {
+	case actmap.RoomMonster:
+		g.runMonsterRoom(false)
+	case actmap.RoomElite:
+		g.runMonsterRoom(true)
+	case actmap.RoomRest:
+		if core.HasRelic(g.player.Relics, "Ancient Tea Set") {
+			g.player.CombatStartEnergy += 2
+			fmt.Printf("  Ancient Tea Set readies 2 extra Energy for your next combat. (%d queued)\n", g.player.CombatStartEnergy)
+		}
+		if core.HasRelic(g.player.Relics, "Eternal Feather") {
+			heal := uint((len(g.player.Deck) / 5) * 3)
+			if heal > 0 {
+				before := g.player.HP
+				g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
+				fmt.Printf("  Eternal Feather heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+			}
+		}
+		fmt.Printf("\n  %v\n", g.player)
+		g.runRestSite()
+	case actmap.RoomShop:
+		if core.HasRelic(g.player.Relics, "Meal Ticket") {
+			before := g.player.HP
+			g.player.HP = min(g.player.HP+15, g.player.MAX_HP)
+			fmt.Printf("  Meal Ticket heals %d HP. (%d/%d)\n", g.player.HP-before, g.player.HP, g.player.MAX_HP)
+		}
+		// runShop prints the HP/gold status line itself, refreshed per purchase.
+		g.runShop()
+	case actmap.RoomTreasure:
+		fmt.Printf("\n  %v\n", g.player)
+		g.runTreasure()
+	case actmap.RoomEvent:
+		// Keep the pre-room (phaseRoom) checkpoint active through the following
+		// map choice so a quick restart replays the event's choices instead of
+		// locking in the outcome.
+		g.roomCheckpointActive = true
+		fmt.Printf("\n  %v │ Gold %d\n", g.player, g.player.Gold)
+		fmt.Printf("  Potions: %s\n", g.PotionSummary())
+		g.runEvent()
+	}
+}
+
+// ─── Room handlers ────────────────────────────────────────────────────────────
+
+// shouldUseFirstThreeEncounterPool reports whether this fight comes from the
+// act's opening pool — the first three encounters in the Exordium, the first two
+// in the City (act1.md / act2.md).
+func (g *Game) shouldUseFirstThreeEncounterPool(elite bool) bool {
+	opening := 3
+	if g.act >= 2 {
+		opening = 2
+	}
+	return !elite && g.combatCount < opening
+}
+
+func (g *Game) encounterSignature(foes []*en.Enemy) string {
+	if len(foes) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(foes))
+	for _, foe := range foes {
+		if foe == nil {
+			continue
+		}
+		names = append(names, foe.Name)
+	}
+	sort.Strings(names)
+	return strings.Join(names, ",")
+}
+
+func (g *Game) runMonsterRoom(elite bool) {
+	g.lastCombatWasElite = elite
+	// Combat won in a map room gets a reward-phase checkpoint, so a quick restart
+	// re-opens rewards instead of re-fighting.
+	g.rewardCheckpointNode = g.currentRoomNode
+	if elite {
+		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
+		g.foes = g.spawnEliteEncounter()
+		if core.HasRelic(g.player.Relics, "Preserved Insect") {
+			for _, foe := range g.foes {
+				if foe == nil || foe.MAX_HP == 0 {
+					continue
+				}
+				reduced := foe.MAX_HP * 75 / 100
+				if reduced == 0 {
+					reduced = 1
+				}
+				foe.MAX_HP = reduced
+				if foe.HP > foe.MAX_HP {
+					foe.HP = foe.MAX_HP
+				}
+			}
+			fmt.Println("  Preserved Insect weakens the elite foes.")
+		}
+	} else if g.shouldUseFirstThreeEncounterPool(elite) {
+		g.foes = g.spawnFirstThreeEncounter()
+		g.lastNormalEncounter = g.encounterSignature(g.foes)
+	} else {
+		g.foes = g.spawnRemainingEncounter()
+		signature := g.encounterSignature(g.foes)
+		for attempts := 0; attempts < 8 && signature != "" && signature == g.lastNormalEncounter; attempts++ {
+			g.foes = g.spawnRemainingEncounter()
+			signature = g.encounterSignature(g.foes)
+		}
+		g.lastNormalEncounter = signature
+	}
+	g.combatCount++
+
+	if g.neowsLamentCharges > 0 {
+		for _, foe := range g.foes {
+			foe.HP = 1
+			if foe.MAX_HP > 0 {
+				foe.MAX_HP = max(foe.MAX_HP, 1)
+			}
+		}
+		fmt.Printf("  Neow's Lament weakens your foes. (%d combat%s remaining)\n",
+			g.neowsLamentCharges, map[bool]string{true: "", false: "s"}[g.neowsLamentCharges == 1])
+		g.neowsLamentCharges--
+		if g.neowsLamentCharges == 0 {
+			g.player.Relics = core.RemoveRelic(g.player.Relics, "Neow's Lament")
+			fmt.Println("  Neow's Lament fades.")
+		}
+	}
+
+	if len(g.foes) > 1 {
+		for _, foe := range g.foes {
+			foe.Allies = &g.foes
+		}
+	}
+
+	g.initCombat()
+	if g.skipCombatLoop {
+		return
+	}
+	g.runCombat()
+}
+
+// runEventCombat starts a combat spawned by an event (Mushrooms, Dead
+// Adventurer), then returns control to the map. runCombat grants rewards on
+// victory. elite selects elite reward scaling.
+func (g *Game) runEventCombat(foes []*en.Enemy, elite bool) {
+	if len(foes) == 0 {
+		return
+	}
+	g.lastCombatWasElite = elite
+	// Event combats are nested inside an event that may continue after the fight,
+	// so their rewards are not separately checkpointed: a restart re-enters the
+	// whole event (re-fights) rather than skipping to rewards.
+	g.rewardCheckpointNode = nil
+	g.foes = foes
+	if len(g.foes) > 1 {
+		for _, foe := range g.foes {
+			foe.Allies = &g.foes
+		}
+	}
+	g.combatCount++
+	g.initCombat()
+	if g.skipCombatLoop {
+		return
+	}
+	g.runCombat()
+}
+
+// ── Encounter spawners ────────────────────────────────────────────────────────
+
+// spawnFirstThreeEncounter picks from the First Three Encounters pool.
+// Weights from act1.md: Cultist 2, Jaw Worm 2, 2 Louse 2, Small Slimes 2.
+func (g *Game) spawnFirstThreeEncounter() []*en.Enemy {
+	if g.act >= 2 {
+		return g.spawnCityFirstTwo()
+	}
+	switch core.WeightedIndex(g.rng, []int{2, 2, 2, 2}) {
+	case 0:
+		return []*en.Enemy{en.NewCultist(g.rng)}
+	case 1:
+		return []*en.Enemy{en.NewJawWorm(g.rng)}
+	case 2:
+		// 2 Louse — each independently 50 % Red / 50 % Green.
+		return []*en.Enemy{
+			en.NewRedOrGreenLouse(g.rng),
+			en.NewRedOrGreenLouse(g.rng),
+		}
+	default: // 3 — Small Slimes: either Spike(M)+Acid(S) or Acid(M)+Spike(S)
+		if g.rng.Intn(2) == 0 {
+			return []*en.Enemy{en.NewSpikeSlimeM(g.rng), en.NewAcidSlimeS(g.rng)}
+		}
+		return []*en.Enemy{en.NewAcidSlimeM(g.rng), en.NewSpikeSlimeS(g.rng)}
+	}
+}
+
+// spawnRemainingEncounter picks from the Remaining Encounters pool.
+// Fractional weights (1.5) are doubled so all weights are integers.
+//
+//	Gremlin Gang 2 | Large Slime 4 | Lots of Slimes 2 | Blue Slaver 4
+//	Red Slaver 2   | 3 Louse 4     | 2 Fungi Beasts 4 | Exordium Thugs 3
+//	Exordium Wildlife 3 | Looter 4
+func (g *Game) spawnRemainingEncounter() []*en.Enemy {
+	if g.act >= 2 {
+		return g.spawnCityRemaining()
+	}
+	weights := []int{2, 4, 2, 4, 2, 4, 4, 3, 3, 4}
+	switch core.WeightedIndex(g.rng, weights) {
+	case 0: // Gremlin Gang — 4 random gremlins from the 8-member pool
+		return en.NewGremlinGang(g.rng)
+	case 1: // Large Slime — Spike(L) or Acid(L)
+		if g.rng.Intn(2) == 0 {
+			return []*en.Enemy{en.NewSpikeSlimeL(g.rng)}
+		}
+		return []*en.Enemy{en.NewAcidSlimeL(g.rng)}
+	case 2: // Lots of Slimes — 3×Spike(S) + 2×Acid(S)
+		return []*en.Enemy{
+			en.NewSpikeSlimeS(g.rng),
+			en.NewSpikeSlimeS(g.rng),
+			en.NewSpikeSlimeS(g.rng),
+			en.NewAcidSlimeS(g.rng),
+			en.NewAcidSlimeS(g.rng),
+		}
+	case 3: // Blue Slaver
+		return []*en.Enemy{en.NewBlueSlaver(g.rng)}
+	case 4: // Red Slaver
+		return []*en.Enemy{en.NewRedSlaver(g.rng)}
+	case 5: // 3 Louse — each independently 50 % Red / 50 % Green
+		return []*en.Enemy{
+			en.NewRedOrGreenLouse(g.rng),
+			en.NewRedOrGreenLouse(g.rng),
+			en.NewRedOrGreenLouse(g.rng),
+		}
+	case 6: // 2 Fungi Beasts
+		return []*en.Enemy{en.NewFungiBeast(g.rng), en.NewFungiBeast(g.rng)}
+	case 7: // Exordium Thugs
+		return g.spawnExordiumThugs()
+	case 8: // Exordium Wildlife
+		return g.spawnExordiumWildlife()
+	default: // 9 — Looter
+		return []*en.Enemy{en.NewLooter(g.rng)}
+	}
+}
+
+// spawnEliteEncounter picks from the act's three Elite encounters (equal weight).
+func (g *Game) spawnEliteEncounter() []*en.Enemy {
+	if g.act >= 2 {
+		return g.spawnCityElite()
+	}
+	switch g.rng.Intn(3) {
+	case 0:
+		return []*en.Enemy{en.NewGremlinNob(g.rng)}
+	case 1:
+		return []*en.Enemy{en.NewLagavulin(g.rng)}
+	default:
+		return en.NewThreeSentries(g.rng)
+	}
+}
+
+// ── The City's encounters (act2.md) ───────────────────────────────────────────
+
+// spawnCityFirstTwo picks from the City's First Two Encounters pool, all of
+// equal weight: Spheric Guardian, Chosen, Shelled Parasite, 3 Byrds, 2 Thieves.
+func (g *Game) spawnCityFirstTwo() []*en.Enemy {
+	switch g.rng.Intn(5) {
+	case 0:
+		return []*en.Enemy{en.NewSphericGuardian(g.rng)}
+	case 1:
+		return []*en.Enemy{en.NewChosen(g.rng)}
+	case 2:
+		return []*en.Enemy{en.NewShelledParasite(g.rng)}
+	case 3:
+		return []*en.Enemy{en.NewByrd(g.rng), en.NewByrd(g.rng), en.NewByrd(g.rng)}
+	default: // 2 Thieves — Looter on the left, Mugger on the right
+		return []*en.Enemy{en.NewLooter(g.rng), en.NewMugger(g.rng)}
+	}
+}
+
+// spawnCityRemaining picks from the City's Remaining Encounters pool.
+//
+//	Chosen and Byrds 2 | Cultist and Chosen 3 | Sentry and Sphere 2
+//	Snake Plant 6      | Snecko 4             | Centurion and Healer 6
+//	3 Cultists 3       | Shelled Parasite and Fungi 3
+func (g *Game) spawnCityRemaining() []*en.Enemy {
+	weights := []int{2, 3, 2, 6, 4, 6, 3, 3}
+	switch core.WeightedIndex(g.rng, weights) {
+	case 0: // Chosen and Byrds
+		return []*en.Enemy{en.NewChosen(g.rng), en.NewByrd(g.rng)}
+	case 1: // Cultist and Chosen
+		return []*en.Enemy{en.NewChosen(g.rng), en.NewCultist(g.rng)}
+	case 2: // Sentry and Sphere
+		return []*en.Enemy{en.NewSentry(g.rng, true), en.NewSphericGuardian(g.rng)}
+	case 3:
+		return []*en.Enemy{en.NewSnakePlant(g.rng)}
+	case 4:
+		return []*en.Enemy{en.NewSnecko(g.rng)}
+	case 5: // Centurion and Healer
+		return []*en.Enemy{en.NewCenturion(g.rng), en.NewMystic(g.rng)}
+	case 6: // 3 Cultists
+		return []*en.Enemy{en.NewCultist(g.rng), en.NewCultist(g.rng), en.NewCultist(g.rng)}
+	default: // Shelled Parasite and Fungi
+		return []*en.Enemy{en.NewShelledParasite(g.rng), en.NewFungiBeast(g.rng)}
+	}
+}
+
+// spawnCityElite picks from the City's three Elite encounters (equal weight):
+// Gremlin Leader, the Slavers, and the Book of Stabbing.
+func (g *Game) spawnCityElite() []*en.Enemy {
+	switch g.rng.Intn(3) {
+	case 0:
+		return en.NewGremlinLeaderEncounter(g.rng)
+	case 1:
+		return en.NewSlaversEncounter(g.rng)
+	default:
+		return []*en.Enemy{en.NewBookOfStabbing(g.rng)}
+	}
+}
+
+// spawnExordiumThugs builds the Exordium Thugs two-enemy encounter.
+//   - First : 50 % Louse (any) | 50 % Medium Slime (any)
+//   - Second: 1/3 Slaver (any) | 1/3 Cultist | 1/3 Looter
+func (g *Game) spawnExordiumThugs() []*en.Enemy {
+	var first *en.Enemy
+	if g.rng.Intn(2) == 0 {
+		first = en.NewRedOrGreenLouse(g.rng)
+	} else if g.rng.Intn(2) == 0 {
+		first = en.NewSpikeSlimeM(g.rng)
+	} else {
+		first = en.NewAcidSlimeM(g.rng)
+	}
+
+	var second *en.Enemy
+	switch g.rng.Intn(3) {
+	case 0: // Slaver (any)
+		if g.rng.Intn(2) == 0 {
+			second = en.NewBlueSlaver(g.rng)
+		} else {
+			second = en.NewRedSlaver(g.rng)
+		}
+	case 1:
+		second = en.NewCultist(g.rng)
+	default:
+		second = en.NewLooter(g.rng)
+	}
+	return []*en.Enemy{first, second}
+}
+
+// spawnExordiumWildlife builds the Exordium Wildlife two-enemy encounter.
+//   - First : 50 % Fungi Beast | 50 % Jaw Worm
+//   - Second: 50 % Louse (any) | 50 % Medium Slime (any)
+func (g *Game) spawnExordiumWildlife() []*en.Enemy {
+	var first *en.Enemy
+	if g.rng.Intn(2) == 0 {
+		first = en.NewFungiBeast(g.rng)
+	} else {
+		first = en.NewJawWorm(g.rng)
+	}
+
+	var second *en.Enemy
+	if g.rng.Intn(2) == 0 {
+		second = en.NewRedOrGreenLouse(g.rng)
+	} else if g.rng.Intn(2) == 0 {
+		second = en.NewSpikeSlimeM(g.rng)
+	} else {
+		second = en.NewAcidSlimeM(g.rng)
+	}
+	return []*en.Enemy{first, second}
+}
+
+// runRestSite lets the player rest (heal 30 % max HP) or smith (upgrade a card).
+// Coffee Dripper and Fusion Hammer each close one of those doors for good, so
+// the menu is built from what is actually available.
+//
+// Only resting, smithing or leaving ends the visit: backing out of the smith's
+// card list returns here, so opening it to read the upgrades is not a decision.
+func (g *Game) runRestSite() {
+	for {
+		fmt.Println("\n  ── Rest Site ──")
+		canRest := !core.HasRelic(g.player.Relics, "Coffee Dripper")
+		canSmith := !core.HasRelic(g.player.Relics, "Fusion Hammer")
+
+		options := make([]int, 0, 3)
+		label := func(action int, text string) {
+			options = append(options, action)
+			fmt.Printf("    %d. %s\n", len(options), text)
+		}
+		if canRest {
+			label(1, "Rest  — Heal 30% of your max HP")
+		} else {
+			fmt.Println("    -  Rest  — Coffee Dripper has cost you your sleep")
+		}
+		if canSmith {
+			label(2, "Smith — Upgrade a card")
+		} else {
+			fmt.Println("    -  Smith — Fusion Hammer cannot be set down")
+		}
+		label(3, "Leave")
+
+		choice := options[g.Read(uint8(len(options)))-1]
+		switch choice {
+		case 1:
+			heal := g.player.MAX_HP * 30 / 100
+			if heal == 0 {
+				heal = 1
+			}
+			if core.HasRelic(g.player.Relics, "Regal Pillow") {
+				heal += 15
+			}
+			g.player.HP = min(g.player.HP+heal, g.player.MAX_HP)
+			fmt.Printf("  You rest and recover. %v\n", g.player)
+			if core.HasRelic(g.player.Relics, "Dream Catcher") && g.player.Pool != nil {
+				rewardCount := 3
+				if core.HasRelic(g.player.Relics, "Question Card") {
+					rewardCount++
+				}
+				rewards := g.player.GenCardReward(g.rng, rewardCount)
+				if len(rewards) > 0 {
+					g.chooseCardReward(rewards, "\n  Dream Catcher offers a card reward:")
+				}
+			}
+			return
+		case 2:
+			if !g.runSmith() {
+				continue // cancelled — back to the rest site menu
+			}
+			return
+		case 3:
+			fmt.Println("  You leave the rest site.")
+			return
+		}
+	}
+}
+
+// runSmith offers the deck for upgrading and reports whether the forge was
+// actually used. A false return (nothing upgradeable, or Skip) is a cancel: the
+// rest site is still unspent and its menu comes back.
+func (g *Game) runSmith() bool {
+	upgradeable := make([]int, 0, len(g.player.Deck))
+	listed := make([]*core.Card, 0, len(g.player.Deck))
+	for i, c := range g.player.Deck {
+		if !canUpgrade(c) {
+			continue
+		}
+		upgradeable = append(upgradeable, i)
+		listed = append(listed, c)
+	}
+	if len(upgradeable) == 0 {
+		fmt.Println("  No cards can be upgraded.")
+		return false
+	}
+	fmt.Println("  Choose a card to upgrade:")
+	printCardMenu(listed, true)
+	fmt.Printf("    %2d. Back\n", len(upgradeable)+1)
+	idx := int(g.Read(uint8(len(upgradeable)+1))) - 1
+	if idx < 0 || idx >= len(upgradeable) {
+		fmt.Println("  You leave the forge untouched.")
+		return false
+	}
+	// UpgradeDeckCard upgrades and reports what the card became.
+	g.UpgradeDeckCard(upgradeable[idx])
+	return true
+}
+
+// runTreasure presents a Small/Medium/Large chest and lets the player decide
+// whether to open it. Opening yields a size-scaled gold pile (by chance) and a
+// relic whose rarity odds scale with the chest size; leaving takes nothing.
+// Mirrors the Treasure Room wiki.
+func (g *Game) runTreasure() {
+	fmt.Println("\n  ── Treasure ──")
+	spec := chestSpecForRoll(g.rng.Intn(100))
+	fmt.Printf("  A %s chest sits before you.\n", spec.name)
+	fmt.Println("    1. Open the chest")
+	fmt.Println("    2. Leave it")
+	if g.Read(2) != 1 {
+		fmt.Println("  You leave the chest undisturbed.")
+		return
+	}
+
+	if g.rng.Intn(100) < spec.goldChance {
+		gold := spec.goldMin + g.rng.Intn(spec.goldMax-spec.goldMin+1)
+		g.GainGold(gold)
+	}
+
+	if core.HasRelic(g.player.Relics, "Cursed Key") {
+		fmt.Println("  Cursed Key turns in the lock.")
+		AddCurse{name: g.randomCurseName()}.Apply(g)
+	}
+
+	relic, ok := g.chestRelic(spec.relicWts)
+	if !ok {
+		fmt.Println("  The chest holds no relic.")
+		return
+	}
+	g.claimChestRelics([]core.Relic{relic})
+}
+
+// claimChestRelics offers the chest's contents as a menu: each relic is its own
+// choice, with Leave last. Taking one re-offers whatever is left, so a chest
+// holding two relics lets the player take both, take one, or take neither —
+// nothing is forced into the inventory.
+func (g *Game) claimChestRelics(relics []core.Relic) {
+	for len(relics) > 0 {
+		fmt.Println("  The chest holds:")
+		for i, r := range relics {
+			fmt.Printf("    %d. %v\n", i+1, r)
+		}
+		fmt.Printf("    %d. Leave\n", len(relics)+1)
+
+		choice := int(g.Read(uint8(len(relics) + 1)))
+		if choice < 1 || choice > len(relics) {
+			names := make([]string, len(relics))
+			for i, r := range relics {
+				names[i] = r.Name
+			}
+			fmt.Printf("  You leave %s in the chest.\n", strings.Join(names, " and "))
+			return
+		}
+
+		taken := relics[choice-1]
+		relics = append(relics[:choice-1], relics[choice:]...)
+		// Name only — the menu above just showed the description.
+		fmt.Printf("  You obtain %s.\n", taken.Name)
+		g.obtainRelic(taken)
+	}
+}
+
+// randomCurseName picks a curse from the catalog for effects that inflict one
+// (Cursed Key). It falls back to Regret when no catalog is loaded.
+func (g *Game) randomCurseName() string {
+	if g == nil || g.catalog == nil || len(g.catalog.Curses) == 0 {
+		return "Regret"
+	}
+	return g.catalog.Curses[g.rng.Intn(len(g.catalog.Curses))].Name
+}
+
+// spawnBoss constructs the boss the map committed to at generation time — one of
+// the Exordium's three or the City's three. If the map has no boss recorded
+// (e.g. an older save), it falls back to a random Act 1 pick.
+func (g *Game) spawnBoss() *en.Enemy {
+	name := ""
+	if g.actMap != nil {
+		name = g.actMap.Boss
+	}
+	switch name {
+	case "Hexaghost":
+		return en.NewHexaghost(g.rng)
+	case "The Guardian":
+		return en.NewGuardian(g.rng)
+	case "Slime Boss":
+		return en.NewSlimeBoss(g.rng)
+	case "The Champ":
+		return en.NewChamp(g.rng)
+	case "Bronze Automaton":
+		return en.NewBronzeAutomaton(g.rng)
+	case "The Collector":
+		return en.NewCollector(g.rng)
+	default:
+		switch g.rng.Intn(3) {
+		case 0:
+			return en.NewSlimeBoss(g.rng)
+		case 1:
+			return en.NewHexaghost(g.rng)
+		default:
+			return en.NewGuardian(g.rng)
+		}
+	}
+}
+
+func (g *Game) runBoss() {
+	fmt.Println("\n═══ Boss Encounter ═══")
+	fmt.Println("  A massive creature blocks the path to Act 2!")
+
+	// The boss reward screen is not separately checkpointed; a restart during the
+	// boss re-fights it (the phaseBoss checkpoint).
+	g.rewardCheckpointNode = nil
+
+	boss := g.spawnBoss()
+
+	fmt.Printf("  Boss: %s\n", boss.Name)
+
+	g.foes = []*en.Enemy{boss}
+	g.inBossCombat = true
+	// The boss is not an elite, so the flag the last fight left behind must not
+	// carry in — combat-start relics such as Sling of Courage read it.
+	g.lastCombatWasElite = false
+	g.initCombat()
+	g.runCombat()
+	g.inBossCombat = false
+	g.foes = nil
+
+	if g.player.HP > 0 {
+		g.runBossChest()
+	}
+}
+
+// runBossChest is the act boss's own reward: one of three Boss relics, the tier
+// of large upsides paired with real drawbacks. Taking none is allowed — several
+// of them are a trap for the wrong deck.
+func (g *Game) runBossChest() {
+	offers := g.randomBossRelics(3)
+	if len(offers) == 0 {
+		return
+	}
+
+	fmt.Println("\n  ── Boss Chest ──")
+	fmt.Println("  The boss guarded a chest. It holds:")
+	for i, relic := range offers {
+		fmt.Printf("    %d. %s — %s\n", i+1, relic.Name, core.NormalizeEnergy(relic.Desc))
+	}
+	fmt.Printf("    %d. Leave\n", len(offers)+1)
+
+	choice := int(g.Read(uint8(len(offers) + 1)))
+	if choice < 1 || choice > len(offers) {
+		fmt.Println("  You leave the boss chest untouched.")
+		return
+	}
+	relic := offers[choice-1]
+	fmt.Printf("  You obtain %s.\n", relic.Name)
+	g.obtainRelic(relic)
+}

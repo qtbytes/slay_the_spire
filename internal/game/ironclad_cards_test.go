@@ -1,0 +1,1323 @@
+package game
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/cards"
+	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
+)
+
+func mustIroncladCard(t *testing.T, catalog *cards.Catalog, name string) *core.Card {
+	t.Helper()
+	data, ok := core.FindCard(catalog.Ironclad, name)
+	if !ok {
+		t.Fatalf("missing ironclad card %q", name)
+	}
+	return core.NewCard(data, core.ResolveCardEffect(name))
+}
+
+func newTestGame(t *testing.T) (*Game, *cards.Catalog) {
+	t.Helper()
+
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+
+	g := &Game{
+		rng:         core.NewRng(1),
+		catalog:     catalog,
+		testNoInput: true,
+	}
+	g.player = NewIronclad(catalog)
+	g.initCombat()
+	return g, catalog
+}
+
+func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	g.player.Block = 9
+	g.player.AddPower(core.PowerFrail, 2)
+	g.player.AddPower(core.PowerWeak, 3)
+	g.player.AddPower(core.PowerVulnerable, 4)
+	g.player.AddPower(core.PowerRitual, 5)
+	g.player.AddPower(core.PowerEntangle, 1)
+	g.player.Strength = 7
+	g.player.Dexterity = 2
+	g.player.Focus = 3
+	g.player.TempStrengthLoss = 2
+	g.player.CannotDrawThisTurn = true
+	g.player.HPDamageTakenThisCombat = 11
+	g.player.ArmamentsAllThisCombat = true
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
+	g.player.AddPower(core.PowerCombust, 5)
+	g.player.AddPower(core.PowerMetallicize, 4)
+	g.player.AddPower(core.PowerFeelNoPain, 3)
+	g.player.AddPower(core.PowerFireBreathing, 6)
+	g.player.AddPower(core.PowerFlameBarrier, 4)
+	g.player.AddPower(core.PowerRage, 3)
+	g.player.AddPower(core.PowerRupture, 2)
+	g.player.AddPower(core.PowerEvolve, 1)
+	g.player.AddPower(core.PowerJuggernaut, 7)
+	g.player.AddPower(core.PowerDemonForm, 2)
+	g.player.AddPower(core.PowerBerserk, 1)
+	g.player.DoubleTapCharges = 1
+	g.player.Barricade = true
+	g.player.AddPower(core.PowerBrutality, 1)
+	g.player.Corruption = true
+	g.player.OnCardExhausted = func() {}
+	g.player.OnCardDrawn = func(*core.Card) {}
+	g.player.OnGainBlock = func(uint) {}
+	g.player.OnLoseHP = func(int) {}
+	g.player.OnAttacked = func(int) {}
+
+	g.initCombat()
+
+	if g.player.Block != 0 {
+		t.Fatalf("expected Block reset to 0, got %d", g.player.Block)
+	}
+	if g.player.PowerAmount(core.PowerFrail) != 0 || g.player.PowerAmount(core.PowerWeak) != 0 || g.player.PowerAmount(core.PowerVulnerable) != 0 {
+		t.Fatalf("expected Frail/Weak/Vulnerable reset, got frail=%d weak=%d vulnerable=%d", g.player.PowerAmount(core.PowerFrail), g.player.PowerAmount(core.PowerWeak), g.player.PowerAmount(core.PowerVulnerable))
+	}
+	if g.player.PowerAmount(core.PowerRitual) != 0 || g.player.PowerAmount(core.PowerEntangle) != 0 {
+		t.Fatalf("expected Ritual/Entangle reset, got ritual=%d entangle=%d", g.player.PowerAmount(core.PowerRitual), g.player.PowerAmount(core.PowerEntangle))
+	}
+	if g.player.Strength != 0 || g.player.Dexterity != 0 || g.player.Focus != 0 {
+		t.Fatalf("expected Strength/Dexterity/Focus reset, got str=%d dex=%d focus=%d", g.player.Strength, g.player.Dexterity, g.player.Focus)
+	}
+	if g.player.TempStrengthLoss != 0 || g.player.CannotDrawThisTurn {
+		t.Fatalf("expected temp combat state reset, got tempStrengthLoss=%d cannotDraw=%v", g.player.TempStrengthLoss, g.player.CannotDrawThisTurn)
+	}
+	if g.player.HPDamageTakenThisCombat != 0 || g.player.ArmamentsAllThisCombat {
+		t.Fatalf("expected combat bookkeeping reset, got hpTaken=%d armamentsAll=%v", g.player.HPDamageTakenThisCombat, g.player.ArmamentsAllThisCombat)
+	}
+	if g.player.PowerAmount(core.PowerDarkEmbrace) != 0 || g.player.PowerAmount(core.PowerCombust) != 0 || g.player.PowerAmount(core.PowerMetallicize) != 0 {
+		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.player.PowerAmount(core.PowerDarkEmbrace), g.player.PowerAmount(core.PowerCombust), g.player.PowerAmount(core.PowerMetallicize))
+	}
+	if g.player.PowerAmount(core.PowerFeelNoPain) != 0 || g.player.PowerAmount(core.PowerFireBreathing) != 0 || g.player.PowerAmount(core.PowerFlameBarrier) != 0 {
+		t.Fatalf("expected reactive powers reset, got feelNoPain=%d fireBreathing=%d flameBarrier=%d", g.player.PowerAmount(core.PowerFeelNoPain), g.player.PowerAmount(core.PowerFireBreathing), g.player.PowerAmount(core.PowerFlameBarrier))
+	}
+	if g.player.PowerAmount(core.PowerRage) != 0 || g.player.PowerAmount(core.PowerRupture) != 0 || g.player.PowerAmount(core.PowerEvolve) != 0 || g.player.PowerAmount(core.PowerJuggernaut) != 0 {
+		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.player.PowerAmount(core.PowerRage), g.player.PowerAmount(core.PowerRupture), g.player.PowerAmount(core.PowerEvolve), g.player.PowerAmount(core.PowerJuggernaut))
+	}
+	if g.player.PowerAmount(core.PowerDemonForm) != 0 || g.player.PowerAmount(core.PowerBerserk) != 0 || g.player.DoubleTapCharges != 0 {
+		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.player.PowerAmount(core.PowerDemonForm), g.player.PowerAmount(core.PowerBerserk), g.player.DoubleTapCharges)
+	}
+	if len(g.player.Powers) != 0 {
+		t.Fatalf("expected all powers cleared on reset, got %d", len(g.player.Powers))
+	}
+	if g.player.Barricade || g.player.HasPower(core.PowerBrutality) || g.player.Corruption {
+		t.Fatalf("expected stance booleans reset, got barricade=%v brutality=%v corruption=%v", g.player.Barricade, g.player.HasPower(core.PowerBrutality), g.player.Corruption)
+	}
+	if g.player.OnDebuffApplied == nil {
+		t.Fatalf("expected combat hooks reinstalled after initCombat")
+	}
+	if g.player.PowerAmount(core.PowerJuggernaut) != 0 {
+		t.Fatalf("expected Juggernaut power cleared on reset, got %d", g.player.PowerAmount(core.PowerJuggernaut))
+	}
+}
+
+func mustStatusCard(t *testing.T, catalog *cards.Catalog, name string) *core.Card {
+	t.Helper()
+	data, ok := core.FindCard(catalog.Statuses, name)
+	if !ok {
+		t.Fatalf("missing status card %q", name)
+	}
+	return core.NewCard(data, core.ResolveCardEffect(name))
+}
+
+func newDummyEnemy(hp uint) *en.Enemy {
+	return &en.Enemy{
+		Combatant: core.Combatant{
+			Name:   "Dummy",
+			HP:     hp,
+			MAX_HP: hp,
+		},
+	}
+}
+
+func TestArmaments_UpgradeForCombatOnlyOnChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	armaments := mustIroncladCard(t, catalog, "Armaments")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	status := core.MakeWound()
+	curse := core.MakeInjury()
+
+	g.player.Hand = []*core.Card{strike, status, curse}
+	g.queuedInputs = []uint{1}
+
+	armaments.Effect(g, g.player, nil, armaments)
+
+	if !strike.CombatUpgrade {
+		t.Fatal("expected chosen Strike to gain combat-only upgrade")
+	}
+	if strike.Upgraded {
+		t.Fatal("expected chosen Strike not to gain permanent upgrade")
+	}
+	if !strings.Contains(strike.DescPlus, "Deal 9 damage.") {
+		t.Fatal("expected Strike+ description to be available for combat-only upgrade")
+	}
+	if status.CombatUpgrade {
+		t.Fatal("expected status card not to gain combat-only upgrade")
+	}
+	if curse.CombatUpgrade {
+		t.Fatal("expected curse card not to gain combat-only upgrade")
+	}
+
+	g.initCombat()
+
+	if strike.CombatUpgrade {
+		t.Fatal("expected combat-only upgrade to clear after combat reset")
+	}
+	if strike.Upgraded {
+		t.Fatal("expected Strike to remain permanently unupgraded after combat")
+	}
+}
+
+// A rest-of-combat upgrade (Armaments) must change the card's effect values, not
+// just its name/cost — otherwise a "Strike+" would still deal base damage.
+func TestCombatUpgrade_UsesUpgradedEffectValues(t *testing.T) {
+	g, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+
+	if info, ok := core.AttackPreview(g.player, strike); !ok || info.PerHit != 6 {
+		t.Fatalf("unupgraded Strike per-hit = %d (ok=%v), want 6", info.PerHit, ok)
+	}
+
+	strike.UpgradeForCombat()
+	if strike.Upgraded {
+		t.Fatal("precondition: combat upgrade must not set the permanent Upgraded flag")
+	}
+	if info, ok := core.AttackPreview(g.player, strike); !ok || info.PerHit != 9 {
+		t.Fatalf("combat-upgraded Strike per-hit = %d (ok=%v), want 9", info.PerHit, ok)
+	}
+	if got := strike.EffectiveCost(); got != strike.CostPlus {
+		t.Fatalf("combat-upgraded Strike cost = %d, want upgraded cost %d", got, strike.CostPlus)
+	}
+}
+
+// Every effect must read the card's effective upgrade state, so a card upgraded
+// for the rest of combat hits for its upgraded numbers, not its base ones.
+func TestCombatUpgrade_DrivesHandRolledUpgradeChecks(t *testing.T) {
+	g, catalog := newTestGame(t)
+	twin := mustIroncladCard(t, catalog, "Twin Strike")
+	twin.UpgradeForCombat()
+	foe := newDummyEnemy(40)
+	g.foes = []*en.Enemy{foe}
+
+	twin.Effect(g, g.player, &foe.Combatant, twin)
+
+	if got := foe.HP; got != 40-14 {
+		t.Fatalf("expected combat-upgraded Twin Strike to deal 7 twice, got HP %d", got)
+	}
+}
+
+// A combat-upgraded card must read as upgraded everywhere it is listed, not only
+// in the hand: selection menus (discard, exhaust, Armaments) share this renderer.
+func TestCombatUpgrade_ShowsUpgradedNameAndDescInMenus(t *testing.T) {
+	_, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+	strike.UpgradeForCombat()
+
+	if got := cardMenuName(strike); got != "Strike+" {
+		t.Fatalf("expected combat-upgraded Strike to render as %q, got %q", "Strike+", got)
+	}
+	if got := cardMenuDesc(strike); !strings.Contains(got, "Deal 9 damage.") {
+		t.Fatalf("expected combat-upgraded Strike to show its upgraded description, got %q", got)
+	}
+}
+
+// Armaments' upgrade is mandatory: the menu lists only cards the upgrade can
+// actually affect, with no Skip option.
+func TestArmaments_UpgradeMenuOffersOnlyUpgradeableCardsAndNoSkip(t *testing.T) {
+	g, catalog := newTestGame(t)
+	armaments := mustIroncladCard(t, catalog, "Armaments")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	upgradedDefend := mustIroncladCard(t, catalog, "Defend")
+	upgradedDefend.Upgrade()
+	bash := mustIroncladCard(t, catalog, "Bash")
+
+	g.player.Hand = []*core.Card{strike, core.MakeWound(), upgradedDefend, bash}
+	g.queuedInputs = []uint{2}
+
+	out := captureStdout(t, func() { armaments.Effect(g, g.player, nil, armaments) })
+
+	if strings.Contains(out, "Skip") {
+		t.Fatalf("expected no Skip option in the Armaments upgrade menu, got:\n%s", out)
+	}
+	if strings.Contains(out, "Wound") || strings.Contains(out, "Defend") {
+		t.Fatalf("expected only upgradeable cards to be listed, got:\n%s", out)
+	}
+	// Choice 2 is Bash — the second *upgradeable* card, not the second in hand.
+	if !bash.CombatUpgrade {
+		t.Fatal("expected the second listed card (Bash) to be combat-upgraded")
+	}
+	if strike.CombatUpgrade {
+		t.Fatal("expected Strike not to be upgraded")
+	}
+}
+
+func TestArmaments_NoUpgradeableCardsSkipsThePrompt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	armaments := mustIroncladCard(t, catalog, "Armaments")
+	status := core.MakeWound()
+	curse := core.MakeInjury()
+
+	g.player.Hand = []*core.Card{status, curse}
+
+	out := captureStdout(t, func() { armaments.Effect(g, g.player, nil, armaments) })
+
+	if strings.Contains(out, "Upgrade a card in your hand") {
+		t.Fatalf("expected no upgrade prompt when nothing in hand can be upgraded, got:\n%s", out)
+	}
+	if got := g.player.Block; got != 5 {
+		t.Fatalf("expected Armaments to still grant 5 Block, got %d", got)
+	}
+}
+
+func TestArmamentsPlus_UpgradesOnlyPlayableCardsForCombat(t *testing.T) {
+	g, catalog := newTestGame(t)
+	armaments := mustIroncladCard(t, catalog, "Armaments")
+	armaments.Upgrade()
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	status := core.MakeBurn()
+	curse := core.MakeInjury()
+
+	g.player.Hand = []*core.Card{strike, defend, status, curse}
+
+	armaments.Effect(g, g.player, nil, armaments)
+
+	if !strike.CombatUpgrade || !defend.CombatUpgrade {
+		t.Fatal("expected Armaments+ to combat-upgrade normal playable cards in hand")
+	}
+	if strike.Upgraded || defend.Upgraded {
+		t.Fatal("expected Armaments+ not to permanently upgrade cards")
+	}
+	if status.CombatUpgrade {
+		t.Fatal("expected Armaments+ not to upgrade status cards")
+	}
+	if curse.CombatUpgrade {
+		t.Fatal("expected Armaments+ not to upgrade curse cards")
+	}
+
+	g.initCombat()
+
+	if strike.CombatUpgrade || defend.CombatUpgrade {
+		t.Fatal("expected initCombat to clear combat-only upgrades")
+	}
+	if strike.Upgraded || defend.Upgraded {
+		t.Fatal("expected cards to remain permanently unupgraded after combat reset")
+	}
+}
+
+func TestInfernalBlade_AddsZeroCostAttackToHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Infernal Blade")
+
+	if len(g.player.Hand) != 0 {
+		t.Fatalf("expected empty hand, got %d cards", len(g.player.Hand))
+	}
+
+	card.Effect(g, g.player, nil, card)
+
+	if len(g.player.Hand) != 1 {
+		t.Fatalf("expected 1 generated attack in hand, got %d", len(g.player.Hand))
+	}
+	if g.player.Hand[0].Type != core.TypeAttack {
+		t.Fatalf("expected generated card to be Attack, got %s", g.player.Hand[0].Type)
+	}
+	if got := g.player.Hand[0].EffectiveCost(); got != 0 {
+		t.Fatalf("expected generated attack to cost 0 this turn, got %d", got)
+	}
+}
+
+func TestBloodForBlood_DynamicCostReductionOnSelfCardHPLossOnly(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Blood for Blood")
+	g.player.Hand = []*core.Card{card}
+
+	if got := card.EffectiveCost(); got != 4 {
+		t.Fatalf("expected initial Blood for Blood cost 4, got %d", got)
+	}
+
+	g.RecordLoseHPFromCard(1)
+	if got := card.EffectiveCost(); got != 3 {
+		t.Fatalf("expected cost 3 after losing 1 HP from your own card, got %d", got)
+	}
+
+	g.LoseHP(2)
+	if got := card.EffectiveCost(); got != 3 {
+		t.Fatalf("expected enemy attack HP loss not to reduce Blood for Blood cost, got %d", got)
+	}
+
+	g.RecordLoseHPFromCard(2)
+	if got := card.EffectiveCost(); got != 1 {
+		t.Fatalf("expected cost 1 after total self/card HP loss reaches 3, got %d", got)
+	}
+
+	g.RecordLoseHPFromCard(3)
+	if got := card.EffectiveCost(); got != 0 {
+		t.Fatalf("expected cost floored at 0 after enough self/card HP loss, got %d", got)
+	}
+
+	g.initCombat()
+	card = mustIroncladCard(t, catalog, "Blood for Blood")
+	if got := card.EffectiveCost(); got != 4 {
+		t.Fatalf("expected Blood for Blood cost to reset each combat, got %d", got)
+	}
+}
+
+func TestSentinel_GrantsEnergyWhenExhausted(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Sentinel")
+	g.player.Hand = []*core.Card{card}
+	g.player.Energy = 0
+
+	exhausted := g.ExhaustHandCard(0)
+	if exhausted == nil {
+		t.Fatal("expected card to be exhausted")
+	}
+	if got := g.player.Energy; got != 2 {
+		t.Fatalf("expected Sentinel to grant 2 energy, got %d", got)
+	}
+}
+
+func TestSentinelPlus_GrantsThreeEnergyWhenExhausted(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Sentinel")
+	card.Upgrade()
+	g.player.Hand = []*core.Card{card}
+	g.player.Energy = 0
+
+	exhausted := g.ExhaustHandCard(0)
+	if exhausted == nil {
+		t.Fatal("expected card to be exhausted")
+	}
+	if got := g.player.Energy; got != 3 {
+		t.Fatalf("expected Sentinel+ to grant 3 energy, got %d", got)
+	}
+}
+
+func TestCorruption_MakesSkillsFreeAndExhaust(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Shrug It Off")
+	g.player.Hand = []*core.Card{card}
+	g.player.Energy = 3
+	g.player.Corruption = true
+
+	g.playCard(0)
+
+	if got := g.player.Energy; got != 3 {
+		t.Fatalf("expected Corruption to make skill cost 0, got energy %d", got)
+	}
+	if len(g.player.ExhaustPile) != 1 || g.player.ExhaustPile[0].Name != "Shrug It Off" {
+		t.Fatalf("expected Shrug It Off to be exhausted under Corruption")
+	}
+}
+
+func TestHavoc_PlaysTopCardAndExhaustsIt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	havoc := mustIroncladCard(t, catalog, "Havoc")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	enemy := newDummyEnemy(20)
+
+	g.foes = []*en.Enemy{enemy}
+	g.player.Hand = []*core.Card{havoc}
+	g.player.DrawPile = []*core.Card{defend, strike}
+	g.player.Energy = 3
+
+	g.playCard(0)
+
+	if got := enemy.HP; got != 14 {
+		t.Fatalf("expected Havoc to play top Strike for 6 damage, got enemy HP %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Havoc to remove only the top card from draw pile, got %d cards", got)
+	}
+	if got := g.player.DrawPile[0].Name; got != "Defend" {
+		t.Fatalf("expected remaining draw pile card to be Defend, got %q", got)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected only the played top card to exhaust, got %d exhausted cards", got)
+	}
+	if got := g.player.ExhaustPile[0].Name; got != "Strike" {
+		t.Fatalf("expected top card Strike to exhaust, got %q", got)
+	}
+	if got := len(g.player.DiscardPile); got != 1 {
+		t.Fatalf("expected Havoc itself to go to discard pile, got %d cards", got)
+	}
+	if got := g.player.DiscardPile[0].Name; got != "Havoc" {
+		t.Fatalf("expected Havoc to go to discard after resolving, got %q", got)
+	}
+}
+
+func TestHeadbutt_PutsChosenDiscardOnTrueTopOfDrawPile(t *testing.T) {
+	g, catalog := newTestGame(t)
+	headbutt := mustIroncladCard(t, catalog, "Headbutt")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	enemy := newDummyEnemy(30)
+
+	g.foes = []*en.Enemy{enemy}
+	g.player.DiscardPile = []*core.Card{strike}
+	g.player.DrawPile = []*core.Card{defend}
+
+	headbutt.Effect(g, g.player, &enemy.Combatant, headbutt)
+
+	if got := len(g.player.DrawPile); got != 2 {
+		t.Fatalf("expected Headbutt to add one card to draw pile, got %d cards", got)
+	}
+	if got := g.player.DrawPile[len(g.player.DrawPile)-1].Name; got != "Strike" {
+		t.Fatalf("expected Strike on true top of draw pile, got %q", got)
+	}
+	if got := g.player.DrawPile[0].Name; got != "Defend" {
+		t.Fatalf("expected existing bottom card Defend to remain below top card, got %q", got)
+	}
+}
+
+func TestWarcry_PutsChosenHandCardOnTrueTopOfDrawPile(t *testing.T) {
+	g, catalog := newTestGame(t)
+	warcry := mustIroncladCard(t, catalog, "Warcry")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	bash := mustIroncladCard(t, catalog, "Bash")
+
+	g.player.Hand = []*core.Card{strike, defend}
+	g.player.DrawPile = []*core.Card{bash}
+	g.queuedInputs = []uint{1}
+
+	warcry.Effect(g, g.player, nil, warcry)
+
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected Warcry to leave one card in draw pile after drawing 1, got %d cards", got)
+	}
+	if got := g.player.DrawPile[len(g.player.DrawPile)-1].Name; got != "Strike" {
+		t.Fatalf("expected chosen Strike on true top of draw pile, got %q", got)
+	}
+}
+
+func TestDarkEmbraceAndFeelNoPain_TriggerWhenCardExhausts(t *testing.T) {
+	g, catalog := newTestGame(t)
+	burningPact := mustIroncladCard(t, catalog, "Burning Pact")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	bash := mustIroncladCard(t, catalog, "Bash")
+
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
+	g.player.AddPower(core.PowerFeelNoPain, 3)
+	g.player.Hand = []*core.Card{strike}
+	g.player.DrawPile = []*core.Card{defend, defend, bash}
+	g.queuedInputs = []uint{1}
+
+	burningPact.Effect(g, g.player, nil, burningPact)
+
+	if got := g.player.Block; got != 3 {
+		t.Fatalf("expected Feel No Pain to grant 3 Block on exhaust, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected Dark Embrace plus Burning Pact draw to leave 2 cards in hand, got %d", got)
+	}
+	if got := g.player.Hand[0].Name; got != "Bash" {
+		t.Fatalf("expected first drawn card to be Bash from top of draw pile, got %q", got)
+	}
+	if got := g.player.Hand[1].Name; got != "Defend" {
+		t.Fatalf("expected second drawn card to be Defend, got %q", got)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected exhausted card recorded once, got %d cards", got)
+	}
+}
+
+func TestPerfectedStrike_CountsStrikeCardsOnceAcrossCombatPiles(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Perfected Strike")
+	enemy := newDummyEnemy(50)
+
+	strike1 := mustIroncladCard(t, catalog, "Strike")
+	strike2 := mustIroncladCard(t, catalog, "Strike")
+	strike3 := mustIroncladCard(t, catalog, "Strike")
+	strike4 := mustIroncladCard(t, catalog, "Strike")
+	strike5 := mustIroncladCard(t, catalog, "Strike")
+
+	g.foes = []*en.Enemy{enemy}
+	g.player.Deck = []*core.Card{strike1, strike2, strike3, strike4, strike5, card}
+	g.player.Hand = []*core.Card{card, strike1}
+	g.player.DrawPile = []*core.Card{strike2, strike3}
+	g.player.DiscardPile = []*core.Card{strike4}
+	g.player.ExhaustPile = []*core.Card{strike5}
+
+	card.Effect(g, g.player, &enemy.Combatant, card)
+
+	if got := enemy.HP; got != 32 {
+		t.Fatalf("expected Perfected Strike to deal 18 damage with 6 Strike cards total, got enemy HP %d", got)
+	}
+}
+
+func TestFeed_FatalRaisesMaxHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Feed")
+	enemy := newDummyEnemy(10)
+
+	g.foes = []*en.Enemy{enemy}
+	beforeMax := g.player.MAX_HP
+	beforeHP := g.player.HP
+
+	hpBefore, blockBefore := enemy.HP, enemy.Block
+	g.player.DealDamage(&enemy.Combatant, 10)
+	g.RecordAttackResult(&enemy.Combatant, hpBefore, enemy.HP, blockBefore)
+	if !g.LastAttackWasFatal() {
+		t.Fatal("expected fatal attack bookkeeping to be true")
+	}
+
+	enemy = newDummyEnemy(10)
+	g.foes = []*en.Enemy{enemy}
+	card.Effect(g, g.player, &enemy.Combatant, card)
+
+	if g.player.MAX_HP != beforeMax+3 {
+		t.Fatalf("expected Feed to raise max HP by 3, got %d -> %d", beforeMax, g.player.MAX_HP)
+	}
+	if g.player.HP != beforeHP+3 {
+		t.Fatalf("expected Feed to heal current HP by 3 max-hp gain, got %d -> %d", beforeHP, g.player.HP)
+	}
+}
+
+// TestFeed_NonFatalAfterPriorKillDoesNotRaiseMaxHP guards the stale-flag bug:
+// after a prior fatal attack, playing Feed on a target it does NOT kill must not
+// raise Max HP. It records its own hit rather than reading LastAttackFatal.
+func TestFeed_NonFatalAfterPriorKillDoesNotRaiseMaxHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	feed := mustIroncladCard(t, catalog, "Feed")
+
+	// Kill a first enemy so LastAttackFatal is left true.
+	dead := newDummyEnemy(6)
+	g.foes = []*en.Enemy{dead}
+	hpBefore, blockBefore := dead.HP, dead.Block
+	g.player.DealDamage(&dead.Combatant, 10)
+	g.RecordAttackResult(&dead.Combatant, hpBefore, dead.HP, blockBefore)
+	if !g.LastAttackWasFatal() {
+		t.Fatal("setup: expected the first kill to leave a fatal flag")
+	}
+
+	// Feed a healthy enemy it cannot kill.
+	tanky := newDummyEnemy(100)
+	g.foes = []*en.Enemy{tanky}
+	beforeMax := g.player.MAX_HP
+	feed.Effect(g, g.player, &tanky.Combatant, feed)
+
+	if g.player.MAX_HP != beforeMax {
+		t.Fatalf("expected no Max HP gain when Feed does not kill, got %d -> %d", beforeMax, g.player.MAX_HP)
+	}
+}
+
+// TestHeavyBlade_ScalesStrengthByThree pins the fix for the double-count: the
+// reference is 14 + 3×Strength (unupgraded), not 14 + 4×Strength.
+func TestHeavyBlade_ScalesStrengthByThree(t *testing.T) {
+	g, catalog := newTestGame(t)
+	heavyBlade := mustIroncladCard(t, catalog, "Heavy Blade")
+	enemy := newDummyEnemy(100)
+	g.foes = []*en.Enemy{enemy}
+	g.player.Strength = 4
+
+	heavyBlade.Effect(g, g.player, &enemy.Combatant, heavyBlade)
+
+	if got := enemy.HP; got != 100-(14+3*4) {
+		t.Fatalf("expected Heavy Blade to deal 14 + 3*Str = 26 (HP -> 74), got %d", got)
+	}
+}
+
+func TestReaper_HealsOnlyUnblockedDamage(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Reaper")
+
+	e1 := newDummyEnemy(20)
+	e2 := newDummyEnemy(20)
+	e2.Block = 10
+	g.foes = []*en.Enemy{e1, e2}
+
+	g.player.HP = 40
+	g.player.MAX_HP = 80
+
+	card.Effect(g, g.player, nil, card)
+
+	// Reaper deals 4 to all enemies:
+	// e1 takes 4 HP loss, e2 takes 0 HP loss because block absorbs it.
+	if got := g.player.HP; got != 44 {
+		t.Fatalf("expected Reaper to heal 4 HP from unblocked damage only, got HP %d", got)
+	}
+}
+
+func TestFlameBarrier_ReflectsWhenAttackedEvenIfFullyBlocked(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Flame Barrier")
+	enemy := newDummyEnemy(40)
+	g.foes = []*en.Enemy{enemy}
+	g.currentEnemyAttacker = enemy
+
+	card.Effect(g, g.player, nil, card)
+	if g.player.PowerAmount(core.PowerFlameBarrier) != 4 {
+		t.Fatalf("expected Flame Barrier thorns 4, got %d", g.player.PowerAmount(core.PowerFlameBarrier))
+	}
+
+	// Flame Barrier should trigger on being attacked, even if all damage is blocked.
+	g.player.Block = 999
+	beforeEnemyHP := enemy.HP
+	beforePlayerHP := g.player.HP
+	g.player.TriggerAttacked(&enemy.Combatant)
+	if enemy.HP >= beforeEnemyHP {
+		t.Fatalf("expected reflected damage on blocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
+	}
+	if g.player.HP != beforePlayerHP {
+		t.Fatalf("expected player HP unchanged on fully blocked attack")
+	}
+
+	// It should also reflect when the attack deals HP damage.
+	g.player.Block = 0
+	beforeEnemyHP = enemy.HP
+	g.player.TriggerAttacked(&enemy.Combatant)
+	if enemy.HP >= beforeEnemyHP {
+		t.Fatalf("expected reflected damage after unblocked attack, got enemy HP %d -> %d", beforeEnemyHP, enemy.HP)
+	}
+}
+
+func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Searing Blow")
+	g.player.Deck = []*core.Card{card}
+
+	// Each upgrade is worth one more damage than the last: +4, +5, +6.
+	for level, wantMisc := range []int{4, 9, 15} {
+		g.UpgradeDeckCard(0)
+		if got := card.Misc; got != wantMisc {
+			t.Fatalf("expected cumulative bonus %d after upgrade %d, got %d", wantMisc, level+1, got)
+		}
+		if got := core.SearingBlowLevel(card); got != level+1 {
+			t.Fatalf("expected upgrade level %d, got %d", level+1, got)
+		}
+		if got := core.SearingBlowDamage(card); got != 12+wantMisc {
+			t.Fatalf("expected damage %d at level %d, got %d", 12+wantMisc, level+1, got)
+		}
+	}
+
+	enemy := newDummyEnemy(200)
+	g.foes = []*en.Enemy{enemy}
+
+	baseDamage := 12
+	expectedDamage := baseDamage + card.Misc
+	hpBefore, blockBefore := enemy.HP, enemy.Block
+	g.player.DealDamage(&enemy.Combatant, uint(expectedDamage))
+	g.RecordAttackResult(&enemy.Combatant, hpBefore, enemy.HP, blockBefore)
+
+	actualDamage := int(hpBefore - enemy.HP)
+	if actualDamage != expectedDamage {
+		t.Fatalf("expected Searing Blow damage %d after repeated upgrades, got %d", expectedDamage, actualDamage)
+	}
+}
+
+func TestRampage_UpdatesDisplayedDamageAfterUse(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Rampage")
+	enemy := newDummyEnemy(40)
+	g.foes = []*en.Enemy{enemy}
+
+	card.Effect(g, g.player, &enemy.Combatant, card)
+
+	if got := enemy.HP; got != 32 {
+		t.Fatalf("expected Rampage to deal 8 damage on first use, got enemy HP %d", got)
+	}
+	if got := card.CombatMisc; got != 5 {
+		t.Fatalf("expected Rampage to gain 5 combat damage after first use, got %d", got)
+	}
+	if got := card.Misc; got != 0 {
+		t.Fatalf("expected Rampage not to gain permanent misc after first use, got %d", got)
+	}
+
+	card.Effect(g, g.player, &enemy.Combatant, card)
+
+	if got := enemy.HP; got != 19 {
+		t.Fatalf("expected Rampage to deal 13 damage on second use, got enemy HP %d", got)
+	}
+	if got := card.CombatMisc; got != 10 {
+		t.Fatalf("expected Rampage to gain 10 total combat damage after second use, got %d", got)
+	}
+	if got := card.Misc; got != 0 {
+		t.Fatalf("expected Rampage not to gain permanent misc after second use, got %d", got)
+	}
+}
+
+func TestRampage_CombatMiscClearsOnCombatResetAndPreservesPermanentMisc(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Rampage")
+	card.Misc = 7
+	enemy := newDummyEnemy(60)
+	g.foes = []*en.Enemy{enemy}
+	g.player.Hand = []*core.Card{card}
+
+	card.Effect(g, g.player, &enemy.Combatant, card)
+
+	if got := enemy.HP; got != 45 {
+		t.Fatalf("expected Rampage to deal 15 damage with permanent misc, got enemy HP %d", got)
+	}
+	if got := card.CombatMisc; got != 5 {
+		t.Fatalf("expected Rampage to gain 5 combat damage after use, got %d", got)
+	}
+	if got := card.Misc; got != 7 {
+		t.Fatalf("expected Rampage permanent misc to remain 7 after use, got %d", got)
+	}
+
+	g.initCombat()
+
+	if got := card.CombatMisc; got != 0 {
+		t.Fatalf("expected Rampage combat damage bonus to clear after combat reset, got %d", got)
+	}
+	if got := card.Misc; got != 7 {
+		t.Fatalf("expected Rampage permanent misc to be preserved after combat reset, got %d", got)
+	}
+}
+
+func TestTransformDeckCard_RemovesOriginalAndAppendsAtEnd(t *testing.T) {
+	g, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Deck = []*core.Card{strike, defend, bash}
+
+	if !g.transformDeckCard(1) { // transform the middle card (Defend)
+		t.Fatal("expected transform to succeed")
+	}
+
+	if len(g.player.Deck) != 3 {
+		t.Fatalf("expected deck size unchanged at 3, got %d", len(g.player.Deck))
+	}
+	if g.player.Deck[0] != strike || g.player.Deck[1] != bash {
+		t.Fatalf("expected surviving cards to keep order [Strike, Bash], got [%s, %s]",
+			g.player.Deck[0].Name, g.player.Deck[1].Name)
+	}
+	last := g.player.Deck[2]
+	if last == strike || last == bash {
+		t.Fatal("expected the transformed card to be a new card appended at the end")
+	}
+	for _, c := range g.player.Deck {
+		if c.Name == "Defend" {
+			t.Fatal("expected the original Defend to be removed by the transform")
+		}
+	}
+}
+
+func TestAttackDamageTag_StrengthWeakHitsAndSpecials(t *testing.T) {
+	catalog := loadTestCatalog(t)
+
+	tag := func(setup func(*Game), cardName string) string {
+		g := &Game{rng: core.NewRng(1), catalog: catalog, testNoInput: true}
+		g.player = NewIronclad(catalog)
+		g.initCombat()
+		if setup != nil {
+			setup(g)
+		}
+		return g.attackDamageTag(mustIroncladCard(t, catalog, cardName))
+	}
+
+	cases := []struct {
+		name  string
+		setup func(*Game)
+		card  string
+		want  string
+	}{
+		{"strength adds to Strike", func(g *Game) { g.player.Strength = 3 }, "Strike", "  → 9 dmg"},
+		{"weak reduces Strike", func(g *Game) { g.player.AddPower(core.PowerWeak, 1) }, "Strike", "  → 4 dmg"},
+		{"multi-hit", nil, "Twin Strike", "  → 5×2 dmg"},
+		{"aoe", nil, "Cleave", "  → 8 dmg to all"},
+		{"body slam uses block", func(g *Game) { g.player.Block = 15 }, "Body Slam", "  → 15 dmg"},
+		{"whirlwind hits = energy", func(g *Game) { g.player.Energy = 3 }, "Whirlwind", "  → 5×3 dmg to all"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tag(tc.setup, tc.card); got != tc.want {
+				t.Fatalf("expected %q, got %q", tc.want, got)
+			}
+		})
+	}
+}
+
+func TestAttackDamageTag_PerfectedStrikeScalesWithDeck(t *testing.T) {
+	catalog := loadTestCatalog(t)
+	g := &Game{rng: core.NewRng(1), catalog: catalog, testNoInput: true}
+	g.player = NewIronclad(catalog)
+	g.initCombat()
+	// Deck: 3 cards containing "Strike" (2 Strike + Perfected Strike itself).
+	strike := mustIroncladCard(t, catalog, "Strike")
+	ps := mustIroncladCard(t, catalog, "Perfected Strike")
+	g.player.Deck = []*core.Card{strike, mustIroncladCard(t, catalog, "Strike"), ps}
+
+	// 6 + 3 * 2 = 12
+	if got := g.attackDamageTag(ps); got != "  → 12 dmg" {
+		t.Fatalf("expected Perfected Strike to scale with deck (12), got %q", got)
+	}
+}
+
+func TestAttackDamageTag_NonAttackRendersNothing(t *testing.T) {
+	g, catalog := newTestGame(t)
+	if got := g.attackDamageTag(mustIroncladCard(t, catalog, "Defend")); got != "" {
+		t.Fatalf("expected no damage tag for a non-attack, got %q", got)
+	}
+}
+
+// The reported bug: the driver charges an X card before its effect runs, so
+// Whirlwind read an already-empty energy pool and hit zero times — it spent all
+// three energy and did nothing.
+func TestWhirlwind_PlayedThroughDriverHitsOncePerEnergySpent(t *testing.T) {
+	g, catalog := newTestGame(t)
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	first, second := newDummyEnemy(100), newDummyEnemy(100)
+	g.foes = []*en.Enemy{first, second}
+	g.player.Hand = []*core.Card{whirlwind}
+	g.player.Energy = 3
+
+	g.playCard(0)
+
+	for i, foe := range []*en.Enemy{first, second} {
+		if got := foe.HP; got != 100-15 {
+			t.Fatalf("enemy %d: expected 3 hits of 5 damage, got HP %d", i+1, got)
+		}
+	}
+	if got := g.player.Energy; got != 0 {
+		t.Fatalf("expected Whirlwind to spend all energy, got %d", got)
+	}
+}
+
+func TestWhirlwind_UpgradedHitsForEight(t *testing.T) {
+	g, catalog := newTestGame(t)
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	whirlwind.Upgrade()
+	foe := newDummyEnemy(100)
+	g.foes = []*en.Enemy{foe}
+	g.player.Hand = []*core.Card{whirlwind}
+	g.player.Energy = 2
+
+	g.playCard(0)
+
+	if got := foe.HP; got != 100-16 {
+		t.Fatalf("expected 2 hits of 8 damage, got HP %d", got)
+	}
+}
+
+// Corruption makes Skills free, but a free X card would resolve as X = 0 — the
+// card would cost nothing and do nothing. X-cost Skills keep charging the pool.
+func TestCorruption_DoesNotZeroXCostSkills(t *testing.T) {
+	g, _ := newTestGame(t)
+	transmutation := mustColorlessCard(t, g.catalog, "Transmutation")
+	g.player.Corruption = true
+	g.player.Hand = []*core.Card{transmutation}
+	g.player.Energy = 3
+
+	g.playCard(0)
+
+	if got := g.player.Energy; got != 0 {
+		t.Fatalf("expected an X-cost Skill to still spend all energy under Corruption, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected X=3 colorless cards in hand, got %d", got)
+	}
+}
+
+// The cost sentinels are negative so they can never look affordable, which
+// means every place that shows a cost has to translate them: an X card reads
+// "[X]" and a Status reads "[U]", never "[-1]" or "[-2]".
+func TestCostDisplay_ShowsXAndUnplayableRatherThanSentinels(t *testing.T) {
+	g, catalog := newTestGame(t)
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	if whirlwind.Cost != core.CostX {
+		t.Fatalf("precondition: Whirlwind should carry the X sentinel, got %d", whirlwind.Cost)
+	}
+	// A catalog-built Status carries the Unplayable sentinel; core.MakeBurn's
+	// hand-built copy prices itself at 0.
+	unplayable := mustStatusCard(t, catalog, "Burn")
+	g.player.Deck = []*core.Card{whirlwind, unplayable}
+	g.player.Hand = []*core.Card{whirlwind, unplayable}
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	deckOut := captureStdout(t, func() { g.player.PrintDeck() })
+	handOut := captureStdout(t, func() { g.printCombatState() })
+	rewardOut := captureStdout(t, func() {
+		data, ok := core.FindCard(catalog.Ironclad, "Whirlwind")
+		if !ok {
+			t.Fatal("missing Whirlwind card data")
+		}
+		g.queuedInputs = []uint{2} // skip the reward
+		g.chooseCardReward([]core.CardData{data}, "  Choose a card:")
+	})
+
+	for name, out := range map[string]string{"deck view": deckOut, "hand": handOut, "card reward": rewardOut} {
+		if strings.Contains(out, "[-1]") || strings.Contains(out, "[-2]") {
+			t.Errorf("%s prints a raw cost sentinel:\n%s", name, out)
+		}
+		if !strings.Contains(out, "[X]") {
+			t.Errorf("%s does not show Whirlwind's cost as [X]:\n%s", name, out)
+		}
+	}
+	if !strings.Contains(deckOut, "[U]") {
+		t.Errorf("deck view does not show Burn as unplayable:\n%s", deckOut)
+	}
+}
+
+// A cost override must not overwrite an X or Unplayable cost. Pricing an X card
+// at 0 would make it spend nothing and so do nothing, and pricing a Status would
+// make it look playable.
+func TestSetCost_LeavesSentinelCostsAlone(t *testing.T) {
+	_, catalog := newTestGame(t)
+	whirlwind := mustIroncladCard(t, catalog, "Whirlwind")
+	burn := mustStatusCard(t, catalog, "Burn")
+
+	whirlwind.SetTempCost(0)
+	whirlwind.SetCombatCost(0)
+	burn.SetTempCost(0)
+
+	if got := whirlwind.EffectiveCost(); got != core.CostX {
+		t.Fatalf("expected Whirlwind to stay an X card, got cost %d", got)
+	}
+	if got := burn.EffectiveCost(); got != core.CostUnplayable {
+		t.Fatalf("expected Burn to stay unplayable, got cost %d", got)
+	}
+}
+
+// Chemical X adds 2 to the X of any X card, not just Whirlwind — the driver
+// banks it, so every X card gets it without knowing the relic exists.
+func TestChemicalX_AppliesToEveryXCard(t *testing.T) {
+	g, _ := newTestGame(t)
+	transmutation := mustColorlessCard(t, g.catalog, "Transmutation")
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Chemical X",
+		Desc: "The effects of your cost X cards are increased by 2.",
+	})
+	g.player.Hand = []*core.Card{transmutation}
+	g.player.Energy = 1
+
+	g.playCard(0)
+
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected X=1+2 colorless cards in hand, got %d", got)
+	}
+	if got := g.player.Energy; got != 0 {
+		t.Fatalf("expected the single energy to be spent, got %d", got)
+	}
+}
+
+// Medical Kit makes Status cards playable. Their cost is the Unplayable
+// sentinel, which must not be spent as -2 energy — that handed back 2 energy.
+func TestMedicalKit_PlayingAStatusCostsNoEnergyAndGrantsNone(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Medical Kit",
+		Desc: "Status cards can be played. Playing a Status exhausts it.",
+	})
+	g.player.Hand = []*core.Card{mustStatusCard(t, g.catalog, "Burn")}
+	g.player.Energy = 2
+
+	g.playCard(0)
+
+	if got := g.player.Energy; got != 2 {
+		t.Fatalf("expected playing a Status to be free, not to change energy: got %d", got)
+	}
+}
+
+// The data marks Status and Curse cards unplayable through the cost column, and
+// the loader has to lift that into the flag the play guard reads — otherwise a
+// catalog-built Burn or Regret can be played straight out of hand.
+func TestLoader_UnplayableCostSetsTheUnplayableFlag(t *testing.T) {
+	_, catalog := newTestGame(t)
+
+	for _, c := range []*core.Card{
+		mustStatusCard(t, catalog, "Burn"),
+		mustStatusCard(t, catalog, "Wound"),
+		mustCurseCard(t, catalog, "Regret"),
+	} {
+		if c.Cost != core.CostUnplayable {
+			t.Fatalf("precondition: %s should carry the Unplayable sentinel, got %d", c.Name, c.Cost)
+		}
+		if !c.Unplayable {
+			t.Errorf("%s parses as unplayable but its Unplayable flag is false", c.Name)
+		}
+	}
+
+	// A curse the data prices normally stays playable (Pride costs 1).
+	if pride := mustCurseCard(t, catalog, "Pride"); pride.Unplayable {
+		t.Error("expected Pride, a priced curse, to stay playable")
+	}
+}
+
+// Burning Pact says "Exhaust 1 card": an instruction, not an offer. With one
+// card in hand there is nothing to choose, so it burns without asking.
+func TestBurningPact_SingleCardIsExhaustedWithoutAsking(t *testing.T) {
+	g, catalog := newTestGame(t)
+	pact := mustIroncladCard(t, catalog, "Burning Pact")
+	shockwave := mustIroncladCard(t, catalog, "Shockwave")
+	g.player.Hand = []*core.Card{pact, shockwave}
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.Energy = 3
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Skip") {
+		t.Fatalf("expected no Skip option, got:\n%s", out)
+	}
+	if strings.Contains(out, "Exhaust a card:") {
+		t.Fatalf("expected no prompt for a one-card hand, got:\n%s", out)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 || g.player.ExhaustPile[0].Name != "Shockwave" {
+		t.Fatalf("expected Shockwave exhausted, got %v", g.player.ExhaustPile)
+	}
+	if got := len(g.player.Hand); got != 2 {
+		t.Fatalf("expected 2 cards drawn into the emptied hand, got %d", got)
+	}
+}
+
+// With nothing left to burn the draw still happens.
+func TestBurningPact_EmptyHandStillDraws(t *testing.T) {
+	g, catalog := newTestGame(t)
+	pact := mustIroncladCard(t, catalog, "Burning Pact")
+	g.player.Hand = []*core.Card{pact}
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.Energy = 3
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := len(g.player.ExhaustPile); got != 0 {
+		t.Fatalf("expected nothing exhausted from an empty hand, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 2 {
+		t.Fatalf("expected 2 cards drawn, got %d", got)
+	}
+}
+
+// With a real choice the menu appears — still with no way out of it.
+func TestBurningPact_ChoiceMenuHasNoSkip(t *testing.T) {
+	g, catalog := newTestGame(t)
+	pact := mustIroncladCard(t, catalog, "Burning Pact")
+	g.player.Hand = []*core.Card{
+		pact,
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.player.Energy = 3
+	g.queuedInputs = []uint{2} // exhaust Defend
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Skip") {
+		t.Fatalf("expected no Skip option, got:\n%s", out)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 || g.player.ExhaustPile[0].Name != "Defend" {
+		t.Fatalf("expected the chosen Defend exhausted, got %v", g.player.ExhaustPile)
+	}
+}
+
+// True Grit+ carries the same "Exhaust 1 card" instruction.
+func TestTrueGritUpgraded_ExhaustCannotBeSkipped(t *testing.T) {
+	g, catalog := newTestGame(t)
+	trueGrit := mustIroncladCard(t, catalog, "True Grit")
+	trueGrit.Upgrade()
+	g.player.Hand = []*core.Card{
+		trueGrit,
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.Energy = 3
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Skip") {
+		t.Fatalf("expected no Skip option on True Grit+, got:\n%s", out)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected exactly 1 card exhausted, got %d", got)
+	}
+}
+
+// Cancelling the target prompt must undo the whole play: ESC is a change of
+// mind, not a wasted card. Before the fix the card was already gone from hand
+// and the energy already spent by the time the prompt appeared.
+func TestPlayCard_CancelledTargetRestoresTheCardAndEnergy(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(20), newDummyEnemy(20)}
+	bash := mustIroncladCard(t, catalog, "Bash")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Hand = []*core.Card{bash, defend}
+	g.player.Energy = 3
+	g.queuedKeys = []byte{keyEsc}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := len(g.player.Hand); got != 2 || g.player.Hand[0] != bash {
+		t.Fatalf("expected the cancelled card back at its place in hand, got %v", g.player.Hand)
+	}
+	if got := g.player.Energy; got != 3 {
+		t.Fatalf("expected the energy to be refunded, got %d", got)
+	}
+	if got := len(g.player.DiscardPile) + len(g.player.ExhaustPile); got != 0 {
+		t.Fatalf("expected the card not to reach any pile, got %d", got)
+	}
+	if got := g.player.CardsPlayedThisTurn; got != 0 {
+		t.Fatalf("expected a cancelled play not to count as played, got %d", got)
+	}
+	for i, foe := range g.foes {
+		if foe.HP != 20 {
+			t.Fatalf("expected enemy %d untouched, got HP %d", i+1, foe.HP)
+		}
+	}
+}
+
+// A targeted Skill cancels the same way — this is the case in the report.
+func TestPlayCard_CancelledTargetedSkillIsFullyUndone(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1)), en.NewJawWorm(core.NewRng(2))}
+	spot := mustIroncladCard(t, catalog, "Spot Weakness")
+	g.player.Hand = []*core.Card{spot}
+	g.player.Energy = 3
+	g.queuedKeys = []byte{keyEsc}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if got := len(g.player.Hand); got != 1 || g.player.Hand[0] != spot {
+		t.Fatalf("expected Spot Weakness back in hand, got %v", g.player.Hand)
+	}
+	if got := g.player.Energy; got != 3 {
+		t.Fatalf("expected the energy to be refunded, got %d", got)
+	}
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected no Strength from a cancelled Spot Weakness, got %d", got)
+	}
+	if strings.Contains(out, "Played Spot Weakness") {
+		t.Fatalf("expected no play to be logged, got:\n%s", out)
+	}
+}
+
+// Choosing a target still resolves normally.
+func TestPlayCard_ChosenTargetStillResolves(t *testing.T) {
+	g, catalog := newTestGame(t)
+	first, second := newDummyEnemy(20), newDummyEnemy(20)
+	g.foes = []*en.Enemy{first, second}
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Hand = []*core.Card{bash}
+	g.player.Energy = 3
+	g.queuedKeys = []byte{'2'}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if second.HP != 12 {
+		t.Fatalf("expected the chosen enemy to take 8 damage, got HP %d", second.HP)
+	}
+	if first.HP != 20 {
+		t.Fatalf("expected the other enemy untouched, got HP %d", first.HP)
+	}
+	if got := g.player.Energy; got != 1 {
+		t.Fatalf("expected Bash to cost 2 energy, got %d", got)
+	}
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected the played card to leave the hand, got %d", got)
+	}
+}
+
+// Upgrading Limit Break removes its Exhaust, so an upgraded copy goes to the
+// discard pile and can be played again. This holds for a rest-of-combat upgrade
+// (Armaments) exactly as it does for a permanent one.
+func TestLimitBreak_UpgradedCopyDoesNotExhaust(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		upgrade func(*core.Card)
+	}{
+		{name: "permanent", upgrade: func(c *core.Card) { c.Upgrade() }},
+		{name: "rest of combat", upgrade: func(c *core.Card) { c.UpgradeForCombat() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, catalog := newTestGame(t)
+			limitBreak := mustIroncladCard(t, catalog, "Limit Break")
+			tc.upgrade(limitBreak)
+			g.player.Hand = []*core.Card{limitBreak}
+			g.player.Strength = 3
+			g.player.Energy = 3
+
+			captureStdout(t, func() { g.playCard(0) })
+
+			if got := len(g.player.ExhaustPile); got != 0 {
+				t.Fatalf("expected an upgraded Limit Break not to exhaust, got %d exhausted", got)
+			}
+			if got := len(g.player.DiscardPile); got != 1 {
+				t.Fatalf("expected it in the discard pile, got %d cards", got)
+			}
+			if got := g.player.Strength; got != 6 {
+				t.Fatalf("expected Strength to double to 6, got %d", got)
+			}
+		})
+	}
+}
+
+func TestLimitBreak_BaseCopyStillExhausts(t *testing.T) {
+	g, catalog := newTestGame(t)
+	limitBreak := mustIroncladCard(t, catalog, "Limit Break")
+	g.player.Hand = []*core.Card{limitBreak}
+	g.player.Strength = 3
+	g.player.Energy = 3
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected the base Limit Break to exhaust, got %d exhausted", got)
+	}
+}
+
+// The loader reads Exhaust from each description separately, so cards that shed
+// it on upgrade carry both flags.
+func TestLoader_ExhaustFlagsFollowEachDescription(t *testing.T) {
+	_, catalog := newTestGame(t)
+
+	for _, name := range []string{"Limit Break"} {
+		c := mustIroncladCard(t, catalog, name)
+		if !c.Exhaust || c.ExhaustPlus {
+			t.Errorf("%s: expected Exhaust=true ExhaustPlus=false, got %v/%v", name, c.Exhaust, c.ExhaustPlus)
+		}
+	}
+	for _, name := range []string{"Discovery", "Secret Technique", "Secret Weapon", "Thinking Ahead"} {
+		c := mustColorlessCard(t, catalog, name)
+		if !c.Exhaust || c.ExhaustPlus {
+			t.Errorf("%s: expected Exhaust=true ExhaustPlus=false, got %v/%v", name, c.Exhaust, c.ExhaustPlus)
+		}
+	}
+	// A card that keeps Exhaust when upgraded keeps both flags.
+	if c := mustIroncladCard(t, catalog, "Reaper"); !c.Exhaust || !c.ExhaustPlus {
+		t.Errorf("Reaper: expected Exhaust on both, got %v/%v", c.Exhaust, c.ExhaustPlus)
+	}
+}
+
+func TestPlayCard_LogsTheUpgradedCardName(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	// A rest-of-combat upgrade (Armaments) counts the same as a permanent one.
+	shock := mustIroncladCard(t, catalog, "Shockwave")
+	shock.UpgradeForCombat()
+	g.player.Hand = []*core.Card{shock}
+	g.player.Energy = 3
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "Played Shockwave+.") {
+		t.Fatalf("expected the played card to be named with its upgrade, got:\n%s", out)
+	}
+	if !strings.Contains(out, "(Shockwave+ exhausted.)") {
+		t.Fatalf("expected Shockwave+ to exhaust under its upgraded name, got:\n%s", out)
+	}
+	if len(g.player.ExhaustPile) != 1 {
+		t.Fatalf("expected Shockwave+ in the exhaust pile, got %d cards", len(g.player.ExhaustPile))
+	}
+}

@@ -1,0 +1,341 @@
+package game
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/qtbytes/slay_the_spire/internal/core"
+)
+
+func (g *Game) relicRewardCardCount(base int) int {
+	if g == nil || g.player == nil {
+		return base
+	}
+	if core.HasRelic(g.player.Relics, "Question Card") {
+		base++
+	}
+	if core.HasRelic(g.player.Relics, "Busted Crown") {
+		base -= 2
+	}
+	return max(1, base)
+}
+
+func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
+	if len(rewards) == 0 {
+		return false
+	}
+
+	fmt.Println(title)
+	for i, c := range rewards {
+		fmt.Printf("    %d. %s (%s) [%s] %s\n", i+1, c.Name, c.Type, core.FormatCost(c.Cost), c.Desc)
+	}
+	fmt.Printf("    %d. Skip\n", len(rewards)+1)
+
+	choice := g.Read(uint8(len(rewards) + 1))
+	if choice >= 1 && choice <= uint(len(rewards)) {
+		card := rewards[choice-1]
+		g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
+		fmt.Printf("  Added %s to your deck.\n", card.Name)
+		return true
+	}
+
+	fmt.Println("  Skipped card reward.")
+	return false
+}
+
+func (g *Game) applyRelicPickupEffects(relic core.Relic) {
+	if bossEnergyRelics[relic.Name] {
+		g.player.MaxEnergy++
+		fmt.Printf("  %s grants 1 Energy at the start of your turn. (Energy %d)\n", relic.Name, g.player.MaxEnergy)
+	}
+
+	switch relic.Name {
+	case "Astrolabe":
+		g.resolveAstrolabe()
+	case "Black Blood":
+		// Black Blood is an upgrade of the starter, not a second relic.
+		g.player.Relics = core.RemoveRelic(g.player.Relics, "Burning Blood")
+		fmt.Println("  Black Blood replaces Burning Blood.")
+	case "Calling Bell":
+		g.resolveCallingBell()
+	case "Empty Cage":
+		g.resolveEmptyCage()
+	case "Pandora's Box":
+		g.resolvePandorasBox()
+	case "Tiny House":
+		g.resolveTinyHouse()
+	}
+
+	switch relic.Name {
+	case "Lee's Waffle":
+		g.player.MAX_HP += 7
+		g.player.HP = g.player.MAX_HP
+		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.player.MAX_HP)
+	case "Strawberry":
+		g.player.MAX_HP += 7
+		g.player.HP += 7
+		fmt.Printf("  Strawberry raises your Max HP to %d.\n", g.player.MAX_HP)
+	case "Pear":
+		g.player.MAX_HP += 10
+		g.player.HP += 10
+		fmt.Printf("  Pear raises your Max HP to %d.\n", g.player.MAX_HP)
+	case "Mango":
+		g.player.MAX_HP += 14
+		g.player.HP += 14
+		fmt.Printf("  Mango raises your Max HP to %d.\n", g.player.MAX_HP)
+	case "Old Coin":
+		fmt.Println("  Old Coin grants 300 gold.")
+		g.GainGold(300)
+	case "War Paint":
+		skills := make([]int, 0, len(g.player.Deck))
+		for i, c := range g.player.Deck {
+			if c != nil && c.Type == core.TypeSkill && !c.Upgraded {
+				skills = append(skills, i)
+			}
+		}
+		for upgraded := 0; upgraded < 2 && len(skills) > 0; upgraded++ {
+			choice := g.rng.Intn(len(skills))
+			idx := skills[choice]
+			g.UpgradeDeckCard(idx)
+			skills = append(skills[:choice], skills[choice+1:]...)
+		}
+	case "Whetstone":
+		attacks := make([]int, 0, len(g.player.Deck))
+		for i, c := range g.player.Deck {
+			if c != nil && c.Type == core.TypeAttack && !c.Upgraded {
+				attacks = append(attacks, i)
+			}
+		}
+		for upgraded := 0; upgraded < 2 && len(attacks) > 0; upgraded++ {
+			choice := g.rng.Intn(len(attacks))
+			idx := attacks[choice]
+			g.UpgradeDeckCard(idx)
+			attacks = append(attacks[:choice], attacks[choice+1:]...)
+		}
+	case "Cauldron":
+		g.resolveCauldron()
+	case "Dolly's Mirror":
+		g.resolveDollysMirror()
+	case "Orrery":
+		g.resolveOrrery()
+	}
+}
+
+// resolveAstrolabe transforms 3 chosen cards and upgrades what they become.
+// transformDeckCard appends the replacement at the end of the deck, so that is
+// where the upgrade lands.
+func (g *Game) resolveAstrolabe() {
+	for i := range 3 {
+		if len(g.player.Deck) == 0 {
+			return
+		}
+		idx := g.chooseDeckCard(fmt.Sprintf("  Astrolabe: choose a card to Transform (%d of 3):", i+1), false, false)
+		if idx < 0 || !g.transformDeckCard(idx) {
+			return
+		}
+		g.UpgradeDeckCard(len(g.player.Deck) - 1)
+	}
+}
+
+// resolveCallingBell grants a Curse and one relic of each combat tier.
+func (g *Game) resolveCallingBell() {
+	curse := core.MakeWrithe() // the Bell's signature curse
+	g.AddCardToDeck(curse)
+	fmt.Printf("  Calling Bell curses your deck with %s.\n", curse.Name)
+
+	for _, tier := range []struct {
+		key  string
+		pool []core.Relic
+	}{
+		{key: "combat-common", pool: g.commonCombatRelicPool()},
+		{key: "combat-uncommon", pool: g.uncommonCombatRelicPool()},
+		{key: "combat-rare", pool: g.rareCombatRelicPool()},
+	} {
+		relic, ok := g.randomRelicFromPool(tier.key, tier.pool)
+		if !ok {
+			continue
+		}
+		fmt.Printf("  Calling Bell yields %v.\n", relic)
+		g.obtainRelic(relic)
+	}
+}
+
+// resolveEmptyCage removes 2 chosen cards from the deck.
+func (g *Game) resolveEmptyCage() {
+	for i := range 2 {
+		if len(g.player.Deck) == 0 {
+			return
+		}
+		idx := g.chooseDeckCard(fmt.Sprintf("  Empty Cage: choose a card to remove (%d of 2):", i+1), false, false)
+		if idx < 0 || !g.removeDeckCardAt(idx) {
+			return
+		}
+	}
+}
+
+// resolvePandorasBox transforms every Strike and Defend in the deck. It works by
+// repeatedly transforming the first one it finds: transformDeckCard moves the
+// replacement to the end of the deck, and the pool it draws from holds no
+// starter cards, so the search always makes progress.
+func (g *Game) resolvePandorasBox() {
+	transformed := 0
+	for {
+		idx := -1
+		for i, c := range g.player.Deck {
+			if c != nil && (c.Name == "Strike" || c.Name == "Defend") {
+				idx = i
+				break
+			}
+		}
+		if idx < 0 || !g.transformDeckCard(idx) {
+			break
+		}
+		transformed++
+	}
+	fmt.Printf("  Pandora's Box transformed %d Strike and Defend cards.\n", transformed)
+}
+
+// resolveTinyHouse hands over its whole shopping list: a potion, gold, Max HP,
+// a card, and one random upgrade.
+func (g *Game) resolveTinyHouse() {
+	pool := core.BasicPotionPool()
+	if len(pool) > 0 {
+		g.AddPotion(pool[g.rng.Intn(len(pool))])
+	}
+	g.GainGold(50)
+	g.player.MAX_HP += 5
+	g.player.HP = min(g.player.HP+5, g.player.MAX_HP)
+	fmt.Printf("  Tiny House raises your Max HP to %d.\n", g.player.MAX_HP)
+
+	if rewards := g.player.GenCardReward(g.rng, g.relicRewardCardCount(3)); len(rewards) > 0 {
+		g.chooseCardReward(rewards, "  Tiny House offers a card:")
+	}
+
+	upgradeable := make([]int, 0, len(g.player.Deck))
+	for i, c := range g.player.Deck {
+		if canUpgrade(c) {
+			upgradeable = append(upgradeable, i)
+		}
+	}
+	if len(upgradeable) > 0 {
+		g.UpgradeDeckCard(upgradeable[g.rng.Intn(len(upgradeable))])
+	}
+}
+
+func (g *Game) obtainRelic(relic core.Relic) {
+	g.player.Relics = append(g.player.Relics, relic)
+	g.applyRelicPickupEffects(relic)
+}
+
+// resolveCauldron brews 5 random potions on pickup. AddPotion prompts to
+// discard when the belt is full, so a full belt still lets the player keep the
+// brews they want.
+func (g *Game) resolveCauldron() {
+	pool := core.BasicPotionPool()
+	if len(pool) == 0 {
+		return
+	}
+	fmt.Println("  Cauldron brews 5 random potions.")
+	for range 5 {
+		g.AddPotion(pool[g.rng.Intn(len(pool))])
+	}
+}
+
+func (g *Game) resolveToolbox() {
+	if g.catalog == nil || len(g.catalog.Colorless) == 0 {
+		return
+	}
+
+	offers := g.toolboxGenerateOffers(3)
+	if len(offers) == 0 {
+		return
+	}
+
+	fmt.Println("  Toolbox offers a Colorless card:")
+	for i, card := range offers {
+		fmt.Printf("    %d. %s [%s] %s\n", i+1, card.Name, core.FormatCost(card.Cost), card.Desc)
+	}
+	choice := g.Read(uint8(len(offers)))
+	card := core.NewCard(offers[choice-1], core.ResolveCardEffect(offers[choice-1].Name))
+	g.AddCardToHand(card)
+	fmt.Printf("  Toolbox adds %s to your hand.\n", card.Name)
+	g.player.ToolboxPending = false
+}
+
+// resolveGamblingChip trades in any part of the opening hand, card for card.
+//
+// It runs from the first player turn rather than from combat start because
+// there is no hand to gamble with until one has been dealt — and because the
+// discard is meant to happen "during your turn", which is what discard triggers
+// key on. The replacement draw can reshuffle the pile it just fed, so a card
+// thrown away here may come straight back.
+func (g *Game) resolveGamblingChip() {
+	g.player.GamblingChipPending = false
+	if len(g.player.Hand) == 0 {
+		return
+	}
+
+	// Which cards are worth keeping depends entirely on what is across the
+	// table, and the combat screen has not been drawn yet at this point in the
+	// turn — so the enemies and their intents lead the prompt.
+	if len(g.foes) > 0 {
+		fmt.Println()
+		g.printEnemyRoster()
+	}
+	fmt.Println("\n  Gambling Chip: discard any number of cards, then draw that many.")
+	picks := g.ChooseCardsFromHand("Choose a card to discard (Skip to keep the rest):", len(g.player.Hand))
+	if len(picks) == 0 {
+		fmt.Println("  Gambling Chip: you keep your hand.")
+		return
+	}
+
+	discarded := g.discardHandCards(picks)
+	if len(discarded) == 0 {
+		return
+	}
+	names := make([]string, 0, len(discarded))
+	for _, c := range discarded {
+		names = append(names, c.Name)
+	}
+	fmt.Printf("  Gambling Chip discards %s.\n", strings.Join(names, ", "))
+	g.drawCards(len(discarded))
+}
+
+func (g *Game) resolveDollysMirror() {
+	if len(g.player.Deck) == 0 {
+		fmt.Println("  Dolly's Mirror finds no card to copy.")
+		return
+	}
+
+	fmt.Println("  Dolly's Mirror: choose a card to duplicate:")
+	for i, c := range g.player.Deck {
+		name := c.Name
+		if c.Upgraded {
+			name += "+"
+		}
+		fmt.Printf("    %d. %s\n", i+1, name)
+	}
+	choice := g.Read(uint8(len(g.player.Deck)))
+	copyCard := g.player.Deck[choice-1].Clone()
+	g.AddCardToDeck(copyCard)
+	fmt.Printf("  Dolly's Mirror duplicates %s.\n", copyCard.Name)
+}
+
+func (g *Game) resolveOrrery() {
+	if g.player == nil || g.player.Pool == nil {
+		return
+	}
+
+	const orreryPicks = 5
+	fmt.Printf("  Orrery offers %d cards to add to your deck:\n", orreryPicks)
+	for i := range orreryPicks {
+		rewards := g.player.GenCardReward(g.rng, 3)
+		if len(rewards) == 0 {
+			return
+		}
+		// Each pick stands on its own. Skipping one forfeits that card only —
+		// the remaining picks still come, so a single unwanted set of three
+		// cannot cost the player the rest of the relic.
+		g.chooseCardReward(rewards, fmt.Sprintf("  Choose a card to add to your deck (%d of %d):", i+1, orreryPicks))
+	}
+}

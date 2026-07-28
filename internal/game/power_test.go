@@ -1,0 +1,671 @@
+package game
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
+)
+
+// TestPowerStacksAndTurnHooks verifies the power system's core contract:
+// applying the same power stacks its amount, and the start-of-turn hook fires.
+func TestPowerStacksAndTurnHooks(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	g.player.AddPower(core.PowerDemonForm, 2)
+	g.player.AddPower(core.PowerDemonForm, 3) // stacks to 5
+	if got := g.player.PowerAmount(core.PowerDemonForm); got != 5 {
+		t.Fatalf("expected Demon Form to stack to 5, got %d", got)
+	}
+
+	strBefore := g.player.Strength
+	g.player.TickPowersStartOfTurn(g)
+	if got := g.player.Strength - strBefore; got != 5 {
+		t.Fatalf("expected Demon Form to grant 5 Strength on turn start, got %d", got)
+	}
+}
+
+// TestExhaustBroadcastsToMultiplePowers proves the hook bus lets more than one
+// power react to the same event — the single-slot OnCardExhausted closure could
+// not scale to a second class's exhaust-reactive power without being edited.
+func TestExhaustBroadcastsToMultiplePowers(t *testing.T) {
+	g, catalog := newTestGame(t)
+
+	g.player.AddPower(core.PowerDarkEmbrace, 1) // draw 1 on exhaust
+	g.player.AddPower(core.PowerFeelNoPain, 3)  // gain 3 Block on exhaust
+	g.player.Block = 0
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+
+	handBefore := len(g.player.Hand)
+	g.player.TriggerCardExhausted(g)
+
+	if g.player.Block != 3 {
+		t.Fatalf("expected Feel No Pain to grant 3 Block on exhaust, got %d", g.player.Block)
+	}
+	if got := len(g.player.Hand) - handBefore; got != 1 {
+		t.Fatalf("expected Dark Embrace to draw 1 card on the same exhaust event, got %d", got)
+	}
+}
+
+// TestJuggernautFiresFromCoreGainBlock proves a core-fired hook (OnGainBlock,
+// dispatched from Role.GainRawBlock) reaches combat ops via the stored
+// PowerContext — installCombatHooks called SetPowerContext.
+func TestJuggernautFiresFromCoreGainBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	target := newDummyEnemy(20)
+	g.foes = []*en.Enemy{target}
+
+	g.player.AddPower(core.PowerJuggernaut, 5)
+	g.player.GainRawBlock(1) // any Block gain should trigger Juggernaut
+
+	if target.HP != 15 {
+		t.Fatalf("expected Juggernaut to deal 5 damage on Block gain (20 -> 15), got HP %d", target.HP)
+	}
+}
+
+// TestRuptureFiresOncePerCardHPLoss verifies Rupture grants Strength exactly
+// once per card-caused HP loss (the old dual-path implementation double-fired).
+func TestRuptureFiresOncePerCardHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerRupture, 2)
+
+	before := g.player.Strength
+	g.RecordLoseHPFromCard(3) // the single "lost HP from a card" signal
+
+	if got := g.player.Strength - before; got != 2 {
+		t.Fatalf("expected Rupture to grant 2 Strength once, got %d", got)
+	}
+}
+
+// TestRageIsTurnScoped verifies Rage grants Block per Attack played and then
+// expires at end of turn via the zero-and-prune mechanism.
+func TestRageIsTurnScoped(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerRage, 3)
+	g.player.Block = 0
+
+	g.player.TriggerCardPlayed(g, core.TypeAttack)
+	if g.player.Block != 3 {
+		t.Fatalf("expected Rage to grant 3 Block on an Attack, got %d", g.player.Block)
+	}
+	g.player.TriggerCardPlayed(g, core.TypeSkill)
+	if g.player.Block != 3 {
+		t.Fatalf("expected Rage not to trigger on a Skill, got %d", g.player.Block)
+	}
+
+	g.player.TickPowersEndOfTurn(g)
+	if g.player.HasPower(core.PowerRage) {
+		t.Fatalf("expected Rage to expire (be pruned) at end of turn")
+	}
+}
+
+// TestCombustDamageStacks proves the migration fixed the old overwrite bug:
+// two Combusts now deal summed damage to all enemies at end of turn.
+func TestCombustDamageStacks(t *testing.T) {
+	g, _ := newTestGame(t)
+	target := newDummyEnemy(20)
+	g.foes = []*en.Enemy{target}
+
+	g.player.AddPower(core.PowerCombust, 5)
+	g.player.AddPower(core.PowerCombust, 5) // stacks to 10, not overwrites
+
+	g.player.TickPowersEndOfTurn(g)
+
+	if target.HP != 10 {
+		t.Fatalf("expected Combust to deal 10 stacked damage (20 -> 10), got HP %d", target.HP)
+	}
+}
+
+// TestFlameBarrierIsTurnScopedButThornsIsPermanent proves the timing fix:
+// Flame Barrier reflects for the whole enemy turn (it must survive to the
+// start of the player's next turn, where it then expires), whereas Thorns
+// from Bronze Scales persists across turns.
+func TestFlameBarrierIsTurnScopedButThornsIsPermanent(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(20)
+	g.foes = []*en.Enemy{attacker}
+	g.currentEnemyAttacker = attacker
+
+	g.player.AddPower(core.PowerFlameBarrier, 4)
+	g.player.AddPower(core.PowerThorns, 3)
+
+	// Enemy attacks during its turn: both reflect (4 + 3 = 7).
+	g.player.TriggerAttacked(&attacker.Combatant)
+	if got := attacker.HP; got != 13 {
+		t.Fatalf("expected Flame Barrier + Thorns to reflect 7 (20 -> 13), got HP %d", got)
+	}
+
+	// Player's next turn begins: Flame Barrier expires, Thorns stays.
+	g.player.TickPowersStartOfTurn(g)
+	if g.player.HasPower(core.PowerFlameBarrier) {
+		t.Fatalf("expected Flame Barrier to expire at start of next turn")
+	}
+	if got := g.player.PowerAmount(core.PowerThorns); got != 3 {
+		t.Fatalf("expected Thorns to persist across turns, got %d", got)
+	}
+
+	// A later attack now reflects only the permanent Thorns (3).
+	g.player.TriggerAttacked(&attacker.Combatant)
+	if got := attacker.HP; got != 10 {
+		t.Fatalf("expected only Thorns (3) to reflect after Flame Barrier expiry (13 -> 10), got HP %d", got)
+	}
+}
+
+// A reflect announces itself before it lands, so the "deals N damage" line
+// reads above the "loses N HP" line it causes, as every other attack does.
+func TestReflectAnnouncesDamageBeforeHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(20)
+	g.foes = []*en.Enemy{attacker}
+	g.currentEnemyAttacker = attacker
+	g.player.AddPower(core.PowerFlameBarrier, 4)
+
+	out := captureStdout(t, func() { g.player.TriggerAttacked(&attacker.Combatant) })
+
+	deals := strings.Index(out, "Flame Barrier deals 4 damage back to Dummy.")
+	loses := strings.Index(out, "Dummy loses 4 HP.")
+	if deals < 0 || loses < 0 {
+		t.Fatalf("expected both reflect lines, got:\n%s", out)
+	}
+	if deals > loses {
+		t.Fatalf("expected the damage line before the HP-loss line, got:\n%s", out)
+	}
+}
+
+// Start-of-turn effects must log under the new turn's marker, not trail the
+// enemy phase that preceded them.
+func TestTurnStartEffectsLogAfterTurnMarker(t *testing.T) {
+	g, _ := newTestGame(t)
+	// A real enemy (not newDummyEnemy) so the combat screen can render an intent.
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.AddPower(core.PowerBrutality, 1)
+
+	out := captureStdout(t, func() { g.HandleUserTurn() })
+
+	marker := strings.Index(out, "── Your turn ──")
+	brutality := strings.Index(out, "You lose 1 HP.")
+	if marker < 0 || brutality < 0 {
+		t.Fatalf("expected the turn marker and Brutality's HP loss, got:\n%s", out)
+	}
+	if marker > brutality {
+		t.Fatalf("expected Brutality's HP loss under the turn marker, got:\n%s", out)
+	}
+}
+
+// TestDebuffDurationArmedVsPlain locks in the asymmetric countdown that the
+// debuff→power migration had to preserve. A player-owned debuff is "armed": it
+// is not spent on the first turn-start after it lands (replacing the old
+// Prev*Count gate), so Weak 2 stays active for two of the player's turns. An
+// enemy-owned debuff ticks plainly at the end of the enemy's turn.
+func TestDebuffDurationArmedVsPlain(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	// Player side: armed decrement.
+	g.player.AddPower(core.PowerWeak, 2)
+	g.player.TickDebuffDurationsPlayer() // turn it lands: not spent
+	if got := g.player.PowerAmount(core.PowerWeak); got != 2 {
+		t.Fatalf("expected Weak to survive the first turn-start (armed), got %d", got)
+	}
+	g.player.TickDebuffDurationsPlayer()
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected Weak to decrement to 1 on the next turn, got %d", got)
+	}
+	g.player.TickDebuffDurationsPlayer()
+	if g.player.HasPower(core.PowerWeak) {
+		t.Fatalf("expected Weak to expire and be pruned, got %d", g.player.PowerAmount(core.PowerWeak))
+	}
+
+	// Enemy side: plain decrement, immediately at end of its turn.
+	enemy := newDummyEnemy(30)
+	enemy.AddPower(core.PowerVulnerable, 2)
+	enemy.TickDebuffDurationsEnemy()
+	if got := enemy.PowerAmount(core.PowerVulnerable); got != 1 {
+		t.Fatalf("expected enemy Vulnerable to decrement plainly to 1, got %d", got)
+	}
+	enemy.TickDebuffDurationsEnemy()
+	if enemy.HasPower(core.PowerVulnerable) {
+		t.Fatalf("expected enemy Vulnerable to expire, got %d", enemy.PowerAmount(core.PowerVulnerable))
+	}
+}
+
+// TestDebuffPowersModifyDamageAndBlock proves the calc sites read the debuff
+// powers: Weak cuts the attacker's damage 25%, Vulnerable raises the target's
+// damage taken 50%, and Frail cuts block from cards 25%.
+func TestDebuffPowersModifyDamageAndBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	enemy := newDummyEnemy(100)
+
+	// Vulnerable on target: 10 -> 15.
+	enemy.AddPower(core.PowerVulnerable, 1)
+	if got := g.player.CalcDamage(&enemy.Combatant, 10); got != 15 {
+		t.Fatalf("expected Vulnerable to raise 10 damage to 15, got %d", got)
+	}
+	// Weak on attacker as well. Weak applies before Vulnerable:
+	// floor(floor(10 * 0.75) * 1.5) = floor(7 * 1.5) = 10.
+	g.player.AddPower(core.PowerWeak, 1)
+	if got := g.player.CalcDamage(&enemy.Combatant, 10); got != 10 {
+		t.Fatalf("expected Weak+Vulnerable to yield 10, got %d", got)
+	}
+
+	// Frail cuts block from cards: floor(8 * 0.75) = 6.
+	g.player.Block = 0
+	g.player.AddPower(core.PowerFrail, 1)
+	g.player.GainBlock(8)
+	if got := g.player.Block; got != 6 {
+		t.Fatalf("expected Frail to cut 8 block to 6, got %d", got)
+	}
+}
+
+// TestArtifactNegatesNextDebuff proves Artifact (now a power) is consumed to
+// block the next debuff application, then lets later debuffs through.
+func TestArtifactNegatesNextDebuff(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerArtifact, 1)
+
+	// First debuff is negated and consumes the Artifact charge.
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffWeak, 2)
+	if g.player.HasPower(core.PowerWeak) {
+		t.Fatalf("expected Artifact to negate Weak, got %d", g.player.PowerAmount(core.PowerWeak))
+	}
+	if g.player.HasPower(core.PowerArtifact) {
+		t.Fatalf("expected Artifact charge to be consumed, got %d", g.player.PowerAmount(core.PowerArtifact))
+	}
+
+	// With no charge left, the next debuff applies.
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffWeak, 2)
+	if got := g.player.PowerAmount(core.PowerWeak); got != 2 {
+		t.Fatalf("expected Weak to apply once Artifact is gone, got %d", got)
+	}
+}
+
+// TestCultistRitualGrantsStrength proves the enemy Ritual path still works
+// through the power: Cultist's Incantation grants 3 Ritual on turn 1 (no
+// Strength that turn), then gains 3 Strength at the end of each later turn.
+func TestCultistRitualGrantsStrength(t *testing.T) {
+	rng := core.NewRng(1)
+	cultist := en.NewCultist(rng)
+	target := &core.Role{Combatant: core.Combatant{Name: "Tester", HP: 100, MAX_HP: 100}}
+
+	cultist.TakeTurn(target, rng) // Incantation: gain 3 Ritual
+	if got := cultist.PowerAmount(core.PowerRitual); got != 3 {
+		t.Fatalf("expected Cultist to gain 3 Ritual, got %d", got)
+	}
+	if cultist.Strength != 0 {
+		t.Fatalf("expected no Strength on the turn Ritual is gained, got %d", cultist.Strength)
+	}
+
+	cultist.TakeTurn(target, rng) // Ritual triggers: +3 Strength
+	if cultist.Strength != 3 {
+		t.Fatalf("expected Cultist to gain 3 Strength from Ritual next turn, got %d", cultist.Strength)
+	}
+}
+
+// Sentries are innately Artifact 1, so the first debuff aimed at one is eaten.
+func TestSentry_StartsWithArtifactThatAbsorbsFirstDebuff(t *testing.T) {
+	g, _ := newTestGame(t)
+	sentry := en.NewSentry(core.NewRng(1), true)
+
+	if got := sentry.PowerAmount(core.PowerArtifact); got != 1 {
+		t.Fatalf("expected a Sentry to start with 1 Artifact, got %d", got)
+	}
+
+	g.player.ApplyBuff(&sentry.Combatant, core.BuffVulnerable, 2)
+	if sentry.HasPower(core.PowerVulnerable) {
+		t.Fatalf("expected the Sentry's Artifact to absorb Vulnerable, got %d", sentry.PowerAmount(core.PowerVulnerable))
+	}
+	if sentry.HasPower(core.PowerArtifact) {
+		t.Fatal("expected the Artifact charge to be spent")
+	}
+
+	g.player.ApplyBuff(&sentry.Combatant, core.BuffVulnerable, 2)
+	if got := sentry.PowerAmount(core.PowerVulnerable); got != 2 {
+		t.Fatalf("expected Vulnerable to land once Artifact is gone, got %d", got)
+	}
+}
+
+func TestThreeSentries_AllStartWithArtifact(t *testing.T) {
+	for i, sentry := range en.NewThreeSentries(core.NewRng(3)) {
+		if got := sentry.PowerAmount(core.PowerArtifact); got != 1 {
+			t.Fatalf("expected Sentry %d to start with 1 Artifact, got %d", i+1, got)
+		}
+	}
+}
+
+// Strength reduction from another combatant (Disarm, Dark Shackles) is a debuff,
+// so Artifact absorbs it instead of letting the Strength drop.
+func TestArtifactAbsorbsStrengthReductionFromAnother(t *testing.T) {
+	g, _ := newTestGame(t)
+	sentry := en.NewSentry(core.NewRng(1), true)
+	sentry.Strength = 3
+
+	g.player.ApplyBuff(&sentry.Combatant, core.BuffStrength, -2)
+	if got := sentry.Strength; got != 3 {
+		t.Fatalf("expected Artifact to absorb the Strength loss, got Strength %d", got)
+	}
+	if sentry.HasPower(core.PowerArtifact) {
+		t.Fatal("expected the Artifact charge to be spent")
+	}
+
+	g.player.ApplyBuff(&sentry.Combatant, core.BuffStrength, -2)
+	if got := sentry.Strength; got != 1 {
+		t.Fatalf("expected the Strength loss to land once Artifact is gone, got %d", got)
+	}
+}
+
+// Flex's end-of-turn payback reduces the owner's own Strength. That is not a
+// debuff, so an Artifact charge must not absorb it (which would let the player
+// keep the Strength permanently).
+func TestArtifactIgnoresSelfInflictedStrengthLoss(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.AddPower(core.PowerArtifact, 1)
+	flex := mustIroncladCard(t, catalog, "Flex")
+
+	flex.Effect(g, g.player, nil, flex)
+	if got := g.player.Strength; got != 2 {
+		t.Fatalf("expected Flex to grant 2 Strength, got %d", got)
+	}
+
+	g.endPlayerTurn()
+
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected Flex's Strength to expire at end of turn, got %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerArtifact); got != 1 {
+		t.Fatalf("expected the Artifact charge to be untouched, got %d", got)
+	}
+}
+
+// A blocked hit used to read as "deals 8 damage" and then nothing, leaving the
+// player unable to tell the Block worked. Absorption is logged with the Block
+// left over.
+func TestDealDamage_LogsBlockAbsorption(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+	g.player.GainRawBlock(5)
+
+	out := captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 8) })
+
+	if !strings.Contains(out, "Ironclad's Block absorbs 5 damage. (Block 0)") {
+		t.Fatalf("expected the absorbed damage and remaining Block to be logged, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Ironclad loses 3 HP.") {
+		t.Fatalf("expected the unblocked remainder to still cost HP, got:\n%s", out)
+	}
+}
+
+func TestDealDamage_FullyBlockedHitLogsAbsorptionAndNoHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+	g.player.GainRawBlock(20)
+
+	out := captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 8) })
+
+	if !strings.Contains(out, "Ironclad's Block absorbs 8 damage. (Block 12)") {
+		t.Fatalf("expected a fully blocked hit to log its absorption, got:\n%s", out)
+	}
+	if strings.Contains(out, "loses") {
+		t.Fatalf("expected no HP loss from a fully blocked hit, got:\n%s", out)
+	}
+}
+
+// Enemy Block reads the same way, so an attack that fizzles against a blocking
+// enemy explains itself.
+func TestDealDamage_LogsEnemyBlockAbsorption(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	foe.Block = 4
+	g.foes = []*en.Enemy{foe}
+
+	out := captureStdout(t, func() { g.player.DealDamage(&foe.Combatant, 6) })
+
+	if !strings.Contains(out, "Jaw Worm's Block absorbs 4 damage. (Block 0)") {
+		t.Fatalf("expected enemy Block absorption to be logged, got:\n%s", out)
+	}
+}
+
+// An unblocked hit says nothing about Block.
+func TestDealDamage_NoBlockLineWhenThereIsNoBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+
+	out := captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 8) })
+
+	if strings.Contains(out, "Block absorbs") {
+		t.Fatalf("expected no absorption line without Block, got:\n%s", out)
+	}
+}
+
+// Entangle locks Attacks for the turn, so the hand shows them as unplayable
+// rather than as a price the player is free to pay.
+func TestEntangle_MarksAttackCardsUnplayableInHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Ghostly Armor"),
+		mustIroncladCard(t, catalog, "Bash"),
+	}
+	g.player.Energy = 3
+
+	before := captureStdout(t, func() { g.printCombatState() })
+	if !strings.Contains(before, "[2] Bash") {
+		t.Fatalf("expected Bash to show its cost while unentangled, got:\n%s", before)
+	}
+
+	g.player.AddPower(core.PowerEntangle, 1)
+	after := captureStdout(t, func() { g.printCombatState() })
+
+	if !strings.Contains(after, "! 2. [U] Bash") {
+		t.Fatalf("expected the Attack to read as unplayable while Entangled, got:\n%s", after)
+	}
+	if !strings.Contains(after, "1. [1] Ghostly Armor") {
+		t.Fatalf("expected non-Attacks to be unaffected, got:\n%s", after)
+	}
+}
+
+// Clash can only be played from an all-Attack hand, so while anything else is
+// held it reads as unplayable instead of showing a cost it will refuse.
+func TestClash_ReadsAsUnplayableWhileTheHandHoldsANonAttack(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	clash := mustIroncladCard(t, catalog, "Clash")
+	g.player.Hand = []*core.Card{clash, mustIroncladCard(t, catalog, "Defend")}
+	g.player.Energy = 3
+
+	blocked := captureStdout(t, func() { g.printCombatState() })
+	if !strings.Contains(blocked, "! 1. [U] Clash") {
+		t.Fatalf("expected Clash to read as unplayable beside a Skill, got:\n%s", blocked)
+	}
+
+	// Drop the Skill and Clash becomes playable again, cost and all.
+	g.player.Hand = []*core.Card{clash, mustIroncladCard(t, catalog, "Strike")}
+	allAttacks := captureStdout(t, func() { g.printCombatState() })
+	if !strings.Contains(allAttacks, "1. [0] Clash") {
+		t.Fatalf("expected Clash to show its cost in an all-Attack hand, got:\n%s", allAttacks)
+	}
+}
+
+// Berserk hands the player 2 Vulnerable mid-turn. That covers the enemy phase
+// that follows plus one more — not three. Before the fix the arming rule, which
+// exists so an enemy-applied debuff is not spent before it bites, also spared
+// self-inflicted ones and gave them an extra turn.
+func TestVulnerable_SelfInflictedMidTurnDecaysOnTheNextTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	berserk := mustIroncladCard(t, catalog, "Berserk")
+	captureStdout(t, func() { g.initCombat() })
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+	g.player.Hand = []*core.Card{berserk}
+	g.player.Energy = 3
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 2 {
+		t.Fatalf("expected Berserk to apply 2 Vulnerable, got %d", got)
+	}
+
+	// It is live for the enemy phase of this turn, then decays.
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 1 {
+		t.Fatalf("expected Vulnerable to decay to 1 on the next turn, got %d", got)
+	}
+
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 0 {
+		t.Fatalf("expected Vulnerable to be gone after 2 turns, got %d", got)
+	}
+}
+
+// The arming rule still protects debuffs an enemy lands during its own phase:
+// they must survive the player's next start-of-turn tick.
+func TestVulnerable_EnemyAppliedSurvivesTheNextTurnTick(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+	captureStdout(t, func() { g.HandleUserTurn() })
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	// Applied during the enemy phase, with the player's turn over.
+	foe.ApplyBuff(&g.player.Combatant, core.BuffVulnerable, 2)
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 2 {
+		t.Fatalf("expected an enemy-applied debuff to survive the next tick, got %d", got)
+	}
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 1 {
+		t.Fatalf("expected it to decay on the turn after, got %d", got)
+	}
+}
+
+// A combat-start debuff (Gremlin Visage's Weak) lands before the first tick, so
+// it must still cover turn 1.
+func TestWeak_CombatStartDebuffSurvivesTheFirstTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Gremlin Visage",
+		Desc: "Start each combat with 1 Weak.",
+	})
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	captureStdout(t, func() {
+		g.initCombat()
+		g.HandleUserTurn()
+	})
+
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected the combat-start Weak to still be on for turn 1, got %d", got)
+	}
+}
+
+// Doubt applies its Weak during end-of-turn processing, for the turn to come.
+func TestDoubt_EndOfTurnWeakSurvivesIntoTheNextTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	captureStdout(t, func() { g.initCombat() })
+	captureStdout(t, func() { g.HandleUserTurn() })
+	g.player.Hand = []*core.Card{mustCurseCard(t, catalog, "Doubt")}
+
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected Doubt's Weak to be live on the next turn, got %d", got)
+	}
+}
+
+// Stacking more Weak on has to re-decide whether the debuff has had its turn.
+// An enemy topping up a Weak that was about to tick must not have the fresh
+// stacks spent at the player's next start of turn.
+func TestWeak_EnemyRestackDoesNotSpendTheFreshStacks(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	// Turn 1: an enemy-applied Weak from the phase before, now armed by the tick.
+	foe.ApplyBuff(&g.player.Combatant, core.BuffWeak, 1)
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected the first Weak to survive its landing turn, got %d", got)
+	}
+
+	// The enemy tops it up during its phase.
+	captureStdout(t, func() { g.endPlayerTurn() })
+	foe.ApplyBuff(&g.player.Combatant, core.BuffWeak, 2)
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.PowerAmount(core.PowerWeak); got != 3 {
+		t.Fatalf("expected the restacked Weak to keep all 3 stacks for this turn, got %d", got)
+	}
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerWeak); got != 2 {
+		t.Fatalf("expected Weak to decay to 2 on the turn after, got %d", got)
+	}
+}
+
+// Weak the player inflicts on themselves mid-turn decays like Berserk's
+// Vulnerable: it covers this turn's enemy phase and one more.
+func TestWeak_SelfInflictedMidTurnDecaysOnTheNextTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	captureStdout(t, func() { g.initCombat() })
+	captureStdout(t, func() { g.HandleUserTurn() })
+
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffWeak, 2)
+
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected self-inflicted Weak to decay to 1, got %d", got)
+	}
+	captureStdout(t, func() {
+		g.endPlayerTurn()
+		g.HandleUserTurn()
+	})
+	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
+		t.Fatalf("expected self-inflicted Weak to be gone after 2 turns, got %d", got)
+	}
+}
+
+// Enemy-owned Weak still ticks plainly at the end of the enemy's turn, so a
+// Weak the player applies covers exactly its stack count of enemy turns.
+func TestWeak_OnEnemiesStillTicksOncePerEnemyTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+
+	g.player.ApplyBuff(&foe.Combatant, core.BuffWeak, 2)
+	if got := foe.PowerAmount(core.PowerWeak); got != 2 {
+		t.Fatalf("expected 2 Weak on the enemy, got %d", got)
+	}
+
+	foe.TickDebuffDurationsEnemy()
+	if got := foe.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected the enemy's Weak to tick to 1 after its turn, got %d", got)
+	}
+	foe.TickDebuffDurationsEnemy()
+	if got := foe.PowerAmount(core.PowerWeak); got != 0 {
+		t.Fatalf("expected the enemy's Weak to be gone after 2 turns, got %d", got)
+	}
+}
