@@ -145,7 +145,7 @@ func NewByrd(rng *core.Rng) *Enemy {
 
 	// Losing the last Flying stack interrupts whatever was planned: the fall is
 	// the Byrd's next turn, so the intent flips as soon as the stacks run out.
-	byrd.Refresh = func(e *Enemy) {
+	byrd.Refresh = func(e *Enemy, _ *core.Role) {
 		if e.PowerAmount(core.PowerFlying) > 0 || grounded {
 			return
 		}
@@ -371,7 +371,7 @@ func NewShelledParasite(rng *core.Rng) *Enemy {
 	sp.AddPower(core.PowerPlatedArmor, 14)
 
 	// Cracking the shell costs the parasite its next turn — once per combat.
-	sp.Refresh = func(e *Enemy) {
+	sp.Refresh = func(e *Enemy, _ *core.Role) {
 		if armourBroken || e.PowerAmount(core.PowerPlatedArmor) > 0 {
 			return
 		}

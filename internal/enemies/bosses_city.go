@@ -419,7 +419,7 @@ func NewChamp(_ *core.Rng) *Enemy {
 	}
 
 	// Dropping below half health interrupts the plan: the next turn is Anger.
-	champ.Refresh = func(e *Enemy) {
+	champ.Refresh = func(e *Enemy, _ *core.Role) {
 		if enraged || e.HP == 0 || e.HP*2 > e.MAX_HP {
 			return
 		}

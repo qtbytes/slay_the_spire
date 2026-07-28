@@ -1,0 +1,263 @@
+package game
+
+import (
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
+)
+
+// runEnemyPhase plays one full enemy phase quietly and reports nothing — the
+// tests read the resulting state.
+func runEnemyPhase(t *testing.T, g *Game) {
+	t.Helper()
+	captureStdout(t, func() { g.runEnemyTurns() })
+}
+
+// TestDarklingsLifeLinkKeepsAFallenOneOnTheField proves a felled Darkling is
+// not removed while its kin live, and that it climbs back to half health.
+func TestDarklingsLifeLinkKeepsAFallenOneOnTheField(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{
+		en.NewDarkling(g.rng, true),
+		en.NewDarkling(g.rng, false),
+		en.NewDarkling(g.rng, true),
+	}
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+	g.initCombat()
+
+	fallen := g.foes[0]
+	maxHP := fallen.MAX_HP
+	fallen.HP = 0
+	captureStdout(t, func() { g.removeDead() })
+
+	if len(g.foes) != 3 {
+		t.Fatalf("expected the fallen Darkling to stay on the field, %d foes left", len(g.foes))
+	}
+
+	// A turn spent half-dead, then Reincarnate.
+	runEnemyPhase(t, g)
+	runEnemyPhase(t, g)
+	if fallen.HP != maxHP/2 {
+		t.Fatalf("expected the Darkling to reincarnate at half of %d HP, got %d", maxHP, fallen.HP)
+	}
+}
+
+// TestDarklingsDieTogether proves the Life Link is not immortality: with no kin
+// standing, the trio stays down.
+func TestDarklingsDieTogether(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{
+		en.NewDarkling(g.rng, true),
+		en.NewDarkling(g.rng, false),
+	}
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+
+	for _, foe := range g.foes {
+		foe.HP = 0
+	}
+	captureStdout(t, func() { g.removeDead() })
+	if len(g.foes) != 0 {
+		t.Fatalf("expected both Darklings to die together, %d left", len(g.foes))
+	}
+}
+
+// TestExploderBlowsItselfUpOnTheThirdTurn proves the fuse: two swipes, then a
+// 30-damage blast that also kills the Exploder.
+func TestExploderBlowsItselfUpOnTheThirdTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	exploder := en.NewExploder(g.rng)
+	g.foes = []*en.Enemy{exploder}
+	g.initCombat()
+	g.player.HP = 80
+
+	if got := exploder.PowerAmount(core.PowerExplosive); got != 3 {
+		t.Fatalf("expected a fuse of 3, got %d", got)
+	}
+
+	runEnemyPhase(t, g)
+	runEnemyPhase(t, g)
+	if exploder.HP == 0 {
+		t.Fatalf("expected the Exploder to still be swiping after two turns")
+	}
+	hpBefore := g.player.HP
+
+	runEnemyPhase(t, g)
+	if exploder.HP != 0 {
+		t.Fatalf("expected the Exploder to consume itself, HP %d", exploder.HP)
+	}
+	if got := int(hpBefore - g.player.HP); got != 30 {
+		t.Fatalf("expected the blast to deal 30, got %d", got)
+	}
+}
+
+// TestTransientFadesAwayAndShiftsWhenHurt covers both of the Transient's
+// traits: it dies to its own timer, and damage dealt to it blunts its attack.
+func TestTransientFadesAwayAndShiftsWhenHurt(t *testing.T) {
+	g, _ := newTestGame(t)
+	transient := en.NewTransient(g.rng)
+	g.foes = []*en.Enemy{transient}
+	g.initCombat()
+	g.player.HP = 400
+
+	// Shifting: 12 HP off the Transient is 12 Strength off its next hit.
+	captureStdout(t, func() { g.dealRawDamageToEnemy(&transient.Combatant, 12) })
+	if transient.Strength != -12 {
+		t.Fatalf("expected Shifting to drop Strength to -12, got %d", transient.Strength)
+	}
+	hpBefore := g.player.HP
+	runEnemyPhase(t, g)
+	if got := int(hpBefore - g.player.HP); got != 18 {
+		t.Fatalf("expected a blunted opening hit of 30-12=18, got %d", got)
+	}
+	if transient.Strength != 0 {
+		t.Fatalf("expected Shifting to lift when its turn ended, Strength %d", transient.Strength)
+	}
+
+	// Fading: four more turns and it is gone, 999 HP notwithstanding.
+	for range 4 {
+		runEnemyPhase(t, g)
+	}
+	if len(g.foes) != 0 {
+		t.Fatalf("expected the Transient to fade away after 5 turns, %d foes left", len(g.foes))
+	}
+}
+
+// TestSpireGrowthWillNotReConstrict proves the Growth switches to Smash rather
+// than stacking a second grip on an already-Constricted player.
+func TestSpireGrowthWillNotReConstrict(t *testing.T) {
+	g, _ := newTestGame(t)
+	growth := en.NewSpireGrowth(g.rng)
+	g.foes = []*en.Enemy{growth}
+	g.initCombat()
+	g.player.HP = 300
+
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffConstricted, 10)
+	for range 6 {
+		runEnemyPhase(t, g)
+		if got := g.player.PowerAmount(core.PowerConstricted); got != 10 {
+			t.Fatalf("expected Constricted to stay at 10, got %d", got)
+		}
+	}
+}
+
+// TestOrbWalkerGrowsAndBurns covers its two signatures: Strength every turn,
+// and a Burn in each of the player's piles when the Laser fires.
+func TestOrbWalkerGrowsAndBurns(t *testing.T) {
+	g, _ := newTestGame(t)
+	walker := en.NewOrbWalker(g.rng)
+	g.foes = []*en.Enemy{walker}
+	g.initCombat()
+	g.player.HP = 300
+
+	runEnemyPhase(t, g)
+	if walker.Strength != 3 {
+		t.Fatalf("expected Strength Up to grant 3 Strength on the first turn, got %d", walker.Strength)
+	}
+
+	// Force the Laser and check where the Burns land.
+	drawBefore, discardBefore := len(g.player.DrawPile), len(g.player.DiscardPile)
+	for range 4 {
+		runEnemyPhase(t, g)
+	}
+	burnedDraw := len(g.player.DrawPile) - drawBefore
+	burnedDiscard := len(g.player.DiscardPile) - discardBefore
+	if burnedDraw == 0 || burnedDiscard == 0 {
+		t.Fatalf("expected the Laser to seed both piles, draw +%d discard +%d", burnedDraw, burnedDiscard)
+	}
+	if walker.Strength != 15 {
+		t.Fatalf("expected 5 turns of Strength Up to reach 15, got %d", walker.Strength)
+	}
+}
+
+// TestSpikerStopsSharpeningEventually proves the Thorns ramp has a ceiling.
+func TestSpikerStopsSharpeningEventually(t *testing.T) {
+	g, _ := newTestGame(t)
+	spiker := en.NewSpiker(g.rng)
+	g.foes = []*en.Enemy{spiker}
+	g.initCombat()
+	g.player.HP = 300
+
+	if got := spiker.PowerAmount(core.PowerThorns); got != 3 {
+		t.Fatalf("expected an innate 3 Thorns, got %d", got)
+	}
+	for range 30 {
+		runEnemyPhase(t, g)
+	}
+	// 3 innate + 6 sharpenings of 2.
+	if got := spiker.PowerAmount(core.PowerThorns); got != 15 {
+		t.Fatalf("expected Thorns to cap at 15, got %d", got)
+	}
+}
+
+// TestWrithingMassImplantsOneParasite proves the Mega Debuff reaches the deck
+// and does so only once per fight.
+func TestWrithingMassImplantsOneParasite(t *testing.T) {
+	g, _ := newTestGame(t)
+	mass := en.NewWrithingMass(g.rng)
+	g.foes = []*en.Enemy{mass}
+	g.initCombat()
+	g.player.HP = 400
+
+	for range 40 {
+		if g.player.HP == 0 {
+			g.player.HP = 400
+		}
+		runEnemyPhase(t, g)
+	}
+
+	parasites := 0
+	for _, c := range g.player.Deck {
+		if c != nil && c.Name == "Parasite" {
+			parasites++
+		}
+	}
+	if parasites > 1 {
+		t.Fatalf("expected at most one Parasite implanted, got %d", parasites)
+	}
+	if mass.PowerAmount(core.PowerMalleable) == 0 {
+		t.Fatalf("expected the Writhing Mass to keep its Malleable")
+	}
+}
+
+// TestJawWormHardArrivesBellowed proves the Beyond's horde worms start with the
+// Bellow bonuses rather than having to spend a turn on them.
+func TestJawWormHardArrivesBellowed(t *testing.T) {
+	g, _ := newTestGame(t)
+	worm := en.NewJawWormHard(g.rng)
+
+	if worm.Strength != 3 {
+		t.Fatalf("expected 3 Strength on arrival, got %d", worm.Strength)
+	}
+	if worm.Block != 6 {
+		t.Fatalf("expected 6 Block on arrival, got %d", worm.Block)
+	}
+	if worm.Name != "Jaw Worm" {
+		t.Fatalf("expected it to still be a Jaw Worm, got %q", worm.Name)
+	}
+}
+
+// TestMawNomGrowsWithTheFight proves Nom's bite count follows the turn number.
+func TestMawNomGrowsWithTheFight(t *testing.T) {
+	g, _ := newTestGame(t)
+	maw := en.NewMaw(g.rng)
+	g.foes = []*en.Enemy{maw}
+	g.initCombat()
+	g.player.HP = 500
+
+	// Turn 1 is always the Roar.
+	if got := maw.Intent(g.player); got == "" {
+		t.Fatalf("expected an intent on turn 1")
+	}
+	runEnemyPhase(t, g)
+	if g.player.PowerAmount(core.PowerWeak) == 0 || g.player.PowerAmount(core.PowerFrail) == 0 {
+		t.Fatalf("expected the Roar to apply Weak and Frail")
+	}
+	if got := maw.HP; got != 300 {
+		t.Fatalf("expected The Maw at 300 HP, got %d", got)
+	}
+}

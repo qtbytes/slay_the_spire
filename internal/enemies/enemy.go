@@ -67,11 +67,20 @@ type Enemy struct {
 
 	// Refresh runs before the intent is read and before the turn is taken, so an
 	// enemy whose next move depends on live state can re-point itself — a Byrd
-	// knocked out of the air, a Shelled Parasite whose armour has just cracked.
-	Refresh func(e *Enemy)
+	// knocked out of the air, a Shelled Parasite whose armour has just cracked, a
+	// Spire Growth that will not Constrict an already-Constricted player. It is
+	// handed the player because some of that live state is on the player's side.
+	Refresh func(e *Enemy, target *core.Role)
 
 	// OnDeath is called when the enemy dies; use it for death-trigger effects.
 	OnDeath func(e *Enemy, player *core.Role)
+
+	// Undying reports whether the enemy stays on the field at 0 HP instead of
+	// being removed — the Darklings' Life Link, the Awakened One's first form.
+	// It is asked once the enemy's HP reaches 0, before anything announces a
+	// kill, so a half-dead enemy is never reported slain. Whatever brings it
+	// back is the enemy's own business (see its Refresh).
+	Undying func(e *Enemy) bool
 
 	// OnPlayerCardPlayed is called each time the player plays a card, with the
 	// player as target so reactive damage (e.g. Guardian's Sharp Hide) can land.
@@ -160,7 +169,7 @@ func (e *Enemy) Intent(target *core.Role) string {
 		return "Split"
 	}
 	if e.Refresh != nil {
-		e.Refresh(e)
+		e.Refresh(e, target)
 	}
 
 	a := e.actions[e.currentIdx]
@@ -188,7 +197,7 @@ func (e *Enemy) Intent(target *core.Role) string {
 // turn on the split itself (see resolveSplit).
 func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
 	if e.Refresh != nil {
-		e.Refresh(e)
+		e.Refresh(e, target)
 	}
 
 	a := e.actions[e.currentIdx]

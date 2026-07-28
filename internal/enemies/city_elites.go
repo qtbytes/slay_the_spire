@@ -261,7 +261,7 @@ func NewBookOfStabbing(rng *core.Rng) *Enemy {
 	bs.AddPower(core.PowerPainfulStabs, 1)
 
 	// Multi Stab's hit count is part of the intent, so it has to track the uses.
-	bs.Refresh = func(e *Enemy) {
+	bs.Refresh = func(e *Enemy, _ *core.Role) {
 		e.actions[idxMultiStab].Hits = multiStabUses + 2
 	}
 	return bs

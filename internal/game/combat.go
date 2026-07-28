@@ -1540,6 +1540,12 @@ func (g *Game) runEnemyTurns() {
 func (g *Game) removeDead() {
 	alive := g.foes[:0]
 	for _, e := range g.foes {
+		// An Undying enemy at 0 HP is not dead, only down: it keeps its place in
+		// the line-up and nothing announces a kill.
+		if e.HP <= 0 && e.Undying != nil && e.Undying(e) {
+			alive = append(alive, e)
+			continue
+		}
 		if e.HP <= 0 {
 			escaped := e.Name == "Looter" && e.InnateDesc == "Escaped"
 			if !escaped {
