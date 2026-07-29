@@ -184,6 +184,17 @@ func (r *Combatant) ConsumeBuffer(amount int) bool {
 	return true
 }
 
+// SpendPowerCharge spends one stack of a charge-counting power (Double Tap) and
+// reports whether there was one to spend. The power leaves once its last charge
+// is gone, so it never lingers on the status line at zero.
+func (r *Combatant) SpendPowerCharge(id PowerID) bool {
+	if r.PowerAmount(id) <= 0 {
+		return false
+	}
+	r.adjustPowerStacks(id, -1)
+	return true
+}
+
 // RemovePower drops the power with the given ID, if present.
 func (r *Combatant) RemovePower(id PowerID) {
 	kept := r.Powers[:0]

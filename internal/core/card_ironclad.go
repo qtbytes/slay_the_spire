@@ -447,10 +447,7 @@ func init() {
 			r.AddPower(PowerDemonForm, upgradedValue(card, 2, 3))
 		},
 		"Double Tap": func(g GameState, r *Role, _ *Combatant, card *Card) {
-			r.DoubleTapCharges = 1
-			if card != nil && card.IsUpgraded() {
-				r.DoubleTapCharges = 2
-			}
+			r.AddPower(PowerDoubleTap, upgradedValue(card, 1, 2))
 		},
 		"Exhume": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			moveChosenExhaustCardToHand(g, "Put a card from your exhaust pile into your hand:", true)

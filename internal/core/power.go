@@ -21,6 +21,7 @@ const (
 	PowerThorns        PowerID = "Thorns"
 	PowerFlameBarrier  PowerID = "Flame Barrier"
 	PowerBuffer        PowerID = "Buffer"
+	PowerDoubleTap     PowerID = "Double Tap"
 
 	// Duration debuffs: stack counts that tick down over turns.
 	PowerWeak       PowerID = "Weak"
@@ -383,6 +384,21 @@ func (p *flameBarrierPower) OnStartOfTurn(_ *Combatant, _ PowerContext) { p.Stac
 // It renders with BasePower's plain "Buffer N" on the status line.
 type bufferPower struct{ BasePower }
 
+// Double Tap: the next Stacks Attacks are played twice — but only this turn.
+// Charges left over when the turn ends are lost (zero-in-OnEndOfTurn + prune),
+// so an Attack held back for next turn is one the doubling never sees. The
+// spend lives in the driver, which is what replays the card.
+type doubleTapPower struct{ BasePower }
+
+func (p *doubleTapPower) Describe() string {
+	if p.Stacks == 1 {
+		return "Double Tap (this turn, your next Attack is played twice)"
+	}
+	return fmt.Sprintf("Double Tap %d (this turn, your next %d Attacks are played twice)", p.Stacks, p.Stacks)
+}
+
+func (p *doubleTapPower) OnEndOfTurn(_ *Combatant, _ PowerContext) { p.Stacks = 0 }
+
 // Mode Shift: Stacks is the damage the Guardian must still receive before it
 // curls into Defensive Mode. The Guardian owns the countdown (it decrements
 // this from its OnAttacked hook, pre-Block, and removes the power when it
@@ -573,6 +589,8 @@ func newPower(id PowerID, amount int) Power {
 		return &flameBarrierPower{base}
 	case PowerBuffer:
 		return &bufferPower{base}
+	case PowerDoubleTap:
+		return &doubleTapPower{base}
 	case PowerModeShift:
 		return &modeShiftPower{base}
 	case PowerSharpHide:

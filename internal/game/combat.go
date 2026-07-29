@@ -94,7 +94,6 @@ func (g *Game) initCombat() {
 	g.player.CannotDrawThisTurn = false
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
-	g.player.DoubleTapCharges = 0
 	g.player.NecronomiconReady = false
 	g.player.Barricade = false
 	g.player.Corruption = false
@@ -1133,8 +1132,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	// doubled for free.
 	replaySource := ""
 	switch {
-	case card.Type == core.TypeAttack && g.player.DoubleTapCharges > 0:
-		g.player.DoubleTapCharges--
+	case card.Type == core.TypeAttack && g.player.SpendPowerCharge(core.PowerDoubleTap):
 		replaySource = "Double Tap"
 	case card.Type == core.TypeAttack && g.player.NecronomiconReady && card.EffectiveCost() >= 2:
 		// The first Attack of the turn costing 2 or more, and only the first.

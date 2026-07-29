@@ -50,7 +50,6 @@ type Role struct {
 
 	CannotDrawThisTurn     bool // Battle Trance
 	ArmamentsAllThisCombat bool // Armaments+
-	DoubleTapCharges       int  // Next N Attacks are played twice
 	// NecronomiconReady is set at the start of each turn while the Necronomicon
 	// is held and spent by the first Attack of the turn costing 2 or more.
 	NecronomiconReady bool
@@ -58,7 +57,7 @@ type Role struct {
 	Corruption        bool // Skills cost 0 and exhaust when played
 	// Migrated to Powers: Demon Form, Metallicize, Combust, Berserk, Brutality,
 	// Dark Embrace, Feel No Pain, Fire Breathing, Evolve, Juggernaut, Rupture,
-	// Rage, Thorns, Flame Barrier.
+	// Rage, Thorns, Flame Barrier, Double Tap.
 
 	MagnetismCount     int  // Start of turn add this many random Colorless cards to hand
 	PanacheDamage      int  // Every 5 cards played, deal this much damage to all enemies

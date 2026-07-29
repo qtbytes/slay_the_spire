@@ -64,7 +64,7 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g.player.AddPower(core.PowerJuggernaut, 7)
 	g.player.AddPower(core.PowerDemonForm, 2)
 	g.player.AddPower(core.PowerBerserk, 1)
-	g.player.DoubleTapCharges = 1
+	g.player.AddPower(core.PowerDoubleTap, 1)
 	g.player.Barricade = true
 	g.player.AddPower(core.PowerBrutality, 1)
 	g.player.Corruption = true
@@ -103,8 +103,8 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.PowerAmount(core.PowerRage) != 0 || g.player.PowerAmount(core.PowerRupture) != 0 || g.player.PowerAmount(core.PowerEvolve) != 0 || g.player.PowerAmount(core.PowerJuggernaut) != 0 {
 		t.Fatalf("expected scaling powers reset, got rage=%d rupture=%d evolve=%d juggernaut=%d", g.player.PowerAmount(core.PowerRage), g.player.PowerAmount(core.PowerRupture), g.player.PowerAmount(core.PowerEvolve), g.player.PowerAmount(core.PowerJuggernaut))
 	}
-	if g.player.PowerAmount(core.PowerDemonForm) != 0 || g.player.PowerAmount(core.PowerBerserk) != 0 || g.player.DoubleTapCharges != 0 {
-		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.player.PowerAmount(core.PowerDemonForm), g.player.PowerAmount(core.PowerBerserk), g.player.DoubleTapCharges)
+	if g.player.PowerAmount(core.PowerDemonForm) != 0 || g.player.PowerAmount(core.PowerBerserk) != 0 || g.player.PowerAmount(core.PowerDoubleTap) != 0 {
+		t.Fatalf("expected turn powers reset, got demonForm=%d berserk=%d doubleTap=%d", g.player.PowerAmount(core.PowerDemonForm), g.player.PowerAmount(core.PowerBerserk), g.player.PowerAmount(core.PowerDoubleTap))
 	}
 	if len(g.player.Powers) != 0 {
 		t.Fatalf("expected all powers cleared on reset, got %d", len(g.player.Powers))
@@ -1319,5 +1319,95 @@ func TestPlayCard_LogsTheUpgradedCardName(t *testing.T) {
 	}
 	if len(g.player.ExhaustPile) != 1 {
 		t.Fatalf("expected Shockwave+ in the exhaust pile, got %d cards", len(g.player.ExhaustPile))
+	}
+}
+
+// playDoubleTapThenStrike plays Double Tap (upgraded if asked) and then a
+// Strike, and reports what the Strike took off the dummy and what was logged.
+func playDoubleTapThenStrike(t *testing.T, g *Game, catalog *cards.Catalog, foe *en.Enemy, upgraded bool, betweenTurns bool) (uint, string) {
+	t.Helper()
+	tap := mustIroncladCard(t, catalog, "Double Tap")
+	if upgraded {
+		tap.Upgrade()
+	}
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{tap}
+	captureStdout(t, func() { g.playCard(0) })
+
+	if betweenTurns {
+		captureStdout(t, func() { g.endPlayerTurn() })
+		g.player.Energy = 10
+	}
+
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	before := foe.HP
+	out := captureStdout(t, func() { g.playCard(0) })
+	return before - foe.HP, out
+}
+
+// Double Tap replays the next Attack — and only the next one.
+func TestDoubleTap_ReplaysTheNextAttackOnly(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	dealt, out := playDoubleTapThenStrike(t, g, catalog, foe, false, false)
+	if !strings.Contains(out, "Double Tap replays") {
+		t.Fatalf("expected Double Tap to replay the Strike, got:\n%s", out)
+	}
+	if dealt != 12 {
+		t.Fatalf("expected a doubled 6-damage Strike to deal 12, dealt %d", dealt)
+	}
+	if g.player.HasPower(core.PowerDoubleTap) {
+		t.Fatalf("expected the charge to be spent, got %d left", g.player.PowerAmount(core.PowerDoubleTap))
+	}
+
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	before := foe.HP
+	captureStdout(t, func() { g.playCard(0) })
+	if got := before - foe.HP; got != 6 {
+		t.Fatalf("expected the second Strike to land once for 6, dealt %d", got)
+	}
+}
+
+// "This turn": a charge the turn ends on is lost, rather than waiting around for
+// an Attack next turn. https://slay-the-spire.fandom.com/wiki/Double_Tap
+func TestDoubleTap_ChargesDoNotCrossTurns(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	dealt, out := playDoubleTapThenStrike(t, g, catalog, foe, false, true)
+	if strings.Contains(out, "Double Tap replays") {
+		t.Fatalf("expected the charge to expire with the turn, got:\n%s", out)
+	}
+	if dealt != 6 {
+		t.Fatalf("expected an undoubled Strike to deal 6, dealt %d", dealt)
+	}
+	if g.player.HasPower(core.PowerDoubleTap) {
+		t.Fatalf("expected Double Tap to be gone at end of turn, got %d charges", g.player.PowerAmount(core.PowerDoubleTap))
+	}
+}
+
+// Upgraded, it is the next two Attacks — both within the same turn.
+func TestDoubleTap_UpgradedReplaysTwoAttacks(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	if dealt, _ := playDoubleTapThenStrike(t, g, catalog, foe, true, false); dealt != 12 {
+		t.Fatalf("expected the first Strike to be doubled, dealt %d", dealt)
+	}
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	before := foe.HP
+	captureStdout(t, func() { g.playCard(0) })
+	if got := before - foe.HP; got != 12 {
+		t.Fatalf("expected the second Strike to be doubled too, dealt %d", got)
+	}
+	if g.player.HasPower(core.PowerDoubleTap) {
+		t.Fatalf("expected both charges spent, got %d left", g.player.PowerAmount(core.PowerDoubleTap))
 	}
 }
