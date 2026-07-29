@@ -9,6 +9,11 @@ import (
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
 
+// The Exordium's bosses (bosses_exordium.go), and the split mechanic the Slime
+// Boss brings with it. The act's other fighters are in exordium_enemies_test.go.
+//
+// newBossTestGame lives here because every act's boss tests reach for it.
+
 func newBossTestGame(t *testing.T) *Game {
 	t.Helper()
 
@@ -246,22 +251,6 @@ func TestGuardianShiftsFromAttackSequence(t *testing.T) {
 	}
 }
 
-// TestMadGremlinAngryFromAttackSequence verifies Mad Gremlin's Angry gains
-// Strength when hit through the real attack-sequence path.
-func TestMadGremlinAngryFromAttackSequence(t *testing.T) {
-	mad := en.NewMadGremlin(core.NewRng(1))
-	player := &core.Combatant{Name: "Ironclad", HP: 80, MAX_HP: 80}
-	beforeStr := mad.Strength
-
-	mad.BeginAttackSequence()
-	player.DealDamage(&mad.Combatant, 3)
-	mad.EndAttackSequence()
-
-	if mad.Strength != beforeStr+1 {
-		t.Fatalf("expected Mad Gremlin to gain 1 Strength from attack-sequence damage, got %d -> %d", beforeStr, mad.Strength)
-	}
-}
-
 // guardianAttacker is a stand-in player for driving damage through the real
 // DealDamage path, which is where Mode Shift counts from.
 func guardianAttacker() *core.Combatant {
@@ -421,103 +410,6 @@ func TestGuardianTwinSlamReturnsToOffensiveMode(t *testing.T) {
 	}
 }
 
-func TestLouseCurlUpTriggersAfterDamageIsTaken(t *testing.T) {
-	g := newBossTestGame(t)
-	louse := en.NewGreenLouse(core.NewRng(1))
-
-	beforeHP := louse.HP
-	beforeBlock := louse.Block
-	beforeDesc := louse.InnateDesc
-
-	if !strings.Contains(beforeDesc, "Curl Up") {
-		t.Fatalf("expected louse to start with Curl Up, got %q", beforeDesc)
-	}
-
-	louse.BeginAttackSequence()
-	g.player.DealDamage(&louse.Combatant, 6)
-	louse.EndAttackSequence()
-
-	if louse.HP >= beforeHP {
-		t.Fatalf("expected louse to lose HP before Curl Up resolves, got HP %d -> %d", beforeHP, louse.HP)
-	}
-	if louse.HP != beforeHP-6 {
-		t.Fatalf("expected first hit to deal full 6 HP damage before Curl Up block, got HP %d -> %d", beforeHP, louse.HP)
-	}
-	if louse.Block <= beforeBlock {
-		t.Fatalf("expected Curl Up to grant block after taking damage, got block %d -> %d", beforeBlock, louse.Block)
-	}
-	if louse.InnateDesc != "" {
-		t.Fatalf("expected Curl Up description cleared after triggering, got %q", louse.InnateDesc)
-	}
-}
-
-func TestLouseCurlUpDoesNotTriggerFromRawDamage(t *testing.T) {
-	louse := en.NewGreenLouse(core.NewRng(1))
-
-	beforeHP := louse.HP
-	beforeBlock := louse.Block
-	beforeDesc := louse.InnateDesc
-
-	louse.HP -= 3
-	if louse.OnLoseHP != nil {
-		louse.OnLoseHP(3)
-	}
-
-	if louse.HP != beforeHP-3 {
-		t.Fatalf("expected raw damage to reduce HP by 3, got HP %d -> %d", beforeHP, louse.HP)
-	}
-	if louse.Block != beforeBlock {
-		t.Fatalf("expected raw damage not to trigger Curl Up block, got block %d -> %d", beforeBlock, louse.Block)
-	}
-	if louse.InnateDesc != beforeDesc {
-		t.Fatalf("expected Curl Up description unchanged after raw damage, got %q -> %q", beforeDesc, louse.InnateDesc)
-	}
-}
-
-func TestLouseCurlUpTriggersAfterMultiHitAttackSequence(t *testing.T) {
-	g := newBossTestGame(t)
-	louse := en.NewGreenLouse(core.NewRng(1))
-	louse.HP = 13
-	louse.MAX_HP = 13
-
-	louse.BeginAttackSequence()
-	g.player.DealDamage(&louse.Combatant, 5)
-	g.player.DealDamage(&louse.Combatant, 5)
-	louse.EndAttackSequence()
-
-	if louse.HP != 3 {
-		t.Fatalf("expected 5x2 attack to leave louse at 3 HP before Curl Up block matters, got %d", louse.HP)
-	}
-	if louse.Block == 0 {
-		t.Fatalf("expected Curl Up to grant block after the multi-hit attack sequence")
-	}
-	if louse.InnateDesc != "" {
-		t.Fatalf("expected Curl Up description cleared after triggering, got %q", louse.InnateDesc)
-	}
-}
-
-func TestLouseCurlUpDoesNotSaveItFromLethalMultiHitAttack(t *testing.T) {
-	g := newBossTestGame(t)
-	louse := en.NewGreenLouse(core.NewRng(1))
-	louse.HP = 13
-	louse.MAX_HP = 13
-
-	louse.BeginAttackSequence()
-	g.player.DealDamage(&louse.Combatant, 8)
-	g.player.DealDamage(&louse.Combatant, 8)
-	louse.EndAttackSequence()
-
-	if louse.HP != 0 {
-		t.Fatalf("expected 8x2 attack to kill 13 HP louse before Curl Up can help, got HP %d", louse.HP)
-	}
-	if louse.Block != 0 {
-		t.Fatalf("expected dead louse not to gain Curl Up block, got %d", louse.Block)
-	}
-	if !strings.Contains(louse.InnateDesc, "Curl Up") {
-		t.Fatalf("expected untriggered Curl Up description to remain on lethal sequence, got %q", louse.InnateDesc)
-	}
-}
-
 func TestGuardianSharpHideHookExistsOnlyInDefensiveMode(t *testing.T) {
 	boss := en.NewGuardian(core.NewRng(1))
 
@@ -545,71 +437,5 @@ func TestGuardianSharpHideHookExistsOnlyInDefensiveMode(t *testing.T) {
 	boss.OnPlayerCardPlayed(boss, player, core.TypeAttack)
 	if player.HP != before-3 {
 		t.Fatalf("expected Sharp Hide to deal 3 damage on an Attack, HP %d -> %d", before, player.HP)
-	}
-}
-
-func TestMadGremlingGainStrengthWhenHit(t *testing.T) {
-	madGremlin := en.NewMadGremlin(core.NewRng(1))
-	player := &core.Combatant{Name: "Ironclad", HP: 50, MAX_HP: 50}
-	beforeHP := madGremlin.HP
-	beforeStr := madGremlin.Strength
-	player.DealDamage(&madGremlin.Combatant, 3)
-
-	if madGremlin.HP != beforeHP-3 {
-		t.Fatalf("expected raw damage to reduce HP by 3, got HP %d -> %d", beforeHP, madGremlin.HP)
-	}
-	if madGremlin.Strength != beforeStr+1 {
-		t.Fatalf("expected strength increase 1, got Str %d -> %d", beforeStr, madGremlin.Strength)
-	}
-}
-
-// Angry counts hits, not attacks: Pummel lands 4 separate hits, so it angers
-// a Mad Gremlin four times.
-func TestMadGremlinAngryTriggersPerHit(t *testing.T) {
-	g, catalog := newTestGame(t)
-	madGremlin := en.NewMadGremlin(core.NewRng(1))
-	g.foes = []*en.Enemy{madGremlin}
-	pummel := mustIroncladCard(t, catalog, "Pummel")
-	beforeStr := madGremlin.Strength
-
-	captureStdout(t, func() {
-		madGremlin.BeginAttackSequence()
-		pummel.Effect(g, g.player, &madGremlin.Combatant, pummel)
-		madGremlin.EndAttackSequence()
-	})
-
-	if got := madGremlin.Strength; got != beforeStr+4 {
-		t.Fatalf("expected Pummel's 4 hits to grant 4 Strength, got Str %d -> %d", beforeStr, got)
-	}
-}
-
-// Angry reacts to being attacked, so damage from other sources — an Explosive
-// Potion, a power, reflected damage — hurts it without angering it.
-func TestMadGremlinAngryIgnoresNonAttackDamage(t *testing.T) {
-	g, _ := newTestGame(t)
-	madGremlin := en.NewMadGremlin(core.NewRng(1))
-	g.foes = []*en.Enemy{madGremlin}
-	g.player.Potions = []core.Potion{{Name: "Explosive Potion", Desc: "Deal 10 damage to ALL enemies."}}
-	beforeHP, beforeStr := madGremlin.HP, madGremlin.Strength
-
-	out := captureStdout(t, func() { g.usePotion(0, true) })
-
-	if madGremlin.HP != beforeHP-10 {
-		t.Fatalf("expected the potion to deal 10 damage, got HP %d -> %d", beforeHP, madGremlin.HP)
-	}
-	if madGremlin.Strength != beforeStr {
-		t.Fatalf("expected potion damage not to anger Mad Gremlin, got Str %d -> %d", beforeStr, madGremlin.Strength)
-	}
-	if strings.Contains(out, "gets angry") {
-		t.Fatalf("expected no anger message from potion damage, got:\n%s", out)
-	}
-	// The potion announces itself before the damage it deals.
-	announce := strings.Index(out, "Explosive Potion deals 10 damage to all enemies.")
-	damage := strings.Index(out, "Mad Gremlin loses 10 HP.")
-	if announce < 0 || damage < 0 {
-		t.Fatalf("expected both potion lines, got:\n%s", out)
-	}
-	if announce > damage {
-		t.Fatalf("expected the potion line before the damage it deals, got:\n%s", out)
 	}
 }

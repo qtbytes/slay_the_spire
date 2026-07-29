@@ -224,3 +224,305 @@ func TestShopRemoveCard_ChoosingACardStillCharges(t *testing.T) {
 		t.Fatalf("expected 75 gold spent, got %d", g.player.Gold)
 	}
 }
+
+func TestShopPotionBasePrice(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	if got := g.shopPotionBasePrice(); got != 50 {
+		t.Fatalf("expected potion base price 50, got %d", got)
+	}
+}
+
+func TestShopGeneratePotionOffers_UniqueAndRequestedCount(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	offers := g.shopGeneratePotionOffers(3)
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 potion offers, got %d", len(offers))
+	}
+
+	seen := make(map[string]bool)
+	for _, offer := range offers {
+		if seen[offer.potion.Name] {
+			t.Fatalf("expected unique potion offers, found duplicate %q", offer.potion.Name)
+		}
+		seen[offer.potion.Name] = true
+		if offer.price <= 0 {
+			t.Fatalf("expected positive potion price for %q, got %d", offer.potion.Name, offer.price)
+		}
+	}
+}
+
+func TestShopBuyPotion_AddsPotionAndCostsGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 99
+
+	ok := g.shopBuyPotion(core.Potion{
+		Name: "Attack Potion",
+		Desc: "Choose 1 of 3 random Attack cards to add to your hand this turn. It costs 0 this turn.",
+	}, 50)
+	if !ok {
+		t.Fatal("expected potion purchase to succeed")
+	}
+	if got := g.player.Gold; got != 49 {
+		t.Fatalf("expected gold reduced to 49 after potion purchase, got %d", got)
+	}
+	if got := len(g.player.Potions); got != 1 {
+		t.Fatalf("expected 1 potion after purchase, got %d", got)
+	}
+	if got := g.player.Potions[0].Name; got != "Attack Potion" {
+		t.Fatalf("expected purchased potion Attack Potion, got %q", got)
+	}
+}
+
+func TestShopBuyPotion_FailsWhenPotionInventoryFull(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 99
+	g.player.Potions = []core.Potion{
+		{Name: "Attack Potion"},
+		{Name: "Block Potion"},
+		{Name: "Blood Potion"},
+	}
+
+	ok := g.shopBuyPotion(core.Potion{Name: "Energy Potion"}, 50)
+	if ok {
+		t.Fatal("expected potion purchase to fail when inventory is full")
+	}
+	if got := g.player.Gold; got != 99 {
+		t.Fatalf("expected gold unchanged when potion purchase fails, got %d", got)
+	}
+	if got := len(g.player.Potions); got != 3 {
+		t.Fatalf("expected potion inventory to remain full at 3, got %d", got)
+	}
+}
+
+func TestShopCardBasePrice_ByRarityAndColorless(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.catalog = catalog
+
+	common, ok := core.FindCard(catalog.Ironclad, "Clothesline")
+	if !ok {
+		t.Fatal("missing common ironclad card")
+	}
+	uncommon, ok := core.FindCard(catalog.Ironclad, "Inflame")
+	if !ok {
+		t.Fatal("missing uncommon ironclad card")
+	}
+	rare, ok := core.FindCard(catalog.Ironclad, "Barricade")
+	if !ok {
+		t.Fatal("missing rare ironclad card")
+	}
+	colorless, ok := core.FindCard(catalog.Colorless, "Swift Strike")
+	if !ok {
+		t.Fatal("missing colorless card")
+	}
+
+	if got := g.shopCardBasePrice(common, false); got != 50 {
+		t.Fatalf("expected common card base price 50, got %d", got)
+	}
+	if got := g.shopCardBasePrice(uncommon, false); got != 75 {
+		t.Fatalf("expected uncommon card base price 75, got %d", got)
+	}
+	if got := g.shopCardBasePrice(rare, false); got != 150 {
+		t.Fatalf("expected rare card base price 150, got %d", got)
+	}
+	if got := g.shopCardBasePrice(colorless, true); got != 90 {
+		t.Fatalf("expected colorless uncommon card base price 90, got %d", got)
+	}
+}
+
+func TestShopGenerateCardOffers_UniqueAndRequestedCount(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.catalog = catalog
+
+	offers := g.shopGenerateCardOffers(g.shopCardPool(), 3, false)
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 class card offers, got %d", len(offers))
+	}
+
+	seen := make(map[string]bool)
+	for _, offer := range offers {
+		if seen[offer.card.Name] {
+			t.Fatalf("expected unique shop offers, found duplicate %q", offer.card.Name)
+		}
+		seen[offer.card.Name] = true
+		if offer.price <= 0 {
+			t.Fatalf("expected positive price for %q, got %d", offer.card.Name, offer.price)
+		}
+	}
+
+	colorlessOffers := g.shopGenerateCardOffers(catalog.Colorless, 2, true)
+	if len(colorlessOffers) != 2 {
+		t.Fatalf("expected 2 colorless offers, got %d", len(colorlessOffers))
+	}
+	for _, offer := range colorlessOffers {
+		if offer.price < 54 {
+			t.Fatalf("expected colorless offer price to include 20%% markup and variance floor, got %d for %q", offer.price, offer.card.Name)
+		}
+	}
+}
+
+func TestShopGenerateRelicOffers_SkipsOwnedShopRelics(t *testing.T) {
+	g, _ := newTestGame(t)
+	for _, relic := range g.shopExclusiveRelicPool() {
+		if relic.Name == "Toolbox" {
+			continue
+		}
+		g.player.Relics = append(g.player.Relics, relic)
+	}
+
+	offers := g.shopGenerateRelicOffers()
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 relic offers (2 random + 1 shop), got %d", len(offers))
+	}
+	// The shop-exclusive relic is stocked last; only Toolbox is left unowned.
+	if got := offers[2].relic.Name; got != "Toolbox" {
+		t.Fatalf("expected remaining shop relic offer to be Toolbox, got %q", got)
+	}
+	for _, offer := range offers {
+		if offer.price <= 0 {
+			t.Fatalf("expected positive price for %s, got %d", offer.relic.Name, offer.price)
+		}
+	}
+}
+
+func TestShopGenerateRelicOffers_StocksDistinctRelics(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	offers := g.shopGenerateRelicOffers()
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 relic offers (2 random + 1 shop), got %d", len(offers))
+	}
+
+	shopOnly := make(map[string]bool)
+	for _, relic := range g.shopExclusiveRelicPool() {
+		shopOnly[relic.Name] = true
+	}
+	seen := make(map[string]bool)
+	for i, offer := range offers {
+		if seen[offer.relic.Name] {
+			t.Fatalf("relic %s stocked twice", offer.relic.Name)
+		}
+		seen[offer.relic.Name] = true
+		if isShopOnly := shopOnly[offer.relic.Name]; isShopOnly != (i == 2) {
+			t.Fatalf("offer %d (%s): shop-exclusive=%v, want %v", i, offer.relic.Name, isShopOnly, i == 2)
+		}
+	}
+}
+
+func TestShopRelicPrice_ScalesWithTier(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	tiers := []struct {
+		tier relicTier
+		want int
+	}{
+		{relicTierCommon, 150},
+		{relicTierUncommon, 250},
+		{relicTierRare, 300},
+		{relicTierShop, 150},
+	}
+	for _, tc := range tiers {
+		if got := g.shopRelicBasePrice(tc.tier); got != tc.want {
+			t.Fatalf("tier %d: expected base price %d, got %d", tc.tier, tc.want, got)
+		}
+	}
+}
+
+func TestShopPriceWithVariance_MembershipCardHalvesBasePrice(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	base := 150
+	withoutMembership := g.shopPriceWithVariance(base, 0)
+	if withoutMembership != 150 {
+		t.Fatalf("expected base price without Membership Card to stay 150, got %d", withoutMembership)
+	}
+
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Membership Card",
+		Desc: "50% discount on all products!",
+	})
+
+	withMembership := g.shopPriceWithVariance(base, 0)
+	if withMembership != 75 {
+		t.Fatalf("expected Membership Card to halve base price to 75, got %d", withMembership)
+	}
+}
+
+func TestMembershipCard_AppliesToCardRelicAndPotionPrices(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.catalog = catalog
+
+	common, ok := core.FindCard(catalog.Ironclad, "Clothesline")
+	if !ok {
+		t.Fatal("missing common ironclad card")
+	}
+	colorless, ok := core.FindCard(catalog.Colorless, "Deep Breath")
+	if !ok {
+		t.Fatal("missing colorless card")
+	}
+
+	classBase := g.shopCardBasePrice(common, false)
+	colorlessBase := g.shopCardBasePrice(colorless, true)
+	relicBase := g.shopRelicBasePrice(relicTierCommon)
+	potionBase := g.shopPotionBasePrice()
+
+	if got := g.shopPriceWithVariance(classBase, 0); got != classBase {
+		t.Fatalf("expected deterministic class card price %d, got %d", classBase, got)
+	}
+	if got := g.shopPriceWithVariance(colorlessBase, 0); got != colorlessBase {
+		t.Fatalf("expected deterministic colorless card price %d, got %d", colorlessBase, got)
+	}
+	if got := g.shopPriceWithVariance(relicBase, 0); got != relicBase {
+		t.Fatalf("expected deterministic relic price %d, got %d", relicBase, got)
+	}
+	if got := g.shopPriceWithVariance(potionBase, 0); got != potionBase {
+		t.Fatalf("expected deterministic potion price %d, got %d", potionBase, got)
+	}
+
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Membership Card",
+		Desc: "50% discount on all products!",
+	})
+
+	if got := g.shopPriceWithVariance(classBase, 0); got != classBase/2 {
+		t.Fatalf("expected Membership Card to halve class card price from %d to %d, got %d", classBase, classBase/2, got)
+	}
+	if got := g.shopPriceWithVariance(colorlessBase, 0); got != colorlessBase/2 {
+		t.Fatalf("expected Membership Card to halve colorless card price from %d to %d, got %d", colorlessBase, colorlessBase/2, got)
+	}
+	if got := g.shopPriceWithVariance(relicBase, 0); got != relicBase/2 {
+		t.Fatalf("expected Membership Card to halve relic price from %d to %d, got %d", relicBase, relicBase/2, got)
+	}
+	if got := g.shopPriceWithVariance(potionBase, 0); got != potionBase/2 {
+		t.Fatalf("expected Membership Card to halve potion price from %d to %d, got %d", potionBase, potionBase/2, got)
+	}
+}
+
+func TestToolboxGenerateOffers_ReturnsUniqueColorlessCards(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	offers := g.toolboxGenerateOffers(3)
+	if len(offers) != 3 {
+		t.Fatalf("expected 3 Toolbox offers, got %d", len(offers))
+	}
+
+	seen := make(map[string]bool)
+	for _, offer := range offers {
+		if seen[offer.Name] {
+			t.Fatalf("expected unique Toolbox offers, found duplicate %q", offer.Name)
+		}
+		seen[offer.Name] = true
+
+		found := false
+		for _, colorless := range g.catalog.Colorless {
+			if offer.Name == colorless.Name {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("expected Toolbox offer %q to come from Colorless pool", offer.Name)
+		}
+	}
+}

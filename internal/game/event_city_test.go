@@ -598,3 +598,292 @@ func TestDesignerInSpire_ServicesNeedTheirPrice(t *testing.T) {
 		t.Fatal("expected Clean Up to be offered at 60 gold")
 	}
 }
+
+func TestPleadingVagrantOfferGoldGainsRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 120
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewPleadingVagrantEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.Gold; got != 35 {
+		t.Fatalf("expected Pleading Vagrant Offer Gold to reduce gold to 35, got %d", got)
+	}
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Pleading Vagrant Offer Gold to add one relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+func TestPleadingVagrantRobAddsRelicAndShame(t *testing.T) {
+	g, catalog := newTestGame(t)
+	beforeDeck := len(g.player.Deck)
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewPleadingVagrantEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Pleading Vagrant Rob to add one relic, got %d -> %d", beforeRelics, got)
+	}
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Pleading Vagrant Rob to add Shame, got deck size %d -> %d", beforeDeck, got)
+	}
+	want := mustCurseCard(t, catalog, "Shame").Name
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
+		t.Fatalf("expected Pleading Vagrant Rob to add %q, got %q", want, got)
+	}
+}
+
+func TestNestSmashAndGrabGainsGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 99
+
+	choice := NewNestEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.Gold; got != 198 {
+		t.Fatalf("expected The Nest Smash and Grab to raise gold to 198, got %d", got)
+	}
+}
+
+func TestNestStayInLineLosesHPAndAddsRitualDagger(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.player.MAX_HP = 80
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewNestEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.HP; got != 74 {
+		t.Fatalf("expected The Nest Stay in Line to reduce HP to 74, got %d", got)
+	}
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected The Nest Stay in Line to add Ritual Dagger, got deck size %d -> %d", beforeDeck, got)
+	}
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != "Ritual Dagger" {
+		t.Fatalf("expected The Nest Stay in Line to add Ritual Dagger, got %q", got)
+	}
+	if got := g.player.Deck[len(g.player.Deck)-1].EffectiveCost(); got != 1 {
+		t.Fatalf("expected Ritual Dagger to cost 1, got %d", got)
+	}
+	if !g.player.Deck[len(g.player.Deck)-1].Exhaust {
+		t.Fatal("expected Ritual Dagger from The Nest to exhaust")
+	}
+}
+
+func TestMausoleumOpenCoffinAddsRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics := len(g.player.Relics)
+
+	choice := NewMausoleumEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected Mausoleum to add one relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+func TestMausoleumOpenCoffinCurseIsOptional(t *testing.T) {
+	g, catalog := newTestGame(t)
+	beforeDeck := len(g.player.Deck)
+
+	choice := NewMausoleumEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Deck); got != beforeDeck && got != beforeDeck+1 {
+		t.Fatalf("expected Mausoleum to add either 0 or 1 curse card, got deck size %d -> %d", beforeDeck, got)
+	}
+	if len(g.player.Deck) == beforeDeck+1 {
+		want := mustCurseCard(t, catalog, "Writhe").Name
+		if got := g.player.Deck[len(g.player.Deck)-1].Name; got != want {
+			t.Fatalf("expected Mausoleum curse to be %q, got %q", want, got)
+		}
+	}
+}
+
+func TestJoustBetOnMurdererCostsGoldAndMayReward(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 120
+
+	choice := NewJoustEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if g.player.Gold != 70 && g.player.Gold != 170 {
+		t.Fatalf("expected Joust Murderer result gold to be 70 or 170, got %d", g.player.Gold)
+	}
+}
+
+func TestJoustBetOnOwnerCostsGoldAndMayReward(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 120
+
+	choice := NewJoustEvent().Choices[1]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if g.player.Gold != 70 && g.player.Gold != 320 {
+		t.Fatalf("expected Joust Owner result gold to be 70 or 320, got %d", g.player.Gold)
+	}
+}
+
+func TestDuplicatorPrayDuplicatesChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{1}
+
+	choice := NewDuplicatorEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := len(g.player.Deck); got != 3 {
+		t.Fatalf("expected Duplicator to add one copied card, got deck size %d", got)
+	}
+	bashCount := 0
+	for _, c := range g.player.Deck {
+		if c.Name == "Bash" {
+			bashCount++
+		}
+	}
+	if bashCount != 2 {
+		t.Fatalf("expected Duplicator to duplicate Bash, found %d Bash cards", bashCount)
+	}
+}
+
+func TestOldBeggarOfferGoldCostsGoldAndRemovesCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Gold = 99
+	bash := mustIroncladCard(t, catalog, "Bash")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{bash, strike}
+	g.queuedInputs = []uint{2}
+
+	choice := NewOldBeggarEvent().Choices[0]
+	for _, action := range choice.Actions {
+		action.Apply(g)
+	}
+
+	if got := g.player.Gold; got != 24 {
+		t.Fatalf("expected Old Beggar Offer Gold to reduce gold to 24, got %d", got)
+	}
+	if got := len(g.player.Deck); got != 1 {
+		t.Fatalf("expected Old Beggar Offer Gold to remove one card, got deck size %d", got)
+	}
+	if got := g.player.Deck[0].Name; got != "Bash" {
+		t.Fatalf("expected Old Beggar Offer Gold to remove Strike and leave Bash, got %q", got)
+	}
+}
+
+func TestOldBeggarEventRequiresAtLeast75Gold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 74
+
+	event := NewOldBeggarEvent()
+	if event.CanShow == nil {
+		t.Fatal("expected Old Beggar to define a prerequisite")
+	}
+	if event.CanShow(g) {
+		t.Fatal("expected Old Beggar to be unavailable below 75 gold")
+	}
+
+	g.player.Gold = 75
+	if !event.CanShow(g) {
+		t.Fatal("expected Old Beggar to be available at 75 gold")
+	}
+}
+
+// Simplicity upgrades the starting Strikes and Defends and nothing else.
+func TestAncientWriting_SimplicitySharpensTheBasicsOnly(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Bash"),
+	}
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewAncientWritingEvent(), "Simplicity").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if !g.player.Deck[0].Upgraded || !g.player.Deck[1].Upgraded {
+		t.Fatal("expected Simplicity to upgrade the Strike and the Defend")
+	}
+	if g.player.Deck[2].Upgraded {
+		t.Fatal("Simplicity must leave everything else alone")
+	}
+}
+
+// Elegance removes one card of your choosing — any card, not just a basic.
+func TestAncientWriting_EleganceRemovesOneChosenCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Bash"),
+	}
+	g.queuedInputs = []uint{3} // remove Bash
+
+	captureStdout(t, func() {
+		for _, a := range findChoice(t, NewAncientWritingEvent(), "Elegance").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if len(g.player.Deck) != 2 {
+		t.Fatalf("expected exactly one card removed, deck: %v", g.player.Deck)
+	}
+	for _, c := range g.player.Deck {
+		if c.Name == "Bash" {
+			t.Fatalf("expected the chosen card to be the one removed, deck: %v", g.player.Deck)
+		}
+	}
+}
+
+// A choice with a prerequisite is only offered when it holds.
+func TestForgottenAltar_OffersTheIdolOnlyWhenHeld(t *testing.T) {
+	g, _ := newTestGame(t)
+	altar := NewForgottenAltarEvent()
+
+	offered := func() bool {
+		for _, c := range altar.Choices {
+			if c.Label == "Offer the Golden Idol" {
+				return c.Prereq == nil || c.Prereq(g)
+			}
+		}
+		return false
+	}
+
+	if offered() {
+		t.Fatal("expected the idol offer to be hidden without a Golden Idol")
+	}
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Golden Idol", Desc: "Gain 25% more gold."})
+	if !offered() {
+		t.Fatal("expected the idol offer once the Golden Idol is held")
+	}
+
+	captureStdout(t, func() { TradeRelic{give: "Golden Idol", take: bloodyIdol}.Apply(g) })
+	if core.HasRelic(g.player.Relics, "Golden Idol") || !core.HasRelic(g.player.Relics, "Bloody Idol") {
+		t.Fatalf("expected the idol to be traded, relics: %v", g.player.Relics)
+	}
+}
