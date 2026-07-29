@@ -36,7 +36,7 @@ The repo root holds only `main.go`, a thin entry point that calls `game.Run()`. 
 
 `game` is one package by necessity, not by accident: nearly all of its logic is methods on `*Game`, and Go does not allow a type's methods to be spread across packages. Splitting it further means changing what `Game` is, so prefer adding a new file within the package. `cards` and `actmap` could be lifted out precisely because neither touches `Game`.
 
-Within `game`, the events are filed the same way the enemies are: `event.go` is the framework and the actions more than one event needs, `event_exordium.go` / `event_city.go` / `event_beyond.go` hold each act's own events (including any action only that event uses), `event_shrines.go` holds the shrines every act's pool draws from, `event_city_shrines.go` the ones the City introduces, and `event_pools.go` all four pools. Tests follow their subject: `event_<act>_test.go`, and `<act>_enemies_test.go` / `<act>_bosses_test.go` per act.
+Within `game`, one file is one subject; a new subject earns a file, a handful of tests does not. The events are filed the way the enemies are: `event.go` holds the framework, the actions more than one event needs, and the four act pools; `event_exordium.go` / `event_city.go` / `event_beyond.go` hold each act's own events, including any action only that event uses; `event_shrines.go` holds the shrines every act draws from. Tests carry the same names as what they cover — `exordium_test.go`, `event_city_test.go`, `relics_combat_test.go`, `ui_test.go` — so where a test belongs is not a judgement call.
 
 ### core ↔ driver decoupling: the `GameState` interface
 
@@ -75,7 +75,7 @@ Card **data** (name, cost, description, rarity) is separate: embedded JSON in `i
 
 ### Characters (classes)
 
-`Character` (`internal/game/character.go`) is a **declarative class definition** (stats, starter relic, catalog pool selector, starting deck), listed in `allCharacters()`. Ironclad is `Implemented: true`; the others are `false` (their cards resolve to no-ops) so role selection shows them as "coming soon" and falls back to Ironclad. Completing a class = write its card-effect resolver file, fill in effects, flip `Implemented`.
+`Character` (`internal/game/run.go`) is a **declarative class definition** (stats, starter relic, catalog pool selector, starting deck), listed in `allCharacters()`. Ironclad is `Implemented: true`; the others are `false` (their cards resolve to no-ops) so role selection shows them as "coming soon" and falls back to Ironclad. Completing a class = write its card-effect resolver file, fill in effects, flip `Implemented`.
 
 ### Enemy AI
 

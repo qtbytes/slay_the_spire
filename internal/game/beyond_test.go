@@ -4,9 +4,199 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
+
+// The Beyond (Act 3): the act's map and pools, its fighters, its elites and its
+// bosses. The statuses it brings are with the other powers, in power_test.go.
+
+// The Beyond is laid out by the same rules as the acts before it; only the boss
+// pool changes.
+func TestGenerateAct3_UsesTheBeyondsBossPool(t *testing.T) {
+	bosses := map[string]bool{"The Awakened One": true, "Donu and Deca": true, "Time Eater": true}
+
+	for seed := uint64(0); seed < 50; seed++ {
+		m := actmap.GenerateAct(core.NewRng(seed), 3)
+		if m.Act != 3 {
+			t.Fatalf("seed %d: expected the map to record Act 3, got %d", seed, m.Act)
+		}
+		if !bosses[m.Boss] {
+			t.Fatalf("seed %d: %q is not a Beyond boss", seed, m.Boss)
+		}
+		if actmap.BossIcon(m.Boss) == "B" {
+			t.Fatalf("seed %d: no map marker for %q", seed, m.Boss)
+		}
+		if m.Floors != actmap.ActFloors {
+			t.Fatalf("seed %d: expected %d floors, got %d", seed, actmap.ActFloors, m.Floors)
+		}
+	}
+}
+
+// Every boss marker must be distinct, or the map cannot tell you which one is
+// waiting.
+func TestBossIcons_AreDistinct(t *testing.T) {
+	seen := map[string]string{}
+	for _, name := range []string{
+		"Slime Boss", "Hexaghost", "The Guardian",
+		"The Champ", "Bronze Automaton", "The Collector",
+		"The Awakened One", "Donu and Deca", "Time Eater",
+	} {
+		icon := actmap.BossIcon(name)
+		if other, clash := seen[icon]; clash {
+			t.Fatalf("%q and %q share the marker %q", other, name, icon)
+		}
+		seen[icon] = name
+	}
+}
+
+// The run must actually reach the Beyond and end there.
+func TestFinalActIsTheBeyond(t *testing.T) {
+	if actmap.FinalAct != 3 {
+		t.Fatalf("expected the run to end in Act 3, FinalAct is %d", actmap.FinalAct)
+	}
+	if got := actmap.ActName(3); got != "The Beyond" {
+		t.Fatalf("expected Act 3 to be named The Beyond, got %q", got)
+	}
+	// Act 1 is floors 1-17, Act 2 18-34, so Act 3 opens on floor 35.
+	if got := actmap.FirstFloor(3); got != 35 {
+		t.Fatalf("expected the Beyond to open on floor 35, got %d", got)
+	}
+}
+
+// Half the cards offered in the Beyond arrive upgraded (act3.md).
+func TestBeyondUpgradeChance(t *testing.T) {
+	g, _ := newTestGame(t)
+	for act, want := range map[int]int{1: 0, 2: 25, 3: 50} {
+		g.act = act
+		if got := g.actUpgradeChance(); got != want {
+			t.Fatalf("act %d: expected a %d%% upgrade chance, got %d%%", act, want, got)
+		}
+	}
+}
+
+// The Beyond draws its fights from its own pools, and — like the City — its
+// opening pool covers the first two encounters.
+func TestBeyondEncounterPools(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 3
+
+	if !g.shouldUseFirstThreeEncounterPool(false) {
+		t.Fatal("expected the Beyond's opening pool on the first fight")
+	}
+	g.combatCount = 2
+	if g.shouldUseFirstThreeEncounterPool(false) {
+		t.Fatal("expected the third fight to come from the remaining pool")
+	}
+
+	beyondOnly := map[string]bool{
+		"Darkling": true, "Orb Walker": true, "Repulsor": true, "Exploder": true,
+		"Spiker": true, "The Maw": true, "Spire Growth": true, "Transient": true,
+		"Writhing Mass": true, "Jaw Worm": true, "Spheric Guardian": true,
+	}
+	for range 60 {
+		for _, foes := range [][]*en.Enemy{g.spawnFirstThreeEncounter(), g.spawnBeyondRemaining()} {
+			if len(foes) == 0 {
+				t.Fatal("expected an encounter to spawn at least one enemy")
+			}
+			for _, foe := range foes {
+				if !beyondOnly[foe.Name] {
+					t.Fatalf("%q does not belong to the Beyond's pools", foe.Name)
+				}
+				if foe.HP == 0 || foe.HP != foe.MAX_HP {
+					t.Fatalf("%s: expected full HP, got %d/%d", foe.Name, foe.HP, foe.MAX_HP)
+				}
+			}
+		}
+	}
+}
+
+// The Shapes are dealt from a bag holding two of each kind, so a party of them
+// can never be more than two deep in one shape.
+func TestShapePartiesComeFromABag(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 3
+
+	for range 200 {
+		counts := map[string]int{}
+		shapes := g.drawShapes(4)
+		if len(shapes) != 4 {
+			t.Fatalf("expected 4 Shapes, got %d", len(shapes))
+		}
+		for _, s := range shapes {
+			counts[s.Name]++
+		}
+		for name, n := range counts {
+			if n > 2 {
+				t.Fatalf("expected at most 2 of each Shape, got %d %s", n, name)
+			}
+		}
+	}
+}
+
+// The Beyond's elites are its own three, and the Reptomancer brings its nest.
+func TestBeyondEliteEncounters(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 3
+
+	seen := map[string]bool{}
+	for range 60 {
+		foes := g.spawnEliteEncounter()
+		if len(foes) == 0 {
+			t.Fatal("expected an elite encounter to spawn")
+		}
+		names := map[string]int{}
+		for _, foe := range foes {
+			names[foe.Name]++
+			seen[foe.Name] = true
+		}
+		if names["Reptomancer"] > 0 && names["Dagger"] != 2 {
+			t.Fatalf("expected the Reptomancer to bring 2 Daggers, got %d", names["Dagger"])
+		}
+	}
+	for _, name := range []string{"Giant Head", "Nemesis", "Reptomancer"} {
+		if !seen[name] {
+			t.Errorf("expected %q to turn up in the Beyond's elite pool", name)
+		}
+	}
+}
+
+// The Beyond's bosses do not come alone, and the ones that bring company must
+// be wired to see each other.
+func TestSpawnBossEncounter_BuildsTheBeyondsBosses(t *testing.T) {
+	cases := map[string]struct {
+		size    int
+		primary string
+	}{
+		"The Awakened One": {size: 3, primary: "Awakened One"},
+		"Donu and Deca":    {size: 2, primary: "Donu"},
+		"Time Eater":       {size: 1, primary: "Time Eater"},
+	}
+
+	for name, want := range cases {
+		g, _ := newTestGame(t)
+		g.act = 3
+		g.actMap = &actmap.ActMap{Boss: name, Act: 3}
+
+		foes := g.spawnBossEncounter()
+		if len(foes) != want.size {
+			t.Fatalf("%s: expected %d foes, got %d", name, want.size, len(foes))
+		}
+		found := false
+		for _, foe := range foes {
+			if foe.Name == want.primary {
+				found = true
+			}
+			if foe.HP == 0 || foe.HP != foe.MAX_HP {
+				t.Fatalf("%s: %s at %d/%d HP", name, foe.Name, foe.HP, foe.MAX_HP)
+			}
+		}
+		if !found {
+			t.Fatalf("%s: expected %q in the encounter", name, want.primary)
+		}
+	}
+}
 
 // TestDarklingsLifeLinkKeepsAFallenOneOnTheField proves a felled Darkling is
 // not removed while its kin live, and that it climbs back to half health.
@@ -507,5 +697,347 @@ func TestSpireGrowthDoesNotNarrateAnAbsorbedConstrict(t *testing.T) {
 	}
 	if strings.Contains(out, "wraps around you") {
 		t.Fatalf("expected an absorbed grip to go unannounced, got:\n%s", out)
+	}
+}
+
+// TestGiantHeadSlowsYouFromTheFirstTurn proves the innate lands as combat opens
+// rather than on the Head's first turn, and that it makes cards expensive: a
+// Count into a busy turn hits far harder than into a quiet one.
+func TestGiantHeadSlowsYouFromTheFirstTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	head := en.NewGiantHead(g.rng)
+	g.foes = []*en.Enemy{head}
+	captureStdout(t, func() { g.initCombat() })
+
+	if !g.player.HasPower(core.PowerSlow) {
+		t.Fatalf("expected the Giant Head to Slow the player as combat opens")
+	}
+	if got := head.CalcDamage(&g.player.Combatant, 13); got != 13 {
+		t.Fatalf("expected an unspent turn to leave Count at 13, got %d", got)
+	}
+	for range 5 {
+		g.player.TriggerCardPlayed(g, core.TypeSkill)
+	}
+	if got := head.CalcDamage(&g.player.Combatant, 13); got != 19 {
+		t.Fatalf("expected 5 cards to raise Count to 19, got %d", got)
+	}
+}
+
+// TestGiantHeadItIsTimeRamps proves the countdown turns into an escalating
+// finisher that tops out.
+func TestGiantHeadItIsTimeRamps(t *testing.T) {
+	g, _ := newTestGame(t)
+	head := en.NewGiantHead(g.rng)
+	g.foes = []*en.Enemy{head}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.RemovePower(core.PowerSlow) // isolate the ramp from Slow
+	g.player.HP = 1000
+	g.player.MAX_HP = 1000
+
+	damage := func() int {
+		before := g.player.HP
+		runEnemyPhase(t, g)
+		return int(before - g.player.HP)
+	}
+
+	// Four turns of Count/Glare, then It Is Time forever.
+	for range 4 {
+		damage()
+	}
+	first := damage()
+	second := damage()
+	if first != 30 {
+		t.Fatalf("expected It Is Time to open at 30, got %d", first)
+	}
+	if second != 35 {
+		t.Fatalf("expected It Is Time to climb by 5, got %d", second)
+	}
+
+	// It stops climbing at 30 above the base.
+	last := 0
+	for range 10 {
+		last = damage()
+	}
+	if last != 60 {
+		t.Fatalf("expected It Is Time to cap at 60, got %d", last)
+	}
+}
+
+// TestNemesisPhasesInAndOut proves the Intangible alternates rather than
+// sticking or vanishing within the same phase.
+func TestNemesisPhasesInAndOut(t *testing.T) {
+	g, _ := newTestGame(t)
+	nemesis := en.NewNemesis(g.rng)
+	g.foes = []*en.Enemy{nemesis}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.HP = 500
+
+	runEnemyPhase(t, g)
+	if nemesis.PowerAmount(core.PowerIntangible) == 0 {
+		t.Fatalf("expected the Nemesis to be Intangible for the player's turn")
+	}
+	captureStdout(t, func() { g.dealRawDamageToEnemy(&nemesis.Combatant, 40) })
+	if got := nemesis.MAX_HP - nemesis.HP; got != 1 {
+		t.Fatalf("expected Intangible to cut 40 damage to 1, took %d", got)
+	}
+
+	runEnemyPhase(t, g)
+	if nemesis.PowerAmount(core.PowerIntangible) != 0 {
+		t.Fatalf("expected the Nemesis to be solid again on the following turn")
+	}
+}
+
+// TestReptomancerKeepsFourDaggers proves it summons up to a full nest and then
+// switches to attacking instead of conjuring into a full board.
+func TestReptomancerKeepsFourDaggers(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewReptomancerEncounter(g.rng)
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.HP = 800
+	g.player.MAX_HP = 800
+
+	var rep *en.Enemy
+	for _, foe := range g.foes {
+		if foe.Name == "Reptomancer" {
+			rep = foe
+		}
+	}
+	if rep == nil {
+		t.Fatal("expected the encounter to include a Reptomancer")
+	}
+	if daggers := countDaggers(g); daggers != 2 {
+		t.Fatalf("expected the encounter to open with 2 Daggers, got %d", daggers)
+	}
+
+	for range 20 {
+		if g.player.HP < 200 {
+			g.player.HP = 800
+		}
+		runEnemyPhase(t, g)
+		if got := countDaggers(g); got > 4 {
+			t.Fatalf("expected at most 4 Daggers in play, got %d", got)
+		}
+	}
+}
+
+func countDaggers(g *Game) int {
+	n := 0
+	for _, foe := range g.foes {
+		if foe.Name == "Dagger" && foe.HP > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+// TestDaggerStabsThenShatters proves the two-move life of a Dagger: a Wound,
+// then a 25-damage detonation that kills it.
+func TestDaggerStabsThenShatters(t *testing.T) {
+	g, _ := newTestGame(t)
+	dagger := en.NewDagger(g.rng)
+	g.foes = []*en.Enemy{dagger}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.HP = 80
+
+	discardBefore := len(g.player.DiscardPile)
+	runEnemyPhase(t, g)
+	if got := len(g.player.DiscardPile) - discardBefore; got != 1 {
+		t.Fatalf("expected the Stab to leave 1 Wound, got %d cards", got)
+	}
+
+	hpBefore := g.player.HP
+	runEnemyPhase(t, g)
+	if got := int(hpBefore - g.player.HP); got != 25 {
+		t.Fatalf("expected the detonation to deal 25, got %d", got)
+	}
+	if len(g.foes) != 0 {
+		t.Fatalf("expected the Dagger to shatter itself, %d foes left", len(g.foes))
+	}
+}
+
+// TestAwakenedOneRisesOnce proves the first form falls without dying, rises at
+// full health, and comes back without its Curiosity.
+func TestAwakenedOneRisesOnce(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewAwakenedOneEncounter(g.rng)
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.HP = 500
+	g.player.MAX_HP = 500
+
+	var boss *en.Enemy
+	cultists := 0
+	for _, foe := range g.foes {
+		switch foe.Name {
+		case "Awakened One":
+			boss = foe
+		case "Cultist":
+			cultists++
+		}
+	}
+	if boss == nil || cultists != 2 {
+		t.Fatalf("expected the Awakened One and 2 Cultists, got %d cultists", cultists)
+	}
+	if boss.PowerAmount(core.PowerRegenerate) != 10 || boss.Strength != 2 {
+		t.Fatalf("expected Regenerate 10 and 2 Strength, got %d / %d",
+			boss.PowerAmount(core.PowerRegenerate), boss.Strength)
+	}
+
+	// Curiosity feeds on Powers and ignores everything else.
+	boss.OnPlayerCardPlayed(boss, g.player, core.TypeAttack)
+	if boss.Strength != 2 {
+		t.Fatalf("expected an Attack to leave Curiosity unmoved, Strength %d", boss.Strength)
+	}
+	captureStdout(t, func() { boss.OnPlayerCardPlayed(boss, g.player, core.TypePower) })
+	if boss.Strength != 3 {
+		t.Fatalf("expected a Power to feed Curiosity 1 Strength, got %d", boss.Strength)
+	}
+
+	// Felling the first form lays it out rather than killing it.
+	boss.HP = 0
+	captureStdout(t, func() { g.removeDead() })
+	if len(g.foes) != 3 {
+		t.Fatalf("expected the Awakened One to stay on the field, %d foes left", len(g.foes))
+	}
+
+	runEnemyPhase(t, g)
+	if boss.HP != 300 {
+		t.Fatalf("expected it to rise at 300 HP, got %d", boss.HP)
+	}
+	if boss.HasPower(core.PowerCuriosity) {
+		t.Fatalf("expected the second form to have lost its Curiosity")
+	}
+
+	// The second form really does die.
+	boss.HP = 0
+	captureStdout(t, func() { g.removeDead() })
+	for _, foe := range g.foes {
+		if foe.Name == "Awakened One" {
+			t.Fatalf("expected the second form to stay dead")
+		}
+	}
+}
+
+// TestDonuAndDecaBuffEachOther proves "Team" reaches both halves of the pair.
+func TestDonuAndDecaBuffEachOther(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewDonuAndDecaEncounter(g.rng)
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.HP = 500
+	g.player.MAX_HP = 500
+
+	deca, donu := g.foes[0], g.foes[1]
+	if deca.Name != "Deca" || donu.Name != "Donu" {
+		t.Fatalf("expected Deca on the left and Donu on the right, got %q and %q", deca.Name, donu.Name)
+	}
+	for _, foe := range g.foes {
+		if got := foe.PowerAmount(core.PowerArtifact); got != 2 {
+			t.Fatalf("%s: expected Artifact 2, got %d", foe.Name, got)
+		}
+	}
+
+	// Turn 1: Donu opens with Circle of Power, Deca with Beam.
+	runEnemyPhase(t, g)
+	if donu.Strength != 3 || deca.Strength != 3 {
+		t.Fatalf("expected Circle of Power to reach both (%d / %d)", donu.Strength, deca.Strength)
+	}
+
+	// Turn 2: they swap — Deca shields the pair.
+	runEnemyPhase(t, g)
+	if donu.Block == 0 || deca.Block == 0 {
+		t.Fatalf("expected Square of Protection to shield both (%d / %d)", donu.Block, deca.Block)
+	}
+}
+
+// TestTimeEaterFoldsTimeShut proves the twelfth card ends the turn and pays the
+// Eater, and that the counter starts over afterwards.
+func TestTimeEaterFoldsTimeShut(t *testing.T) {
+	g, _ := newTestGame(t)
+	eater := en.NewTimeEater(g.rng)
+	g.foes = []*en.Enemy{eater}
+	captureStdout(t, func() { g.initCombat() })
+
+	captureStdout(t, func() {
+		for range 11 {
+			eater.OnPlayerCardPlayed(eater, g.player, core.TypeAttack)
+		}
+	})
+	if g.forcedTurnEnd {
+		t.Fatalf("expected 11 cards to leave the turn running")
+	}
+	if eater.Strength != 0 {
+		t.Fatalf("expected no Strength before Time Warp trips, got %d", eater.Strength)
+	}
+
+	captureStdout(t, func() { eater.OnPlayerCardPlayed(eater, g.player, core.TypeSkill) })
+	if !g.forcedTurnEnd {
+		t.Fatalf("expected the 12th card to end the turn")
+	}
+	if eater.Strength != 2 {
+		t.Fatalf("expected Time Warp to grant 2 Strength, got %d", eater.Strength)
+	}
+}
+
+// TestTimeEaterHastesOnceUnderHalf proves Haste fires the moment it drops below
+// half health, restores it, and never fires again.
+func TestTimeEaterHastesOnceUnderHalf(t *testing.T) {
+	g, _ := newTestGame(t)
+	eater := en.NewTimeEater(g.rng)
+	g.foes = []*en.Enemy{eater}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.HP = 500
+	g.player.MAX_HP = 500
+
+	eater.HP = 100
+	eater.AddPower(core.PowerVulnerable, 3)
+	runEnemyPhase(t, g)
+
+	if eater.HP != eater.MAX_HP/2 {
+		t.Fatalf("expected Haste to steady it at half health (%d), got %d", eater.MAX_HP/2, eater.HP)
+	}
+	if eater.HasPower(core.PowerVulnerable) {
+		t.Fatalf("expected Haste to shake off its debuffs")
+	}
+
+	eater.HP = 50
+	runEnemyPhase(t, g)
+	if eater.HP > 50 {
+		t.Fatalf("expected Haste to be spent, but it healed to %d", eater.HP)
+	}
+}
+
+// Ripple takes something off you as well as putting Block on the Eater, so its
+// intent is Debuff/Defend — "Buff/Defend" promised a buff it never gains.
+func TestTimeEaterRippleReadsAsDebuffDefend(t *testing.T) {
+	g, _ := newTestGame(t)
+	eater := en.NewTimeEater(g.rng)
+	g.foes = []*en.Enemy{eater}
+	captureStdout(t, func() { g.initCombat() })
+
+	// Ripple is index 0; walk the Eater onto it however the opening rolled.
+	var intent string
+	captureStdout(t, func() {
+		for range 20 {
+			if intent = eater.Intent(g.player); strings.Contains(intent, "Ripple") {
+				return
+			}
+			eater.TakeTurn(g.player, g.rng)
+			g.player.HP = g.player.MAX_HP
+		}
+	})
+
+	if !strings.Contains(intent, "Ripple") {
+		t.Fatalf("expected the Eater to line up a Ripple within 20 turns, last intent %q", intent)
+	}
+	if !strings.Contains(intent, "(Debuff/Defend)") {
+		t.Fatalf("expected Ripple to read as Debuff/Defend, got %q", intent)
 	}
 }

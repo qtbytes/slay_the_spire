@@ -1,0 +1,628 @@
+package game
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/actmap"
+	"github.com/qtbytes/slay_the_spire/internal/core"
+)
+
+// Relics outside combat: what a pickup does on the spot, what a relic does
+// between fights, and which relics an act will offer at all.
+
+// Relics whose whole effect happens the moment they are picked up
+// (relics.go's applyRelicPickupEffects).
+
+func TestObtainRelic_LeeWaffleAppliesPickupEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 40
+	g.player.Gold = 200
+
+	ok := g.shopBuyRelic(core.Relic{
+		Name: "Lee's Waffle",
+		Desc: "Upon pickup, raise your Max HP by 7 and heal all of your HP.",
+	}, 150)
+	if !ok {
+		t.Fatal("expected Lee's Waffle purchase to succeed")
+	}
+	if !core.HasRelic(g.player.Relics, "Lee's Waffle") {
+		t.Fatal("expected Lee's Waffle added to relics")
+	}
+	if got := g.player.MAX_HP; got != 87 {
+		t.Fatalf("expected Lee's Waffle to raise max HP to 87, got %d", got)
+	}
+	if got := g.player.HP; got != 87 {
+		t.Fatalf("expected Lee's Waffle to fully heal to 87, got %d", got)
+	}
+}
+
+func TestObtainRelic_DollysMirrorDuplicatesChosenDeckCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Bash")
+	g.player.Deck = []*core.Card{card, mustIroncladCard(t, catalog, "Strike")}
+	g.queuedInputs = []uint{1}
+
+	g.obtainRelic(core.Relic{
+		Name: "Dolly's Mirror",
+		Desc: "Upon pickup, obtain an additional copy of a card in your deck.",
+	})
+
+	if !core.HasRelic(g.player.Relics, "Dolly's Mirror") {
+		t.Fatal("expected Dolly's Mirror added to relics")
+	}
+	if len(g.player.Deck) != 3 {
+		t.Fatalf("expected Dolly's Mirror to add a copied card to deck, got %d cards", len(g.player.Deck))
+	}
+	bashCount := 0
+	for _, c := range g.player.Deck {
+		if c.Name == "Bash" {
+			bashCount++
+		}
+	}
+	if bashCount != 2 {
+		t.Fatalf("expected Dolly's Mirror to duplicate Bash, found %d Bash cards", bashCount)
+	}
+}
+
+func TestObtainRelic_DollysMirrorPreservesUpgradeAndPermanentMisc(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Bash")
+	card.Upgrade()
+	card.Misc = 7
+	card.CombatMisc = 5
+	card.UpgradeForCombat()
+	g.player.Deck = []*core.Card{card}
+	g.queuedInputs = []uint{1}
+
+	g.obtainRelic(core.Relic{
+		Name: "Dolly's Mirror",
+		Desc: "Upon pickup, obtain an additional copy of a card in your deck.",
+	})
+
+	if len(g.player.Deck) != 2 {
+		t.Fatalf("expected Dolly's Mirror to add a copied card to deck, got %d cards", len(g.player.Deck))
+	}
+
+	copyCard := g.player.Deck[1]
+	if copyCard == card {
+		t.Fatal("expected Dolly's Mirror to clone the chosen card, not reuse the same pointer")
+	}
+	if !copyCard.Upgraded {
+		t.Fatal("expected Dolly's Mirror copy to preserve permanent upgrade state")
+	}
+	if got := copyCard.Misc; got != 7 {
+		t.Fatalf("expected Dolly's Mirror copy to preserve permanent misc 7, got %d", got)
+	}
+	if got := copyCard.CombatMisc; got != 5 {
+		t.Fatalf("expected Dolly's Mirror copy to preserve combat misc 5, got %d", got)
+	}
+	if !copyCard.CombatUpgrade {
+		t.Fatal("expected Dolly's Mirror copy to preserve combat upgrade state")
+	}
+}
+
+func TestObtainRelic_OrreryAddsFiveCardsToDeck(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Deck)
+	g.queuedInputs = []uint{1, 1, 1, 1, 1}
+
+	g.obtainRelic(core.Relic{
+		Name: "Orrery",
+		Desc: "Upon pickup, choose and add 5 cards to your deck.",
+	})
+
+	if !core.HasRelic(g.player.Relics, "Orrery") {
+		t.Fatal("expected Orrery added to relics")
+	}
+	if got := len(g.player.Deck); got != before+5 {
+		t.Fatalf("expected Orrery to add 5 cards to deck, got deck size %d -> %d", before, got)
+	}
+}
+
+// Each Orrery pick is independent: skipping one set of three forfeits that card
+// only. Skipping used to abandon the rest of the relic's picks.
+func TestObtainRelic_OrrerySkipForfeitsOnlyThatPick(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Deck)
+	// Skip is the 4th option on a 3-card menu: skip the 1st and 3rd picks.
+	g.queuedInputs = []uint{4, 1, 4, 1, 1}
+
+	out := captureStdout(t, func() {
+		g.obtainRelic(core.Relic{
+			Name: "Orrery",
+			Desc: "Upon pickup, choose and add 5 cards to your deck.",
+		})
+	})
+
+	if got := len(g.player.Deck); got != before+3 {
+		t.Fatalf("expected 3 of 5 Orrery picks to be taken, got deck size %d -> %d", before, got)
+	}
+	if !strings.Contains(out, "(5 of 5)") {
+		t.Fatalf("expected all 5 picks to be offered even after a skip, got:\n%s", out)
+	}
+}
+
+func TestObtainRelic_StrawberryRaisesMaxHPBySeven(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 60
+
+	g.obtainRelic(core.Relic{
+		Name: "Strawberry",
+		Desc: "Upon pickup, raise your Max HP by 7.",
+	})
+
+	if got := g.player.MAX_HP; got != 87 {
+		t.Fatalf("expected Strawberry to raise max HP to 87, got %d", got)
+	}
+	if got := g.player.HP; got != 67 {
+		t.Fatalf("expected Strawberry to raise current HP to 67, got %d", got)
+	}
+}
+
+func TestObtainRelic_PearRaisesMaxHPByTen(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 60
+
+	g.obtainRelic(core.Relic{
+		Name: "Pear",
+		Desc: "Upon pickup, raise your Max HP by 10.",
+	})
+
+	if got := g.player.MAX_HP; got != 90 {
+		t.Fatalf("expected Pear to raise max HP to 90, got %d", got)
+	}
+	if got := g.player.HP; got != 70 {
+		t.Fatalf("expected Pear to raise current HP to 70, got %d", got)
+	}
+}
+
+func TestObtainRelic_MangoRaisesMaxHPByFourteen(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 60
+
+	g.obtainRelic(core.Relic{
+		Name: "Mango",
+		Desc: "Upon pickup, raise your Max HP by 14.",
+	})
+
+	if got := g.player.MAX_HP; got != 94 {
+		t.Fatalf("expected Mango to raise max HP to 94, got %d", got)
+	}
+	if got := g.player.HP; got != 74 {
+		t.Fatalf("expected Mango to raise current HP to 74, got %d", got)
+	}
+}
+
+func TestObtainRelic_OldCoinGrantsThreeHundredGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 25
+
+	g.obtainRelic(core.Relic{
+		Name: "Old Coin",
+		Desc: "Upon pickup, gain 300 Gold.",
+	})
+
+	if got := g.player.Gold; got != 325 {
+		t.Fatalf("expected Old Coin to raise gold to 325, got %d", got)
+	}
+}
+
+func TestObtainRelic_WarPaintUpgradesTwoRandomSkills(t *testing.T) {
+	g, catalog := newTestGame(t)
+	defend := mustIroncladCard(t, catalog, "Defend")
+	shrug := mustIroncladCard(t, catalog, "Shrug It Off")
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{defend, shrug, strike}
+
+	g.obtainRelic(core.Relic{
+		Name: "War Paint",
+		Desc: "Upon pickup, Upgrade 2 random Skills.",
+	})
+
+	if !defend.Upgraded || !shrug.Upgraded {
+		t.Fatal("expected War Paint to upgrade both skill cards in deck")
+	}
+	if strike.Upgraded {
+		t.Fatal("expected War Paint not to upgrade attack cards")
+	}
+}
+
+func TestObtainRelic_WhetstoneUpgradesTwoRandomAttacks(t *testing.T) {
+	g, catalog := newTestGame(t)
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Deck = []*core.Card{strike, bash, defend}
+
+	g.obtainRelic(core.Relic{
+		Name: "Whetstone",
+		Desc: "Upon pickup, Upgrade 2 random Attacks.",
+	})
+
+	if !strike.Upgraded || !bash.Upgraded {
+		t.Fatal("expected Whetstone to upgrade both attack cards in deck")
+	}
+	if defend.Upgraded {
+		t.Fatal("expected Whetstone not to upgrade skill cards")
+	}
+}
+
+func TestObtainRelic_CauldronBrewsFivePotions(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = nil
+
+	g.obtainRelic(core.Relic{
+		Name: "Cauldron",
+		Desc: "When you obtain this relic, brew 5 random potions.",
+	})
+
+	// The belt holds 3 without Potion Belt; the overflow prompts to discard,
+	// which the no-input test game declines, so the belt ends up full.
+	if got := len(g.player.Potions); got != g.maxPotionSlots() {
+		t.Fatalf("expected Cauldron to fill the %d potion slots, got %d", g.maxPotionSlots(), len(g.player.Potions))
+	}
+	for _, potion := range g.player.Potions {
+		if potion.Name == "" {
+			t.Fatal("expected Cauldron to brew named potions")
+		}
+	}
+}
+
+func TestGainSpecificRelic_StrawberryAppliesPickupEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 60
+
+	GainSpecificRelic{relic: core.Relic{
+		Name: "Strawberry",
+		Desc: "Upon pickup, raise your Max HP by 7.",
+	}}.Apply(g)
+
+	if !core.HasRelic(g.player.Relics, "Strawberry") {
+		t.Fatal("expected Strawberry added to relics")
+	}
+	if got := g.player.MAX_HP; got != 87 {
+		t.Fatalf("expected Strawberry to raise max HP to 87, got %d", got)
+	}
+	if got := g.player.HP; got != 67 {
+		t.Fatalf("expected Strawberry to raise current HP to 67, got %d", got)
+	}
+}
+
+func TestAppendRelic_OldCoinAppliesPickupEffect(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 25
+
+	AppendRelic{relic: core.Relic{
+		Name: "Old Coin",
+		Desc: "Upon pickup, gain 300 Gold.",
+	}}.Apply(g)
+
+	if !core.HasRelic(g.player.Relics, "Old Coin") {
+		t.Fatal("expected Old Coin added to relics")
+	}
+	if got := g.player.Gold; got != 325 {
+		t.Fatalf("expected Old Coin to raise gold to 325, got %d", got)
+	}
+}
+
+func TestObtainMessages_IncludeDescription(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	potionOut := captureStdout(t, func() {
+		g.AddPotion(core.Potion{Name: "Fire Potion", Desc: "Deal 20 damage to target enemy."})
+	})
+	if !strings.Contains(potionOut, "Fire Potion — Deal 20 damage to target enemy.") {
+		t.Fatalf("expected potion obtain message to include description, got %q", potionOut)
+	}
+
+	relicOut := captureStdout(t, func() {
+		GainSpecificRelic{relic: core.Relic{Name: "Bag of Marbles", Desc: "At the start of each combat, apply 1 Vulnerable to ALL enemies."}}.Apply(g)
+	})
+	if !strings.Contains(relicOut, "Bag of Marbles — At the start of each combat") {
+		t.Fatalf("expected relic obtain message to include description, got %q", relicOut)
+	}
+}
+
+// Relics that act between fights — on entering a room, on the map, in the shop
+// or on the deck itself.
+
+func TestSsserpentHead_GrantsGoldWhenEnteringUnknownRoom(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Ssserpent Head",
+		Desc: "Whenever you enter a ? room, gain 50 Gold.",
+	})
+	g.player.Gold = 99
+	g.queuedInputs = []uint{2}
+	g.enterRoom(&actmap.MapNode{Type: actmap.RoomEvent})
+
+	if got := g.player.Gold; got != 149 {
+		t.Fatalf("expected Ssserpent Head to grant 50 gold on entering ? room, got %d", got)
+	}
+}
+
+func TestEnterRoom_MealTicketHealsWhenEnteringShop(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Meal Ticket",
+		Desc: "Whenever you enter a shop, heal 15 HP.",
+	})
+	g.player.MAX_HP = 80
+	g.player.HP = 50
+	g.queuedInputs = []uint{11}
+
+	g.enterRoom(&actmap.MapNode{Type: actmap.RoomShop})
+
+	if got := g.player.HP; got != 65 {
+		t.Fatalf("expected Meal Ticket to heal to 65 HP on shop entry, got %d", got)
+	}
+}
+
+func TestEnterRoom_TinyChestTurnsEveryFourthQuestionRoomIntoTreasure(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Tiny Chest",
+		Desc: "Every 4th ? room is a Treasure room.",
+	})
+	g.questionRoomCount = 3
+
+	g.enterRoom(&actmap.MapNode{Type: actmap.RoomEvent})
+
+	if got := g.questionRoomCount; got != 4 {
+		t.Fatalf("expected Tiny Chest to count this as the 4th question room, got %d", got)
+	}
+	if got := g.player.Gold; got != 0 {
+		t.Fatalf("expected Tiny Chest treasure conversion not to grant Ssserpent Head-style event gold, got %d", got)
+	}
+}
+
+func TestEnterRoom_JuzuBraceletPreventsNormalEnemyFromQuestionRoom(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Juzu Bracelet",
+		Desc: "Normal enemy combats are no longer encountered in ? rooms.",
+	})
+	g.eventRamp = actmap.RestoreEventRamp(100, 0, 0)
+	g.queuedInputs = []uint{2}
+
+	g.enterRoom(&actmap.MapNode{Type: actmap.RoomEvent})
+
+	if len(g.foes) != 0 {
+		t.Fatalf("expected Juzu Bracelet to prevent normal enemy combat from ? room, got %d foes", len(g.foes))
+	}
+}
+
+func TestRunMonsterRoom_PreservedInsectReducesEliteHPByTwentyFivePercent(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Preserved Insect",
+		Desc: "Enemies in Elite combats have 25% less HP.",
+	})
+	g.skipCombatLoop = true
+
+	g.runMonsterRoom(true)
+
+	if len(g.foes) == 0 {
+		t.Fatal("expected elite encounter to spawn foes")
+	}
+	for _, foe := range g.foes {
+		if foe == nil {
+			continue
+		}
+		if foe.HP != foe.MAX_HP {
+			t.Fatalf("expected Preserved Insect to set elite HP equal to reduced max HP %d, got %d for %s", foe.MAX_HP, foe.HP, foe.Name)
+		}
+	}
+}
+
+func TestShopBuyCard_RemovesMawBankAfterSpendingGold(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.catalog = catalog
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Maw Bank",
+		Desc: "Whenever you climb a floor, gain 12 Gold. No longer works when you spend any Gold at a shop.",
+	})
+	g.player.Gold = 100
+
+	card, ok := core.FindCard(catalog.Ironclad, "Clothesline")
+	if !ok {
+		t.Fatal("missing ironclad card Clothesline")
+	}
+
+	ok = g.shopBuyCard(card, 50)
+	if !ok {
+		t.Fatal("expected shop card purchase to succeed")
+	}
+	if core.HasRelic(g.player.Relics, "Maw Bank") {
+		t.Fatal("expected Maw Bank to be removed after spending gold at a shop")
+	}
+}
+
+func TestAddCardToDeck_CeramicFishGrantsNineGoldWhenAddingCardToDeck(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Ceramic Fish",
+		Desc: "Whenever you add a card to your deck, gain 9 Gold.",
+	})
+	g.player.Gold = 10
+
+	card := mustIroncladCard(t, catalog, "Strike")
+	beforeDeck := len(g.player.Deck)
+
+	g.AddCardToDeck(card)
+
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Ceramic Fish test card to be added to deck, got deck size %d -> %d", beforeDeck, got)
+	}
+	if got := g.player.Gold; got != 19 {
+		t.Fatalf("expected Ceramic Fish to raise gold to 19, got %d", got)
+	}
+}
+
+func TestRunTreasure_ObtainsChestRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics := len(g.player.Relics)
+	g.queuedInputs = []uint{1, 1} // open the chest, then take the relic
+
+	g.runTreasure()
+
+	if got := len(g.player.Relics); got != beforeRelics+1 {
+		t.Fatalf("expected treasure room to grant 1 relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+// A chest holding more than one relic offers each as its own choice and
+// re-offers what is left, so the player can take both, one, or neither.
+func TestClaimChestRelics_TakesRelicsOneAtATime(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Relics)
+	first := core.Relic{Name: "Centennial Puzzle", Desc: "The first time you lose HP each combat, draw 3 cards."}
+	second := core.Relic{Name: "Anchor", Desc: "Start each combat with 10 Block."}
+	g.queuedInputs = []uint{2, 1} // take Anchor, then take the remaining Centennial Puzzle
+
+	out := captureStdout(t, func() { g.claimChestRelics([]core.Relic{first, second}) })
+
+	if !strings.Contains(out, "1. Centennial Puzzle — The first time you lose HP each combat, draw 3 cards.") {
+		t.Fatalf("expected each relic listed as its own numbered choice, got:\n%s", out)
+	}
+	if !strings.Contains(out, "3. Leave") {
+		t.Fatalf("expected Leave to follow the two relics, got:\n%s", out)
+	}
+	if got := len(g.player.Relics); got != before+2 {
+		t.Fatalf("expected both relics to be claimed, got %d -> %d", before, got)
+	}
+	if !core.HasRelic(g.player.Relics, "Anchor") || !core.HasRelic(g.player.Relics, "Centennial Puzzle") {
+		t.Fatalf("expected both chest relics in inventory, got %v", g.player.Relics)
+	}
+}
+
+func TestClaimChestRelics_LeaveSkipsWhatRemains(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Relics)
+	first := core.Relic{Name: "Centennial Puzzle", Desc: "Draw 3 cards."}
+	second := core.Relic{Name: "Anchor", Desc: "Start each combat with 10 Block."}
+	g.queuedInputs = []uint{1, 2} // take Centennial Puzzle, then leave Anchor
+
+	out := captureStdout(t, func() { g.claimChestRelics([]core.Relic{first, second}) })
+
+	if got := len(g.player.Relics); got != before+1 {
+		t.Fatalf("expected exactly 1 relic claimed, got %d -> %d", before, got)
+	}
+	if core.HasRelic(g.player.Relics, "Anchor") {
+		t.Fatal("expected the declined relic to stay in the chest")
+	}
+	if !strings.Contains(out, "You leave Anchor in the chest.") {
+		t.Fatalf("expected the left-behind relic to be named, got:\n%s", out)
+	}
+}
+
+// Opening the chest shows the relic; taking it is a separate choice, so a relic
+// the run does not want can be left behind.
+func TestRunTreasure_DecliningTheRelicKeepsTheGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics := len(g.player.Relics)
+	beforeGold := g.player.Gold
+	g.queuedInputs = []uint{1, 2} // open the chest, then leave the relic
+
+	out := captureStdout(t, func() { g.runTreasure() })
+
+	if got := len(g.player.Relics); got != beforeRelics {
+		t.Fatalf("declining the relic should grant none: %d -> %d", beforeRelics, got)
+	}
+	if !strings.Contains(out, "The chest holds") {
+		t.Fatalf("expected the relic to be shown before the choice, got:\n%s", out)
+	}
+	if g.player.Gold < beforeGold {
+		t.Fatalf("declining the relic should not take gold back: %d -> %d", beforeGold, g.player.Gold)
+	}
+}
+
+// TestRelicFloorGatesBiteInTheBeyond proves the depth conditions from
+// relics.md are honoured: a relic that needs a run ahead of it stops being
+// offered once there is none.
+func TestRelicFloorGatesBiteInTheBeyond(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 3
+
+	pool := []core.Relic{
+		{Name: "Dream Catcher"},
+		{Name: "Prayer Wheel"},
+		{Name: "Preserved Insect"},
+		{Name: "Vajra"},
+	}
+
+	g.floor = 40
+	if got := len(g.availableRelics("test-early", pool)); got != 4 {
+		t.Fatalf("expected all 4 relics on floor 40, got %d", got)
+	}
+
+	g.seenRelicPools = nil
+	g.floor = 50
+	names := map[string]bool{}
+	for _, relic := range g.availableRelics("test-late", pool) {
+		names[relic.Name] = true
+	}
+	if names["Dream Catcher"] || names["Prayer Wheel"] {
+		t.Fatalf("expected the below-floor-49 relics to be gated out on floor 50, got %v", names)
+	}
+	if !names["Preserved Insect"] || !names["Vajra"] {
+		t.Fatalf("expected the ungated relics to survive floor 50, got %v", names)
+	}
+}
+
+// TestEctoplasmIsAnActOneOffer proves the boss relic that ends your income is
+// only traded while a whole run is still ahead.
+func TestEctoplasmIsAnActOneOffer(t *testing.T) {
+	g, _ := newTestGame(t)
+	pool := []core.Relic{{Name: "Ectoplasm"}, {Name: "Sozu"}}
+
+	g.act = 1
+	if got := len(g.availableRelics("boss-act1", pool)); got != 2 {
+		t.Fatalf("expected Ectoplasm to be on offer in Act 1, got %d relics", got)
+	}
+
+	g.seenRelicPools = nil
+	g.act = 3
+	offers := g.availableRelics("boss-act3", pool)
+	if len(offers) != 1 || offers[0].Name != "Sozu" {
+		t.Fatalf("expected only Sozu outside Act 1, got %v", offers)
+	}
+}
+
+// TestMarkOfTheBloomRefusesEveryHeal proves the relic's text holds across the
+// paths that heal — the plain heal, the rest site, and a combat-end relic —
+// because they all pass through restoreHP.
+func TestMarkOfTheBloomRefusesEveryHeal(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.HP = 20
+	captureStdout(t, func() { g.obtainRelic(markOfTheBloom) })
+
+	captureStdout(t, func() { g.Heal(30) })
+	if g.player.HP != 20 {
+		t.Fatalf("expected the heal to be refused, HP %d", g.player.HP)
+	}
+	if healed := g.restoreHP(30); healed != 0 {
+		t.Fatalf("expected restoreHP to report 0 healed, got %d", healed)
+	}
+
+	// Burning Blood is the Ironclad's starter, and it heals at the end of every
+	// fight; the Mark stops that too.
+	captureStdout(t, func() { g.grantCombatRewards() })
+	if g.player.HP != 20 {
+		t.Fatalf("expected Burning Blood to be refused as well, HP %d", g.player.HP)
+	}
+
+	// Raising Max HP is not healing, and is not blocked.
+	g.player.MAX_HP += 10
+	g.player.HP += 10
+	if g.player.HP != 30 {
+		t.Fatalf("expected a Max HP gain to still raise HP, got %d", g.player.HP)
+	}
+}

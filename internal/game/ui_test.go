@@ -1,0 +1,687 @@
+package game
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/qtbytes/slay_the_spire/internal/actmap"
+	"github.com/qtbytes/slay_the_spire/internal/cards"
+	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
+)
+
+// Everything the player reads and types: the combat screen, the overlays over
+// it, the enemy roster, the previews on the hand, and the prompts between rooms.
+
+func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	g.player.AddPower(core.PowerCombust, 5)
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
+	g.player.AddPower(core.PowerMetallicize, 3)
+	g.player.AddPower(core.PowerJuggernaut, 5)
+	g.player.Barricade = true
+	g.player.Corruption = true
+
+	got := g.activePowerSummary()
+
+	for _, want := range []string{
+		"Combust 5",
+		"Dark Embrace 1",
+		"Metallicize 3",
+		"Juggernaut 5",
+		"Barricade",
+		"Corruption",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected active power summary %q to contain %q", got, want)
+		}
+	}
+}
+
+func TestPrintPileView_DrawPileHiddenWithoutFrozenEye(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Inflame"),
+		mustIroncladCard(t, catalog, "Barricade"),
+	}
+
+	out := captureStdout(t, func() {
+		g.printPileView("Draw Pile", g.player.DrawPile, false)
+	})
+
+	if !strings.Contains(out, "Order hidden without Frozen Eye. Showing cards sorted by rarity.") {
+		t.Fatalf("expected hidden draw pile message, got %q", out)
+	}
+	for _, want := range []string{
+		"1. [3] Barricade",
+		"2. [1] Inflame",
+		"3. [1] Strike",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected draw pile listing %q to contain %q", out, want)
+		}
+	}
+}
+
+func TestPrintPileView_DrawPileOrderedWithFrozenEye(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Bash"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+
+	out := captureStdout(t, func() {
+		g.printPileView("Draw Pile", g.player.DrawPile, true)
+	})
+
+	if !strings.Contains(out, "1. [1] Defend") {
+		t.Fatalf("expected Frozen Eye ordered draw pile to show top card first, got %q", out)
+	}
+	if !strings.Contains(out, "2. [2] Bash") {
+		t.Fatalf("expected Frozen Eye ordered draw pile to show second card next, got %q", out)
+	}
+	if !strings.Contains(out, "3. [1] Strike") {
+		t.Fatalf("expected Frozen Eye ordered draw pile to show bottom card last, got %q", out)
+	}
+}
+
+func TestPrintCombatState_ShowsTurnCounter(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.CombatTurnCount = 3
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	out := captureStdout(t, func() {
+		g.printCombatState()
+	})
+
+	if !strings.Contains(out, "═══ Turn 3 │") {
+		t.Fatalf("expected combat UI to show turn counter, got %q", out)
+	}
+}
+
+func TestPrintDeckView_CollapsesDuplicates(t *testing.T) {
+	g, _ := newTestGame(t) // starting Ironclad deck: 5 Strike, 4 Defend, 1 Bash
+
+	out := captureStdout(t, g.printDeckView)
+
+	for _, want := range []string{
+		"Deck — 10 cards",
+		"Strike",
+		"×5",
+		"Defend",
+		"×4",
+		"Bash",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("deck view %q missing %q", out, want)
+		}
+	}
+
+	// A single-copy card carries no count marker on its line.
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "Bash") && strings.Contains(line, "×") {
+			t.Fatalf("Bash (one copy) should have no count marker: %q", line)
+		}
+	}
+}
+
+func TestShowOverlay_HeadlessRendersInline(t *testing.T) {
+	g, _ := newTestGame(t) // testNoInput is set
+
+	// In a headless game showOverlay must not emit escape codes or block on a
+	// keypress; it renders the body inline.
+	out := captureStdout(t, func() {
+		g.showOverlay("Deck", func() { fmt.Print("MARKER") })
+	})
+
+	if strings.Contains(out, altScreenEnter) || strings.Contains(out, altScreenLeave) {
+		t.Fatalf("headless overlay must not emit alt-screen escapes: %q", out)
+	}
+	if !strings.Contains(out, "MARKER") {
+		t.Fatalf("headless overlay should render the body inline, got %q", out)
+	}
+}
+
+// allEnemyBuilders is every single-enemy constructor, for invariants that must
+// hold across the whole roster.
+func allEnemyBuilders() map[string]func(*core.Rng) *en.Enemy {
+	return map[string]func(*core.Rng) *en.Enemy{
+		"Acid Slime (L)":   en.NewAcidSlimeL,
+		"Acid Slime (M)":   en.NewAcidSlimeM,
+		"Acid Slime (S)":   en.NewAcidSlimeS,
+		"Bear":             en.NewBear,
+		"Blue Slaver":      en.NewBlueSlaver,
+		"Book of Stabbing": en.NewBookOfStabbing,
+		"Bronze Automaton": en.NewBronzeAutomaton,
+		"Bronze Orb":       en.NewBronzeOrb,
+		"Byrd":             en.NewByrd,
+		"Centurion":        en.NewCenturion,
+		"Chosen":           en.NewChosen,
+		"Cultist":          en.NewCultist,
+		"Fat Gremlin":      en.NewFatGremlin,
+		"Fungi Beast":      en.NewFungiBeast,
+		"Green Louse":      en.NewGreenLouse,
+		"Gremlin Leader":   en.NewGremlinLeader,
+		"Gremlin Nob":      en.NewGremlinNob,
+		"Gremlin Wizard":   en.NewGremlinWizard,
+		"Guardian":         en.NewGuardian,
+		"Hexaghost":        en.NewHexaghost,
+		"Jaw Worm":         en.NewJawWorm,
+		"Lagavulin":        en.NewLagavulin,
+		"Looter":           en.NewLooter,
+		"Mad Gremlin":      en.NewMadGremlin,
+		"Mugger":           en.NewMugger,
+		"Mystic":           en.NewMystic,
+		"Pointy":           en.NewPointy,
+		"Red Louse":        en.NewRedLouse,
+		"Red Slaver":       en.NewRedSlaver,
+		"Romeo":            en.NewRomeo,
+		"Sentry":           func(rng *core.Rng) *en.Enemy { return en.NewSentry(rng, false) },
+		"Shelled Parasite": en.NewShelledParasite,
+		"Shield Gremlin":   en.NewShieldGremlin,
+		"Slime Boss":       en.NewSlimeBoss,
+		"Snake Plant":      en.NewSnakePlant,
+		"Sneaky Gremlin":   en.NewSneakyGremlin,
+		"Snecko":           en.NewSnecko,
+		"Spheric Guardian": en.NewSphericGuardian,
+		"Spike Slime (L)":  en.NewSpikeSlimeL,
+		"Spike Slime (M)":  en.NewSpikeSlimeM,
+		"Spike Slime (S)":  en.NewSpikeSlimeS,
+		"Taskmaster":       en.NewTaskmaster,
+		"The Champ":        en.NewChamp,
+		"The Collector":    en.NewCollector,
+		"Torch Head":       en.NewTorchHead,
+	}
+}
+
+// An enemy's innate blurb must not name a power it actually carries, or the
+// trait is printed twice — once as a frozen string and once live. That is how
+// a Shelled Parasite came to show "[Plated Armor 14 (…)] [Plated Armor 13]".
+func TestEnemyInnateDesc_DoesNotRepeatALivePower(t *testing.T) {
+	for name, build := range allEnemyBuilders() {
+		e := build(core.NewRng(1))
+		if e.InnateDesc == "" {
+			continue
+		}
+		for _, p := range e.Powers {
+			if strings.Contains(e.InnateDesc, string(p.ID())) {
+				t.Errorf("%s: innate blurb %q repeats its live %s power",
+					name, e.InnateDesc, p.ID())
+			}
+		}
+	}
+}
+
+// The reported line, end to end: a Shelled Parasite must show Plated Armor once,
+// with the live value.
+func TestPrintEnemyRoster_ShowsPlatedArmorOnce(t *testing.T) {
+	g, _ := newTestGame(t)
+	parasite := en.NewShelledParasite(core.NewRng(1))
+	g.foes = []*en.Enemy{parasite}
+
+	out := captureStdout(t, func() { g.printEnemyRoster() })
+
+	if got := strings.Count(out, "Plated Armor"); got != 1 {
+		t.Fatalf("expected Plated Armor to appear once, saw %d times in:\n%s", got, out)
+	}
+	if !strings.Contains(out, "Plated Armor 14 (blocks, and only HP damage dents it)") {
+		t.Fatalf("expected the live Plated Armor with its explanation, got:\n%s", out)
+	}
+}
+
+// And it tracks the real value as the armour is dented.
+func TestPrintEnemyRoster_PlatedArmorShowsTheLiveValue(t *testing.T) {
+	g, _ := newTestGame(t)
+	parasite := en.NewShelledParasite(core.NewRng(1))
+	g.foes = []*en.Enemy{parasite}
+
+	parasite.AddPower(core.PowerPlatedArmor, -1) // 14 -> 13
+	out := captureStdout(t, func() { g.printEnemyRoster() })
+
+	if !strings.Contains(out, "Plated Armor 13") {
+		t.Fatalf("expected the roster to show Plated Armor 13, got:\n%s", out)
+	}
+	if strings.Contains(out, "Plated Armor 14") {
+		t.Fatalf("expected no stale Plated Armor 14, got:\n%s", out)
+	}
+}
+
+// An intent is a promise about what the move does. Attack/Defend has to mean
+// the enemy gains Block; a move that damages you and leaves a debuff behind is
+// Attack/Debuff. The Mystic used to claim Attack/Defend while never blocking.
+func TestEnemyIntents_AttackDebuffMovesAreLabelledAsSuch(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 100000, 100000
+
+	for name, build := range allEnemyBuilders() {
+		foe := build(core.NewRng(3))
+		g.foes = []*en.Enemy{foe}
+		foe.Allies = &g.foes
+
+		captureStdout(t, func() {
+			for range 10 {
+				intent := foe.Intent(g.player)
+				before := foe.Block
+
+				beforeDebuffs := playerDebuffCount(g)
+				foe.TakeTurn(g.player, g.rng)
+				gainedBlock := foe.Block > before
+				debuffed := playerDebuffCount(g) > beforeDebuffs
+
+				if strings.Contains(intent, "Attack/Defend") && debuffed && !gainedBlock {
+					t.Errorf("%s: %q debuffed without gaining Block — that is Attack/Debuff", name, intent)
+					return
+				}
+				if strings.Contains(intent, "Attack/Debuff") && gainedBlock {
+					t.Errorf("%s: %q gained Block — that is Attack/Defend", name, intent)
+					return
+				}
+				foe.HP = foe.MAX_HP
+				if len(g.foes) == 0 {
+					return
+				}
+			}
+		})
+	}
+}
+
+// playerDebuffCount totals the debuff stacks on the player, so a move that
+// leaves one behind can be spotted.
+func playerDebuffCount(g *Game) int {
+	total := 0
+	for _, id := range []core.PowerID{
+		core.PowerWeak, core.PowerVulnerable, core.PowerFrail,
+		core.PowerEntangle, core.PowerHex, core.PowerConfused,
+	} {
+		total += g.player.PowerAmount(id)
+	}
+	return total
+}
+
+// The Mystic specifically: the move that started this.
+func TestMystic_AttackIsLabelledAttackDebuff(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 500, 500
+	mystic := en.NewMystic(core.NewRng(1))
+	g.foes = []*en.Enemy{mystic}
+	mystic.Allies = &g.foes
+
+	found := false
+	captureStdout(t, func() {
+		for range 8 {
+			if strings.Contains(mystic.Intent(g.player), "Attack") {
+				found = true
+				if !strings.Contains(mystic.Intent(g.player), "Attack/Debuff") {
+					t.Fatalf("expected the Mystic's attack to read Attack/Debuff, got %q", mystic.Intent(g.player))
+				}
+			}
+			mystic.TakeTurn(g.player, g.rng)
+		}
+	})
+	if !found {
+		t.Fatal("the Mystic never lined up its attack")
+	}
+}
+
+func mustBlockCard(t *testing.T, catalog *cards.Catalog, name string) *core.Card {
+	t.Helper()
+	if data, ok := core.FindCard(catalog.Ironclad, name); ok {
+		return core.NewCard(data, core.ResolveCardEffect(name))
+	}
+	if data, ok := core.FindCard(catalog.Colorless, name); ok {
+		return core.NewCard(data, core.ResolveCardEffect(name))
+	}
+	t.Fatalf("block card %q not found in catalog", name)
+	return nil
+}
+
+// Every registered block preview must equal the Block the card's own effect
+// actually grants (at Dexterity 0, no Frail) — otherwise the hand tag would lie.
+func TestBlockPreview_MatchesActualBlockGained(t *testing.T) {
+	cards := []struct {
+		name string
+		base int
+	}{
+		{"Defend", 5}, {"Armaments", 5}, {"Iron Wave", 5}, {"Shrug It Off", 8},
+		{"True Grit", 7}, {"Flame Barrier", 12}, {"Power Through", 15},
+		{"Finesse", 2}, {"Good Instincts", 6}, {"Panic Button", 30},
+	}
+	for _, tc := range cards {
+		t.Run(tc.name, func(t *testing.T) {
+			g, catalog := newTestGame(t) // fresh game: some cards set per-turn state
+			card := mustBlockCard(t, catalog, tc.name)
+			g.player.Hand = nil
+			g.player.Block = 0
+			g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+			info, ok := core.BlockPreview(g.player, card)
+			if !ok || info.Amount != tc.base {
+				t.Fatalf("BlockPreview = %d (ok=%v), want base %d", info.Amount, ok, tc.base)
+			}
+
+			captureStdout(t, func() {
+				card.Effect(g, g.player, &g.foes[0].Combatant, card)
+			})
+			if got := int(g.player.Block); got != tc.base {
+				t.Fatalf("effect granted %d Block, but preview base is %d", got, tc.base)
+			}
+		})
+	}
+}
+
+// The previewed tag runs through CalcBlock, so it reflects Dexterity and Frail
+// exactly like the real gain.
+func TestBlockPreview_TagReflectsDexterityAndFrail(t *testing.T) {
+	g, catalog := newTestGame(t)
+	defend := mustBlockCard(t, catalog, "Defend")
+
+	info, _ := core.BlockPreview(g.player, defend)
+	if got := g.player.CalcBlock(info.Amount); got != 5 {
+		t.Fatalf("Defend at Dex 0: CalcBlock = %d, want 5", got)
+	}
+
+	g.player.Dexterity = 2
+	if got := g.player.CalcBlock(info.Amount); got != 7 {
+		t.Fatalf("Defend at Dex 2: CalcBlock = %d, want 7", got)
+	}
+
+	g.player.AddPower(core.PowerFrail, 1)
+	if got := g.player.CalcBlock(info.Amount); got != 5 { // floor((5+2)*0.75)=5
+		t.Fatalf("Defend at Dex 2 + Frail: CalcBlock = %d, want 5", got)
+	}
+}
+
+// Playing a block card logs the Block gained (after Dexterity), and the log
+// value matches the Block actually added.
+func TestPlayCard_LogsBlockGainedWithDexterity(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Dexterity = 2
+	defend := mustBlockCard(t, catalog, "Defend")
+	g.player.Hand = []*core.Card{defend}
+	g.player.Energy = 3
+	g.player.Block = 0
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "gains 7 Block. (7)") {
+		t.Fatalf("expected block-gain log 'gains 7 Block. (7)', got:\n%s", out)
+	}
+	if g.player.Block != 7 {
+		t.Fatalf("expected 7 Block gained, got %d", g.player.Block)
+	}
+}
+
+// The relic view is the only place a relic's description can be read after the
+// moment it was picked up, so it must show every relic with its text.
+func TestPrintRelicView_ShowsEveryRelicWithItsDescription(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = []core.Relic{
+		{Name: "Burning Blood", Desc: "At the end of combat, heal 6 HP."},
+		{Name: "Torii", Desc: "Whenever you would receive 5 or less unblocked Attack damage, reduce it to 1."},
+	}
+
+	out := captureStdout(t, func() { g.printRelicView() })
+
+	for _, want := range []string{
+		"Burning Blood", "At the end of combat, heal 6 HP.",
+		"Torii", "reduce it to 1.",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected the relic view to contain %q, got:\n%s", want, out)
+		}
+	}
+}
+
+// A counter relic shows its progress, the same way the status line does.
+func TestPrintRelicView_ShowsCounterProgress(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = []core.Relic{
+		{Name: "Happy Flower", Desc: "Every 3 turns, gain [E]."},
+	}
+	g.player.RestorePersistentRelicCounters(map[string]int{"Happy Flower": 2})
+
+	out := captureStdout(t, func() { g.printRelicView() })
+
+	if !strings.Contains(out, "Happy Flower 2/3") {
+		t.Fatalf("expected the counter in the relic view, got:\n%s", out)
+	}
+}
+
+// With no relics it says so rather than printing an empty list.
+func TestPrintRelicView_HandlesAnEmptyCollection(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = nil
+
+	out := captureStdout(t, func() { g.printRelicView() })
+
+	if !strings.Contains(out, "(none)") {
+		t.Fatalf("expected the empty relic view to say so, got:\n%s", out)
+	}
+}
+
+// The status line and the relic view name relics identically — they share one
+// helper, and this pins that they cannot drift apart.
+func TestRelicDisplayName_MatchesTheStatusLine(t *testing.T) {
+	g, _ := newTestGame(t)
+	plain := core.Relic{Name: "Anchor", Desc: "Start each combat with 10 Block."}
+	counter := core.Relic{Name: "Happy Flower", Desc: "Every 3 turns, gain [E]."}
+	g.player.Relics = []core.Relic{plain, counter}
+	g.player.RestorePersistentRelicCounters(map[string]int{"Happy Flower": 1})
+
+	if got := g.relicDisplayName(plain); got != "Anchor" {
+		t.Errorf("expected a plain relic to render as its name, got %q", got)
+	}
+	if got := g.relicDisplayName(counter); got != "Happy Flower 1/3" {
+		t.Errorf("expected the counter appended, got %q", got)
+	}
+}
+
+// Pressing 'l' at any prompt opens the view, the way 'd' opens the deck.
+func TestRelicKey_OpensTheRelicView(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = []core.Relic{
+		{Name: "Burning Blood", Desc: "At the end of combat, heal 6 HP."},
+	}
+
+	var handled bool
+	out := captureStdout(t, func() { handled = g.handleGlobalKey(keyRelics) })
+
+	if !handled {
+		t.Fatal("expected 'l' to be handled as a global shortcut")
+	}
+	if !strings.Contains(out, "At the end of combat, heal 6 HP.") {
+		t.Fatalf("expected the relic view to be rendered, got:\n%s", out)
+	}
+}
+
+// The key must not collide with the ones already bound.
+func TestRelicKey_DoesNotCollide(t *testing.T) {
+	bound := map[byte]string{
+		keyEndTurn: "end turn", keyQuit: "quit", keyMap: "map", keyDeck: "deck",
+		keyDrawPile: "draw", keyDiscardPile: "discard", keyExhaustPile: "exhaust",
+		keyPotion: "potion", keyRestart: "restart",
+	}
+	if what, taken := bound[keyRelics]; taken {
+		t.Fatalf("the relic key %q is already bound to %s", keyRelics, what)
+	}
+}
+
+// The prompt advertises the new key.
+func TestCombatPrompt_AdvertisesTheRelicKey(t *testing.T) {
+	g, _ := newTestGame(t)
+	out := captureStdout(t, func() { g.printCombatState() })
+
+	if !strings.Contains(out, "[L] relics") {
+		t.Fatalf("expected the prompt to list the relic key, got:\n%s", out)
+	}
+}
+
+// withPotion gives the player a potion that is usable on the map.
+func withPotion(g *Game) {
+	g.player.Potions = []core.Potion{{Name: "Fruit Juice", Desc: "Raise your Max HP by 5."}}
+}
+
+// The path prompt lists rooms and nothing else. 'v' still works, it is just not
+// advertised — the same as [M] map and [D] deck.
+func TestChooseNextRoom_DoesNotAdvertiseThePotionKey(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.actMap = actmap.GenerateAct1(core.NewRng(1))
+	withPotion(g)
+	if !g.hasOutOfCombatPotion() {
+		t.Fatal("precondition: the potion should be usable on the map")
+	}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() { g.chooseNextRoom(0, g.actMap.StartingCols()) })
+
+	if strings.Contains(out, "use a potion") {
+		t.Fatalf("expected no potion hint in the path prompt, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Choose your path to Floor 1:") {
+		t.Fatalf("expected the path prompt itself, got:\n%s", out)
+	}
+}
+
+// Same for the step into the boss.
+func TestChooseBossRoom_DoesNotAdvertiseThePotionKey(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.actMap = actmap.GenerateAct1(core.NewRng(1))
+	withPotion(g)
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() { g.chooseBossRoom() })
+
+	if strings.Contains(out, "use a potion") {
+		t.Fatalf("expected no potion hint at the boss prompt, got:\n%s", out)
+	}
+}
+
+// The key still opens the potion menu from a map prompt.
+func TestPotionKey_StillWorksOutOfCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.inCombat = false
+	withPotion(g)
+	g.queuedInputs = []uint{2} // Cancel
+
+	var handled bool
+	out := captureStdout(t, func() { handled = g.handleGlobalKey(keyPotion) })
+
+	if !handled {
+		t.Fatal("expected 'v' to remain a global shortcut out of combat")
+	}
+	if !strings.Contains(out, "Use a potion:") {
+		t.Fatalf("expected the potion menu to open, got:\n%s", out)
+	}
+}
+
+// readSingleDigit takes exactly one keypress, whatever the surrounding prompt
+// is doing — a menu reached mid-way through a two-digit choice must not leave a
+// digit behind for that choice to swallow.
+func TestReadSingleDigit_ConsumesExactlyOneDigit(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.testNoInput = false
+	// Two keys queued: the menu must take the first and leave the second.
+	g.queuedKeys = []byte{'2', '7'}
+
+	if got := g.readSingleDigit(4); got != 2 {
+		t.Fatalf("expected the first digit, got %d", got)
+	}
+	if len(g.queuedKeys) != 1 || g.queuedKeys[0] != '7' {
+		t.Fatalf("expected the second key to be left untouched, got %q", g.queuedKeys)
+	}
+}
+
+// The contrast that matters: given the same two keys, Read on a big menu takes
+// both as one two-digit choice, while readSingleDigit takes only the first.
+// That is exactly why the potion menu cannot share Read — the shop's prompt is
+// big enough to extend, and would eat the potion's digit.
+func TestReadSingleDigit_TakesOneKeyWhereReadWouldTakeTwo(t *testing.T) {
+	big, _ := newTestGame(t)
+	big.testNoInput = false
+	big.queuedKeys = []byte{'1', '2'}
+	if got := big.Read(12); got != 12 {
+		t.Fatalf("expected Read on a 12-option menu to build 12 from both keys, got %d", got)
+	}
+	if len(big.queuedKeys) != 0 {
+		t.Fatalf("expected Read to consume both keys, %q left", big.queuedKeys)
+	}
+
+	small, _ := newTestGame(t)
+	small.testNoInput = false
+	small.queuedKeys = []byte{'1', '2'}
+	if got := small.readSingleDigit(9); got != 1 {
+		t.Fatalf("expected readSingleDigit to take only the first key, got %d", got)
+	}
+	if len(small.queuedKeys) != 1 || small.queuedKeys[0] != '2' {
+		t.Fatalf("expected the second key to survive for the outer prompt, got %q", small.queuedKeys)
+	}
+}
+
+// Reading the player's keys (input.go).
+
+func TestRead_QueuedInputsSupportsMultiDigitChoices(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.queuedInputs = []uint{12}
+
+	if got := g.Read(15); got != 12 {
+		t.Fatalf("expected queued multi-digit choice 12, got %d", got)
+	}
+}
+
+// With a full 10-card hand, pressing '1' must wait: Enter confirms card 1,
+// '0' extends to card 10. It must not instantly play card 1.
+func TestReadHandSelection_TenCardHandWaitsForSecondDigit(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Hand = nil
+	for i := 0; i < 10; i++ {
+		g.player.Hand = append(g.player.Hand, mustIroncladCard(t, catalog, "Strike"))
+	}
+
+	g.queuedKeys = []byte{'\r'} // '1' then Enter → card 1
+	if idx, ok := g.readHandSelection('1'); !ok || idx != 0 {
+		t.Fatalf("'1' + Enter: got idx=%d ok=%v, want idx=0 ok=true", idx, ok)
+	}
+
+	g.queuedKeys = []byte{'0'} // '1' then '0' → card 10
+	if idx, ok := g.readHandSelection('1'); !ok || idx != 9 {
+		t.Fatalf("'1' + '0': got idx=%d ok=%v, want idx=9 ok=true", idx, ok)
+	}
+}
+
+// A leading digit that cannot begin a two-digit option resolves immediately
+// (no wait), even with a 10-card hand.
+func TestReadHandSelection_NonPrefixDigitResolvesImmediately(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Hand = nil
+	for i := 0; i < 10; i++ {
+		g.player.Hand = append(g.player.Hand, mustIroncladCard(t, catalog, "Strike"))
+	}
+
+	// No queued keys: '5' must resolve without reading a second key.
+	if idx, ok := g.readHandSelection('5'); !ok || idx != 4 {
+		t.Fatalf("'5' on a 10-card hand: got idx=%d ok=%v, want idx=4 ok=true", idx, ok)
+	}
+}
+
+// A small hand never waits and rejects out-of-range digits.
+func TestReadHandSelection_SmallHandRejectsOutOfRange(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+
+	if idx, ok := g.readHandSelection('2'); !ok || idx != 1 {
+		t.Fatalf("'2' on a 2-card hand: got idx=%d ok=%v, want idx=1 ok=true", idx, ok)
+	}
+	captureStdout(t, func() {
+		if idx, ok := g.readHandSelection('7'); ok {
+			t.Fatalf("'7' on a 2-card hand: expected rejection, got idx=%d", idx)
+		}
+	})
+}

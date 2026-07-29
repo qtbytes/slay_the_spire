@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
@@ -1014,5 +1015,579 @@ func TestFlameBarrier_DealsRawReflectedDamageThroughBlock(t *testing.T) {
 	}
 	if got := attacker.HP; got != 19 {
 		t.Fatalf("expected Flame Barrier to deal 1 raw HP damage after block, got %d", got)
+	}
+}
+
+// Demon Form's Strength appeared on the header from nowhere: the power changed
+// the board every turn without saying so.
+func TestDemonForm_AnnouncesTheStrengthItGrants(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerDemonForm, 2)
+
+	out := captureStdout(t, func() { g.player.TickPowersStartOfTurn(g) })
+
+	if !strings.Contains(out, "Demon Form grants 2 Strength.") {
+		t.Fatalf("expected Demon Form to announce its Strength, got:\n%s", out)
+	}
+	if got := g.player.Strength; got != 2 {
+		t.Fatalf("expected 2 Strength, got %d", got)
+	}
+	// The running total is what makes the header add up on later turns.
+	if !strings.Contains(out, "(Str 2)") {
+		t.Fatalf("expected the new Strength total in the line, got:\n%s", out)
+	}
+}
+
+// It reports the total, not just the increment, as Strength accumulates.
+func TestDemonForm_ReportsTheRunningStrengthTotal(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerDemonForm, 2)
+
+	captureStdout(t, func() { g.player.TickPowersStartOfTurn(g) })
+	out := captureStdout(t, func() { g.player.TickPowersStartOfTurn(g) })
+
+	if !strings.Contains(out, "(Str 4)") {
+		t.Fatalf("expected the second turn to report Str 4, got:\n%s", out)
+	}
+}
+
+// Berserk was silent in the same way — the extra Energy simply appeared.
+func TestBerserk_AnnouncesTheEnergyItGrants(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerBerserk, 1)
+	g.player.Energy = 3
+	g.player.MaxEnergy = 3
+
+	out := captureStdout(t, func() { g.player.TickPowersStartOfTurn(g) })
+
+	if !strings.Contains(out, "Berserk grants 1 Energy. (4/3)") {
+		t.Fatalf("expected Berserk to announce its Energy, got:\n%s", out)
+	}
+}
+
+// Every power that changes the board at the start of a turn should say so, so
+// nothing on the header is unexplained.
+func TestStartOfTurnPowers_AnnounceThemselves(t *testing.T) {
+	for _, tc := range []struct {
+		id   core.PowerID
+		want string
+	}{
+		{id: core.PowerDemonForm, want: "Demon Form"},
+		{id: core.PowerBerserk, want: "Berserk"},
+	} {
+		g, _ := newTestGame(t)
+		g.player.AddPower(tc.id, 1)
+
+		out := captureStdout(t, func() { g.player.TickPowersStartOfTurn(g) })
+
+		if !strings.Contains(out, tc.want) {
+			t.Errorf("expected %s to announce itself at turn start, got:\n%s", tc.id, out)
+		}
+	}
+}
+
+// TestConstrictedCostsHPEveryTurn proves the Spire Growth's grip does not count
+// down: it takes the same HP at the end of every turn for the rest of the fight.
+func TestConstrictedCostsHPEveryTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 60
+
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffConstricted, 10)
+	for turn := 1; turn <= 2; turn++ {
+		g.player.TickPowersEndOfTurn(g)
+		g.player.TickDebuffDurationsPlayer()
+	}
+
+	if g.player.HP != 40 {
+		t.Fatalf("expected two turns of Constricted 10 to cost 20 HP (60 → 40), got %d", g.player.HP)
+	}
+	if got := g.player.PowerAmount(core.PowerConstricted); got != 10 {
+		t.Fatalf("expected Constricted to stay at 10 stacks, got %d", got)
+	}
+}
+
+// TestConstrictedIsDamageNotHPLoss proves Block soaks the grip: Constricted
+// deals damage, so Block still standing at the end of the turn absorbs it and
+// only the overflow costs HP.
+func TestConstrictedIsDamageNotHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 60
+	g.player.Block = 6
+
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffConstricted, 10)
+	g.player.TickPowersEndOfTurn(g)
+
+	if g.player.HP != 56 {
+		t.Fatalf("expected Block 6 to soak 6 of Constricted 10 (60 → 56 HP), got %d", g.player.HP)
+	}
+	if g.player.Block != 0 {
+		t.Fatalf("expected the Block to be spent, got %d", g.player.Block)
+	}
+}
+
+// TestSlowScalesDamageWithCardsPlayed proves Slow reads the turn's card count,
+// not a stack total, and that the count resets when the turn ends.
+func TestSlowScalesDamageWithCardsPlayed(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(50)
+
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffSlow, 1)
+	if got := attacker.CalcDamage(&g.player.Combatant, 10); got != 10 {
+		t.Fatalf("expected Slow with no cards played to leave 10 damage alone, got %d", got)
+	}
+
+	for range 3 {
+		g.player.TriggerCardPlayed(g, core.TypeAttack)
+	}
+	if got := attacker.CalcDamage(&g.player.Combatant, 10); got != 13 {
+		t.Fatalf("expected 3 cards under Slow to raise 10 damage to 13, got %d", got)
+	}
+
+	g.player.TickPowersEndOfTurn(g)
+	if got := attacker.CalcDamage(&g.player.Combatant, 10); got != 10 {
+		t.Fatalf("expected Slow's tally to reset at end of turn, got %d damage", got)
+	}
+}
+
+// TestDrawReductionCostsOneCardPerTurn proves Head Slam's debuff takes a card
+// off the opening draw and expires on schedule.
+func TestDrawReductionCostsOneCardPerTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.initCombat()
+
+	foe := g.foes[0]
+	foe.ApplyBuff(&g.player.Combatant, core.BuffDrawReduction, 2)
+	if got := g.player.PowerAmount(core.PowerDrawReduction); got != 2 {
+		t.Fatalf("expected 2 turns of Draw Reduction, got %d", got)
+	}
+
+	// The turn loop never discards here, so the hand is recycled by hand and each
+	// turn's hand size is that turn's draw.
+	drawnThisTurn := func() int {
+		g.player.DiscardPile = append(g.player.DiscardPile, g.player.Hand...)
+		g.player.Hand = nil
+		captureStdout(t, func() { g.HandleUserTurn() })
+		return len(g.player.Hand)
+	}
+
+	if got := drawnThisTurn(); got != 4 {
+		t.Fatalf("expected Draw Reduction to deal 4 cards instead of 5, got %d", got)
+	}
+	if got := drawnThisTurn(); got != 4 {
+		t.Fatalf("expected Draw Reduction to cost a card on its second turn too, got %d", got)
+	}
+	if got := drawnThisTurn(); got != 5 {
+		t.Fatalf("expected a full 5-card hand once Draw Reduction expired, got %d", got)
+	}
+	if g.player.HasPower(core.PowerDrawReduction) {
+		t.Fatalf("expected Draw Reduction to have expired after 2 turns")
+	}
+}
+
+// TestFadingKillsItsOwner proves the Transient's timer, not its 999 HP, is what
+// ends it.
+func TestFadingKillsItsOwner(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(999)
+	foe.AddPower(core.PowerFading, 2)
+
+	foe.TickPowersEndOfTurn(g)
+	if foe.HP == 0 {
+		t.Fatalf("expected Fading 2 to survive its first tick")
+	}
+	foe.TickPowersEndOfTurn(g)
+	if foe.HP != 0 {
+		t.Fatalf("expected Fading to kill its owner on the second tick, HP %d", foe.HP)
+	}
+}
+
+// TestRegenerateAndStrengthUpTickAtEndOfTurn covers the two traits that simply
+// grow their owner every turn.
+func TestRegenerateAndStrengthUpTickAtEndOfTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(100)
+	foe.HP = 80
+	foe.AddPower(core.PowerRegenerate, 10)
+	foe.AddPower(core.PowerStrengthUp, 3)
+
+	foe.TickPowersEndOfTurn(g)
+	if foe.HP != 90 {
+		t.Fatalf("expected Regenerate 10 to heal 80 → 90, got %d", foe.HP)
+	}
+	if foe.Strength != 3 {
+		t.Fatalf("expected Strength Up 3 to grant 3 Strength on its first turn, got %d", foe.Strength)
+	}
+
+	foe.TickPowersEndOfTurn(g)
+	if foe.HP != 100 {
+		t.Fatalf("expected Regenerate to cap at Max HP, got %d", foe.HP)
+	}
+	if foe.Strength != 6 {
+		t.Fatalf("expected Strength Up to keep granting Strength, got %d", foe.Strength)
+	}
+}
+
+// TestTimeWarpEndsTheTurnOnTheTwelfthCard proves the counter trips exactly once
+// per twelve cards and asks the driver to end the turn.
+func TestTimeWarpEndsTheTurnOnTheTwelfthCard(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(456)
+	foe.AddPower(core.PowerTimeWarp, 1)
+
+	for i := 1; i < 12; i++ {
+		if foe.TickTimeWarp() {
+			t.Fatalf("expected Time Warp to hold until the 12th card, tripped on %d", i)
+		}
+	}
+	if !foe.TickTimeWarp() {
+		t.Fatalf("expected the 12th card to trip Time Warp")
+	}
+	if foe.TickTimeWarp() {
+		t.Fatalf("expected the counter to reset after tripping")
+	}
+
+	g.EndPlayerTurn()
+	if !g.forcedTurnEnd {
+		t.Fatalf("expected EndPlayerTurn to flag the turn for an early close")
+	}
+}
+
+// TestVoidDrainsEnergyWhenDrawn proves the Void's cost lands as it enters the
+// hand, and that an empty pool is not driven negative.
+func TestVoidDrainsEnergyWhenDrawn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Energy = 3
+	g.player.Hand = nil
+	g.player.DrawPile = []*core.Card{core.MakeVoid(), core.MakeVoid()}
+
+	g.drawCards(1)
+	if g.player.Energy != 2 {
+		t.Fatalf("expected drawing a Void to cost 1 Energy (3 → 2), got %d", g.player.Energy)
+	}
+
+	g.player.Energy = 0
+	g.drawCards(1)
+	if g.player.Energy != 0 {
+		t.Fatalf("expected an empty Energy pool to stay at 0, got %d", g.player.Energy)
+	}
+}
+
+// TestCleanseStripsTheBeyondsDebuffs proves Orange Pellets and the like treat
+// the new statuses as debuffs.
+func TestCleanseStripsTheBeyondsDebuffs(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(10)
+
+	attacker.ApplyBuff(&g.player.Combatant, core.BuffConstricted, 8)
+	attacker.ApplyBuff(&g.player.Combatant, core.BuffSlow, 1)
+	attacker.ApplyBuff(&g.player.Combatant, core.BuffDrawReduction, 2)
+
+	g.player.ClearDebuffs()
+	for _, id := range []core.PowerID{core.PowerConstricted, core.PowerSlow, core.PowerDrawReduction} {
+		if g.player.HasPower(id) {
+			t.Fatalf("expected a cleanse to strip %s", id)
+		}
+	}
+}
+
+// TestArtifactAbsorbsTheBeyondsDebuffs proves they route through ApplyBuff
+// rather than being poked straight onto the player.
+func TestArtifactAbsorbsTheBeyondsDebuffs(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(10)
+	g.player.AddPower(core.PowerArtifact, 1)
+
+	attacker.ApplyBuff(&g.player.Combatant, core.BuffConstricted, 8)
+	if g.player.HasPower(core.PowerConstricted) {
+		t.Fatalf("expected Artifact to absorb Constricted")
+	}
+	if got := g.player.PowerAmount(core.PowerArtifact); got != 0 {
+		t.Fatalf("expected the Artifact charge to be spent, %d left", got)
+	}
+}
+
+// sneckoEye is the boss relic that confuses its own owner every combat.
+var sneckoEye = core.Relic{
+	Name: "Snecko Eye",
+	Desc: "At the start of your turn, draw 2 additional cards. Start each combat Confused.",
+}
+
+// A Confusion an enemy inflicts is a debuff, so Artifact absorbs it.
+func TestConfused_ArtifactAbsorbsTheSneckosGlare(t *testing.T) {
+	g, _ := newTestGame(t)
+	snecko := en.NewSnecko(core.NewRng(1))
+	g.foes = []*en.Enemy{snecko}
+	g.player.AddPower(core.PowerArtifact, 1)
+
+	out := captureStdout(t, func() {
+		snecko.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
+	})
+
+	if g.player.HasPower(core.PowerConfused) {
+		t.Fatal("expected Artifact to absorb the Snecko's Confusion")
+	}
+	if g.player.HasPower(core.PowerArtifact) {
+		t.Fatal("expected the Artifact charge to be spent")
+	}
+	if !strings.Contains(out, "Artifact absorbs") {
+		t.Fatalf("expected the absorption to be announced, got:\n%s", out)
+	}
+
+	// With no charge left it lands.
+	snecko.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
+	if !g.player.HasPower(core.PowerConfused) {
+		t.Fatal("expected Confusion to apply once Artifact is gone")
+	}
+}
+
+// The Snecko's own action must respect a refusal and not announce a glare that
+// never landed.
+func TestConfused_SneckoGlareActionRespectsArtifact(t *testing.T) {
+	g, _ := newTestGame(t)
+	snecko := en.NewSnecko(core.NewRng(1))
+	g.foes = []*en.Enemy{snecko}
+	g.player.AddPower(core.PowerArtifact, 1)
+
+	// The Snecko opens with Perplexing Glare.
+	out := captureStdout(t, func() { snecko.TakeTurn(g.player, g.rng) })
+
+	if g.player.HasPower(core.PowerConfused) {
+		t.Fatal("expected the glare to be absorbed")
+	}
+	if strings.Contains(out, "stares you down") {
+		t.Fatalf("expected no glare announcement when Artifact absorbed it, got:\n%s", out)
+	}
+}
+
+// Snecko Eye confuses its own owner, and your own Artifact must not eat that.
+func TestConfused_ArtifactDoesNotAbsorbSneckoEye(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, sneckoEye)
+	g.player.AddPower(core.PowerArtifact, 1)
+
+	captureStdout(t, func() {
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
+	})
+
+	if !g.player.HasPower(core.PowerConfused) {
+		t.Fatal("expected Snecko Eye's own Confusion to apply")
+	}
+	if !g.player.HasPower(core.PowerArtifact) {
+		t.Fatal("expected the Artifact charge to survive a self-applied Confusion")
+	}
+}
+
+// Confusion randomises card costs as they are drawn.
+func TestConfused_RandomisesDrawnCardCosts(t *testing.T) {
+	deckOfStrikes := func(t *testing.T, g *Game, catalog *cards.Catalog) {
+		t.Helper()
+		cd, ok := catalog.FindCardData("Strike")
+		if !ok {
+			t.Fatal("catalog has no Strike")
+		}
+		g.player.Deck = nil
+		for range 12 {
+			g.player.Deck = append(g.player.Deck, core.NewCard(cd, core.ResolveCardEffect(cd.Name)))
+		}
+	}
+
+	// Unconfused, every Strike still costs 1.
+	g, catalog := newTestGame(t)
+	deckOfStrikes(t, g, catalog)
+	captureStdout(t, func() {
+		g.initCombat()
+		g.drawCards(10)
+	})
+	for _, c := range g.player.Hand {
+		if c.EffectiveCost() != 1 {
+			t.Fatalf("expected an unconfused Strike to cost 1, got %d", c.EffectiveCost())
+		}
+	}
+
+	// Confused, the costs vary.
+	g, catalog = newTestGame(t)
+	deckOfStrikes(t, g, catalog)
+	costs := map[int]bool{}
+	captureStdout(t, func() {
+		g.initCombat()
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
+		g.drawCards(10)
+	})
+	for _, c := range g.player.Hand {
+		costs[c.EffectiveCost()] = true
+	}
+	if len(costs) < 2 {
+		t.Fatalf("expected Confusion to vary the costs of 10 identical Strikes, saw only %v", costs)
+	}
+}
+
+// Confusion is on or off, never stacked.
+func TestConfused_DoesNotStack(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	captureStdout(t, func() {
+		for range 4 {
+			g.player.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
+		}
+	})
+
+	if got := g.player.PowerAmount(core.PowerConfused); got != 1 {
+		t.Fatalf("expected Confusion to sit at 1, got %d", got)
+	}
+}
+
+// It is combat-scoped: a new fight starts clear unless something re-applies it.
+func TestConfused_ClearsBetweenCombats(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() {
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
+		g.initCombat()
+	})
+
+	if g.player.HasPower(core.PowerConfused) {
+		t.Fatal("expected Confusion to be gone at the start of the next combat")
+	}
+}
+
+// Snecko Eye brings it back every combat, though.
+func TestConfused_SneckoEyeReappliesEachCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, sneckoEye)
+
+	for fight := range 3 {
+		captureStdout(t, func() { g.initCombat() })
+		if !g.player.HasPower(core.PowerConfused) {
+			t.Fatalf("fight %d: expected Snecko Eye to confuse you again", fight+1)
+		}
+	}
+}
+
+// Confusion is worth showing: it belongs in the powers list, since nothing
+// else on screen explains why a Strike suddenly costs 3.
+func TestConfused_IsShownInThePowersList(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() {
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
+	})
+
+	summaries := strings.Join(g.player.PowerSummaries(), " ")
+	if !strings.Contains(summaries, "Confused") {
+		t.Fatalf("expected Confused among the powers, got %q", summaries)
+	}
+}
+
+// Orange Pellets removes all debuffs, and Confusion is one of them — it is the
+// only way to shed a Snecko roll mid-combat.
+func TestConfused_OrangePelletsRemovesIt(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() {
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffConfused, 1)
+		g.player.AddPower(core.PowerHex, 1)
+		g.player.AddPower(core.PowerWeak, 2)
+		g.player.AddPower(core.PowerArtifact, 1) // a charge, not a debuff
+		g.player.ClearDebuffs()
+	})
+
+	for _, id := range []core.PowerID{core.PowerConfused, core.PowerHex, core.PowerWeak} {
+		if g.player.HasPower(id) {
+			t.Errorf("expected %s to be cleansed", id)
+		}
+	}
+	if !g.player.HasPower(core.PowerArtifact) {
+		t.Error("expected Artifact to survive a debuff cleanse")
+	}
+}
+
+// Upgrading a card mid-combat re-prices it at its printed cost, which is how
+// Armaments rescues a card Confusion priced at 3.
+func TestConfused_UpgradingClearsTheRandomisedCost(t *testing.T) {
+	_, catalog := newTestGame(t)
+	cd, ok := catalog.FindCardData("Strike")
+	if !ok {
+		t.Fatal("catalog has no Strike")
+	}
+	card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
+
+	card.RandomizeCostForCombat(3)
+	if got := card.EffectiveCost(); got != 3 {
+		t.Fatalf("expected the Confused roll to price it at 3, got %d", got)
+	}
+
+	card.UpgradeForCombat()
+	if got := card.EffectiveCost(); got != cd.CostPlus {
+		t.Fatalf("expected the upgrade to restore the printed cost %d, got %d", cd.CostPlus, got)
+	}
+}
+
+// A cost a card effect set is not a Confusion roll, so an upgrade must leave it
+// alone — otherwise Armaments would undo Madness.
+func TestConfused_UpgradingKeepsACostSetByACardEffect(t *testing.T) {
+	_, catalog := newTestGame(t)
+	cd, ok := catalog.FindCardData("Strike")
+	if !ok {
+		t.Fatal("catalog has no Strike")
+	}
+	card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
+
+	card.SetCombatCost(0) // Madness
+	card.UpgradeForCombat()
+
+	if got := card.EffectiveCost(); got != 0 {
+		t.Fatalf("expected the effect-set cost of 0 to survive an upgrade, got %d", got)
+	}
+}
+
+// A Confusion roll is not re-rolled for a card put into hand rather than drawn,
+// and X-cost cards are never priced at all.
+func TestConfused_LeavesSentinelCostsAlone(t *testing.T) {
+	_, catalog := newTestGame(t)
+	cd, ok := catalog.FindCardData("Whirlwind") // an X-cost Attack
+	if !ok {
+		t.Skip("catalog has no X-cost card to check")
+	}
+	card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
+
+	card.RandomizeCostForCombat(3)
+	if got := card.EffectiveCost(); got != core.CostX {
+		t.Fatalf("expected an X cost to survive Confusion, got %d", got)
+	}
+}
+
+// A duplicate keeps the cost the original rolled.
+func TestConfused_DuplicatesKeepTheRolledCost(t *testing.T) {
+	_, catalog := newTestGame(t)
+	cd, ok := catalog.FindCardData("Strike")
+	if !ok {
+		t.Fatal("catalog has no Strike")
+	}
+	card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
+	card.RandomizeCostForCombat(2)
+
+	if got := card.Clone().EffectiveCost(); got != 2 {
+		t.Fatalf("expected the duplicate to keep the rolled cost 2, got %d", got)
+	}
+}
+
+// The other half of the relic: two extra cards at the start of each turn.
+func TestSneckoEye_DrawsTwoExtraCardsEachTurn(t *testing.T) {
+	withRelic := func(hasEye bool) int {
+		g, _ := newTestGame(t)
+		if hasEye {
+			g.player.Relics = append(g.player.Relics, sneckoEye)
+		}
+		captureStdout(t, func() {
+			g.initCombat()
+			g.HandleUserTurn()
+		})
+		return len(g.player.Hand)
+	}
+
+	plain, eye := withRelic(false), withRelic(true)
+	if plain != 5 {
+		t.Fatalf("expected a 5-card opening hand, got %d", plain)
+	}
+	if eye != 7 {
+		t.Fatalf("expected Snecko Eye to draw 2 more (7 cards), got %d", eye)
 	}
 }

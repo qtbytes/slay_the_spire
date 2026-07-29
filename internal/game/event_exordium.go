@@ -9,7 +9,7 @@ import (
 
 // The Exordium's own events (Act 1, data/act1.md) — the ones no later act
 // draws from. The shrines every act shares live in event_shrines.go, and the
-// pools themselves in event_pools.go.
+// pools themselves at the bottom of event.go.
 
 type ScrapOozeSearch struct {
 	startChancePercent int
