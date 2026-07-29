@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -3229,5 +3230,44 @@ func TestCardReward_ActUpgradeChance(t *testing.T) {
 	city, beyond := upgraded(2), upgraded(3)
 	if city == 0 || beyond <= city {
 		t.Fatalf("expected the City to upgrade some offers and the Beyond more, got %d and %d of 600", city, beyond)
+	}
+}
+
+// The reward screen can always be walked away from: without a Leave row, a
+// potion there was no room for (or a relic better left alone) was the only way
+// off the screen.
+func TestCombatRewards_AlwaysOfferLeave(t *testing.T) {
+	// The screen is interactive, so it needs a game that reads input, and two
+	// identical runs: one to see where Leave sits, one to press it.
+	rewardScreen := func(inputs []uint) (*Game, string) {
+		g, _ := newTestGame(t)
+		g.testNoInput = false
+		g.queuedInputs = inputs
+		return g, captureStdout(t, func() { g.presentCombatRewards() })
+	}
+
+	// Claim everything, one row at a time, just to see the first menu.
+	_, menu := rewardScreen(slices.Repeat([]uint{1}, 20))
+	leave := 0
+	for _, line := range strings.Split(menu, "\n") {
+		if _, err := fmt.Sscanf(strings.TrimSpace(line), "%d. Leave", &leave); err == nil {
+			break
+		}
+	}
+	if leave == 0 {
+		t.Fatalf("expected a Leave row on the reward screen, got:\n%s", menu)
+	}
+
+	g, out := rewardScreen([]uint{uint(leave)})
+
+	if !strings.Contains(out, "You leave the rest of the rewards behind.") {
+		t.Fatalf("expected leaving to be reported, got:\n%s", out)
+	}
+	if g.player.Gold != 0 {
+		t.Fatalf("expected the gold to be left behind, got %d", g.player.Gold)
+	}
+	fresh, _ := newTestGame(t)
+	if len(g.player.Potions) != 0 || len(g.player.Deck) != len(fresh.player.Deck) {
+		t.Fatalf("expected nothing claimed, got %d potions and %d cards", len(g.player.Potions), len(g.player.Deck))
 	}
 }

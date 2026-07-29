@@ -1937,6 +1937,13 @@ func (g *Game) presentCombatRewards() {
 	}
 
 	for {
+		// Nothing left to offer: leave without printing a heading over an empty
+		// list, which is what taking the last reward used to produce.
+		if gold == 0 && looterRefund == 0 && !hasPotionReward &&
+			len(relicRewards) == 0 && len(cardRewards) == 0 {
+			return
+		}
+
 		options := make([]string, 0, 5)
 		fmt.Println("\n  Combat rewards:")
 		idx := uint8(1)
@@ -1988,11 +1995,21 @@ func (g *Game) presentCombatRewards() {
 		if len(options) == 0 {
 			return
 		}
-		// fmt.Printf("  Remaining: %d reward group(s)\n", len(options))
+		// The screen can always be walked away from. A potion there is no room
+		// for, a relic that would do more harm than good, a card reward already
+		// decided against — all of them are reasons to leave what is left on the
+		// floor, and without this the only way off the screen was to take it.
+		leaveOption := idx
+		fmt.Printf("    %d. Leave\n", leaveOption)
+		idx++
 
 		choice := uint8(g.Read(idx - 1))
 		if choice == 0 || choice >= idx {
 			choice = idx - 1
+		}
+		if choice == leaveOption {
+			fmt.Println("  You leave the rest of the rewards behind.")
+			return
 		}
 		if choice == claimAllOption && claimAllOption != 0 {
 			if gold > 0 {
