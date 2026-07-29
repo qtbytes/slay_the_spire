@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/cards"
@@ -642,6 +643,15 @@ type Game struct {
 	// and goes straight to the boss after the room that set it.
 	skipToBoss bool
 
+	// The run clock. sessionStart is when the current sitting began;
+	// carriedSeconds is what the sittings before it added up to, restored from
+	// the save. Only the Secret Portal reads it — the portal opens for a run
+	// that has been going a while, and nothing else in the Spire cares what time
+	// it is. A zero sessionStart (a Game assembled directly, as tests do) simply
+	// contributes nothing, so the clock never starts on its own.
+	sessionStart   time.Time
+	carriedSeconds int
+
 	// resume state, populated by LoadGame when continuing a saved run.
 	resuming      bool
 	resumePhase   string
@@ -774,6 +784,15 @@ func (g *Game) start_event() {
 }
 
 // ─── Act navigation ───────────────────────────────────────────────────────────
+
+// runElapsed is how long this run has been played, across every sitting.
+func (g *Game) runElapsed() time.Duration {
+	elapsed := time.Duration(g.carriedSeconds) * time.Second
+	if !g.sessionStart.IsZero() {
+		elapsed += time.Since(g.sessionStart)
+	}
+	return elapsed
+}
 
 // runRun plays the whole run: act after act, each one generated, walked room by
 // room and finished at its boss. A resumed run picks up mid-act instead, then

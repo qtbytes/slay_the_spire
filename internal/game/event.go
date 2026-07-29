@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
@@ -667,6 +668,15 @@ func alwaysAvailable(*Game) bool {
 func minGold(required int) EventPrereq {
 	return func(g *Game) bool {
 		return g != nil && g.player != nil && g.player.Gold >= required
+	}
+}
+
+// minRunTime gates an event on the run clock — the Secret Portal's condition,
+// and the only one in the game that asks how long you have been playing rather
+// than what you are carrying.
+func minRunTime(d time.Duration) EventPrereq {
+	return func(g *Game) bool {
+		return g != nil && g.runElapsed() >= d
 	}
 }
 

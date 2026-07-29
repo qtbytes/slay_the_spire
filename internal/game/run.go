@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/cards"
@@ -33,8 +34,9 @@ func Run() {
 	fmt.Printf("Seed: %d\n", seed)
 
 	g := &Game{
-		rng:     core.NewRng(seed),
-		catalog: catalog,
+		rng:          core.NewRng(seed),
+		catalog:      catalog,
+		sessionStart: time.Now(),
 	}
 
 	g.player = NewIronclad(catalog)

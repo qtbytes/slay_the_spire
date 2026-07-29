@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/cards"
@@ -119,7 +120,11 @@ type SaveState struct {
 
 	Player playerSave
 
-	Floor               uint8
+	Floor uint8
+	// PlayedSeconds is the run clock: how long the run has been played across
+	// every sitting. Only the Secret Portal reads it. Absent from saves written
+	// before the clock existed, which start those runs back at zero.
+	PlayedSeconds       int
 	Successd            bool
 	NeowsLamentCharges  int
 	CombatCount         int
@@ -207,6 +212,7 @@ func (g *Game) snapshot(phase string, current *actmap.MapNode) (*SaveState, erro
 			RelicCounters:     p.PersistentRelicCounters(),
 		},
 		Floor:               g.floor,
+		PlayedSeconds:       int(g.runElapsed().Seconds()),
 		Successd:            g.successd,
 		NeowsLamentCharges:  g.neowsLamentCharges,
 		CombatCount:         g.combatCount,
@@ -381,10 +387,13 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 	}
 
 	g := &Game{
-		rng:                 rng,
-		catalog:             catalog,
-		player:              role,
-		floor:               st.Floor,
+		rng:     rng,
+		catalog: catalog,
+		player:  role,
+		floor:   st.Floor,
+		// The clock picks up where the save left it; this sitting starts now.
+		carriedSeconds:      st.PlayedSeconds,
+		sessionStart:        time.Now(),
 		successd:            st.Successd,
 		neowsLamentCharges:  st.NeowsLamentCharges,
 		combatCount:         st.CombatCount,

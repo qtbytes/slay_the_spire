@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
@@ -387,13 +388,17 @@ func (SkipToBoss) Apply(g *Game) {
 	fmt.Println("  The portal closes behind you. The boss is waiting.")
 }
 
+// secretPortalDelay is how long a run must have been going before the portal
+// will open for it: 800 seconds, the real game's condition. It is the one event
+// gated on the clock rather than on what the player is carrying.
+const secretPortalDelay = 800 * time.Second
+
 // NewSecretPortalEvent — a shortcut to the end of the act for anyone who has
-// had enough of it. (In the real game it only appears to a slow run; there is
-// no clock here, so it is simply on offer.)
+// had enough of it, offered only to a run that has taken its time.
 func NewSecretPortalEvent() EventDef {
 	return EventDef{
 		Name:    "Secret Portal",
-		CanShow: alwaysAvailable,
+		CanShow: minRunTime(secretPortalDelay),
 		Choices: []EventChoice{
 			{
 				Label:       "Enter the Portal",

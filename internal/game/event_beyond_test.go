@@ -3,6 +3,7 @@ package game
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
 )
@@ -391,4 +392,41 @@ func choiceLabels(choices []EventChoice) map[string]bool {
 		out[choice.Label] = true
 	}
 	return out
+}
+
+// The Secret Portal is the one event gated on the run clock: 800 seconds of
+// play before it will open.
+func TestSecretPortalOpensOnlyForASlowRun(t *testing.T) {
+	portal := NewSecretPortalEvent()
+
+	g, _ := newTestGame(t)
+	if g.runElapsed() != 0 {
+		t.Fatalf("expected a game assembled directly to have a stopped clock, got %v", g.runElapsed())
+	}
+	if portal.CanShow(g) {
+		t.Fatal("expected the portal to stay shut for a run that just started")
+	}
+
+	// Just short of the gate.
+	g.sessionStart = time.Now().Add(-secretPortalDelay + time.Minute)
+	if portal.CanShow(g) {
+		t.Fatalf("expected the portal to stay shut at %v", g.runElapsed())
+	}
+
+	// Past it.
+	g.sessionStart = time.Now().Add(-secretPortalDelay - time.Second)
+	if !portal.CanShow(g) {
+		t.Fatalf("expected the portal to open at %v", g.runElapsed())
+	}
+}
+
+// The clock counts every sitting, not just the current one: time carried in
+// from the save opens the portal on its own.
+func TestSecretPortalCountsTimeCarriedFromTheSave(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.carriedSeconds = int(secretPortalDelay.Seconds())
+
+	if !NewSecretPortalEvent().CanShow(g) {
+		t.Fatalf("expected carried time to count toward the gate, elapsed %v", g.runElapsed())
+	}
 }

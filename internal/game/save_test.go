@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/cards"
@@ -479,5 +480,34 @@ func TestSaveLoad_FinalBossWritesNoPostFightCheckpoint(t *testing.T) {
 
 	if HasSave() {
 		t.Fatal("expected the final boss to write no checkpoint")
+	}
+}
+
+// The run clock survives the save: a resumed run carries the time the sittings
+// before it spent, which is what the Secret Portal's gate reads.
+func TestSaveLoad_RunClockCarriesAcrossSittings(t *testing.T) {
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	g.sessionStart = time.Now().Add(-15 * time.Minute)
+	node := g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0])
+	g.autosave(phaseRoom, node)
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if loaded.carriedSeconds < 15*60 {
+		t.Fatalf("expected at least 15 minutes carried over, got %ds", loaded.carriedSeconds)
+	}
+	if loaded.runElapsed() < 15*time.Minute {
+		t.Fatalf("expected the resumed clock to keep the carried time, got %v", loaded.runElapsed())
+	}
+	if !NewSecretPortalEvent().CanShow(loaded) {
+		t.Fatal("expected a 15-minute run to open the Secret Portal after a resume")
 	}
 }
