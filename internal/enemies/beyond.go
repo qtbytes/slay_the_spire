@@ -530,7 +530,7 @@ func mawNomHits(turn int) int {
 }
 
 // NewSpireGrowth creates a Spire Growth (170 HP). Its Constrict does not wear
-// off, so every turn it stays on costs the same HP again — and once you are
+// off, so every turn it stays on costs the same damage again — and once you are
 // already Constricted it stops asking and starts smashing.
 func NewSpireGrowth(rng *core.Rng) *Enemy {
 	const (
@@ -540,7 +540,20 @@ func NewSpireGrowth(rng *core.Rng) *Enemy {
 	)
 
 	prevIdx, streak := -1, 0
-	constrictedLast := false
+
+	// barred reports whether an attack has already gone twice running: neither
+	// attack may run three deep. (Constrict is not an attack and cannot repeat at
+	// all, so the rule never reaches it.)
+	barred := func(idx int) bool { return idx == prevIdx && streak >= 2 }
+
+	// insteadOfConstrict is what the grip's half of the coin comes down as when
+	// the grip cannot land: a Smash, unless Smash has itself just gone twice.
+	insteadOfConstrict := func() int {
+		if barred(idxSmash) {
+			return idxQuickTackle
+		}
+		return idxSmash
+	}
 
 	growth := &Enemy{
 		Combatant: core.Combatant{
@@ -548,7 +561,10 @@ func NewSpireGrowth(rng *core.Rng) *Enemy {
 			HP:     170,
 			MAX_HP: 170,
 		},
-		currentIdx: idxQuickTackle,
+		// Turn one flips the same coin every later turn flips: the tackle or the
+		// grip. Smash cannot open, because Smash is only ever what a grip that
+		// cannot land turns into, and on turn one every grip lands.
+		currentIdx: []int{idxQuickTackle, idxConstrict}[rng.Intn(2)],
 		actions: []EnemyAction{
 			{
 				// index 0
@@ -585,6 +601,10 @@ func NewSpireGrowth(rng *core.Rng) *Enemy {
 		},
 	}
 
+	// Every turn is one coin flip: half the time the tackle, half the time the
+	// grip. Smash is never rolled for — it is what the grip's half comes down as
+	// when the grip cannot land, which is why a player who keeps shaking the grip
+	// off is the only one who sees the bigger hit.
 	growth.selectNext = func(rng *core.Rng, current int) int {
 		if current == prevIdx {
 			streak++
@@ -592,31 +612,26 @@ func NewSpireGrowth(rng *core.Rng) *Enemy {
 			streak = 1
 			prevIdx = current
 		}
-		constrictedLast = current == idxConstrict
-		if rng.Intn(2) == 0 && !constrictedLast {
-			return idxConstrict
-		}
-		// Neither attack runs three deep.
-		if prevIdx == idxQuickTackle && streak >= 2 {
-			return idxSmash
-		}
-		if prevIdx == idxSmash && streak >= 2 {
+		if rng.Intn(2) == 0 && !barred(idxQuickTackle) {
 			return idxQuickTackle
 		}
-		if rng.Intn(2) == 0 {
-			return idxSmash
+		// The grip's half. A grip cannot follow a grip.
+		if current == idxConstrict {
+			return insteadOfConstrict()
 		}
-		return idxQuickTackle
+		return idxConstrict
 	}
-	// A Constrict lined up against an already-Constricted player becomes a Smash.
-	// Constricted never wears off, so in practice this is what limits the Growth
-	// to one grip per fight — unless the player cleanses it off.
+	// The other half of "a grip that cannot land becomes a Smash": the player is
+	// Constricted already. This is checked as the intent is read rather than when
+	// the move was picked, so cleansing the grip in the meantime brings it back.
+	// Constricted never wears off on its own, so in practice this is what limits
+	// the Growth to one grip per fight.
 	growth.Refresh = func(e *Enemy, target *core.Role) {
 		if e.currentIdx != idxConstrict || target == nil {
 			return
 		}
 		if target.PowerAmount(core.PowerConstricted) > 0 {
-			e.currentIdx = idxSmash
+			e.currentIdx = insteadOfConstrict()
 		}
 	}
 	return growth

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -141,6 +142,93 @@ func TestSpireGrowthWillNotReConstrict(t *testing.T) {
 		runEnemyPhase(t, g)
 		if got := g.player.PowerAmount(core.PowerConstricted); got != 10 {
 			t.Fatalf("expected Constricted to stay at 10, got %d", got)
+		}
+	}
+}
+
+// growthMove reduces an intent line to the move's name.
+func growthMove(intent string) string {
+	for _, name := range []string{"Quick Tackle", "Smash", "Constrict"} {
+		if strings.HasPrefix(strings.TrimSpace(intent), name) {
+			return name
+		}
+	}
+	return intent
+}
+
+// growthMoves plays one Spire Growth fight per seed and returns the moves it
+// lined up, keeping the player free of Constricted throughout so that only the
+// "not twice in a row" rule can ever bar the grip.
+func growthMoves(t *testing.T, fights, turns int) [][]string {
+	t.Helper()
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 1_000_000, 1_000_000
+
+	var fought [][]string
+	captureStdout(t, func() {
+		for seed := range fights {
+			growth := en.NewSpireGrowth(core.NewRng(uint64(seed)))
+			g.foes = []*en.Enemy{growth}
+
+			var moves []string
+			for range turns {
+				moves = append(moves, growthMove(growth.Intent(g.player)))
+				growth.TakeTurn(g.player, g.rng)
+				g.player.RemovePower(core.PowerConstricted)
+			}
+			fought = append(fought, moves)
+		}
+	})
+	return fought
+}
+
+// TestSpireGrowthOpensWithTackleOrGrip proves turn one is the same coin flip as
+// every later turn — the Growth does not always lead with Quick Tackle — and
+// that Smash cannot open, since nothing has been Constricted yet.
+func TestSpireGrowthOpensWithTackleOrGrip(t *testing.T) {
+	openings := map[string]int{}
+	for _, moves := range growthMoves(t, 200, 1) {
+		openings[moves[0]]++
+	}
+	if openings["Smash"] > 0 {
+		t.Fatalf("expected the Growth never to open with Smash, got %d of 200", openings["Smash"])
+	}
+	if openings["Quick Tackle"] == 0 || openings["Constrict"] == 0 {
+		t.Fatalf("expected both Quick Tackle and Constrict openings, got %v", openings)
+	}
+}
+
+// TestSpireGrowthSmashesOnlyInPlaceOfAGrip proves Smash is not a move the Growth
+// rolls for: it is what a grip becomes when it cannot land. With the player
+// never Constricted, the only thing that can bar a grip is having just used one,
+// so every Smash must follow a Constrict.
+func TestSpireGrowthSmashesOnlyInPlaceOfAGrip(t *testing.T) {
+	smashes := 0
+	for _, moves := range growthMoves(t, 200, 8) {
+		for i, move := range moves {
+			if move != "Smash" {
+				continue
+			}
+			smashes++
+			if i == 0 || moves[i-1] != "Constrict" {
+				t.Fatalf("expected Smash only after a Constrict, got %v", moves)
+			}
+		}
+	}
+	if smashes == 0 {
+		t.Fatal("expected the Growth to smash at least once in 200 fights")
+	}
+}
+
+// TestSpireGrowthNeverAttacksThreeTimesRunning covers the last clause of the AI:
+// neither attack may run three deep. (Constrict is not an attack, and cannot
+// repeat at all.)
+func TestSpireGrowthNeverAttacksThreeTimesRunning(t *testing.T) {
+	for _, moves := range growthMoves(t, 200, 12) {
+		for i := 2; i < len(moves); i++ {
+			if moves[i] == moves[i-1] && moves[i] == moves[i-2] {
+				t.Fatalf("expected no move three turns running, got %v", moves)
+			}
 		}
 	}
 }
