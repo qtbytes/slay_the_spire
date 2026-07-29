@@ -1876,18 +1876,19 @@ func (g *Game) presentCombatRewards() {
 
 	claimCardReward := func(rewards []core.CardData) {
 		fmt.Println("\n  Card reward:")
-		for i, c := range rewards {
-			fmt.Printf("    %d. %s (%s) [%s] %s\n", i+1, c.Name, c.Type, core.FormatCost(c.Cost), c.Desc)
-		}
-		fmt.Printf("    %d. Skip\n", len(rewards)+1)
-		choice := uint(len(rewards) + 1)
+		bowl, skip := g.printCardRewardRows(rewards)
+		choice := skip
 		if !g.testNoInput {
-			choice = g.Read(uint8(len(rewards) + 1))
+			choice = int(g.Read(uint8(skip)))
 		}
-		if choice >= 1 && choice <= uint(len(rewards)) {
+		switch {
+		case choice >= 1 && choice <= len(rewards):
 			card := rewards[choice-1]
 			g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 			fmt.Printf("  Added %s to your deck.\n", card.Name)
+			return
+		case bowl > 0 && choice == bowl:
+			g.takeSingingBowl()
 			return
 		}
 		fmt.Println("  Skipped card reward.")

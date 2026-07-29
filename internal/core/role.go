@@ -217,6 +217,23 @@ func (r *Role) GenCardReward(rng *Rng, n int) []CardData {
 	return r.Pool.RollCardsRareWeighted(rng, n, r.rareRewardWeight())
 }
 
+// GenRewardFromPool rolls n distinct cards from a pool that is not the role's
+// own — the colorless pool a Sensory Stone, a Toolbox or a shop shelf draws
+// from. It uses the same reward odds as the class pool, so N'loth's Gift widens
+// the rare slice of a colorless reward too.
+func (r *Role) GenRewardFromPool(rng *Rng, pool *CardPool, n int) []CardData {
+	if pool == nil {
+		return nil
+	}
+	// RollCardsRareWeighted re-rolls until it has n distinct cards, so asking a
+	// small pool for more than it holds would never return.
+	n = min(n, len(pool.Common)+len(pool.Uncommon)+len(pool.Rare))
+	if n <= 0 {
+		return nil
+	}
+	return pool.RollCardsRareWeighted(rng, n, r.rareRewardWeight())
+}
+
 // rareRewardWeight is the rare slice of the reward rarity table. N'loth's Gift
 // triples it. It is a passive read at the moment a reward is rolled rather than
 // a RelicBehavior, like the other reward-shaping relics.

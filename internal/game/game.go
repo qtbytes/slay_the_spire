@@ -67,6 +67,7 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 		{Name: "Question Card", Desc: "Future card rewards have 1 additional card to choose from."},
 		{Name: "Red Mask", Desc: "At the start of each combat, apply 1 Weak to ALL enemies."},
 		{Name: "Shuriken", Desc: "Every time you play 3 Attacks in a single turn, gain 1 Strength."},
+		{Name: "Singing Bowl", Desc: "When adding cards into your deck, you may raise your Max HP by 2 instead."},
 		{Name: "Sundial", Desc: "Every 3 times you shuffle your draw pile, gain [E] [E]."},
 		{Name: "The Courier", Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%."},
 		{Name: "White Beast Statue", Desc: "Potions always appear in combat rewards."},

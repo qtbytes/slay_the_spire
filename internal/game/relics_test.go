@@ -3101,3 +3101,80 @@ func TestGamblingChip_ShowsTheEnemiesBeforePrompting(t *testing.T) {
 		t.Fatalf("expected the enemy roster before the Gambling Chip prompt, got:\n%s", out)
 	}
 }
+
+// ─── Reward-shaping relics ───────────────────────────────────────────────────
+
+// Singing Bowl stands beside every card reward: take the card, or take 2 Max HP
+// instead.
+func TestSingingBowl_TradesACardRewardForMaxHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Singing Bowl", Desc: "When adding cards into your deck, you may raise your Max HP by 2 instead.",
+	})
+	bash, ok := catalog.FindCardData("Bash")
+	if !ok {
+		t.Fatal("catalog has no Bash")
+	}
+	beforeMax, beforeHP, beforeDeck := g.player.MAX_HP, g.player.HP, len(g.player.Deck)
+	g.queuedInputs = []uint{2} // the Bowl row, below the single card
+
+	out := captureStdout(t, func() { g.chooseCardReward([]core.CardData{bash}, "  Card reward:") })
+
+	if !strings.Contains(out, "(Singing Bowl)") {
+		t.Fatalf("expected the Bowl to be offered on the reward, got:\n%s", out)
+	}
+	if g.player.MAX_HP != beforeMax+singingBowlMaxHP || g.player.HP != beforeHP+singingBowlMaxHP {
+		t.Fatalf("expected +%d Max HP and HP, got %d/%d from %d/%d",
+			singingBowlMaxHP, g.player.HP, g.player.MAX_HP, beforeHP, beforeMax)
+	}
+	if got := len(g.player.Deck); got != beforeDeck {
+		t.Fatalf("expected no card added, deck %d -> %d", beforeDeck, got)
+	}
+}
+
+// Without the relic the reward has no such row, and Skip is where it always was.
+func TestSingingBowl_AbsentFromRewardsWithoutTheRelic(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash, ok := catalog.FindCardData("Bash")
+	if !ok {
+		t.Fatal("catalog has no Bash")
+	}
+	g.queuedInputs = []uint{2} // Skip
+
+	out := captureStdout(t, func() { g.chooseCardReward([]core.CardData{bash}, "  Card reward:") })
+
+	if strings.Contains(out, "Singing Bowl") {
+		t.Fatalf("expected no Bowl row without the relic, got:\n%s", out)
+	}
+	if !strings.Contains(out, "2. Skip") {
+		t.Fatalf("expected Skip to sit right below the card, got:\n%s", out)
+	}
+}
+
+// N'loth's Gift triples the rare slice of the reward table — including for the
+// colorless rewards a Sensory Stone or a Toolbox deals.
+func TestNlothsGift_WidensRareOddsForColorlessRewards(t *testing.T) {
+	rares := func(withGift bool) int {
+		g, _ := newTestGame(t)
+		if withGift {
+			g.player.Relics = append(g.player.Relics, nlothsGift)
+		}
+		count := 0
+		for range 500 {
+			for _, cd := range g.colorlessCardReward(3) {
+				if cd.Rarity == core.RarityRare {
+					count++
+				}
+			}
+		}
+		return count
+	}
+
+	plain, gifted := rares(false), rares(true)
+	if plain == 0 {
+		t.Fatal("expected some rare colorless cards without the relic")
+	}
+	if gifted < plain*2 {
+		t.Fatalf("expected N'loth's Gift to roughly triple the rares, got %d -> %d", plain, gifted)
+	}
+}

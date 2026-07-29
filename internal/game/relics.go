@@ -27,43 +27,65 @@ func (g *Game) relicRewardCardCount(base int) int {
 }
 
 // colorlessCardReward deals one card reward's worth of colorless cards: n
-// different cards — a reward never lists the same card twice — drawn from the
-// pool a reward may offer.
+// different cards — a reward never lists the same card twice — rolled on the
+// same rarity table a class card reward uses, which is what puts a colorless
+// reward within reach of N'loth's Gift.
 func (g *Game) colorlessCardReward(n int) []core.CardData {
-	pool := g.catalog.ColorlessRewards()
-	if n <= 0 || len(pool) == 0 {
+	if g.player == nil {
 		return nil
 	}
-	offers := make([]core.CardData, 0, n)
-	used := make(map[string]bool, n)
-	for len(offers) < n && len(used) < len(pool) {
-		card := pool[g.rng.Intn(len(pool))]
-		if used[card.Name] {
-			continue
-		}
-		used[card.Name] = true
-		offers = append(offers, card)
-	}
-	return offers
+	return g.player.GenRewardFromPool(g.rng, core.NewCardPool(g.catalog.ColorlessRewards()), n)
 }
 
+// singingBowlMaxHP is what the Bowl trades a card reward for.
+const singingBowlMaxHP = 2
+
+// printCardRewardRows lists a card reward and the rows below it, and returns the
+// Singing Bowl row's number (0 when the relic is not held) and the Skip row's.
+// Every card reward in the game — combat, event, relic pickup — is laid out by
+// this, so the Bowl is offered wherever a card is being added to the deck.
+func (g *Game) printCardRewardRows(rewards []core.CardData) (bowl, skip int) {
+	for i, c := range rewards {
+		fmt.Printf("    %d. %s (%s) [%s] %s\n", i+1, c.Name, c.Type, core.FormatCost(c.Cost), c.Desc)
+	}
+	skip = len(rewards) + 1
+	if core.HasRelic(g.player.Relics, "Singing Bowl") {
+		bowl = skip
+		skip++
+		fmt.Printf("    %d. Raise your Max HP by %d instead (Singing Bowl)\n", bowl, singingBowlMaxHP)
+	}
+	fmt.Printf("    %d. Skip\n", skip)
+	return bowl, skip
+}
+
+// takeSingingBowl trades the card reward for Max HP. Like every other Max HP
+// gain in the run it brings current HP up with it.
+func (g *Game) takeSingingBowl() {
+	g.player.MAX_HP += singingBowlMaxHP
+	g.player.HP += singingBowlMaxHP
+	fmt.Printf("  Singing Bowl raises your Max HP to %d.\n", g.player.MAX_HP)
+}
+
+// chooseCardReward offers one card reward and reports whether a card was taken.
+// Trading it to the Singing Bowl is not taking a card.
 func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
 	if len(rewards) == 0 {
 		return false
 	}
 
 	fmt.Println(title)
-	for i, c := range rewards {
-		fmt.Printf("    %d. %s (%s) [%s] %s\n", i+1, c.Name, c.Type, core.FormatCost(c.Cost), c.Desc)
-	}
-	fmt.Printf("    %d. Skip\n", len(rewards)+1)
+	bowl, skip := g.printCardRewardRows(rewards)
 
-	choice := g.Read(uint8(len(rewards) + 1))
-	if choice >= 1 && choice <= uint(len(rewards)) {
+	choice := int(g.Read(uint8(skip)))
+	switch {
+	case choice >= 1 && choice <= len(rewards):
 		card := rewards[choice-1]
 		g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 		fmt.Printf("  Added %s to your deck.\n", card.Name)
 		return true
+	case bowl > 0 && choice == bowl:
+		g.takeSingingBowl()
+		return false
 	}
 
 	fmt.Println("  Skipped card reward.")
