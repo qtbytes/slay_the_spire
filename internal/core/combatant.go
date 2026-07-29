@@ -195,6 +195,40 @@ func (r *Combatant) SpendPowerCharge(id PowerID) bool {
 	return true
 }
 
+// absorbWithArtifact spends one Artifact charge to cancel a debuff, and reports
+// whether it did. The buff is named in the log because which one a charge was
+// spent on is the whole question when several are landing at once.
+func (r *Combatant) absorbWithArtifact(buff BuffType) bool {
+	if r.PowerAmount(PowerArtifact) <= 0 {
+		return false
+	}
+	r.adjustPowerStacks(PowerArtifact, -1)
+	fmt.Printf("  %v's Artifact absorbs the %s.\n", r.Name, buff)
+	return true
+}
+
+// OweStatLoss banks a stat loss the owner will pay when its own turn ends: the
+// Strength Flex lends, the Dexterity a Speed Potion lends. It reports whether
+// the debt was banked.
+//
+// Running up the debt is itself a debuff landing on the owner, so an Artifact
+// charge answers it on the spot and nothing is owed at all. A debt that does get
+// banked asks the same question again when it comes due, so an Artifact gained
+// in between still pays it off — which is why a single charge held while both a
+// Flex and a Speed Potion are in play goes to whichever of them was drunk under
+// its cover, and the other is paid in full at end of turn.
+func (r *Combatant) OweStatLoss(buff BuffType, amount int) bool {
+	id, ok := statLossPowerID(buff)
+	if !ok || amount <= 0 {
+		return false
+	}
+	if r.absorbWithArtifact(buff) {
+		return false
+	}
+	r.AddPower(id, amount)
+	return true
+}
+
 // RemovePower drops the power with the given ID, if present.
 func (r *Combatant) RemovePower(id PowerID) {
 	kept := r.Powers[:0]
@@ -533,26 +567,10 @@ func (r *Combatant) EndAttackSequence() {
 // callers with side effects tied to the application (Dark Shackles' end-of-turn
 // Strength restore) must respect.
 func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool {
-	return r.applyBuff(target, buff, stacks, false)
-}
-
-// ApplySelfDebuff applies a debuff the owner inflicts on itself and which
-// Artifact is still allowed to absorb — the end-of-turn Strength payback Flex
-// and the Flex Potion owe. A plain self-application is not a debuff (see
-// isDebuffApplication), which is right for a relic's own buff expiring
-// (Mutagenic Strength) but wrong for a debt a card ran up: that one is a real
-// Strength loss landing on you, and an Artifact charge answers it.
-func (r *Combatant) ApplySelfDebuff(buff BuffType, stacks int) bool {
-	return r.applyBuff(r, buff, stacks, true)
-}
-
-func (r *Combatant) applyBuff(target *Combatant, buff BuffType, stacks int, forceDebuff bool) bool {
 	if target == nil {
 		return false
 	}
-	if target.PowerAmount(PowerArtifact) > 0 && (forceDebuff || r.isDebuffApplication(target, buff, stacks)) {
-		target.adjustPowerStacks(PowerArtifact, -1) // consume one charge
-		fmt.Printf("  %v's Artifact absorbs the %s.\n", target.Name, buff)
+	if r.isDebuffApplication(target, buff, stacks) && target.absorbWithArtifact(buff) {
 		return false
 	}
 
@@ -658,7 +676,10 @@ func (r *Combatant) isDebuffApplication(target *Combatant, buff BuffType, stacks
 		BuffConstricted, BuffSlow, BuffDrawReduction:
 		return stacks > 0
 	case BuffStrength, BuffDexterity:
-		return stacks < 0 && r != target
+		// Who inflicted it does not matter: a Strength loss is a Strength loss,
+		// and Artifact answers the one Flex owes as readily as the one Disarm
+		// lands.
+		return stacks < 0
 	case BuffConfused:
 		// Snecko Eye confuses its own owner, and your Artifact must not eat
 		// that: only a Confusion an enemy inflicts is a debuff to absorb.

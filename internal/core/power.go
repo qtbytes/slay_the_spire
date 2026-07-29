@@ -24,6 +24,7 @@ const (
 	PowerDoubleTap     PowerID = "Double Tap"
 	PowerGainStrength  PowerID = "Gain Strength"
 	PowerLoseStrength  PowerID = "Lose Strength"
+	PowerLoseDexterity PowerID = "Lose Dexterity"
 
 	// Duration debuffs: stack counts that tick down over turns.
 	PowerWeak       PowerID = "Weak"
@@ -420,25 +421,48 @@ func (p *gainStrengthPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 	p.Stacks = 0
 }
 
-// Lose Strength: at the end of the owner's turn it takes Stacks Strength back
-// off and leaves — the debt half of a Strength that was only ever lent for the
-// turn (Flex, the Flex Potion). It is the mirror of Gain Strength, and it lands
-// as a debuff on the owner, so an Artifact charge can answer it and leave the
-// Strength where it is.
-type loseStrengthPower struct{ BasePower }
-
-func (p *loseStrengthPower) Describe() string {
-	return fmt.Sprintf("Lose Strength %d (owed at the end of your turn)", p.Stacks)
+// statLossPowerID maps a stat to the power that owes it back at end of turn.
+// Only Strength and Dexterity are lent this way.
+func statLossPowerID(buff BuffType) (PowerID, bool) {
+	switch buff {
+	case BuffStrength:
+		return PowerLoseStrength, true
+	case BuffDexterity:
+		return PowerLoseDexterity, true
+	}
+	return "", false
 }
 
-func (p *loseStrengthPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
+// statValue reads the stat a lent-stat power works on, for its log line.
+func (r *Combatant) statValue(buff BuffType) int {
+	if buff == BuffDexterity {
+		return r.Dexterity
+	}
+	return r.Strength
+}
+
+// Lose Strength / Lose Dexterity: at the end of the owner's turn the debt comes
+// due and the stat goes back down — the other half of a stat that was only ever
+// lent for the turn (Flex, the Flex Potion, the Speed Potion). The loss lands as
+// a debuff on the owner, so an Artifact charge can answer it and leave the stat
+// where it is. See Combatant.OweStatLoss, which is how the debt is run up.
+type loseStatPower struct {
+	BasePower
+	buff BuffType
+}
+
+func (p *loseStatPower) Describe() string {
+	return fmt.Sprintf("%s %d (owed at the end of your turn)", p.PowerID, p.Stacks)
+}
+
+func (p *loseStatPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 	if p.Stacks <= 0 || owner == nil {
 		return
 	}
 	// The debt is settled either way: an Artifact charge that absorbs it pays it
 	// off, rather than deferring the loss to the turn after.
-	if owner.ApplySelfDebuff(BuffStrength, -p.Stacks) {
-		fmt.Printf("  %v loses %d Strength. (Strength %d)\n", owner.Name, p.Stacks, owner.Strength)
+	if owner.ApplyBuff(owner, p.buff, -p.Stacks) {
+		fmt.Printf("  %v loses %d %s. (%s %d)\n", owner.Name, p.Stacks, p.buff, p.buff, owner.statValue(p.buff))
 	}
 	p.Stacks = 0
 }
@@ -638,7 +662,9 @@ func newPower(id PowerID, amount int) Power {
 	case PowerGainStrength:
 		return &gainStrengthPower{base}
 	case PowerLoseStrength:
-		return &loseStrengthPower{base}
+		return &loseStatPower{BasePower: base, buff: BuffStrength}
+	case PowerLoseDexterity:
+		return &loseStatPower{BasePower: base, buff: BuffDexterity}
 	case PowerModeShift:
 		return &modeShiftPower{base}
 	case PowerSharpHide:

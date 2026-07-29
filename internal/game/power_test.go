@@ -560,21 +560,21 @@ func TestFlexStrengthExpiresAtEndOfTurn(t *testing.T) {
 	}
 }
 
-// The rule it rests on is narrow: a plain self-application is still not a debuff,
-// so a relic's own buff expiring (Mutagenic Strength) cannot be absorbed — an
-// Artifact charge would otherwise make it permanent.
-func TestArtifactIgnoresAPlainSelfInflictedStrengthLoss(t *testing.T) {
+// The rule is not about who inflicted it: a Strength loss you bring on yourself
+// is a debuff too, which is what lets an Artifact charge answer a relic's lent
+// Strength expiring (Mutagenic Strength) as readily as an enemy's Disarm.
+func TestArtifactAbsorbsASelfInflictedStrengthLoss(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.AddPower(core.PowerArtifact, 1)
 	g.player.Strength = 3
 
 	captureStdout(t, func() { g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, -3) })
 
-	if got := g.player.Strength; got != 0 {
-		t.Fatalf("expected the self-inflicted loss to land, got Strength %d", got)
+	if got := g.player.Strength; got != 3 {
+		t.Fatalf("expected Artifact to absorb the loss, got Strength %d", got)
 	}
-	if got := g.player.PowerAmount(core.PowerArtifact); got != 1 {
-		t.Fatalf("expected the Artifact charge to be untouched, got %d", got)
+	if g.player.HasPower(core.PowerArtifact) {
+		t.Fatalf("expected the Artifact charge to be spent")
 	}
 }
 
@@ -906,5 +906,76 @@ func TestFlexPotion_PaybackIsAbsorbedByArtifact(t *testing.T) {
 	}
 	if g.player.HasPower(core.PowerArtifact) {
 		t.Fatalf("expected the Artifact charge to be spent")
+	}
+}
+
+// The Speed Potion lends Dexterity the way the Flex Potion lends Strength.
+func TestSpeedPotion_DexterityIsLentForTheTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{{Name: "Speed Potion", Desc: "Gain 5 Dexterity this turn."}}
+
+	captureStdout(t, func() { g.usePotion(0, true) })
+	if got := g.player.Dexterity; got != 5 {
+		t.Fatalf("expected the potion to grant 5 Dexterity, got %d", got)
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.Dexterity; got != 0 {
+		t.Fatalf("expected the potion's Dexterity to expire, got %d", got)
+	}
+}
+
+// One Artifact charge and two debts: the charge is spent on the debt run up
+// while it was standing (the potion's), and the one already owed (Flex's) is
+// paid in full when the turn ends.
+func TestOneArtifactPaysTheDebtRunUpUnderIt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	flex := mustIroncladCard(t, catalog, "Flex")
+
+	// Flex first, with nothing to absorb it: 2 Strength lent, 2 owed.
+	captureStdout(t, func() { flex.Effect(g, g.player, nil, flex) })
+	if got := g.player.PowerAmount(core.PowerLoseStrength); got != 2 {
+		t.Fatalf("expected 2 Strength owed, got %d", got)
+	}
+
+	// Then the Artifact, then the potion — whose debt the charge tears up.
+	g.player.AddPower(core.PowerArtifact, 1)
+	g.player.Potions = []core.Potion{{Name: "Speed Potion", Desc: "Gain 5 Dexterity this turn."}}
+	captureStdout(t, func() { g.usePotion(0, true) })
+
+	if g.player.Strength != 2 || g.player.Dexterity != 5 {
+		t.Fatalf("expected 2 Strength and 5 Dexterity in hand, got %d/%d", g.player.Strength, g.player.Dexterity)
+	}
+	if g.player.HasPower(core.PowerLoseDexterity) {
+		t.Fatalf("expected the Dexterity debt to be absorbed as it was run up")
+	}
+	if g.player.HasPower(core.PowerArtifact) {
+		t.Fatalf("expected the Artifact charge to be spent on it")
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if g.player.Strength != 0 {
+		t.Fatalf("expected the Strength debt to be paid at end of turn, got %d", g.player.Strength)
+	}
+	if g.player.Dexterity != 5 {
+		t.Fatalf("expected the Dexterity to stay, got %d", g.player.Dexterity)
+	}
+}
+
+// Berserk's Vulnerable is something you do to yourself, and Artifact answers it
+// the same way.
+func TestArtifactAbsorbsBerserksSelfVulnerable(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.AddPower(core.PowerArtifact, 1)
+	berserk := mustIroncladCard(t, catalog, "Berserk")
+
+	captureStdout(t, func() { berserk.Effect(g, g.player, nil, berserk) })
+
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 0 {
+		t.Fatalf("expected Artifact to absorb the self-inflicted Vulnerable, got %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerBerserk); got != 1 {
+		t.Fatalf("expected the Berserk itself to land, got %d", got)
 	}
 }

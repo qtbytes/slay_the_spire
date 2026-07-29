@@ -187,10 +187,12 @@ func (b *mutagenicStrengthBehavior) OnPlayerTurnEnd(ctx RelicContext) {
 	}
 	b.spent = true
 	p := ctx.Player()
-	// Self-applied, so Artifact does not eat it — the loss is the relic's own
-	// buff expiring, not a debuff someone landed.
-	p.ApplyBuff(&p.Combatant, BuffStrength, -3)
-	fmt.Println("  Mutagenic Strength wears off. (-3 Strength)")
+	// The relic lends its Strength on the same terms Flex does, so the loss is a
+	// debuff like any other: an Artifact charge answers it and the 3 Strength
+	// stays for the rest of the fight.
+	if p.ApplyBuff(&p.Combatant, BuffStrength, -3) {
+		fmt.Println("  Mutagenic Strength wears off. (-3 Strength)")
+	}
 }
 
 // enchiridionBehavior (Cursed Tome) opens every combat by conjuring a Power

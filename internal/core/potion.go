@@ -86,6 +86,10 @@ func BasicPotionPool() []Potion {
 			Desc: "Choose 1 of 3 random Skill cards to add to your hand this turn. It costs 0 this turn.",
 		},
 		{
+			Name: "Speed Potion",
+			Desc: "Gain 5 Dexterity this turn.",
+		},
+		{
 			Name: "Strength Potion",
 			Desc: "Gain 2 Strength.",
 		},

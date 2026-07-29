@@ -340,8 +340,14 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 
 	case "Flex Potion":
 		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, 5*potency)
-		g.player.AddPower(core.PowerLoseStrength, 5*potency)
 		fmt.Printf("  Flex Potion grants %d Strength this turn.\n", 5*potency)
+		g.player.OweStatLoss(core.BuffStrength, 5*potency)
+		used = true
+
+	case "Speed Potion":
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffDexterity, 5*potency)
+		fmt.Printf("  Speed Potion grants %d Dexterity this turn.\n", 5*potency)
+		g.player.OweStatLoss(core.BuffDexterity, 5*potency)
 		used = true
 
 	case "Strength Potion":
