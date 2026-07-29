@@ -22,7 +22,7 @@ go vet ./...              # vet
 
 Standard verification cadence before committing: `gofmt -l . && go vet ./... && go build ./... && go test ./...`.
 
-Note: most `*_test.go` files live in the **`internal/game`** package (they exercise the full game via `newTestGame`), even for logic that lives in `core`.
+Note: most `*_test.go` files live in the **`internal/game`** package (they exercise the full game via `newTestGame`), even for logic that lives in `core`. They are named after their subject — `relics_combat_test.go`, `event_city_test.go`, `rewards_test.go` — and the scaffolding they share (`newTestGame`, `captureStdout`, `mustIroncladCard`, `newDummyEnemy`) is in `testhelpers_test.go`.
 
 ## Architecture
 
