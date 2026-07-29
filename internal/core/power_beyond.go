@@ -14,21 +14,23 @@ import "fmt"
 
 // ── Player debuffs ────────────────────────────────────────────────────────────
 
-// Constricted: at the end of the owner's turn, lose Stacks HP. The Spire
-// Growth's grip never loosens — unlike Weak or Vulnerable it does not count
-// down, so it costs the same HP every turn for the rest of the fight.
+// Constricted: at the end of the owner's turn, take Stacks damage. It is damage
+// rather than HP loss, so Block that survived the turn soaks it — the same deal
+// Burn offers. The Spire Growth's grip never loosens: unlike Weak or Vulnerable
+// it does not count down, so it asks the same price every turn for the rest of
+// the fight.
 type constrictedPower struct{ BasePower }
 
 func (p *constrictedPower) Describe() string {
-	return fmt.Sprintf("Constricted %d (lose %d HP at the end of your turn)", p.Stacks, p.Stacks)
+	return fmt.Sprintf("Constricted %d (take %d damage at the end of your turn)", p.Stacks, p.Stacks)
 }
 
-func (p *constrictedPower) OnEndOfTurn(_ *Combatant, ctx PowerContext) {
-	if p.Stacks <= 0 || ctx == nil {
+func (p *constrictedPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
+	if p.Stacks <= 0 || owner == nil {
 		return
 	}
-	fmt.Printf("  Constricted costs you %d HP.\n", p.Stacks)
-	ctx.LoseHP(p.Stacks)
+	fmt.Printf("  Constricted deals %d damage.\n", p.Stacks)
+	owner.TakeRawDamage(p.Stacks)
 }
 
 // slowDamagePercent is how much more damage one card played under Slow makes

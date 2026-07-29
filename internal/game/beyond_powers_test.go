@@ -27,6 +27,25 @@ func TestConstrictedCostsHPEveryTurn(t *testing.T) {
 	}
 }
 
+// TestConstrictedIsDamageNotHPLoss proves Block soaks the grip: Constricted
+// deals damage, so Block still standing at the end of the turn absorbs it and
+// only the overflow costs HP.
+func TestConstrictedIsDamageNotHPLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 60
+	g.player.Block = 6
+
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffConstricted, 10)
+	g.player.TickPowersEndOfTurn(g)
+
+	if g.player.HP != 56 {
+		t.Fatalf("expected Block 6 to soak 6 of Constricted 10 (60 → 56 HP), got %d", g.player.HP)
+	}
+	if g.player.Block != 0 {
+		t.Fatalf("expected the Block to be spent, got %d", g.player.Block)
+	}
+}
+
 // TestSlowScalesDamageWithCardsPlayed proves Slow reads the turn's card count,
 // not a stack total, and that the count resets when the turn ends.
 func TestSlowScalesDamageWithCardsPlayed(t *testing.T) {
