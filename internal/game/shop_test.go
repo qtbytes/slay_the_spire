@@ -1,6 +1,7 @@
 package game
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -47,6 +48,36 @@ func TestRunShop_FailedRemovalKeepsTheOffer(t *testing.T) {
 	}
 	if got := strings.Count(out, ". Remove a card"); got != 2 {
 		t.Fatalf("expected the removal row to survive a failed purchase, got %d listings:\n%s", got, out)
+	}
+}
+
+// The colorless shelf is a separate heading, not a separate format: those cards
+// cost energy to play like any other, so the row names their type and cost too.
+func TestRunShop_ColorlessRowsShowTypeAndCost(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 1000
+	g.queuedInputs = []uint{15} // leave
+
+	out := captureStdout(t, func() { g.runShop() })
+
+	_, after, ok := strings.Cut(out, "  Colorless:\n")
+	if !ok {
+		t.Fatalf("expected a Colorless section in the shop, got:\n%s", out)
+	}
+	rows, _, ok := strings.Cut(after, "  Potions:")
+	if !ok {
+		t.Fatalf("expected a Potions section after the colorless one, got:\n%s", out)
+	}
+	labelled := regexp.MustCompile(`^\s+\d+\. \S.*\((Attack|Skill|Power)\) \[[^\]]+\] +\d+ gold — `)
+	listed := 0
+	for _, row := range strings.Split(strings.TrimRight(rows, "\n"), "\n") {
+		if !labelled.MatchString(row) {
+			t.Fatalf("expected the colorless row to name its type and cost, got %q", row)
+		}
+		listed++
+	}
+	if listed != 2 {
+		t.Fatalf("expected 2 colorless cards on the shelf, got %d:\n%s", listed, out)
 	}
 }
 

@@ -418,6 +418,13 @@ func (g *Game) shopRemoveCard() bool {
 	return true
 }
 
+// shopCardLabel names a card on the shelf: what it is and what it will cost to
+// play, which is as much a part of the buying decision as the price in gold.
+// Colorless cards are shelved apart from the class ones but read the same way.
+func shopCardLabel(card core.CardData) string {
+	return fmt.Sprintf("%s (%s) [%s]", card.Name, card.Type, core.FormatCost(card.Cost))
+}
+
 // runShop runs a more STS-like merchant with 5 class cards, 2 colorless cards,
 // 3 potions, 3 relics, and card removal.
 func (g *Game) runShop() {
@@ -447,14 +454,15 @@ func (g *Game) runShop() {
 		// shelf so the gold prices stay aligned whatever is in stock.
 		classLabels := make([]string, len(classOffers))
 		for i, offer := range classOffers {
-			classLabels[i] = fmt.Sprintf("%s (%s) [%s]", offer.card.Name, offer.card.Type, core.FormatCost(offer.card.Cost))
+			classLabels[i] = shopCardLabel(offer.card)
+		}
+		colorlessLabels := make([]string, len(colorlessOffers))
+		for i, offer := range colorlessOffers {
+			colorlessLabels[i] = shopCardLabel(offer.card)
 		}
 		width := len("Remove a card")
-		for _, label := range classLabels {
+		for _, label := range append(append([]string{}, classLabels...), colorlessLabels...) {
 			width = max(width, len(label))
-		}
-		for _, offer := range colorlessOffers {
-			width = max(width, len(offer.card.Name))
 		}
 		for _, offer := range potionOffers {
 			width = max(width, len(offer.potion.Name))
@@ -471,8 +479,8 @@ func (g *Game) runShop() {
 		}
 
 		fmt.Println("  Colorless:")
-		for _, offer := range colorlessOffers {
-			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, offer.card.Name, offer.price, offer.card.Desc)
+		for i, offer := range colorlessOffers {
+			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, colorlessLabels[i], offer.price, offer.card.Desc)
 			cardOptions[option] = offer
 			option++
 		}
