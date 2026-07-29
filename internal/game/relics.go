@@ -26,6 +26,27 @@ func (g *Game) relicRewardCardCount(base int) int {
 	return max(1, base)
 }
 
+// colorlessCardReward deals one card reward's worth of colorless cards: n
+// different cards — a reward never lists the same card twice — drawn from the
+// pool a reward may offer.
+func (g *Game) colorlessCardReward(n int) []core.CardData {
+	pool := g.catalog.ColorlessRewards()
+	if n <= 0 || len(pool) == 0 {
+		return nil
+	}
+	offers := make([]core.CardData, 0, n)
+	used := make(map[string]bool, n)
+	for len(offers) < n && len(used) < len(pool) {
+		card := pool[g.rng.Intn(len(pool))]
+		if used[card.Name] {
+			continue
+		}
+		used[card.Name] = true
+		offers = append(offers, card)
+	}
+	return offers
+}
+
 func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
 	if len(rewards) == 0 {
 		return false

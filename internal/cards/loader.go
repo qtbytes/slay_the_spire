@@ -215,6 +215,29 @@ type Catalog struct {
 	Statuses  []core.CardData
 }
 
+// ColorlessRewards is the colorless cards a reward, a shop shelf or a
+// random-colorless effect may produce: the Common, Uncommon and Rare ones.
+//
+// Colorless holds the Special cards too — Shiv, Miracle, Smite, Ritual Dagger,
+// Apparition, and the Wish's Fame and Fortune / Become Almighty / Live Forever.
+// Those exist only through the card or event that makes them, so nothing rolls
+// against them. This is the same rule core.ConjurableCards applies to class
+// cards, spelled for the one group whose Special cards sit in the same list as
+// its ordinary ones.
+func (c *Catalog) ColorlessRewards() []core.CardData {
+	if c == nil {
+		return nil
+	}
+	out := make([]core.CardData, 0, len(c.Colorless))
+	for _, cd := range c.Colorless {
+		switch cd.Rarity {
+		case core.RarityCommon, core.RarityUncommon, core.RarityRare:
+			out = append(out, cd)
+		}
+	}
+	return out
+}
+
 // FindCardData looks a card up by name across every group in the catalog.
 // Names are unique across the files, so the first match is the card.
 func (c *Catalog) FindCardData(name string) (core.CardData, bool) {

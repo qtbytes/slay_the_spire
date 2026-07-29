@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -244,6 +245,91 @@ func TestSensoryStoneAddsColorlessCards(t *testing.T) {
 	if g.player.HP != 50 {
 		t.Fatalf("expected the deepest recall to cost 10 HP, HP %d", g.player.HP)
 	}
+}
+
+// Each recollection is a card reward, so the relics that resize card rewards
+// resize it, it lists no card twice, and it can be turned down.
+// https://slay-the-spire.fandom.com/wiki/Sensory_Stone
+func TestSensoryStoneRecollectionIsACardReward(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Question Card", Desc: "Card rewards have 1 additional card to choose from.",
+	})
+	before := len(g.player.Deck)
+	g.queuedInputs = []uint{5} // the Skip row, one past the 4 offers
+
+	out := captureStdout(t, func() { RecallColorlessCards{count: 1}.Apply(g) })
+
+	offered := recalledCards(t, out)
+	if len(offered) != sensoryStoneOffers+1 {
+		t.Fatalf("expected Question Card to add a 4th offer, got %d: %v", len(offered), offered)
+	}
+	seen := map[string]bool{}
+	for _, name := range offered {
+		if seen[name] {
+			t.Fatalf("expected a reward to list no card twice, got %v", offered)
+		}
+		seen[name] = true
+	}
+	if got := len(g.player.Deck); got != before {
+		t.Fatalf("expected the memory to be declinable, deck %d -> %d", before, got)
+	}
+}
+
+// The Wish's three and the rest of the Special colorless cards are made by a
+// card or an event, never offered — a memory cannot surface Fame and Fortune.
+func TestSensoryStoneNeverOffersSpecialColorlessCards(t *testing.T) {
+	g, catalog := newTestGame(t)
+	if _, ok := core.FindCard(catalog.Colorless, "Fame and Fortune"); !ok {
+		t.Fatal("precondition: Fame and Fortune is a colorless card in the catalog")
+	}
+	special := map[string]bool{}
+	for _, cd := range catalog.Colorless {
+		switch cd.Rarity {
+		case core.RarityCommon, core.RarityUncommon, core.RarityRare:
+		default:
+			special[cd.Name] = true
+		}
+	}
+
+	for range 200 {
+		for _, cd := range g.colorlessCardReward(sensoryStoneOffers) {
+			if special[cd.Name] {
+				t.Fatalf("expected no Special colorless card on offer, got %s", cd.Name)
+			}
+		}
+		// The same pool feeds every random-colorless effect (Discovery,
+		// Magnetism, Toolbox), not just the Stone.
+		if card := g.RandomColorlessCard(); card != nil && special[card.Name] {
+			t.Fatalf("expected no Special colorless card to be conjured, got %s", card.Name)
+		}
+	}
+}
+
+// recalledCards reads the card names off a recollection's menu.
+func recalledCards(t *testing.T, out string) []string {
+	t.Helper()
+	_, menu, ok := strings.Cut(out, "A memory surfaces. Choose a card to keep:\n")
+	if !ok {
+		t.Fatalf("expected a recollection menu, got:\n%s", out)
+	}
+	var names []string
+	for _, line := range strings.Split(menu, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasSuffix(line, ". Skip") || line == "" {
+			break
+		}
+		_, rest, ok := strings.Cut(line, ". ")
+		if !ok {
+			t.Fatalf("expected a numbered offer, got %q", line)
+		}
+		name, _, ok := strings.Cut(rest, " (")
+		if !ok {
+			t.Fatalf("expected a named offer, got %q", line)
+		}
+		names = append(names, name)
+	}
+	return names
 }
 
 // TestSecretPortalSkipsToTheBoss proves the portal sets the flag the act loop

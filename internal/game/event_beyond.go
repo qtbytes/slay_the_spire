@@ -270,12 +270,18 @@ func NewMysteriousSphereEvent() EventDef {
 
 // ─── Sensory Stone ────────────────────────────────────────────────────────────
 
-// sensoryStoneOffers is how many colorless cards each recollection shows.
+// sensoryStoneOffers is how many colorless cards a recollection shows before
+// relics have their say.
 const sensoryStoneOffers = 3
 
 // RecallColorlessCards runs count recollections, each offering a handful of
 // colorless cards to pick one from. Deeper recollections cost HP, which is
 // charged by the choice rather than here.
+//
+// Each recollection is a card reward like any other, which is what the wiki's
+// note about the Stone amounts to: it is sized by the relics that resize card
+// rewards (Question Card, Busted Crown), it lists no card twice, and it can be
+// turned down. https://slay-the-spire.fandom.com/wiki/Sensory_Stone
 type RecallColorlessCards struct{ count int }
 
 func (r RecallColorlessCards) String() string {
@@ -287,18 +293,11 @@ func (r RecallColorlessCards) Apply(g *Game) {
 		return
 	}
 	for range r.count {
-		offers := g.RandomColorlessCards(sensoryStoneOffers)
+		offers := g.colorlessCardReward(g.relicRewardCardCount(sensoryStoneOffers))
 		if len(offers) == 0 {
 			return
 		}
-		fmt.Println("  A memory surfaces. Choose a card to keep:")
-		for i, card := range offers {
-			fmt.Printf("    %d. %s [%s] %s\n", i+1, card.Name, core.FormatCost(card.Cost), card.Desc)
-		}
-		choice := g.Read(uint8(len(offers)))
-		kept := offers[choice-1]
-		g.AddCardToDeck(kept)
-		fmt.Printf("  Added %s to your deck.\n", kept.Name)
+		g.chooseCardReward(offers, "  A memory surfaces. Choose a card to keep:")
 	}
 }
 

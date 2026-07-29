@@ -335,21 +335,7 @@ func (g *Game) shopBuyPotion(potion core.Potion, price int) bool {
 }
 
 func (g *Game) toolboxGenerateOffers(count int) []core.CardData {
-	if g.catalog == nil || len(g.catalog.Colorless) == 0 || count <= 0 {
-		return nil
-	}
-
-	offers := make([]core.CardData, 0, count)
-	used := make(map[string]bool)
-	for len(offers) < count && len(used) < len(g.catalog.Colorless) {
-		card := g.catalog.Colorless[g.rng.Intn(len(g.catalog.Colorless))]
-		if used[card.Name] {
-			continue
-		}
-		used[card.Name] = true
-		offers = append(offers, card)
-	}
-	return offers
+	return g.colorlessCardReward(count)
 }
 
 func (g *Game) shopBuyRelic(relic core.Relic, price int) bool {
@@ -437,7 +423,7 @@ func (g *Game) runShop() {
 	}
 
 	classOffers := g.shopGenerateCardOffers(g.shopCardPool(), 5, false)
-	colorlessOffers := g.shopGenerateCardOffers(g.catalog.Colorless, 2, true)
+	colorlessOffers := g.shopGenerateCardOffers(g.catalog.ColorlessRewards(), 2, true)
 	potionOffers := g.shopGeneratePotionOffers(3)
 	relicOffers := g.shopGenerateRelicOffers()
 	removalUsed := false

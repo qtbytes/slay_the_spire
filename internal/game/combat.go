@@ -864,15 +864,16 @@ func (g *Game) RandomPowerCard() *core.Card {
 }
 
 func (g *Game) RandomColorlessCard() *core.Card {
-	if g.catalog == nil || len(g.catalog.Colorless) == 0 {
+	pool := g.catalog.ColorlessRewards()
+	if len(pool) == 0 {
 		return nil
 	}
-	data := g.catalog.Colorless[g.rng.Intn(len(g.catalog.Colorless))]
+	data := pool[g.rng.Intn(len(pool))]
 	return core.NewCard(data, core.ResolveCardEffect(data.Name))
 }
 
 func (g *Game) RandomColorlessCards(n int) []*core.Card {
-	if n <= 0 || g.catalog == nil || len(g.catalog.Colorless) == 0 {
+	if n <= 0 || len(g.catalog.ColorlessRewards()) == 0 {
 		return nil
 	}
 
@@ -1836,8 +1837,9 @@ func (g *Game) presentCombatRewards() {
 	generateCardReward := func() []core.CardData {
 		var rewards []core.CardData
 		if core.HasRelic(g.player.Relics, "Prismatic Shard") && g.catalog != nil {
-			pool := make([]core.CardData, 0, len(g.catalog.Colorless)+len(g.catalog.Ironclad)+len(g.catalog.Silent)+len(g.catalog.Defect)+len(g.catalog.Watcher))
-			pool = append(pool, g.catalog.Colorless...)
+			colorless := g.catalog.ColorlessRewards()
+			pool := make([]core.CardData, 0, len(colorless)+len(g.catalog.Ironclad)+len(g.catalog.Silent)+len(g.catalog.Defect)+len(g.catalog.Watcher))
+			pool = append(pool, colorless...)
 			pool = append(pool, g.catalog.Ironclad...)
 			pool = append(pool, g.catalog.Silent...)
 			pool = append(pool, g.catalog.Defect...)
