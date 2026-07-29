@@ -349,3 +349,65 @@ func TestMawNomGrowsWithTheFight(t *testing.T) {
 		t.Fatalf("expected The Maw at 300 HP, got %d", got)
 	}
 }
+
+// halfDeadDarklings sets up the trio with the middle one down but held up by
+// its Life Link.
+func halfDeadDarklings(t *testing.T) (*Game, []*en.Enemy) {
+	t.Helper()
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{
+		en.NewDarkling(g.rng, true),
+		en.NewDarkling(g.rng, false),
+		en.NewDarkling(g.rng, true),
+	}
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+	g.initCombat()
+
+	g.foes[1].HP = 0
+	captureStdout(t, func() { g.removeDead() })
+	if len(g.foes) != 3 || g.foes[1].HP != 0 {
+		t.Fatalf("expected the middle Darkling to stay on the field at 0 HP, got %d foes", len(g.foes))
+	}
+	return g, g.foes
+}
+
+// A half-dead enemy is on the field but cannot be attacked: it is at 0 HP, which
+// is what every other enemy-facing effect already reads.
+func TestChooseTarget_SkipsHalfDeadEnemies(t *testing.T) {
+	g, foes := halfDeadDarklings(t)
+	g.queuedKeys = []byte{'2', '3'} // the half-dead one is refused; the third is not
+
+	var target *core.Combatant
+	out := captureStdout(t, func() { target = g.chooseTarget() })
+
+	if target != &foes[2].Combatant {
+		t.Fatalf("expected the third Darkling to be the target, got %v", target)
+	}
+	if strings.Contains(out, "    2. Darkling") {
+		t.Fatalf("expected the half-dead Darkling to be left off the menu, got:\n%s", out)
+	}
+	for _, want := range []string{"    1. Darkling", "    3. Darkling"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected %q on the menu, got:\n%s", want, out)
+		}
+	}
+}
+
+// With only one enemy left standing there is nothing to choose: the half-dead
+// ones do not turn a single target into a prompt.
+func TestChooseTarget_SkipsThePromptWhenOnlyOneCanBeHit(t *testing.T) {
+	g, foes := halfDeadDarklings(t)
+	foes[2].HP = 0
+
+	var target *core.Combatant
+	out := captureStdout(t, func() { target = g.chooseTarget() })
+
+	if target != &foes[0].Combatant {
+		t.Fatalf("expected the last standing Darkling to be chosen outright, got %v", target)
+	}
+	if strings.Contains(out, "Choose target") {
+		t.Fatalf("expected no prompt for a single target, got:\n%s", out)
+	}
+}

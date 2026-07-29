@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -250,31 +251,50 @@ func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
 	}
 }
 
-// chooseTarget asks the player to pick one of the living enemies and
-// returns a pointer to its embedded Role. Skipped when only one enemy remains.
-// Press ESC to cancel target selection.
+// chooseTarget asks the player to pick one of the living enemies and returns a
+// pointer to its embedded Role. Skipped when only one can be aimed at. Press ESC
+// to cancel target selection.
+//
+// A half-dead enemy — a Darkling its Life Link is holding up, the Awakened One's
+// fallen first form — is on the field but not a target: it is at 0 HP, which is
+// what every other enemy-facing effect in the game already reads. The rows keep
+// their number from the enemy roster, so the one that cannot be hit leaves a gap
+// rather than shifting the others.
 func (g *Game) chooseTarget() *core.Combatant {
-	if len(g.foes) == 1 {
-		return &g.foes[0].Combatant
-	}
-	fmt.Println("  Choose target:")
+	targetable := make([]int, 0, len(g.foes))
 	for i, e := range g.foes {
-		fmt.Printf("    %d. %v\n", i+1, e)
+		if e != nil && e.HP > 0 {
+			targetable = append(targetable, i)
+		}
+	}
+	switch len(targetable) {
+	case 0:
+		return nil
+	case 1:
+		return &g.foes[targetable[0]].Combatant
+	}
+
+	fmt.Println("  Choose target:")
+	keys := make([]string, 0, len(targetable))
+	for _, i := range targetable {
+		fmt.Printf("    %d. %v\n", i+1, g.foes[i])
+		keys = append(keys, strconv.Itoa(i+1))
 	}
 
 	for {
 		key := g.ReadKey()
-		switch {
-		case g.handleGlobalKey(key):
+		if g.handleGlobalKey(key) {
 			continue
-		case key == keyEsc:
-			return nil
-		case key < '1' || key > byte('0'+len(g.foes)):
-			fmt.Fprintf(os.Stderr, "(press 1–%d, or ESC to cancel)\n", len(g.foes))
-			continue
-		default:
-			return &g.foes[int(key-'1')].Combatant
 		}
+		if key == keyEsc {
+			return nil
+		}
+		idx := int(key) - '1'
+		if idx < 0 || idx >= len(g.foes) || g.foes[idx] == nil || g.foes[idx].HP == 0 {
+			fmt.Fprintf(os.Stderr, "(press %s, or ESC to cancel)\n", strings.Join(keys, "/"))
+			continue
+		}
+		return &g.foes[idx].Combatant
 	}
 }
 
