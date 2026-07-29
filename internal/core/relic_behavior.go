@@ -240,8 +240,8 @@ func (b *nunchakuBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
 	b.count++
 	if b.count >= 10 {
 		b.count = 0
-		ctx.GainEnergy(1)
 		fmt.Println("  Nunchaku grants 1 Energy.")
+		ctx.GainEnergy(1)
 	}
 }
 
@@ -326,8 +326,8 @@ func (b *letterOpenerBehavior) OnCardPlayed(ctx RelicContext, cardType CardType)
 	b.count++
 	if b.count >= 3 {
 		b.count = 0
-		ctx.DealRawDamageToAllEnemies(5)
 		fmt.Println("  Letter Opener deals 5 damage to all enemies.")
+		ctx.DealRawDamageToAllEnemies(5)
 	}
 }
 
@@ -343,8 +343,8 @@ func (b *inkBottleBehavior) OnCardPlayed(ctx RelicContext, _ CardType) {
 	b.count++
 	if b.count >= 10 {
 		b.count = 0
-		ctx.DrawCards(1)
 		fmt.Println("  Ink Bottle draws 1 card.")
+		ctx.DrawCards(1)
 	}
 }
 
@@ -469,10 +469,10 @@ func (captainsWheelBehavior) OnPlayerTurnStart(ctx RelicContext) {
 type brimstoneBehavior struct{ BaseRelicBehavior }
 
 func (brimstoneBehavior) OnPlayerTurnStart(ctx RelicContext) {
+	fmt.Println("  Brimstone grants you 2 Strength and ALL enemies 1 Strength.")
 	p := ctx.Player()
 	p.ApplyBuff(&p.Combatant, BuffStrength, 2)
 	ctx.ApplyBuffToAllEnemies(BuffStrength, 1)
-	fmt.Println("  Brimstone grants you 2 Strength and ALL enemies 1 Strength.")
 }
 
 // --- Turn-end relics -----------------------------------------------------
@@ -502,9 +502,9 @@ func (artOfWarBehavior) OnPlayerTurnEnd(ctx RelicContext) {
 type gremlinHornBehavior struct{ BaseRelicBehavior }
 
 func (gremlinHornBehavior) OnEnemyKilled(ctx RelicContext) {
+	fmt.Println("  Gremlin Horn grants 1 Energy and draws 1 card.")
 	ctx.GainEnergy(1)
 	ctx.DrawCards(1)
-	fmt.Println("  Gremlin Horn grants 1 Energy and draws 1 card.")
 }
 
 // --- Combat-end relics ---------------------------------------------------

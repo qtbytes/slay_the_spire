@@ -2222,6 +2222,34 @@ func TestPlayCard_LetterOpenerDealsFiveDamageAfterThreeSkills(t *testing.T) {
 	}
 }
 
+// The log reads top-down as cause then effect: the card that was played, then
+// what playing it set off, then what that did to the enemies.
+func TestPlayCard_LogsTheCardBeforeWhatItSetsOff(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Letter Opener",
+		Desc: "Every time you play 3 Skills in a single turn, deal 5 damage to ALL enemies.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Energy = 10
+
+	var out string
+	for range 3 {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Defend")}
+		out = captureStdout(t, func() { g.playCard(0) })
+	}
+
+	played := strings.Index(out, "Played Defend.")
+	opener := strings.Index(out, "Letter Opener deals 5 damage")
+	damage := strings.Index(out, "loses 5 HP")
+	if played < 0 || opener < 0 || damage < 0 {
+		t.Fatalf("expected the play, the relic and the damage all to be logged, got:\n%s", out)
+	}
+	if !(played < opener && opener < damage) {
+		t.Fatalf("expected the order play → Letter Opener → damage, got:\n%s", out)
+	}
+}
+
 func TestEndPlayerTurn_ArtOfWarReadiesExtraEnergyWhenNoAttacksPlayed(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

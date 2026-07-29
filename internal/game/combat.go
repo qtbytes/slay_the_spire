@@ -1061,15 +1061,22 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		cost = 0
 	}
 	g.player.Energy -= cost
+
+	// The play is committed here — targeting is settled and the energy is spent —
+	// so this is where it is announced. Everything the play sets off (relic and
+	// power hooks, then the card's own effect) logs underneath the line that
+	// caused it, rather than ahead of it.
+	fmt.Printf("  Played %v.\n", cardMenuName(card))
+
 	g.player.CardsPlayedThisTurn++
 	g.RecordCardPlayed(card)
 	g.player.PanacheCardsPlayed++
 	if g.player.PanacheDamage > 0 && g.player.PanacheCardsPlayed >= 5 {
 		g.player.PanacheCardsPlayed = 0
+		fmt.Printf("  Panache deals %d damage to all enemies.\n", g.player.PanacheDamage)
 		for _, foe := range g.foes {
 			g.dealRawDamageToEnemy(&foe.Combatant, g.player.PanacheDamage)
 		}
-		fmt.Printf("  Panache deals %d damage to all enemies.\n", g.player.PanacheDamage)
 		g.queueSplits()
 		g.removeDead()
 	}
@@ -1114,8 +1121,6 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 			card.Effect(g, g.player, target, card)
 		}
 	}
-
-	fmt.Printf("  Played %v.\n", cardMenuName(card))
 
 	// Log Block the card itself grants (after Dexterity/Frail). Measured only
 	// around resolve() so it excludes relic/power OnCardPlayed block (Ornamental
