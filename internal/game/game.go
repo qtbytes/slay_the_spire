@@ -818,7 +818,7 @@ func (g *Game) runRun() {
 		g.beginAct()
 	}
 	if g.actCompleted && g.player.HP > 0 && g.act >= actmap.FinalAct {
-		fmt.Println("\nYou have climbed as far as the Spire has been built. The run is yours!")
+		fmt.Println("\nThe Heart is still. The Spire is yours — the climb is over.")
 	}
 }
 
@@ -1324,8 +1324,13 @@ func (g *Game) spawnRemainingEncounter() []*en.Enemy {
 	}
 }
 
-// spawnEliteEncounter picks from the act's three Elite encounters (equal weight).
+// spawnEliteEncounter picks from the act's three Elite encounters (equal
+// weight). The Ending has only one, and it is the only fight on the way to the
+// Heart.
 func (g *Game) spawnEliteEncounter() []*en.Enemy {
+	if g.act >= actmap.FinalAct {
+		return en.NewSpireGuardiansEncounter(g.rng)
+	}
 	if g.act >= 3 {
 		return g.spawnBeyondElite()
 	}
@@ -1749,6 +1754,8 @@ func (g *Game) spawnBossEncounter() []*en.Enemy {
 		return en.NewDonuAndDecaEncounter(g.rng)
 	case "Time Eater":
 		return []*en.Enemy{en.NewTimeEater(g.rng)}
+	case "Corrupt Heart":
+		return []*en.Enemy{en.NewCorruptHeart(g.rng)}
 	default:
 		switch g.rng.Intn(3) {
 		case 0:
@@ -1763,8 +1770,8 @@ func (g *Game) spawnBossEncounter() []*en.Enemy {
 
 func (g *Game) runBoss() {
 	// The boss sits one floor past the last playable row (16 in the Exordium,
-	// 33 in the City), which is what the save summary reports.
-	g.floor = uint8(actmap.FirstFloor(g.act) + actmap.ActFloors)
+	// 33 in the City, 55 in the Ending), which is what the save summary reports.
+	g.floor = uint8(actmap.FirstFloor(g.act) + actmap.FloorsIn(g.act))
 
 	fmt.Println("\n═══ Boss Encounter ═══")
 	if g.act < actmap.FinalAct {
@@ -1806,8 +1813,8 @@ func (g *Game) runBoss() {
 // Exordium, 34 in the City, one past the boss it follows — rather than as a
 // postscript to the boss fight on the boss's own floor.
 //
-// The Beyond has no such floor: its boss is the end of the climb, and the Spire
-// hands out nothing for putting it down (see grantCombatRewards).
+// The Ending has no such floor: the Heart is the end of the climb, and the
+// Spire hands out nothing for putting it down (see grantCombatRewards).
 func (g *Game) runBossChestRoom() {
 	if g.act >= actmap.FinalAct {
 		return

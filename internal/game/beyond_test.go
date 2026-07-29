@@ -42,6 +42,7 @@ func TestBossIcons_AreDistinct(t *testing.T) {
 		"Slime Boss", "Hexaghost", "The Guardian",
 		"The Champ", "Bronze Automaton", "The Collector",
 		"The Awakened One", "Donu and Deca", "Time Eater",
+		"Corrupt Heart",
 	} {
 		icon := actmap.BossIcon(name)
 		if other, clash := seen[icon]; clash {
@@ -51,10 +52,11 @@ func TestBossIcons_AreDistinct(t *testing.T) {
 	}
 }
 
-// The run must actually reach the Beyond and end there.
-func TestFinalActIsTheBeyond(t *testing.T) {
-	if actmap.FinalAct != 3 {
-		t.Fatalf("expected the run to end in Act 3, FinalAct is %d", actmap.FinalAct)
+// The run must actually reach the Beyond, and it is no longer where the climb
+// stops — the Ending follows it (see ending_test.go).
+func TestBeyondIsActThree(t *testing.T) {
+	if actmap.FinalAct <= 3 {
+		t.Fatalf("expected the run to continue past Act 3, FinalAct is %d", actmap.FinalAct)
 	}
 	if got := actmap.ActName(3); got != "The Beyond" {
 		t.Fatalf("expected Act 3 to be named The Beyond, got %q", got)
@@ -62,6 +64,9 @@ func TestFinalActIsTheBeyond(t *testing.T) {
 	// Act 1 is floors 1-17, Act 2 18-34, so Act 3 opens on floor 35.
 	if got := actmap.FirstFloor(3); got != 35 {
 		t.Fatalf("expected the Beyond to open on floor 35, got %d", got)
+	}
+	if got := actmap.FloorsIn(3); got != actmap.ActFloors {
+		t.Fatalf("expected the Beyond to be a full %d-floor act, got %d", actmap.ActFloors, got)
 	}
 }
 

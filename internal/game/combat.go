@@ -950,7 +950,7 @@ func (g *Game) dealRawDamageToEnemy(target *core.Combatant, dmg int) {
 	if target == nil || dmg <= 0 {
 		return
 	}
-	dmg = target.ReduceForIntangible(dmg)
+	dmg = target.CapForInvincible(target.ReduceForIntangible(dmg))
 	if remaining := target.AbsorbWithBlock(dmg); remaining > 0 {
 		target.HP = uint(max(0, int(target.HP)-remaining))
 		target.HPDamageTakenThisCombat += remaining
@@ -1778,8 +1778,8 @@ func (g *Game) applyActUpgradeChance(cards []core.CardData) []core.CardData {
 
 // grantCombatRewards gives post-combat healing, then lets the player claim
 // rewards in any order — unless the fight just won was the last one. The
-// Beyond's boss ends the climb, and there is no floor left to spend gold, a
-// potion or a card on, so the Spire offers nothing for it.
+// Heart ends the climb, and there is no floor left to spend gold, a potion or a
+// card on, so the Spire offers nothing for it.
 func (g *Game) grantCombatRewards() {
 	final := g.isFinalBossFight()
 	g.finishCombat()

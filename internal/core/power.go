@@ -68,6 +68,11 @@ const (
 	PowerUnawakened    PowerID = "Unawakened"
 	PowerReactive      PowerID = "Reactive"
 	PowerTimeWarp      PowerID = "Time Warp"
+
+	// The Ending (Act 4): the two traits the Corrupt Heart is built on (see
+	// power_ending.go).
+	PowerInvincible  PowerID = "Invincible"
+	PowerBeatOfDeath PowerID = "Beat of Death"
 )
 
 // debuffPowerIDs are the statuses a cleanse strips. It is the four that count
@@ -711,6 +716,10 @@ func newPower(id PowerID, amount int) Power {
 		return &reactivePower{base}
 	case PowerTimeWarp:
 		return &timeWarpPower{BasePower: base}
+	case PowerInvincible:
+		return &invinciblePower{BasePower: base, remaining: amount}
+	case PowerBeatOfDeath:
+		return &beatOfDeathPower{base}
 	case PowerWeak, PowerVulnerable, PowerFrail:
 		return &durationDebuffPower{BasePower: base}
 	case PowerEntangle:

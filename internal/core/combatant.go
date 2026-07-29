@@ -436,6 +436,9 @@ func (r *Combatant) tickPlatedArmor() {
 func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 	d := r.CalcDamage(target, int(dmg))
 	fmt.Printf("  %v deals %d damage.\n", r.Name, d)
+	// After the swing is announced, so the Invincible line reads as the answer
+	// to it rather than as a correction issued before it.
+	d = target.CapForInvincible(d)
 	if d > 0 {
 		if target.OnAttacked != nil {
 			target.OnAttacked(d)
@@ -481,7 +484,7 @@ func (r *Combatant) TakeRawDamage(amount int) {
 	if amount <= 0 {
 		return
 	}
-	amount = r.ReduceForIntangible(amount)
+	amount = r.CapForInvincible(r.ReduceForIntangible(amount))
 	if remaining := r.AbsorbWithBlock(amount); remaining > 0 && !r.ConsumeBuffer(remaining) {
 		r.HP = uint(max(0, int(r.HP)-remaining))
 		r.HPDamageTakenThisCombat += remaining

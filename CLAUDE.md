@@ -2,9 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A terminal (TUI) reimplementation of Slay the Spire in Go. Current scope: **Acts 1–3** and the **Ironclad** class. The other three classes (Silent, Defect, Watcher) have card *data* but no card *effects* yet.
+A terminal (TUI) reimplementation of Slay the Spire in Go. Current scope: **Acts 1–4** and the **Ironclad** class. The other three classes (Silent, Defect, Watcher) have card *data* but no card *effects* yet.
 
-Acts share one generator and one room loop: `actmap.GenerateAct(rng, act)` builds the map, `runRun` walks act after act up to `actmap.FinalAct`, and what differs per act (boss pool, encounter pools, event pool, upgraded-reward chance) is selected from `g.act`. Act 3 was added by filling in those tables, not by adding a loop; a fourth act would be the same work.
+Acts share one generator and one room loop: `actmap.GenerateAct(rng, act)` builds the map, `runRun` walks act after act up to `actmap.FinalAct`, and what differs per act (boss pool, encounter pools, event pool, upgraded-reward chance) is selected from `g.act`. Act 3 was added by filling in those tables, not by adding a loop.
+
+Act 4, the Ending, is the one act that is not generated: `GenerateAct` hands act 4 to `generateEnding`, which returns the same three rooms every run — Rest, Shop, Elite — and the Corrupt Heart beyond them. It is the only act shorter than `ActFloors`, which is why floor arithmetic asks `actmap.FloorsIn(act)` rather than assuming 15, and the only one with no ? rooms and so no event pool. Its entry condition (the three Keys) is not implemented: beating Act 3's boss walks straight into it.
 
 ## Commands
 
@@ -29,7 +31,7 @@ Note: most `*_test.go` files live in the **`internal/game`** package (they exerc
 The repo root holds only `main.go`, a thin entry point that calls `game.Run()`. Everything else lives under `internal/`, with a strict dependency direction: `core` ← `enemies`/`cards`/`actmap` ← `game`. `core` is the engine and never imports the driver.
 
 - **`internal/core/`** — the rules engine: combatants, cards, powers, relics, potions, RNG. No game loop, no I/O beyond `fmt.Print`.
-- **`internal/enemies/`** — enemy definitions, three files per act: `exordium.go` / `exordium_elites.go` / `bosses_exordium.go`, and the same for `city` and `beyond`. An enemy that climbs into a later act's pools (the Cultist, the Looter, a lone Sentry) stays in the act it debuts in. Imports `core`.
+- **`internal/enemies/`** — enemy definitions, three files per act: `exordium.go` / `exordium_elites.go` / `bosses_exordium.go`, and the same for `city` and `beyond`. The Ending has no normal fights, so it has only `ending_elites.go` and `bosses_ending.go`. An enemy that climbs into a later act's pools (the Cultist, the Looter, a lone Sentry) stays in the act it debuts in. Imports `core`.
 - **`internal/cards/`** — the card catalog: the embedded `data/*.json` files and the loader that parses them into a `cards.Catalog`.
 - **`internal/actmap/`** — act map generation: room types, the node graph, the boss pools, and the ? room `EventRampState`. Pure generation and rendering; it knows nothing about `Game`.
 - **`internal/game/`** — the `Game` driver: combat loop, events, shop, rewards, save/load, input. Owns all interactive I/O.

@@ -462,7 +462,7 @@ func TestSaveLoad_BossChestPhaseReentersTheChest(t *testing.T) {
 	}
 }
 
-// The Beyond's boss ends the run: no rewards to checkpoint, no chest to enter.
+// The Heart ends the run: no rewards to checkpoint, no chest to enter.
 func TestSaveLoad_FinalBossWritesNoPostFightCheckpoint(t *testing.T) {
 	catalog, err := cards.LoadCatalog()
 	if err != nil {

@@ -88,13 +88,17 @@ var actBossPools = [][]bossEntry{
 		{Name: "Donu and Deca", Icon: "D"},
 		{Name: "Time Eater", Icon: "T"},
 	},
+	{
+		// The Ending has one boss and no pool to draw it from.
+		{Name: "Corrupt Heart", Icon: "♥"},
+	},
 }
 
 // actNames labels each act, for headers and the resume summary.
-var actNames = []string{"The Exordium", "The City", "The Beyond"}
+var actNames = []string{"The Exordium", "The City", "The Beyond", "The Ending"}
 
 // FinalAct is the last act implemented. Beating its boss ends the run.
-const FinalAct = 3
+const FinalAct = 4
 
 // ActName returns the act's title, or a bare "Act N" for one with no name yet.
 func ActName(act int) string {
@@ -127,9 +131,23 @@ func BossIcon(name string) string {
 
 // ─── Generation constants ─────────────────────────────────────────────────────
 
-// ActFloors is the number of playable floors in an act; the boss lives beyond
-// floor ActFloors-1.
+// ActFloors is the number of playable floors in a generated act; the boss lives
+// beyond floor ActFloors-1.
 const ActFloors = 15
+
+// endingFloors is how many playable floors the Ending has. It is not generated
+// and not walked as a choice of paths: three rooms in a fixed order, then the
+// Heart.
+const endingFloors = 3
+
+// FloorsIn returns the number of playable floors in an act — every act but the
+// Ending is a full 15-row map.
+func FloorsIn(act int) int {
+	if act >= FinalAct {
+		return endingFloors
+	}
+	return ActFloors
+}
 
 // FloorsPerAct is how many numbers one act consumes in the game's continuous
 // floor count: the 15 playable rows, the boss, and the boss chest. Act 1 is
@@ -137,7 +155,9 @@ const ActFloors = 15
 const FloorsPerAct = ActFloors + 2
 
 // FirstFloor is the continuous floor number of an act's first playable row —
-// 1 for the Exordium, 18 for the City.
+// 1 for the Exordium, 18 for the City, 52 for the Ending. Only the Ending is
+// shorter than a full act, and nothing follows it, so the uniform stride still
+// lands every act on its real floor number.
 func FirstFloor(act int) int {
 	if act < 1 {
 		act = 1
@@ -170,6 +190,10 @@ func GenerateAct1(rng *core.Rng) *ActMap { return GenerateAct(rng, 1) }
 //  8. From one room with ≥2 outgoing paths, no two special-type (Elite/Shop/Rest)
 //     destinations may share the same type.
 func GenerateAct(rng *core.Rng, act int) *ActMap {
+	if act >= FinalAct {
+		return generateEnding(act)
+	}
+
 	paths := generatePaths(rng)
 
 	// Allocate node grid.
@@ -215,6 +239,35 @@ func GenerateAct(rng *core.Rng, act int) *ActMap {
 	boss := pool[rng.Intn(len(pool))].Name
 
 	return &ActMap{Nodes: nodes, Floors: ActFloors, Cols: mapCols, Boss: boss, Act: act}
+}
+
+// endingRooms is the Ending's map, in order and in full: a campfire to prepare
+// at, a merchant to spend the run's last gold at, and the Spire's guards. There
+// is no branch and no randomness — every run that gets this far walks the same
+// three rooms into the Heart. There are no ? rooms here either, which is why
+// the act needs no event pool.
+var endingRooms = []RoomType{RoomRest, RoomShop, RoomElite}
+
+// generateEnding builds the Ending's fixed map. It takes no RNG: the layout is
+// the same every run, and the boss is the only one there is.
+func generateEnding(act int) *ActMap {
+	col := mapCols / 2
+	nodes := make([][]*MapNode, len(endingRooms))
+	for f, room := range endingRooms {
+		nodes[f] = make([]*MapNode, mapCols)
+		node := &MapNode{Type: room, Floor: f, Col: col}
+		if f < len(endingRooms)-1 {
+			node.Next = []int{col}
+		}
+		nodes[f][col] = node
+	}
+	return &ActMap{
+		Nodes:  nodes,
+		Floors: len(endingRooms),
+		Cols:   mapCols,
+		Boss:   bossesForAct(act)[0].Name,
+		Act:    act,
+	}
 }
 
 // generatePaths creates numPaths random column-walks of length ActFloors,
