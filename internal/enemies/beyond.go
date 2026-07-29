@@ -593,9 +593,12 @@ func NewSpireGrowth(rng *core.Rng) *Enemy {
 				Name:   "Constrict",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(&target.Combatant, core.BuffConstricted, 10)
-					fmt.Printf("  %v wraps around you. (Constricted %d)\n",
-						e.Name, target.PowerAmount(core.PowerConstricted))
+					// A grip an Artifact tore off never landed: announcing it
+					// anyway read as "(Constricted 0)".
+					if e.ApplyBuff(&target.Combatant, core.BuffConstricted, 10) {
+						fmt.Printf("  %v wraps around you. (Constricted %d)\n",
+							e.Name, target.PowerAmount(core.PowerConstricted))
+					}
 				},
 			},
 		},

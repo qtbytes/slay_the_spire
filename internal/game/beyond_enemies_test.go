@@ -491,3 +491,28 @@ func TestTransientFadeEndsTheCombatWithoutAnotherTurn(t *testing.T) {
 		t.Fatalf("expected 5 Brutality ticks and 250 damage (HP 145), got %d", got)
 	}
 }
+
+// A grip an Artifact tears off never landed, so the Growth must not narrate it —
+// the announcement read back the stack count and said "(Constricted 0)".
+func TestSpireGrowthDoesNotNarrateAnAbsorbedConstrict(t *testing.T) {
+	g, _ := newTestGame(t)
+	growth := en.NewSpireGrowth(g.rng)
+	g.foes = []*en.Enemy{growth}
+	g.initCombat()
+	g.player.AddPower(core.PowerArtifact, 1)
+
+	// Line the grip up whatever the opening roll was.
+	out := captureStdout(t, func() {
+		growth.ApplyBuff(&g.player.Combatant, core.BuffConstricted, 10)
+	})
+	if !strings.Contains(out, "Artifact absorbs") {
+		t.Fatalf("precondition: expected the Artifact to absorb the Constricted, got:\n%s", out)
+	}
+
+	if g.player.HasPower(core.PowerConstricted) {
+		t.Fatalf("expected no Constricted to have landed")
+	}
+	if strings.Contains(out, "wraps around you") {
+		t.Fatalf("expected an absorbed grip to go unannounced, got:\n%s", out)
+	}
+}

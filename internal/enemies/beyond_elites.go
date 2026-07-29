@@ -75,8 +75,9 @@ func NewGiantHead(rng *core.Rng) *Enemy {
 				Name:   "Glare",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					e.ApplyBuff(&target.Combatant, core.BuffWeak, 1)
-					fmt.Printf("  %v glares at you. (Weak %d)\n", e.Name, target.PowerAmount(core.PowerWeak))
+					if e.ApplyBuff(&target.Combatant, core.BuffWeak, 1) {
+						fmt.Printf("  %v glares at you. (Weak %d)\n", e.Name, target.PowerAmount(core.PowerWeak))
+					}
 				},
 			},
 			{
