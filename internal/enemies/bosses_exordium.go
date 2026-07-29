@@ -6,6 +6,9 @@ import (
 	"github.com/qtbytes/slay_the_spire/internal/core"
 )
 
+// The Exordium's bosses (Act 1): the Slime Boss, the Hexaghost and the
+// Guardian. Numbers are Ascension 0, from data/bosses.md.
+
 func makeBurn(upgraded bool) *core.Card {
 	b := core.MakeBurn()
 	if upgraded {
