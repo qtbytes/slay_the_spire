@@ -1532,10 +1532,7 @@ func (g *Game) runCombat() {
 
 		// Remove enemies that died during the player's turn (safety pass).
 		g.removeDead()
-
-		if len(g.foes) == 0 {
-			fmt.Println("\n  Victory!")
-			g.grantCombatRewards()
+		if g.combatWon() {
 			return
 		}
 
@@ -1545,7 +1542,26 @@ func (g *Game) runCombat() {
 		if g.player.HP <= 0 {
 			return
 		}
+		// An enemy can go on its own turn as readily as on yours — a Transient
+		// fading, an Exploder consuming itself, the last Darkling falling — and
+		// the fight is over there and then. Without this the loop dealt another
+		// turn first, and the start-of-turn effects of a fight already won (a
+		// Brutality's HP, a Berserk's energy) landed before the victory did.
+		if g.combatWon() {
+			return
+		}
 	}
+}
+
+// combatWon reports whether the field is clear, announcing the victory and
+// handing out the rewards the first time it is.
+func (g *Game) combatWon() bool {
+	if len(g.foes) > 0 {
+		return false
+	}
+	fmt.Println("\n  Victory!")
+	g.grantCombatRewards()
+	return true
 }
 
 // runEnemyTurns runs every living enemy's turn. Last round's Block is shed from

@@ -459,3 +459,35 @@ func TestChooseTarget_SkipsThePromptWhenOnlyOneCanBeHit(t *testing.T) {
 		t.Fatalf("expected no prompt for a single target, got:\n%s", out)
 	}
 }
+
+// An enemy that dies on its own turn ends the fight there and then. The
+// Transient is the one that always does: nothing the player plays kills it, its
+// Fading does, and the loop used to deal another turn — with its start-of-turn
+// costs — before noticing the fight was already won.
+func TestTransientFadeEndsTheCombatWithoutAnotherTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewTransient(g.rng)}
+	g.player.HP, g.player.MAX_HP = 400, 400
+	g.player.Relics = nil                     // no Burning Blood heal in the arithmetic
+	g.player.AddPower(core.PowerBrutality, 1) // 1 HP per player turn: a visible tick
+	g.queuedKeys = []byte{'e', 'e', 'e', 'e', 'e', 'e', 'e'}
+
+	out := captureStdout(t, func() { g.runCombat() })
+
+	fade := strings.Index(out, "Transient fades away entirely")
+	victory := strings.Index(out, "Victory!")
+	if fade < 0 || victory < 0 {
+		t.Fatalf("expected the Transient to fade and the fight to be won, got:\n%s", out)
+	}
+	if victory < fade {
+		t.Fatalf("expected the victory to follow the fade, got:\n%s", out)
+	}
+	if last := strings.LastIndex(out, "── Your turn ──"); last > fade {
+		t.Fatalf("expected no turn to start after the fade, got:\n%s", out)
+	}
+	// Five player turns before the Transient's fifth turn finishes it: five
+	// Brutality ticks, and 30+40+50+60+70 from the Transient itself.
+	if got := g.player.HP; got != 400-5-250 {
+		t.Fatalf("expected 5 Brutality ticks and 250 damage (HP 145), got %d", got)
+	}
+}
