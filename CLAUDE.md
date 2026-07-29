@@ -29,12 +29,14 @@ Note: most `*_test.go` files live in the **`internal/game`** package (they exerc
 The repo root holds only `main.go`, a thin entry point that calls `game.Run()`. Everything else lives under `internal/`, with a strict dependency direction: `core` ← `enemies`/`cards`/`actmap` ← `game`. `core` is the engine and never imports the driver.
 
 - **`internal/core/`** — the rules engine: combatants, cards, powers, relics, potions, RNG. No game loop, no I/O beyond `fmt.Print`.
-- **`internal/enemies/`** — enemy definitions (one file per enemy family). Imports `core`.
+- **`internal/enemies/`** — enemy definitions, three files per act: `exordium.go` / `exordium_elites.go` / `bosses_exordium.go`, and the same for `city` and `beyond`. An enemy that climbs into a later act's pools (the Cultist, the Looter, a lone Sentry) stays in the act it debuts in. Imports `core`.
 - **`internal/cards/`** — the card catalog: the embedded `data/*.json` files and the loader that parses them into a `cards.Catalog`.
 - **`internal/actmap/`** — act map generation: room types, the node graph, the boss pools, and the ? room `EventRampState`. Pure generation and rendering; it knows nothing about `Game`.
 - **`internal/game/`** — the `Game` driver: combat loop, events, shop, rewards, save/load, input. Owns all interactive I/O.
 
 `game` is one package by necessity, not by accident: nearly all of its logic is methods on `*Game`, and Go does not allow a type's methods to be spread across packages. Splitting it further means changing what `Game` is, so prefer adding a new file within the package. `cards` and `actmap` could be lifted out precisely because neither touches `Game`.
+
+Within `game`, the events are filed the same way the enemies are: `event.go` is the framework and the actions more than one event needs, `event_exordium.go` / `event_city.go` / `event_beyond.go` hold each act's own events (including any action only that event uses), `event_shrines.go` holds the shrines every act's pool draws from, `event_city_shrines.go` the ones the City introduces, and `event_pools.go` all four pools. Tests follow their subject: `event_<act>_test.go`, and `<act>_enemies_test.go` / `<act>_bosses_test.go` per act.
 
 ### core ↔ driver decoupling: the `GameState` interface
 
