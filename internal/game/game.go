@@ -871,6 +871,7 @@ func (g *Game) resumeAct() {
 			fmt.Println("\nYou have been defeated.")
 			return
 		}
+		g.runBossChestRoom()
 		g.finishAct()
 	case phaseRoom:
 		if g.resumeCurrent == nil {
@@ -966,6 +967,7 @@ func (g *Game) runActLoop(current *actmap.MapNode) {
 				fmt.Println("\nYou have been defeated.")
 				return
 			}
+			g.runBossChestRoom()
 			g.finishAct()
 			return
 		}
@@ -1768,10 +1770,21 @@ func (g *Game) runBoss() {
 	g.runCombat()
 	g.inBossCombat = false
 	g.foes = nil
+}
 
-	if g.player.HP > 0 {
-		g.runBossChest()
+// runBossChestRoom enters the boss chest as the room it is — floor 17 in the
+// Exordium, 34 in the City, one past the boss it follows — rather than as a
+// postscript to the boss fight on the boss's own floor.
+//
+// The Beyond has no such floor: its boss is the end of the climb, and the Spire
+// hands out nothing for putting it down (see grantCombatRewards).
+func (g *Game) runBossChestRoom() {
+	if g.act >= actmap.FinalAct {
+		return
 	}
+	g.floor = uint8(actmap.FirstFloor(g.act) + actmap.ActFloors + 1)
+	fmt.Printf("\n  ── Floor %d: Boss Chest ──\n", g.floor)
+	g.runBossChest()
 }
 
 // runBossChest is the act boss's own reward: one of three Boss relics, the tier
@@ -1783,7 +1796,6 @@ func (g *Game) runBossChest() {
 		return
 	}
 
-	fmt.Println("\n  ── Boss Chest ──")
 	fmt.Println("  The boss guarded a chest. It holds:")
 	for i, relic := range offers {
 		fmt.Printf("    %d. %s — %s\n", i+1, relic.Name, core.NormalizeEnergy(relic.Desc))

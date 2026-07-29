@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
@@ -549,5 +550,72 @@ func TestBossRelicSwap_TradesTheStarterRelic(t *testing.T) {
 	}
 	if len(g.player.Relics) == 0 {
 		t.Fatal("expected a boss relic in exchange")
+	}
+}
+
+// The chest is a room of its own — floor 17 in the Exordium, 34 in the City —
+// rather than a postscript printed on the boss's floor.
+func TestBossChest_IsTheFloorAfterTheBoss(t *testing.T) {
+	for _, tc := range []struct {
+		act   int
+		floor uint8
+	}{{act: 1, floor: 17}, {act: 2, floor: 34}} {
+		g, _ := newTestGame(t)
+		g.act = tc.act
+		g.floor = uint8(actmap.FirstFloor(tc.act) + actmap.ActFloors) // the boss's floor
+
+		out := captureStdout(t, func() { g.runBossChestRoom() })
+
+		if g.floor != tc.floor {
+			t.Fatalf("act %d: expected the chest on floor %d, got %d", tc.act, tc.floor, g.floor)
+		}
+		if !strings.Contains(out, fmt.Sprintf("── Floor %d: Boss Chest ──", tc.floor)) {
+			t.Fatalf("act %d: expected the chest to announce its floor, got:\n%s", tc.act, out)
+		}
+	}
+}
+
+// The Beyond has no chest floor: its boss ends the climb.
+func TestBossChest_TheBeyondHasNone(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = actmap.FinalAct
+	before := len(g.player.Relics)
+
+	out := captureStdout(t, func() { g.runBossChestRoom() })
+
+	if out != "" {
+		t.Fatalf("expected no chest after the final boss, got:\n%s", out)
+	}
+	if got := len(g.player.Relics); got != before {
+		t.Fatalf("expected no relic offered, got %d -> %d", before, got)
+	}
+}
+
+// Nor does the final boss pay out: there is no floor left to spend it on.
+func TestFinalBoss_GrantsNoCombatRewards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = actmap.FinalAct
+	g.inBossCombat = true
+	beforeGold, beforeDeck := g.player.Gold, len(g.player.Deck)
+
+	captureStdout(t, func() { g.grantCombatRewards() })
+
+	if g.player.Gold != beforeGold || len(g.player.Deck) != beforeDeck {
+		t.Fatalf("expected nothing from the final boss, got %d gold and %d cards",
+			g.player.Gold-beforeGold, len(g.player.Deck)-beforeDeck)
+	}
+}
+
+// An earlier act's boss still pays out in full.
+func TestActBoss_StillGrantsCombatRewards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 1
+	g.inBossCombat = true
+	beforeGold := g.player.Gold
+
+	captureStdout(t, func() { g.grantCombatRewards() })
+
+	if g.player.Gold <= beforeGold {
+		t.Fatalf("expected the act boss to still pay gold, got %d -> %d", beforeGold, g.player.Gold)
 	}
 }

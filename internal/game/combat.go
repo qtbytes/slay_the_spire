@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
@@ -1775,10 +1776,23 @@ func (g *Game) applyActUpgradeChance(cards []core.CardData) []core.CardData {
 	return cards
 }
 
-// grantCombatRewards gives post-combat healing, then lets the player claim rewards in any order.
+// grantCombatRewards gives post-combat healing, then lets the player claim
+// rewards in any order — unless the fight just won was the last one. The
+// Beyond's boss ends the climb, and there is no floor left to spend gold, a
+// potion or a card on, so the Spire offers nothing for it.
 func (g *Game) grantCombatRewards() {
+	final := g.isFinalBossFight()
 	g.finishCombat()
+	if final {
+		return
+	}
 	g.presentCombatRewards()
+}
+
+// isFinalBossFight reports whether the fight in progress is the run's last: the
+// boss of the final act.
+func (g *Game) isFinalBossFight() bool {
+	return g.inBossCombat && g.act >= actmap.FinalAct
 }
 
 // finishCombat applies end-of-combat HP effects and tears down combat-only
