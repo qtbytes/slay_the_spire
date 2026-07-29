@@ -413,36 +413,51 @@ func NewSecretPortalEvent() EventDef {
 	}
 }
 
-// ─── The pool ─────────────────────────────────────────────────────────────────
-
-// withoutEvent returns the pool with one event dropped, by name.
-func withoutEvent(defs []EventDef, name string) []EventDef {
-	out := make([]EventDef, 0, len(defs))
-	for _, def := range defs {
-		if def.Name != name {
-			out = append(out, def)
-		}
+func NewWindingHallsEvent() EventDef {
+	return EventDef{
+		Name:    "Winding Halls",
+		CanShow: alwaysAvailable,
+		Choices: []EventChoice{
+			{
+				Label:       "Embrace Madness",
+				Description: "Obtain 2 copies of Madness. Take 12.5% of your Max HP as damage.",
+				Actions: []EventAction{
+					GainSpecificCard{card: core.CardData{
+						Name:     "Madness",
+						Type:     core.TypeSkill,
+						Rarity:   core.RarityUncommon,
+						Cost:     1,
+						CostPlus: 0,
+						Desc:     "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+						DescPlus: "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+						Exhaust:  true,
+					}},
+					GainSpecificCard{card: core.CardData{
+						Name:     "Madness",
+						Type:     core.TypeSkill,
+						Rarity:   core.RarityUncommon,
+						Cost:     1,
+						CostPlus: 0,
+						Desc:     "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+						DescPlus: "A random card in your hand costs 0 for the rest of combat. Exhaust.",
+						Exhaust:  true,
+					}},
+					LoseHP{percent: 12},
+				},
+			},
+			{
+				Label:       "Focus",
+				Description: "Heal 25% of your Max HP. Become Cursed: Writhe.",
+				Actions: []EventAction{
+					Heal{percent: 25},
+					AddCurse{name: "Writhe"},
+				},
+			},
+			{
+				Label:       "Retrace Your Steps",
+				Description: "Lose 5% of your Max HP.",
+				Actions:     []EventAction{LoseMaxHP{percent: 5}},
+			},
+		},
 	}
-	return out
-}
-
-// Act3Events is The Beyond's event pool (act3.md). It borrows Designer In-Spire
-// and the Duplicator from the City and adds the Secret Portal of its own. Of
-// the shared shrines it keeps all but the Face Trader, which act3.md does not
-// list this deep.
-func Act3Events() []EventDef {
-	return append([]EventDef{
-		// Regular events.
-		NewFallingEvent(),
-		NewMindBloomEvent(),
-		NewMoaiHeadEvent(),
-		NewMysteriousSphereEvent(),
-		NewSensoryStoneEvent(),
-		NewTombOfLordRedMaskEvent(),
-		NewWindingHallsEvent(),
-		// Shrines the Exordium does not have.
-		NewDesignerInSpireEvent(),
-		NewDuplicatorEvent(),
-		NewSecretPortalEvent(),
-	}, withoutEvent(sharedShrineEvents(), "Face Trader")...)
 }

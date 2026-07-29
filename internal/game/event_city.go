@@ -505,3 +505,126 @@ func (r GainRandomRelicOfTier) Apply(g *Game) {
 	g.obtainRelic(relic)
 	fmt.Printf("  You obtain %v.\n", relic)
 }
+
+type ConditionalCurse struct {
+	chancePercent int
+	curseName     string
+}
+
+func (c ConditionalCurse) String() string {
+	return fmt.Sprintf("%d%% chance to become Cursed: %s.", c.chancePercent, c.curseName)
+}
+
+func (c ConditionalCurse) Apply(g *Game) {
+	if g == nil || g.rng == nil || c.curseName == "" || c.chancePercent <= 0 {
+		return
+	}
+	if g.rng.Intn(100) < c.chancePercent {
+		AddCurse{name: c.curseName}.Apply(g)
+	}
+}
+
+func NewOldBeggarEvent() EventDef {
+	return EventDef{
+		Name:    "Old Beggar",
+		CanShow: minGold(75),
+		Choices: []EventChoice{
+			{
+				Label:       "Offer Gold",
+				Description: "Pay 75 gold. Remove a card from your deck.",
+				Actions: []EventAction{
+					LoseGold{amount: 75},
+					RemoveChosenDeckCard{},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
+func NewPleadingVagrantEvent() EventDef {
+	return EventDef{
+		Name:    "Pleading Vagrant",
+		CanShow: alwaysAvailable,
+		Choices: []EventChoice{
+			{
+				Label:       "Offer Gold",
+				Description: "Lose 85 gold. Obtain a random relic.",
+				Actions: []EventAction{
+					LoseGold{amount: 85},
+					GainRandomRelic{},
+				},
+			},
+			{
+				Label:       "Rob",
+				Description: "Obtain a random relic. Become Cursed: Shame.",
+				Actions: []EventAction{
+					GainRandomRelic{},
+					AddCurse{name: "Shame"},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
+
+func NewNestEvent() EventDef {
+	return EventDef{
+		Name:    "The Nest",
+		CanShow: alwaysAvailable,
+		Choices: []EventChoice{
+			{
+				Label:       "Smash and Grab",
+				Description: "Gain 99 gold.",
+				Actions:     []EventAction{GainGold{amount: 99}},
+			},
+			{
+				Label:       "Stay in Line",
+				Description: "Lose 6 HP. Obtain Ritual Dagger.",
+				Actions: []EventAction{
+					LoseHP{amount: 6},
+					GainSpecificCard{card: core.CardData{
+						Name:     "Ritual Dagger",
+						Type:     core.TypeAttack,
+						Rarity:   core.RarityRare,
+						Cost:     1,
+						CostPlus: 1,
+						Desc:     "Deal 15 damage. If Fatal, permanently increase this card's damage by 3. Exhaust.",
+						DescPlus: "Deal 15 damage. If Fatal, permanently increase this card's damage by 5. Exhaust.",
+						Exhaust:  true,
+					}},
+				},
+			},
+		},
+	}
+}
+
+func NewMausoleumEvent() EventDef {
+	return EventDef{
+		Name:    "The Mausoleum",
+		CanShow: alwaysAvailable,
+		Choices: []EventChoice{
+			{
+				Label:       "Open Coffin",
+				Description: "50% chance to become Cursed: Writhe. Obtain a random relic.",
+				Actions: []EventAction{
+					ConditionalCurse{
+						chancePercent: 50,
+						curseName:     "Writhe",
+					},
+					GainRandomRelic{},
+				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
+			},
+		},
+	}
+}
