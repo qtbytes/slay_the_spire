@@ -3178,3 +3178,56 @@ func TestNlothsGift_WidensRareOddsForColorlessRewards(t *testing.T) {
 		t.Fatalf("expected N'loth's Gift to roughly triple the rares, got %d -> %d", plain, gifted)
 	}
 }
+
+// The act's upgrade roll marks the offer itself, so the row has to read as the
+// upgraded card — name, cost and text — or the player cannot tell it apart from
+// the plain copy and the upgrade goes unnoticed.
+func TestCardReward_ShowsAnOfferThatArrivedUpgraded(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bash, ok := catalog.FindCardData("Bash")
+	if !ok {
+		t.Fatal("catalog has no Bash")
+	}
+	bash.Upgraded = true
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() { g.chooseCardReward([]core.CardData{bash}, "  Card reward:") })
+
+	if !strings.Contains(out, "1. Bash+ (Attack)") {
+		t.Fatalf("expected the offer to be named Bash+, got:\n%s", out)
+	}
+	if !strings.Contains(out, bash.DescPlus) {
+		t.Fatalf("expected the upgraded text %q, got:\n%s", bash.DescPlus, out)
+	}
+	if !strings.Contains(out, "Added Bash+ to your deck.") {
+		t.Fatalf("expected the upgrade named on pickup, got:\n%s", out)
+	}
+	if got := g.player.Deck[len(g.player.Deck)-1]; !got.IsUpgraded() {
+		t.Fatalf("expected an upgraded Bash in the deck, got %s", got.Name)
+	}
+}
+
+// The chance itself: none in the Exordium, half the offers in the Beyond.
+func TestCardReward_ActUpgradeChance(t *testing.T) {
+	upgraded := func(act int) int {
+		g, _ := newTestGame(t)
+		g.act = act
+		count := 0
+		for range 200 {
+			for _, cd := range g.applyActUpgradeChance(g.player.GenCardReward(g.rng, 3)) {
+				if cd.Upgraded {
+					count++
+				}
+			}
+		}
+		return count
+	}
+
+	if got := upgraded(1); got != 0 {
+		t.Fatalf("expected no upgraded offers in the Exordium, got %d of 600", got)
+	}
+	city, beyond := upgraded(2), upgraded(3)
+	if city == 0 || beyond <= city {
+		t.Fatalf("expected the City to upgrade some offers and the Beyond more, got %d and %d of 600", city, beyond)
+	}
+}

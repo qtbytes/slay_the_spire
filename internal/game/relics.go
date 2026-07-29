@@ -46,7 +46,7 @@ const singingBowlMaxHP = 2
 // this, so the Bowl is offered wherever a card is being added to the deck.
 func (g *Game) printCardRewardRows(rewards []core.CardData) (bowl, skip int) {
 	for i, c := range rewards {
-		fmt.Printf("    %d. %s (%s) [%s] %s\n", i+1, c.Name, c.Type, core.FormatCost(c.Cost), c.Desc)
+		fmt.Printf("    %d. %s\n", i+1, cardOfferLabel(c))
 	}
 	skip = len(rewards) + 1
 	if core.HasRelic(g.player.Relics, "Singing Bowl") {
@@ -81,7 +81,7 @@ func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
 	case choice >= 1 && choice <= len(rewards):
 		card := rewards[choice-1]
 		g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
-		fmt.Printf("  Added %s to your deck.\n", card.Name)
+		fmt.Printf("  Added %s to your deck.\n", cardOfferName(card))
 		return true
 	case bowl > 0 && choice == bowl:
 		g.takeSingingBowl()

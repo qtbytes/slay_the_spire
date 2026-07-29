@@ -314,6 +314,30 @@ func formatCost(cost int) string { return core.FormatCost(cost) }
 // the combat log alike. "Played Armaments." after Armaments+ was played reads
 // as the wrong card, and a rest-of-combat upgrade counts here just as a
 // permanent one does.
+// cardOfferName is cardMenuName for a card that is still an offer rather than a
+// card in play. The act's upgrade roll sets Upgraded on the offer itself (25 %
+// in the City, 50 % in the Beyond), and an offer that reads exactly like the
+// plain card is an upgrade the player never knows they were given.
+func cardOfferName(cd core.CardData) string {
+	if cd.Upgraded {
+		return cd.Name + "+"
+	}
+	return cd.Name
+}
+
+// cardOfferLabel renders a whole offer row: name, type, cost and text, all of
+// them the upgraded ones when the offer arrived upgraded.
+func cardOfferLabel(cd core.CardData) string {
+	cost, desc := cd.Cost, cd.Desc
+	if cd.Upgraded {
+		cost = cd.CostPlus
+		if cd.DescPlus != "" {
+			desc = cd.DescPlus
+		}
+	}
+	return fmt.Sprintf("%s (%s) [%s] %s", cardOfferName(cd), cd.Type, core.FormatCost(cost), desc)
+}
+
 func cardMenuName(c *core.Card) string {
 	if c == nil {
 		return ""
