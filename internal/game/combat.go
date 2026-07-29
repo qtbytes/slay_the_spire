@@ -821,7 +821,20 @@ func (g *Game) RecordAttackResult(target *core.Combatant, hpBefore, hpAfter, blo
 		return
 	}
 	g.player.LastAttackUnblockedDamage = max(int(hpBefore-hpAfter), 0)
-	g.player.LastAttackFatal = hpBefore > 0 && hpAfter == 0
+	// Fatal is only ever a non-minion kill, so Feed and Ritual Dagger cannot be
+	// fed on summoned help. https://slay-the-spire.fandom.com/wiki/Minion
+	g.player.LastAttackFatal = hpBefore > 0 && hpAfter == 0 && !g.isMinion(target)
+}
+
+// isMinion reports whether the combatant is one of the enemies on the field and
+// arrived as a summon.
+func (g *Game) isMinion(target *core.Combatant) bool {
+	for _, e := range g.foes {
+		if &e.Combatant == target {
+			return e.Minion
+		}
+	}
+	return false
 }
 
 func (g *Game) RandomAttackCard() *core.Card {
@@ -1614,6 +1627,27 @@ func (g *Game) removeDead() {
 		}
 	}
 	g.foes = alive
+	g.dismissMinions()
+}
+
+// dismissMinions sends the summoned help home once every enemy that called it is
+// dead. A minion left on its own flees rather than fighting on, which is what
+// ends a Collector fight the moment the Collector falls with its Torch Heads
+// still standing. Fleeing is not dying: no kill is announced, no on-kill relic
+// fires. https://slay-the-spire.fandom.com/wiki/Minion
+func (g *Game) dismissMinions() {
+	if len(g.foes) == 0 {
+		return
+	}
+	for _, e := range g.foes {
+		if !e.Minion {
+			return
+		}
+	}
+	for _, e := range g.foes {
+		fmt.Printf("\n  The %v flees!\n", e.Name)
+	}
+	g.foes = nil
 }
 
 // queueSplits flags every living enemy whose HP has fallen to or below its

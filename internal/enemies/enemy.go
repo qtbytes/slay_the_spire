@@ -108,6 +108,14 @@ type Enemy struct {
 	// GoldStolen tracks how much gold this enemy has stolen during the current combat.
 	GoldStolen int
 
+	// Minion marks an enemy that was called into the fight rather than being part
+	// of the encounter — a Torch Head, a Bronze Orb, a rallied gremlin, a
+	// Reptomancer's Dagger. Once every enemy that was not summoned is dead the
+	// minions have nothing left to fight for and flee, and a minion's death is
+	// not Fatal (Feed, Ritual Dagger). Summon sets it, which is how every minion
+	// in the game arrives. https://slay-the-spire.fandom.com/wiki/Minion
+	Minion bool
+
 	// summons holds enemies conjured during the current turn (Gremlin Leader's
 	// Rally, the Collector's Spawn, the Automaton's orbs). Actions cannot touch
 	// the driver's foe list, so they queue newcomers here and the driver collects
@@ -115,10 +123,14 @@ type Enemy struct {
 	summons []*Enemy
 }
 
-// Summon queues an enemy to join the fight at the end of this turn.
+// Summon queues an enemy to join the fight at the end of this turn. Anything
+// that arrives this way is a minion: the four summoners in the game are exactly
+// the four that field minions, and the gremlins and Daggers that start their
+// encounters are not summoned and so are not minions.
 func (e *Enemy) Summon(newcomers ...*Enemy) {
 	for _, n := range newcomers {
 		if n != nil {
+			n.Minion = true
 			e.summons = append(e.summons, n)
 		}
 	}

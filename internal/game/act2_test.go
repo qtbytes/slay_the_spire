@@ -242,6 +242,55 @@ func TestSummonsJoinAfterTheTurnThatCalledThem(t *testing.T) {
 	}
 }
 
+// summonedCollectorFight opens a Collector fight and lets it spawn its two Torch
+// Heads, returning the Collector.
+func summonedCollectorFight(t *testing.T) (*Game, *en.Enemy) {
+	t.Helper()
+	g := newBossTestGame(t)
+	collector := en.NewCollector(g.rng)
+	g.foes = []*en.Enemy{collector}
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+	captureStdout(t, func() { g.runEnemyTurns() }) // Spawn
+	if len(g.foes) != 3 {
+		t.Fatalf("expected the Collector and 2 Torch Heads, got %d foes", len(g.foes))
+	}
+	return g, collector
+}
+
+// A minion has nothing left to fight for once every enemy that was not summoned
+// is dead: it flees, and the fight is over.
+// https://slay-the-spire.fandom.com/wiki/Minion
+func TestMinionsFleeWhenTheLastNonMinionFalls(t *testing.T) {
+	g, collector := summonedCollectorFight(t)
+
+	collector.HP = 0
+	out := captureStdout(t, func() { g.removeDead() })
+
+	if len(g.foes) != 0 {
+		t.Fatalf("expected the Torch Heads to flee with the Collector dead, %d foes left", len(g.foes))
+	}
+	if !strings.Contains(out, "Torch Head flees") {
+		t.Fatalf("expected the Torch Heads to be reported fleeing, got:\n%s", out)
+	}
+	if strings.Contains(out, "Torch Head has been slain") {
+		t.Fatalf("fleeing is not dying — no kill should be announced, got:\n%s", out)
+	}
+}
+
+// Minions stand their ground while the enemy that called them still lives.
+func TestMinionsStayWhileTheirSummonerLives(t *testing.T) {
+	g, _ := summonedCollectorFight(t)
+
+	g.foes[1].HP = 0
+	captureStdout(t, func() { g.removeDead() })
+
+	if len(g.foes) != 2 {
+		t.Fatalf("expected the Collector and one Torch Head to remain, got %d foes", len(g.foes))
+	}
+}
+
 // Simplicity upgrades the starting Strikes and Defends and nothing else.
 func TestAncientWriting_SimplicitySharpensTheBasicsOnly(t *testing.T) {
 	g, catalog := newTestGame(t)

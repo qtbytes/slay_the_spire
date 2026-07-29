@@ -586,6 +586,26 @@ func TestFeed_FatalRaisesMaxHP(t *testing.T) {
 	}
 }
 
+// Fatal means a non-minion kill, so Feed cannot fatten on summoned help.
+// https://slay-the-spire.fandom.com/wiki/Minion
+func TestFeed_IsNotFatalOnAMinion(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Feed")
+	minion := newDummyEnemy(5)
+	minion.Minion = true
+	g.foes = []*en.Enemy{minion, newDummyEnemy(50)}
+
+	beforeMax := g.player.MAX_HP
+	card.Effect(g, g.player, &minion.Combatant, card)
+
+	if minion.HP != 0 {
+		t.Fatalf("expected Feed to kill the 5 HP minion, got %d HP", minion.HP)
+	}
+	if g.player.MAX_HP != beforeMax {
+		t.Fatalf("expected no Max HP from a minion kill, got %d -> %d", beforeMax, g.player.MAX_HP)
+	}
+}
+
 // TestFeed_NonFatalAfterPriorKillDoesNotRaiseMaxHP guards the stale-flag bug:
 // after a prior fatal attack, playing Feed on a target it does NOT kill must not
 // raise Max HP. It records its own hit rather than reading LastAttackFatal.
