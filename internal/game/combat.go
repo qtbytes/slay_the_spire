@@ -1609,7 +1609,7 @@ func (g *Game) removeDead() {
 		if e.HP <= 0 {
 			escaped := e.Name == "Looter" && e.InnateDesc == "Escaped"
 			if !escaped {
-				fmt.Printf("\n  %v has been slain!\n", e.Name)
+				fmt.Printf("  %v has been slain!\n", e.Name)
 			}
 			if !escaped {
 				g.fireRelicHook(func(b core.RelicBehavior) { b.OnEnemyKilled(g) })
@@ -1645,7 +1645,7 @@ func (g *Game) dismissMinions() {
 		}
 	}
 	for _, e := range g.foes {
-		fmt.Printf("\n  The %v flees!\n", e.Name)
+		fmt.Printf("  The %v flees!\n", e.Name)
 	}
 	g.foes = nil
 }
