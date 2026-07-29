@@ -354,7 +354,7 @@ func NewTimeEater(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Ripple",
-				Intent: IntentBuffDefend,
+				Intent: IntentDebuffDefend,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.GainBlock(20)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 1)

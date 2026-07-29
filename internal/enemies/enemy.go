@@ -20,6 +20,10 @@ const (
 	// IntentAttackDefend, which promises Block the enemy actually gains.
 	IntentAttackDebuff IntentType = "Attack/Debuff"
 	IntentBuffDefend   IntentType = "Buff/Defend"
+	// IntentDebuffDefend is Block plus something that sticks to you — the Time
+	// Eater's Ripple. The mirror of IntentBuffDefend, whose buff is the enemy's
+	// own.
+	IntentDebuffDefend IntentType = "Debuff/Defend"
 	IntentUnknown      IntentType = "Unknown"
 	// IntentStun is a turn the enemy loses outright — Lagavulin woken early by
 	// damage. It is its own intent so the player can see the free turn coming.

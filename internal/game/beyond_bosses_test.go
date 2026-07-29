@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -160,5 +161,33 @@ func TestTimeEaterHastesOnceUnderHalf(t *testing.T) {
 	runEnemyPhase(t, g)
 	if eater.HP > 50 {
 		t.Fatalf("expected Haste to be spent, but it healed to %d", eater.HP)
+	}
+}
+
+// Ripple takes something off you as well as putting Block on the Eater, so its
+// intent is Debuff/Defend — "Buff/Defend" promised a buff it never gains.
+func TestTimeEaterRippleReadsAsDebuffDefend(t *testing.T) {
+	g, _ := newTestGame(t)
+	eater := en.NewTimeEater(g.rng)
+	g.foes = []*en.Enemy{eater}
+	captureStdout(t, func() { g.initCombat() })
+
+	// Ripple is index 0; walk the Eater onto it however the opening rolled.
+	var intent string
+	captureStdout(t, func() {
+		for range 20 {
+			if intent = eater.Intent(g.player); strings.Contains(intent, "Ripple") {
+				return
+			}
+			eater.TakeTurn(g.player, g.rng)
+			g.player.HP = g.player.MAX_HP
+		}
+	})
+
+	if !strings.Contains(intent, "Ripple") {
+		t.Fatalf("expected the Eater to line up a Ripple within 20 turns, last intent %q", intent)
+	}
+	if !strings.Contains(intent, "(Debuff/Defend)") {
+		t.Fatalf("expected Ripple to read as Debuff/Defend, got %q", intent)
 	}
 }
