@@ -707,7 +707,6 @@ func NewWrithingMass(rng *core.Rng) *Enemy {
 
 	prev := -1
 	megaUsed := false
-	reactedThisTurn := false
 
 	// Weights after the opening move: Mega Debuff 10, Attack/Defend 30,
 	// Attack/Debuff 20, Attack 1 30, Attack 2 10.
@@ -798,17 +797,18 @@ func NewWrithingMass(rng *core.Rng) *Enemy {
 				},
 			},
 		},
-		PostTurn: func(e *Enemy) { reactedThisTurn = false },
 	}
 	mass.AddPower(core.PowerMalleable, 3)
 	mass.AddPower(core.PowerReactive, 1)
 
-	// Reactive: the first attack to draw blood each turn makes it pick again.
-	mass.OnLoseHPFromAttack = func(amount int) {
-		if amount <= 0 || reactedThisTurn || mass.HP == 0 {
+	// Reactive: every attack that lands on it makes it pick again. It hangs off
+	// the same trigger as its Malleable — the hit itself, before Block has had
+	// its say — so a hit the Mass soaks still changes its mind, and a multi-hit
+	// card sends it through an intent per hit.
+	mass.OnAttacked = func(int) {
+		if mass.HP == 0 {
 			return
 		}
-		reactedThisTurn = true
 		mass.currentIdx = roll(rng, prev)
 		fmt.Printf("  %v recoils and changes its mind.\n", mass.Name)
 	}

@@ -312,6 +312,54 @@ func TestWrithingMassImplantsOneParasite(t *testing.T) {
 	}
 }
 
+// Reactive answers the hit, not the turn: every attack that lands on the Mass
+// makes it pick again, so a multi-hit card sends it through an intent per hit —
+// and a hit its Block soaks counts, the same way its Malleable does.
+func TestWrithingMassChangesItsMindOnEveryHit(t *testing.T) {
+	g, _ := newTestGame(t)
+	mass := en.NewWrithingMass(g.rng)
+	g.foes = []*en.Enemy{mass}
+	g.initCombat()
+
+	// Enough hits that the reroll cannot keep landing on the same intent by
+	// chance, with the Mass out of reach of dying to them.
+	mass.HP, mass.MAX_HP = 4000, 4000
+	intents := map[string]int{}
+	reactions := 0
+	for range 40 {
+		out := captureStdout(t, func() { g.player.DealDamage(&mass.Combatant, 1) })
+		reactions += strings.Count(out, "recoils and changes its mind")
+		intents[strings.SplitN(mass.Intent(g.player), " ", 2)[0]]++
+	}
+
+	if reactions != 40 {
+		t.Fatalf("expected all 40 hits to make the Mass think again, got %d", reactions)
+	}
+	if len(intents) < 2 {
+		t.Fatalf("expected the intent to move around, saw only %v", intents)
+	}
+}
+
+// A hit the Mass's Block soaks still makes it think again: Reactive reads the
+// attack, not the HP it took off.
+func TestWrithingMassReactsToABlockedHit(t *testing.T) {
+	g, _ := newTestGame(t)
+	mass := en.NewWrithingMass(g.rng)
+	g.foes = []*en.Enemy{mass}
+	g.initCombat()
+	mass.GainBlock(50)
+
+	before := mass.HP
+	out := captureStdout(t, func() { g.player.DealDamage(&mass.Combatant, 5) })
+
+	if mass.HP != before {
+		t.Fatalf("precondition: the hit should have been fully blocked, HP %d -> %d", before, mass.HP)
+	}
+	if !strings.Contains(out, "recoils and changes its mind") {
+		t.Fatalf("expected a blocked hit to still change its mind, got:\n%s", out)
+	}
+}
+
 // TestJawWormHardArrivesBellowed proves the Beyond's horde worms start with the
 // Bellow bonuses rather than having to spend a turn on them.
 func TestJawWormHardArrivesBellowed(t *testing.T) {
