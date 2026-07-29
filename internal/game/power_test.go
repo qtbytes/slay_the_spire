@@ -516,10 +516,10 @@ func TestArtifactAbsorbsStrengthReductionFromAnother(t *testing.T) {
 	}
 }
 
-// Flex's end-of-turn payback reduces the owner's own Strength. That is not a
-// debuff, so an Artifact charge must not absorb it (which would let the player
-// keep the Strength permanently).
-func TestArtifactIgnoresSelfInflictedStrengthLoss(t *testing.T) {
+// Flex lends Strength for the turn and collects at the end of it. The payback is
+// a real Strength loss landing on the player, so an Artifact charge answers it —
+// and the lent Strength stays.
+func TestArtifactAbsorbsFlexsStrengthPayback(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.AddPower(core.PowerArtifact, 1)
 	flex := mustIroncladCard(t, catalog, "Flex")
@@ -529,10 +529,49 @@ func TestArtifactIgnoresSelfInflictedStrengthLoss(t *testing.T) {
 		t.Fatalf("expected Flex to grant 2 Strength, got %d", got)
 	}
 
-	g.endPlayerTurn()
+	captureStdout(t, func() { g.endPlayerTurn() })
 
+	if got := g.player.Strength; got != 2 {
+		t.Fatalf("expected Artifact to absorb the payback and the Strength to stay, got %d", got)
+	}
+	if g.player.HasPower(core.PowerArtifact) {
+		t.Fatalf("expected the Artifact charge to be spent")
+	}
+	if g.player.HasPower(core.PowerLoseStrength) {
+		t.Fatalf("expected the debt to be settled by the Artifact, not carried over")
+	}
+}
+
+// Without an Artifact the debt is paid: the lent Strength is gone at end of turn
+// and does not come off twice.
+func TestFlexStrengthExpiresAtEndOfTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	flex := mustIroncladCard(t, catalog, "Flex")
+
+	flex.Effect(g, g.player, nil, flex)
+	captureStdout(t, func() { g.endPlayerTurn() })
 	if got := g.player.Strength; got != 0 {
 		t.Fatalf("expected Flex's Strength to expire at end of turn, got %d", got)
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected the payback to be collected once, got %d", got)
+	}
+}
+
+// The rule it rests on is narrow: a plain self-application is still not a debuff,
+// so a relic's own buff expiring (Mutagenic Strength) cannot be absorbed — an
+// Artifact charge would otherwise make it permanent.
+func TestArtifactIgnoresAPlainSelfInflictedStrengthLoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerArtifact, 1)
+	g.player.Strength = 3
+
+	captureStdout(t, func() { g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, -3) })
+
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected the self-inflicted loss to land, got Strength %d", got)
 	}
 	if got := g.player.PowerAmount(core.PowerArtifact); got != 1 {
 		t.Fatalf("expected the Artifact charge to be untouched, got %d", got)
@@ -830,5 +869,42 @@ func TestWeak_OnEnemiesStillTicksOncePerEnemyTurn(t *testing.T) {
 	foe.TickDebuffDurationsEnemy()
 	if got := foe.PowerAmount(core.PowerWeak); got != 0 {
 		t.Fatalf("expected the enemy's Weak to be gone after 2 turns, got %d", got)
+	}
+}
+
+// The Flex Potion lends Strength on the same terms as the card, and settles the
+// same way: the debt is a power on the drinker, and an Artifact charge answers
+// it.
+func TestFlexPotion_StrengthIsLentForTheTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{{Name: "Flex Potion", Desc: "Gain 5 Strength. At the end of your turn, lose 5 Strength."}}
+
+	captureStdout(t, func() { g.usePotion(0, true) })
+	if got := g.player.Strength; got != 5 {
+		t.Fatalf("expected the potion to grant 5 Strength, got %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerLoseStrength); got != 5 {
+		t.Fatalf("expected a 5-Strength debt for the end of the turn, got %d", got)
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected the potion's Strength to expire, got %d", got)
+	}
+}
+
+func TestFlexPotion_PaybackIsAbsorbedByArtifact(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerArtifact, 1)
+	g.player.Potions = []core.Potion{{Name: "Flex Potion", Desc: "Gain 5 Strength. At the end of your turn, lose 5 Strength."}}
+
+	captureStdout(t, func() { g.usePotion(0, true) })
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if got := g.player.Strength; got != 5 {
+		t.Fatalf("expected Artifact to absorb the payback, got Strength %d", got)
+	}
+	if g.player.HasPower(core.PowerArtifact) {
+		t.Fatalf("expected the Artifact charge to be spent")
 	}
 }

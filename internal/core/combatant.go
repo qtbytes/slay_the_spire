@@ -25,10 +25,10 @@ type Combatant struct {
 	Energy    int
 	MaxEnergy int
 
-	// TempStrengthLoss, HPDamageTakenThisCombat and NoBlockFromCardsTurns are
-	// read or written by the shared combat methods, so they live here even
-	// though only the player uses them today.
-	TempStrengthLoss int // Strength to lose at end of turn (e.g. Flex)
+	// HPDamageTakenThisCombat and NoBlockFromCardsTurns are read or written by
+	// the shared combat methods, so they live here even though only the player
+	// uses them today.
+	//
 	// TurnActive marks the owner's own turn, between the start-of-turn tick and
 	// end-of-turn processing. Self-inflicted duration debuffs applied while it is
 	// set have already had this turn (see ApplyBuff).
@@ -533,10 +533,24 @@ func (r *Combatant) EndAttackSequence() {
 // callers with side effects tied to the application (Dark Shackles' end-of-turn
 // Strength restore) must respect.
 func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool {
+	return r.applyBuff(target, buff, stacks, false)
+}
+
+// ApplySelfDebuff applies a debuff the owner inflicts on itself and which
+// Artifact is still allowed to absorb — the end-of-turn Strength payback Flex
+// and the Flex Potion owe. A plain self-application is not a debuff (see
+// isDebuffApplication), which is right for a relic's own buff expiring
+// (Mutagenic Strength) but wrong for a debt a card ran up: that one is a real
+// Strength loss landing on you, and an Artifact charge answers it.
+func (r *Combatant) ApplySelfDebuff(buff BuffType, stacks int) bool {
+	return r.applyBuff(r, buff, stacks, true)
+}
+
+func (r *Combatant) applyBuff(target *Combatant, buff BuffType, stacks int, forceDebuff bool) bool {
 	if target == nil {
 		return false
 	}
-	if target.PowerAmount(PowerArtifact) > 0 && r.isDebuffApplication(target, buff, stacks) {
+	if target.PowerAmount(PowerArtifact) > 0 && (forceDebuff || r.isDebuffApplication(target, buff, stacks)) {
 		target.adjustPowerStacks(PowerArtifact, -1) // consume one charge
 		fmt.Printf("  %v's Artifact absorbs the %s.\n", target.Name, buff)
 		return false

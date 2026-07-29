@@ -90,7 +90,6 @@ func (g *Game) initCombat() {
 	g.player.Strength = 0
 	g.player.Dexterity = 0
 	g.player.Focus = 0
-	g.player.TempStrengthLoss = 0
 	g.player.CannotDrawThisTurn = false
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
@@ -1254,10 +1253,6 @@ func (g *Game) endPlayerTurn() {
 	}
 	g.player.Hand = kept
 
-	if g.player.TempStrengthLoss > 0 {
-		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, -g.player.TempStrengthLoss)
-		g.player.TempStrengthLoss = 0
-	}
 	g.player.CannotDrawThisTurn = false
 
 	g.player.TickPowersEndOfTurn(g)

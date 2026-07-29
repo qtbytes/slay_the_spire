@@ -23,6 +23,7 @@ const (
 	PowerBuffer        PowerID = "Buffer"
 	PowerDoubleTap     PowerID = "Double Tap"
 	PowerGainStrength  PowerID = "Gain Strength"
+	PowerLoseStrength  PowerID = "Lose Strength"
 
 	// Duration debuffs: stack counts that tick down over turns.
 	PowerWeak       PowerID = "Weak"
@@ -419,6 +420,29 @@ func (p *gainStrengthPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 	p.Stacks = 0
 }
 
+// Lose Strength: at the end of the owner's turn it takes Stacks Strength back
+// off and leaves — the debt half of a Strength that was only ever lent for the
+// turn (Flex, the Flex Potion). It is the mirror of Gain Strength, and it lands
+// as a debuff on the owner, so an Artifact charge can answer it and leave the
+// Strength where it is.
+type loseStrengthPower struct{ BasePower }
+
+func (p *loseStrengthPower) Describe() string {
+	return fmt.Sprintf("Lose Strength %d (owed at the end of your turn)", p.Stacks)
+}
+
+func (p *loseStrengthPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
+	if p.Stacks <= 0 || owner == nil {
+		return
+	}
+	// The debt is settled either way: an Artifact charge that absorbs it pays it
+	// off, rather than deferring the loss to the turn after.
+	if owner.ApplySelfDebuff(BuffStrength, -p.Stacks) {
+		fmt.Printf("  %v loses %d Strength. (Strength %d)\n", owner.Name, p.Stacks, owner.Strength)
+	}
+	p.Stacks = 0
+}
+
 // Mode Shift: Stacks is the damage the Guardian must still receive before it
 // curls into Defensive Mode. The Guardian owns the countdown (it decrements
 // this from its OnAttacked hook, pre-Block, and removes the power when it
@@ -613,6 +637,8 @@ func newPower(id PowerID, amount int) Power {
 		return &doubleTapPower{base}
 	case PowerGainStrength:
 		return &gainStrengthPower{base}
+	case PowerLoseStrength:
+		return &loseStrengthPower{base}
 	case PowerModeShift:
 		return &modeShiftPower{base}
 	case PowerSharpHide:

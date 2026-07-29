@@ -48,7 +48,7 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g.player.Strength = 7
 	g.player.Dexterity = 2
 	g.player.Focus = 3
-	g.player.TempStrengthLoss = 2
+	g.player.AddPower(core.PowerLoseStrength, 2)
 	g.player.CannotDrawThisTurn = true
 	g.player.HPDamageTakenThisCombat = 11
 	g.player.ArmamentsAllThisCombat = true
@@ -88,8 +88,8 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.Strength != 0 || g.player.Dexterity != 0 || g.player.Focus != 0 {
 		t.Fatalf("expected Strength/Dexterity/Focus reset, got str=%d dex=%d focus=%d", g.player.Strength, g.player.Dexterity, g.player.Focus)
 	}
-	if g.player.TempStrengthLoss != 0 || g.player.CannotDrawThisTurn {
-		t.Fatalf("expected temp combat state reset, got tempStrengthLoss=%d cannotDraw=%v", g.player.TempStrengthLoss, g.player.CannotDrawThisTurn)
+	if g.player.PowerAmount(core.PowerLoseStrength) != 0 || g.player.CannotDrawThisTurn {
+		t.Fatalf("expected temp combat state reset, got loseStrength=%d cannotDraw=%v", g.player.PowerAmount(core.PowerLoseStrength), g.player.CannotDrawThisTurn)
 	}
 	if g.player.HPDamageTakenThisCombat != 0 || g.player.ArmamentsAllThisCombat {
 		t.Fatalf("expected combat bookkeeping reset, got hpTaken=%d armamentsAll=%v", g.player.HPDamageTakenThisCombat, g.player.ArmamentsAllThisCombat)

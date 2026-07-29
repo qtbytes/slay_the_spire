@@ -67,7 +67,9 @@ func init() {
 		"Flex": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			amt := upgradedValue(card, 2, 4)
 			r.ApplyBuff(&r.Combatant, BuffStrength, amt)
-			r.TempStrengthLoss += amt
+			// The Strength is lent for the turn: Lose Strength collects at the
+			// end of it.
+			r.AddPower(PowerLoseStrength, amt)
 		},
 		"Havoc": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {

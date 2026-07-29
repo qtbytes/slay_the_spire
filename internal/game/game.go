@@ -715,7 +715,6 @@ func (g *Game) resetPlayerPostCombatState() {
 	g.player.Strength = 0
 	g.player.Dexterity = 0
 	g.player.Focus = 0
-	g.player.TempStrengthLoss = 0
 	g.player.CannotDrawThisTurn = false
 	g.player.HPDamageTakenThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
