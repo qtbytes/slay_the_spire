@@ -2,6 +2,7 @@ package game
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -393,5 +394,90 @@ func TestSaveLoad_RefreshesStaleCardDataFromCatalog(t *testing.T) {
 	}
 	if card.Cost != 2 {
 		t.Fatalf("expected the catalog cost of 2, got %d", card.Cost)
+	}
+}
+
+// The boss has no map node, so its two post-fight screens carry their own
+// phases: a restart at the boss's rewards re-opens them rather than re-fighting
+// the boss, and a restart once the chest room has been entered re-enters the
+// chest rather than dropping back to the rewards.
+func TestSaveLoad_BossRewardsPhaseReopensTheRewards(t *testing.T) {
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	g.floor = uint8(actmap.FirstFloor(1) + actmap.ActFloors) // the boss's floor
+	g.inBossCombat = true
+	g.rewardCheckpointNode = nil // the boss has no node
+
+	// presentCombatRewards writes the checkpoint before it rolls anything; the
+	// queued 1s claim reward after reward until the screen empties, so the
+	// screen never reaches for real input.
+	g.queuedInputs = slices.Repeat([]uint{1}, 20)
+	captureStdout(t, func() { g.presentCombatRewards() })
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if loaded.resumePhase != phaseBossRewards {
+		t.Fatalf("resumePhase = %q, want %q", loaded.resumePhase, phaseBossRewards)
+	}
+	if loaded.resumeCurrent != nil {
+		t.Fatalf("expected no map node for a boss checkpoint, got %+v", loaded.resumeCurrent)
+	}
+	if got := saveDisplayFloor(loaded); got != 16 {
+		t.Fatalf("expected the save to report the boss's floor 16, got %d", got)
+	}
+	if got := resumeDescription(loaded); !strings.Contains(got, "boss") {
+		t.Fatalf("expected the resume line to mention the boss, got %q", got)
+	}
+}
+
+func TestSaveLoad_BossChestPhaseReentersTheChest(t *testing.T) {
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	g.act = 1
+	g.queuedInputs = []uint{4} // leave the chest untouched
+	captureStdout(t, func() { g.runBossChestRoom() })
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if loaded.resumePhase != phaseBossChest {
+		t.Fatalf("resumePhase = %q, want %q", loaded.resumePhase, phaseBossChest)
+	}
+	if got := saveDisplayFloor(loaded); got != 17 {
+		t.Fatalf("expected the save to report the chest's floor 17, got %d", got)
+	}
+}
+
+// The Beyond's boss ends the run: no rewards to checkpoint, no chest to enter.
+func TestSaveLoad_FinalBossWritesNoPostFightCheckpoint(t *testing.T) {
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	g.act = actmap.FinalAct
+	g.inBossCombat = true
+
+	captureStdout(t, func() { g.grantCombatRewards() })
+	g.inBossCombat = false
+	captureStdout(t, func() { g.runBossChestRoom() })
+
+	if HasSave() {
+		t.Fatal("expected the final boss to write no checkpoint")
 	}
 }

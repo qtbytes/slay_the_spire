@@ -134,6 +134,10 @@ func resumeDescription(g *Game) string {
 	switch g.resumePhase {
 	case phaseBoss:
 		return "about to fight the boss"
+	case phaseBossRewards:
+		return "collecting the boss's rewards"
+	case phaseBossChest:
+		return "at the boss chest"
 	case phaseRewards:
 		if t := g.resumeRoomType(); t != "" {
 			return "collecting " + t + " rewards"

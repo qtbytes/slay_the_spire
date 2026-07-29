@@ -1832,7 +1832,12 @@ func (g *Game) finishCombat() {
 // on a restart. Reward generation must therefore stay a pure function of the RNG
 // and persisted state — it runs again verbatim after a reload.
 func (g *Game) presentCombatRewards() {
-	if g.rewardCheckpointNode != nil {
+	switch {
+	case g.inBossCombat:
+		// The boss has no map node to hang a checkpoint on, so its rewards get a
+		// phase of their own. Without it a restart here re-fought the boss.
+		g.autosave(phaseBossRewards, nil)
+	case g.rewardCheckpointNode != nil:
 		g.autosave(phaseRewards, g.rewardCheckpointNode)
 		// Keep this checkpoint active through the following map choice so a quick
 		// restart at the map re-opens rewards instead of the post-reward state.

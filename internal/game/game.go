@@ -873,6 +873,17 @@ func (g *Game) resumeAct() {
 		}
 		g.runBossChestRoom()
 		g.finishAct()
+	case phaseBossRewards:
+		// The boss is already down; its rewards are rolled again from the
+		// restored RNG position, so the same ones come back.
+		g.inBossCombat = true
+		g.presentCombatRewards()
+		g.inBossCombat = false
+		g.runBossChestRoom()
+		g.finishAct()
+	case phaseBossChest:
+		g.runBossChestRoom()
+		g.finishAct()
 	case phaseRoom:
 		if g.resumeCurrent == nil {
 			return
@@ -1783,6 +1794,10 @@ func (g *Game) runBossChestRoom() {
 		return
 	}
 	g.floor = uint8(actmap.FirstFloor(g.act) + actmap.ActFloors + 1)
+	// Committed to the room, so a restart from here re-enters it rather than
+	// dropping back to the boss's reward screen — the same rule every other room
+	// follows.
+	g.autosave(phaseBossChest, nil)
 	fmt.Printf("\n  ── Floor %d: Boss Chest ──\n", g.floor)
 	g.runBossChest()
 }

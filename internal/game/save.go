@@ -39,6 +39,10 @@ const (
 	phaseRoom    = "room"    // about to enter Current (a committed room)
 	phaseRewards = "rewards" // combat won; about to open the reward screen for Current
 	phaseBoss    = "boss"    // about to fight the act boss
+	// The boss has no map node, so its two post-fight screens carry their own
+	// phases rather than riding on phaseRewards/phaseRoom with a Current node.
+	phaseBossRewards = "boss-rewards" // boss beaten; about to open its reward screen
+	phaseBossChest   = "boss-chest"   // about to enter the boss chest room
 )
 
 // nodeRef is a serializable (floor, col) map coordinate — JSON cannot key a map
