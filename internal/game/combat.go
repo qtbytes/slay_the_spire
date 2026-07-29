@@ -1036,6 +1036,48 @@ func (g *Game) selectCardTarget(card *core.Card, randomSingleTarget bool) (*core
 	return target, target != nil
 }
 
+// playCost is what a card in hand actually costs to play right now. Corruption
+// frees Skills, but never an X-cost one: X is defined by the energy actually
+// spent, so a free X card would resolve as X = 0. The combat screen prices the
+// hand with this, so what is shown is what is charged.
+func (g *Game) playCost(card *core.Card) int {
+	if card == nil {
+		return 0
+	}
+	cost := card.EffectiveCost()
+	if g.player == nil {
+		return cost
+	}
+	if g.player.Corruption && card.Type == core.TypeSkill && cost != core.CostX {
+		return 0
+	}
+	// Medical Kit turns a Status into something you may play, for nothing.
+	if card.Unplayable && card.Type == core.TypeStatus && core.HasRelic(g.player.Relics, "Medical Kit") {
+		return 0
+	}
+	return cost
+}
+
+// willExhaustOnPlay reports whether playing this card sends it to the exhaust
+// pile: its own Exhaust, or one imposed from outside — Corruption on any Skill,
+// Medical Kit on a Status. Strange Spoon's coin flip is not folded in; it is
+// decided as the card resolves and cannot be shown ahead of time.
+func (g *Game) willExhaustOnPlay(card *core.Card) bool {
+	if card == nil {
+		return false
+	}
+	if card.ExhaustsOnPlay() {
+		return true
+	}
+	if g.player == nil {
+		return false
+	}
+	if g.player.Corruption && card.Type == core.TypeSkill {
+		return true
+	}
+	return core.HasRelic(g.player.Relics, "Medical Kit") && card.Type == core.TypeStatus
+}
+
 func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	if card == nil {
 		return false
@@ -1050,12 +1092,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		return false
 	}
 
-	cost := card.EffectiveCost()
-	// Corruption frees Skills, but never an X-cost one: X is defined by the
-	// energy actually spent, so a free X card would resolve as X = 0.
-	if g.player.Corruption && card.Type == core.TypeSkill && cost != core.CostX {
-		cost = 0
-	}
+	cost := g.playCost(card)
 	// An X card drains the pool, and the effect needs to know how much it got.
 	// The driver banks that here because it charges the card before the effect
 	// runs — an effect reading the energy pool itself would always see 0.
@@ -1169,13 +1206,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, gained, g.player.Block)
 	}
 
-	shouldExhaust := card.ExhaustsOnPlay()
-	if g.player.Corruption && card.Type == core.TypeSkill {
-		shouldExhaust = true
-	}
-	if core.HasRelic(g.player.Relics, "Medical Kit") && card.Type == core.TypeStatus {
-		shouldExhaust = true
-	}
+	shouldExhaust := g.willExhaustOnPlay(card)
 
 	if card.Type == core.TypePower {
 		// Powers leave play after resolving and do not go to discard or exhaust.
@@ -1451,12 +1482,7 @@ func (g *Game) HandleUserTurn() {
 				continue
 			}
 			card := g.player.Hand[idx]
-			cost := card.EffectiveCost()
-			// Same X guard as playResolvedCard: Corruption does not free an
-			// X-cost Skill, so it still needs energy in the pool to do anything.
-			if g.player.Corruption && card.Type == core.TypeSkill && cost != core.CostX {
-				cost = 0
-			}
+			cost := g.playCost(card)
 			if cost == core.CostX && g.player.Energy <= 0 {
 				fmt.Println("  Need at least 1 energy for X-cost.")
 				continue

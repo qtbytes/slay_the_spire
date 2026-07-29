@@ -419,6 +419,37 @@ func TestCorruption_MakesSkillsFreeAndExhaust(t *testing.T) {
 	}
 }
 
+// The hand has to read as what Corruption will actually do: free Skills that
+// exhaust. It showed the printed cost and no warning, and marked an affordable
+// card unaffordable when the pool was low.
+func TestCorruption_HandShowsSkillsAsFreeAndExhausting(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Shrug It Off"),   // a plain Skill
+		mustColorlessCard(t, catalog, "Transmutation"), // an X-cost Skill
+		mustIroncladCard(t, catalog, "Strike"),         // not a Skill
+	}
+	g.player.Energy = 0
+	g.player.Corruption = true
+
+	out := captureStdout(t, func() { g.printCombatState() })
+
+	if !strings.Contains(out, "  1. [0] Shrug It Off") {
+		t.Fatalf("expected the Skill to be priced at 0, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Gain 8 Block. Draw 1 card. Exhaust.") {
+		t.Fatalf("expected the Skill to warn that it exhausts, got:\n%s", out)
+	}
+	// X-cost Skills are the exception Corruption does not pay for.
+	if !strings.Contains(out, "[X] Transmutation") {
+		t.Fatalf("expected the X-cost Skill to keep its cost, got:\n%s", out)
+	}
+	if !strings.Contains(out, "! 3. [1] Strike") {
+		t.Fatalf("expected the Attack to be untouched and unaffordable at 0 energy, got:\n%s", out)
+	}
+}
+
 func TestHavoc_PlaysTopCardAndExhaustsIt(t *testing.T) {
 	g, catalog := newTestGame(t)
 	havoc := mustIroncladCard(t, catalog, "Havoc")

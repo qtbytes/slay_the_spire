@@ -35,19 +35,26 @@ func (g *Game) printCombatState() {
 
 	fmt.Println()
 	for i, c := range g.player.Hand {
-		name, cost, desc := c.Name, c.EffectiveCost(), c.Desc
+		// Priced and marked by the same two rules the play path uses, so a hand
+		// under Corruption reads as what it will actually do: free Skills that
+		// exhaust, rather than the printed cost and no warning.
+		name, cost, desc := c.Name, g.playCost(c), c.Desc
 		if c.IsUpgraded() {
 			name += "+"
 			if c.DescPlus != "" {
 				desc = c.DescPlus
 			}
 		}
+		if g.willExhaustOnPlay(c) && !c.ExhaustsOnPlay() {
+			desc += " Exhaust."
+		}
 		// A card a rule forbids this turn reads as unplayable rather than
 		// showing a price: Entangle locks every Attack, and Clash locks itself
 		// while the hand holds anything that is not an Attack.
 		entangled := c.Type == core.TypeAttack && g.player.PowerAmount(core.PowerEntangle) > 0
 		clashBlocked := c.Name == "Clash" && !g.canPlayClash()
-		blocked := c.Unplayable || entangled || clashBlocked
+		unlocked := c.Type == core.TypeStatus && core.HasRelic(g.player.Relics, "Medical Kit")
+		blocked := (c.Unplayable && !unlocked) || entangled || clashBlocked
 		costLabel := formatCost(cost)
 		if blocked {
 			costLabel = "U"
