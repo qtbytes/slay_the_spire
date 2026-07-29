@@ -517,6 +517,10 @@ func TestWindingHallsEmbraceMadnessAddsTwoMadnessAndLosesHP(t *testing.T) {
 	if got := g.player.HP; got != 71 {
 		t.Fatalf("expected Winding Halls Embrace Madness to reduce HP to 71, got %d", got)
 	}
+	// Damage, not a Max HP reduction: the ceiling is untouched.
+	if got := g.player.MAX_HP; got != 80 {
+		t.Fatalf("expected Max HP to stay at 80, got %d", got)
+	}
 	if got := len(g.player.Deck); got != beforeDeck+2 {
 		t.Fatalf("expected Winding Halls Embrace Madness to add 2 Madness cards, got deck size %d -> %d", beforeDeck, got)
 	}
@@ -551,18 +555,39 @@ func TestWindingHallsFocusHealsAndAddsWrithe(t *testing.T) {
 	}
 }
 
-func TestWindingHallsRetraceYourStepsLosesFivePercentHP(t *testing.T) {
+// Retracing your steps costs Max HP, not health: 80/80 becomes 76/76, not 76/80.
+func TestWindingHallsRetraceYourStepsLosesFivePercentMaxHP(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.HP = 80
 	g.player.MAX_HP = 80
 
 	choice := NewWindingHallsEvent().Choices[2]
-	for _, action := range choice.Actions {
-		action.Apply(g)
-	}
+	captureStdout(t, func() {
+		for _, action := range choice.Actions {
+			action.Apply(g)
+		}
+	})
 
-	if got := g.player.HP; got != 76 {
-		t.Fatalf("expected Winding Halls Retrace Your Steps to reduce HP to 76, got %d", got)
+	if g.player.MAX_HP != 76 || g.player.HP != 76 {
+		t.Fatalf("expected 76/76 after a 5%% Max HP loss, got %d/%d", g.player.HP, g.player.MAX_HP)
+	}
+}
+
+// A wounded player loses the Max HP but no more health than the new ceiling.
+func TestWindingHallsRetraceYourStepsLeavesCurrentHPAlone(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 40
+	g.player.MAX_HP = 80
+
+	choice := NewWindingHallsEvent().Choices[2]
+	captureStdout(t, func() {
+		for _, action := range choice.Actions {
+			action.Apply(g)
+		}
+	})
+
+	if g.player.MAX_HP != 76 || g.player.HP != 40 {
+		t.Fatalf("expected 40/76, got %d/%d", g.player.HP, g.player.MAX_HP)
 	}
 }
 

@@ -228,14 +228,16 @@ func (l LoseMaxHP) value(player *core.Role) uint {
 
 func (l LoseHP) String() string {
 	if l.percent > 0 {
-		return fmt.Sprintf("Lose %d%% Max HP.", l.percent)
+		// Sized by Max HP but taken out of current HP: "Lose 20% Max HP" read as
+		// the Max HP reduction it is not.
+		return fmt.Sprintf("Take %d%% of your Max HP as damage.", l.percent)
 	}
 	return fmt.Sprintf("Lose %d HP.", l.amount)
 }
 
 func (l LoseMaxHP) String() string {
 	if l.percent > 0 {
-		return fmt.Sprintf("Lose %d%% Max HP.", l.percent)
+		return fmt.Sprintf("Lose %d%% of your Max HP.", l.percent)
 	}
 	return fmt.Sprintf("Lose %d Max HP.", l.amount)
 }
@@ -445,7 +447,7 @@ func (s ScrapOozeSearch) Apply(g *Game) {
 type WomanInBlueLeave struct{}
 
 func (w WomanInBlueLeave) String() string {
-	return "Leave. Lose 5% of your Max HP."
+	return "Leave. Take 5% of your Max HP as damage."
 }
 
 func (w WomanInBlueLeave) Apply(g *Game) {
@@ -1047,7 +1049,7 @@ func NewShiningLightEvent() EventDef {
 		Choices: []EventChoice{
 			{
 				Label:       "Enter",
-				Description: "Upgrade 2 random cards. Lose 20% of your Max HP.",
+				Description: "Upgrade 2 random cards. Take 20% of your Max HP as damage.",
 				Actions: []EventAction{
 					UpgradeRandomDeckCards{count: 2},
 					LoseHP{percent: 20},
@@ -1090,7 +1092,7 @@ func NewFaceTraderEvent() EventDef {
 		Choices: []EventChoice{
 			{
 				Label:       "Touch",
-				Description: "Lose 10% of your Max HP. Gain 75 gold.",
+				Description: "Take 10% of your Max HP as damage. Gain 75 gold.",
 				Actions: []EventAction{
 					LoseHP{percent: 10},
 					GainGold{amount: 75},
@@ -1227,7 +1229,7 @@ func NewGoldenIdolEvent() EventDef {
 			},
 			{
 				Label:       "Smash",
-				Description: "Obtain Golden Idol. Lose 25% of your Max HP.",
+				Description: "Obtain Golden Idol. Take 25% of your Max HP as damage.",
 				Actions: []EventAction{
 					GainSpecificRelic{relic: core.Relic{
 						Name: "Golden Idol",
@@ -1437,7 +1439,7 @@ func NewWindingHallsEvent() EventDef {
 						DescPlus: "A random card in your hand costs 0 for the rest of combat. Exhaust.",
 						Exhaust:  true,
 					}},
-					LoseMaxHP{percent: 12},
+					LoseHP{percent: 12},
 				},
 			},
 			{
@@ -1451,7 +1453,7 @@ func NewWindingHallsEvent() EventDef {
 			{
 				Label:       "Retrace Your Steps",
 				Description: "Lose 5% of your Max HP.",
-				Actions:     []EventAction{LoseHP{percent: 5}},
+				Actions:     []EventAction{LoseMaxHP{percent: 5}},
 			},
 		},
 	}
@@ -1479,7 +1481,7 @@ func NewWomanInBlueEvent() EventDef {
 			},
 			{
 				Label:       "Leave",
-				Description: "Lose 5% of your Max HP.",
+				Description: "Take 5% of your Max HP as damage.",
 				Actions:     []EventAction{WomanInBlueLeave{}},
 			},
 		},

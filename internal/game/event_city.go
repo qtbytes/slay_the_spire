@@ -98,8 +98,9 @@ func NewForgottenAltarEvent() EventDef {
 				Actions:     []EventAction{TradeRelic{give: "Golden Idol", take: bloodyIdol}},
 			},
 			{
-				Label:   "Sacrifice",
-				Actions: []EventAction{LoseMaxHP{percent: 25}, GainSpecificRelic{relic: bloodyIdol}},
+				Label:       "Sacrifice",
+				Description: "Lose 25% of your Max HP. Obtain the Bloody Idol.",
+				Actions:     []EventAction{LoseMaxHP{percent: 25}, GainSpecificRelic{relic: bloodyIdol}},
 			},
 			{
 				Label:       "Desecrate",
@@ -244,7 +245,7 @@ func NewCouncilOfGhostsEvent() EventDef {
 		Choices: []EventChoice{
 			{
 				Label:       "Accept",
-				Description: "Join the council.",
+				Description: "Lose 50% of your Max HP. Obtain 5 Apparitions.",
 				Actions: []EventAction{
 					LoseMaxHP{percent: 50},
 					GainNamedCards{name: "Apparition", count: 5},
@@ -267,7 +268,8 @@ func NewVampiresEvent() EventDef {
 		CanShow: alwaysAvailable,
 		Choices: []EventChoice{
 			{
-				Label: "Accept",
+				Label:       "Accept",
+				Description: "Lose 30% of your Max HP. Your Strikes become 5 Bites.",
 				Actions: []EventAction{
 					LoseMaxHP{percent: 30},
 					RemoveAllCardsNamed{name: "Strike"},
