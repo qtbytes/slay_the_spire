@@ -22,6 +22,7 @@ const (
 	PowerFlameBarrier  PowerID = "Flame Barrier"
 	PowerBuffer        PowerID = "Buffer"
 	PowerDoubleTap     PowerID = "Double Tap"
+	PowerGainStrength  PowerID = "Gain Strength"
 
 	// Duration debuffs: stack counts that tick down over turns.
 	PowerWeak       PowerID = "Weak"
@@ -399,6 +400,25 @@ func (p *doubleTapPower) Describe() string {
 
 func (p *doubleTapPower) OnEndOfTurn(_ *Combatant, _ PowerContext) { p.Stacks = 0 }
 
+// Gain Strength: at the end of the owner's turn it takes Stacks Strength back
+// and leaves. It is the second half of a Strength loss that was only ever meant
+// to cover one turn (Dark Shackles): the loss lands when the card is played, and
+// this hands it back once the turn it was bought has been paid for.
+type gainStrengthPower struct{ BasePower }
+
+func (p *gainStrengthPower) Describe() string {
+	return fmt.Sprintf("Gain Strength %d (its Strength returns at the end of its turn)", p.Stacks)
+}
+
+func (p *gainStrengthPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
+	if p.Stacks <= 0 || owner == nil {
+		return
+	}
+	owner.ApplyBuff(owner, BuffStrength, p.Stacks)
+	fmt.Printf("  %v's Strength returns. (Strength %d)\n", owner.Name, owner.Strength)
+	p.Stacks = 0
+}
+
 // Mode Shift: Stacks is the damage the Guardian must still receive before it
 // curls into Defensive Mode. The Guardian owns the countdown (it decrements
 // this from its OnAttacked hook, pre-Block, and removes the power when it
@@ -591,6 +611,8 @@ func newPower(id PowerID, amount int) Power {
 		return &bufferPower{base}
 	case PowerDoubleTap:
 		return &doubleTapPower{base}
+	case PowerGainStrength:
+		return &gainStrengthPower{base}
 	case PowerModeShift:
 		return &modeShiftPower{base}
 	case PowerSharpHide:

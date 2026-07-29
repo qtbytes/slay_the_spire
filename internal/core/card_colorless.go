@@ -124,11 +124,13 @@ func init() {
 			if card != nil && card.IsUpgraded() {
 				amt = -15
 			}
-			// Only bank the end-of-turn restore if the Strength loss actually
-			// landed — an Artifact charge absorbing it would otherwise hand the
-			// enemy the Strength back as a gain.
+			// The loss is only for the turn, so the target carries the restore
+			// itself: Gain Strength hands it back at the end of its own turn,
+			// after the attack the shackles were bought to blunt. Only banked if
+			// the loss actually landed — an Artifact charge absorbing it would
+			// otherwise hand the enemy the Strength back as a gain.
 			if r.ApplyBuff(target, BuffStrength, amt) {
-				target.TempStrengthLoss -= amt
+				target.AddPower(PowerGainStrength, -amt)
 			}
 		},
 		"Deep Breath": func(g GameState, r *Role, _ *Combatant, card *Card) {

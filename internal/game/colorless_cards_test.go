@@ -861,3 +861,88 @@ func TestViolence_MovesAttacksFromDrawPileToHand(t *testing.T) {
 		t.Fatalf("expected Inflame to remain in draw pile, got %q", got)
 	}
 }
+
+// Dark Shackles buys one turn: the enemy swings weakened, then takes its
+// Strength back at the end of its own turn rather than carrying the loss for the
+// rest of the fight.
+func TestDarkShackles_StrengthReturnsAtTheEndOfTheEnemysTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(200)
+	foe.Strength = 5
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+
+	shackles := mustColorlessCard(t, catalog, "Dark Shackles")
+	captureStdout(t, func() { shackles.Effect(g, g.player, &foe.Combatant, shackles) })
+
+	if foe.Strength != -4 {
+		t.Fatalf("expected 9 Strength off a Strength of 5, got %d", foe.Strength)
+	}
+	if got := foe.PowerAmount(core.PowerGainStrength); got != 9 {
+		t.Fatalf("expected the enemy to carry the 9-Strength restore, got %d", got)
+	}
+
+	// The end of the enemy's own turn — the same tick runEnemyTurns runs.
+	captureStdout(t, func() { foe.TickPowersEndOfTurn(g) })
+
+	if foe.Strength != 5 {
+		t.Fatalf("expected the Strength back at the end of the enemy's turn, got %d", foe.Strength)
+	}
+	if foe.HasPower(core.PowerGainStrength) {
+		t.Fatalf("expected the restore to be spent once it fired")
+	}
+
+	// And it does not keep giving: a second turn adds nothing.
+	captureStdout(t, func() { foe.TickPowersEndOfTurn(g) })
+	if foe.Strength != 5 {
+		t.Fatalf("expected Strength to stay at 5, got %d", foe.Strength)
+	}
+}
+
+// An Artifact charge that eats the Strength loss must not leave a restore
+// behind, or the shackles would hand the enemy free Strength.
+func TestDarkShackles_AbsorbedByArtifactLeavesNoRestore(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(200)
+	foe.Strength = 5
+	foe.AddPower(core.PowerArtifact, 1)
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+
+	shackles := mustColorlessCard(t, catalog, "Dark Shackles")
+	captureStdout(t, func() { shackles.Effect(g, g.player, &foe.Combatant, shackles) })
+
+	if foe.Strength != 5 {
+		t.Fatalf("expected Artifact to absorb the loss, got Strength %d", foe.Strength)
+	}
+	if foe.HasPower(core.PowerGainStrength) {
+		t.Fatalf("expected no restore banked when nothing was taken")
+	}
+
+	captureStdout(t, func() { foe.TickPowersEndOfTurn(g) })
+	if foe.Strength != 5 {
+		t.Fatalf("expected Strength to stay at 5, got %d", foe.Strength)
+	}
+}
+
+// The same, driven through a real enemy phase: the restore is reached by the
+// end-of-turn tick runEnemyTurns already runs for every enemy.
+func TestDarkShackles_RestoreFiresInTheEnemyPhase(t *testing.T) {
+	g, catalog := newTestGame(t)
+	mass := en.NewWrithingMass(g.rng)
+	g.foes = []*en.Enemy{mass}
+	g.initCombat()
+	g.player.HP, g.player.MAX_HP = 400, 400
+
+	shackles := mustColorlessCard(t, catalog, "Dark Shackles")
+	captureStdout(t, func() { shackles.Effect(g, g.player, &mass.Combatant, shackles) })
+	if mass.Strength != -9 {
+		t.Fatalf("expected the Mass shackled to -9 Strength, got %d", mass.Strength)
+	}
+
+	runEnemyPhase(t, g)
+
+	if mass.Strength != 0 {
+		t.Fatalf("expected the Mass to shrug the shackles off after its turn, got %d", mass.Strength)
+	}
+}
