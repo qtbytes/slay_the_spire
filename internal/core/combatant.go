@@ -195,16 +195,29 @@ func (r *Combatant) SpendPowerCharge(id PowerID) bool {
 	return true
 }
 
-// absorbWithArtifact spends one Artifact charge to cancel a debuff, and reports
-// whether it did. The buff is named in the log because which one a charge was
-// spent on is the whole question when several are landing at once.
-func (r *Combatant) absorbWithArtifact(buff BuffType) bool {
+// absorbWithArtifact spends one Artifact charge to cancel the debuff named by
+// label, and reports whether it did. What was absorbed is spelled out because a
+// charge spent is a decision the player has to be able to follow — and because
+// "absorbs the Strength" on a card that grants Strength reads as the opposite of
+// what happened.
+func (r *Combatant) absorbWithArtifact(label string) bool {
 	if r.PowerAmount(PowerArtifact) <= 0 {
 		return false
 	}
 	r.adjustPowerStacks(PowerArtifact, -1)
-	fmt.Printf("  %v's Artifact absorbs the %s.\n", r.Name, buff)
+	fmt.Printf("  %v's Artifact absorbs the %s. (Artifact %d)\n", r.Name, label, r.PowerAmount(PowerArtifact))
 	return true
+}
+
+// debuffLabel names a debuff for the absorb line. Weak and its kin are named
+// outright; a stat change is named as the loss it is, with its size, since
+// "Strength" alone does not say which way it was going.
+func debuffLabel(buff BuffType, stacks int) string {
+	switch buff {
+	case BuffStrength, BuffDexterity:
+		return fmt.Sprintf("loss of %d %s", -stacks, buff)
+	}
+	return string(buff)
 }
 
 // OweStatLoss banks a stat loss the owner will pay when its own turn ends: the
@@ -222,7 +235,7 @@ func (r *Combatant) OweStatLoss(buff BuffType, amount int) bool {
 	if !ok || amount <= 0 {
 		return false
 	}
-	if r.absorbWithArtifact(buff) {
+	if r.absorbWithArtifact(fmt.Sprintf("end-of-turn loss of %d %s", amount, buff)) {
 		return false
 	}
 	r.AddPower(id, amount)
@@ -570,7 +583,7 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 	if target == nil {
 		return false
 	}
-	if r.isDebuffApplication(target, buff, stacks) && target.absorbWithArtifact(buff) {
+	if r.isDebuffApplication(target, buff, stacks) && target.absorbWithArtifact(debuffLabel(buff, stacks)) {
 		return false
 	}
 

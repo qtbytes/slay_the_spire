@@ -979,3 +979,22 @@ func TestArtifactAbsorbsBerserksSelfVulnerable(t *testing.T) {
 		t.Fatalf("expected the Berserk itself to land, got %d", got)
 	}
 }
+
+// The absorb line has to say what was absorbed: "absorbs the Strength" on a card
+// that grants Strength reads as the opposite of what happened.
+func TestArtifactAbsorbLineNamesWhatItAbsorbed(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.AddPower(core.PowerArtifact, 2)
+	flex := mustIroncladCard(t, catalog, "Flex")
+	foe := en.NewJawWorm(core.NewRng(1))
+
+	owed := captureStdout(t, func() { flex.Effect(g, g.player, nil, flex) })
+	if !strings.Contains(owed, "Artifact absorbs the end-of-turn loss of 2 Strength. (Artifact 1)") {
+		t.Fatalf("expected the absorbed debt to be named with its size and what is left, got:\n%s", owed)
+	}
+
+	landed := captureStdout(t, func() { foe.ApplyBuff(&g.player.Combatant, core.BuffStrength, -3) })
+	if !strings.Contains(landed, "Artifact absorbs the loss of 3 Strength. (Artifact 0)") {
+		t.Fatalf("expected an inflicted Strength loss to read as a loss, got:\n%s", landed)
+	}
+}
