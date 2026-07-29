@@ -140,6 +140,25 @@ func (e *Enemy) Summon(newcomers ...*Enemy) {
 	}
 }
 
+// forEachTeamMember applies fn to every living member of the encounter, which
+// is what "Team" means on a move that buffs or shields the whole side — Donu's
+// Circle of Power, the Spire Shield's Fortify. An enemy fighting alone (no
+// Allies wired) is its own team.
+func forEachTeamMember(e *Enemy, fn func(*Enemy)) {
+	if e == nil {
+		return
+	}
+	if e.Allies == nil {
+		fn(e)
+		return
+	}
+	for _, member := range *e.Allies {
+		if member != nil && member.HP > 0 {
+			fn(member)
+		}
+	}
+}
+
 // TakeSummons hands the queued summons to the driver and clears the queue.
 func (e *Enemy) TakeSummons() []*Enemy {
 	if len(e.summons) == 0 {

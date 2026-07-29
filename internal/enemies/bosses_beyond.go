@@ -220,7 +220,7 @@ func NewDonu(_ *core.Rng) *Enemy {
 				Name:   "Circle of Power",
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
-					forEachOfThePair(e, func(member *Enemy) {
+					forEachTeamMember(e, func(member *Enemy) {
 						e.ApplyBuff(&member.Combatant, core.BuffStrength, 3)
 					})
 					fmt.Printf("  %v grants the pair 3 Strength.\n", e.Name)
@@ -292,7 +292,7 @@ func NewDeca(_ *core.Rng) *Enemy {
 				Name:   "Square of Protection",
 				Intent: IntentBuffDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
-					forEachOfThePair(e, func(member *Enemy) {
+					forEachTeamMember(e, func(member *Enemy) {
 						member.GainBlock(16)
 					})
 					fmt.Printf("  %v shields the pair for 16 Block.\n", e.Name)
@@ -302,23 +302,6 @@ func NewDeca(_ *core.Rng) *Enemy {
 	}
 	deca.AddPower(core.PowerArtifact, 2)
 	return deca
-}
-
-// forEachOfThePair applies fn to every living member of the encounter, which is
-// what "Team" means on Donu and Deca's moves. Alone, that is just the caller.
-func forEachOfThePair(e *Enemy, fn func(*Enemy)) {
-	if e == nil {
-		return
-	}
-	if e.Allies == nil {
-		fn(e)
-		return
-	}
-	for _, member := range *e.Allies {
-		if member != nil && member.HP > 0 {
-			fn(member)
-		}
-	}
 }
 
 // NewDonuAndDecaEncounter builds the boss as it is fought: Deca on the left,
