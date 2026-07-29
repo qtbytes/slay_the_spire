@@ -4,31 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
-
-// The Exordium's bosses (bosses_exordium.go), and the split mechanic the Slime
-// Boss brings with it. The act's other fighters are in exordium_enemies_test.go.
-//
-// newBossTestGame lives here because every act's boss tests reach for it.
-
-func newBossTestGame(t *testing.T) *Game {
-	t.Helper()
-
-	catalog, err := cards.LoadCatalog()
-	if err != nil {
-		t.Fatalf("cards.LoadCatalog: %v", err)
-	}
-
-	g := &Game{
-		rng: core.NewRng(1),
-	}
-	g.player = NewIronclad(catalog)
-	g.initCombat()
-	return g
-}
 
 func TestSlimeBossSplitCreatesLargeSlimesWithInheritedCurrentHP(t *testing.T) {
 	rng := core.NewRng(1)

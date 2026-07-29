@@ -8,13 +8,6 @@ import (
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
 
-// runEnemyPhase plays one full enemy phase quietly and reports nothing — the
-// tests read the resulting state.
-func runEnemyPhase(t *testing.T, g *Game) {
-	t.Helper()
-	captureStdout(t, func() { g.runEnemyTurns() })
-}
-
 // TestDarklingsLifeLinkKeepsAFallenOneOnTheField proves a felled Darkling is
 // not removed while its kin live, and that it climbs back to half health.
 func TestDarklingsLifeLinkKeepsAFallenOneOnTheField(t *testing.T) {

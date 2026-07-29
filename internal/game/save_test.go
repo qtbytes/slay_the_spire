@@ -511,3 +511,87 @@ func TestSaveLoad_RunClockCarriesAcrossSittings(t *testing.T) {
 		t.Fatal("expected a 15-minute run to open the Secret Portal after a resume")
 	}
 }
+
+func TestSaveLoad_IncenseBurnerCounterSurvivesSave(t *testing.T) {
+	chdirTemp(t)
+
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	g := midRunGame(t, catalog)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Incense Burner",
+		Desc: "Every 6 turns, gain 1 Intangible.",
+	})
+	g.player.RestorePersistentRelicCounters(map[string]int{"Incense Burner": 5})
+
+	st, err := g.snapshot(phaseChoose, nil)
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	if err := writeSave(st); err != nil {
+		t.Fatalf("writeSave: %v", err)
+	}
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if cur, _, ok := loaded.player.RelicCounter("Incense Burner"); !ok || cur != 5 {
+		t.Fatalf("expected Incense Burner counter 5/6 after load, got %d (ok=%v)", cur, ok)
+	}
+}
+
+func TestSaveLoad_HappyFlowerCounterSurvivesSave(t *testing.T) {
+	chdirTemp(t)
+
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	g := midRunGame(t, catalog)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Happy Flower",
+		Desc: "Every 3 turns, gain [E].",
+	})
+	g.player.RestorePersistentRelicCounters(map[string]int{"Happy Flower": 2})
+
+	st, err := g.snapshot(phaseChoose, nil)
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	if err := writeSave(st); err != nil {
+		t.Fatalf("writeSave: %v", err)
+	}
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if cur, _, ok := loaded.player.RelicCounter("Happy Flower"); !ok || cur != 2 {
+		t.Fatalf("expected Happy Flower counter 2/3 after load, got %d (ok=%v)", cur, ok)
+	}
+}
+
+// Combat-scoped counters must not be restored: a save is written between rooms,
+// where their value is meaningless and the next combat resets them anyway.
+func TestSaveLoad_CombatScopedRelicCountersAreNotSaved(t *testing.T) {
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	g := midRunGame(t, catalog)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Nunchaku",
+		Desc: "Every 10 Attacks played, gain [E].",
+	})
+	// Force the behavior to exist so it would be picked up if it were persistent.
+	if _, _, ok := g.player.RelicCounter("Nunchaku"); !ok {
+		t.Fatal("expected Nunchaku to have a counter behavior")
+	}
+
+	if _, ok := g.player.PersistentRelicCounters()["Nunchaku"]; ok {
+		t.Fatal("expected Nunchaku's combat-scoped counter to be excluded from the save")
+	}
+}

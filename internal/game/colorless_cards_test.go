@@ -4,19 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
-
-func mustColorlessCard(t *testing.T, catalog *cards.Catalog, name string) *core.Card {
-	t.Helper()
-	data, ok := core.FindCard(catalog.Colorless, name)
-	if !ok {
-		t.Fatalf("missing colorless card %q", name)
-	}
-	return core.NewCard(data, core.ResolveCardEffect(name))
-}
 
 func runStartOfTurnEffects(g *Game) {
 	g.player.PlayedAttackThisTurn = false
@@ -944,5 +934,98 @@ func TestDarkShackles_RestoreFiresInTheEnemyPhase(t *testing.T) {
 
 	if mass.Strength != 0 {
 		t.Fatalf("expected the Mass to shrug the shackles off after its turn, got %d", mass.Strength)
+	}
+}
+
+func TestForethought_PutsChosenCardOnBottomOfDrawPileAtZeroCombatCost(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := core.NewCard(core.CardData{
+		Name:     "Forethought",
+		Type:     core.TypeSkill,
+		Rarity:   core.RarityUncommon,
+		Cost:     0,
+		CostPlus: 0,
+		Desc:     "Put a card from your hand to the bottom of your draw pile. It costs 0 until played.",
+		DescPlus: "Put any number of cards from your hand to the bottom of your draw pile. They cost 0 until played.",
+	}, core.ResolveCardEffect("Forethought"))
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Hand = []*core.Card{strike, bash}
+	g.player.DrawPile = []*core.Card{defend}
+	g.queuedInputs = []uint{2}
+
+	card.Effect(g, g.player, nil, card)
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected Forethought to leave one card in hand, got %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 2 {
+		t.Fatalf("expected Forethought to leave two cards in draw pile, got %d", got)
+	}
+	if got := g.player.DrawPile[0].Name; got != "Bash" {
+		t.Fatalf("expected Forethought to place Bash on bottom of draw pile, got %q", got)
+	}
+	if got := g.player.DrawPile[len(g.player.DrawPile)-1].Name; got != "Defend" {
+		t.Fatalf("expected existing top of draw pile to remain Defend, got %q", got)
+	}
+	if got := bash.EffectiveCost(); got != 0 {
+		t.Fatalf("expected Forethought to set Bash cost to 0 until played, got %d", got)
+	}
+}
+
+func TestRitualDaggerFatalIncreasesMiscByThree(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.MakeRitualDagger()
+	enemy := newDummyEnemy(15)
+	g.foes = []*en.Enemy{enemy}
+
+	card.Effect(g, g.player, &enemy.Combatant, card)
+
+	if got := enemy.HP; got != 0 {
+		t.Fatalf("expected Ritual Dagger to kill 15 HP enemy, got HP %d", got)
+	}
+	if got := card.Misc; got != 3 {
+		t.Fatalf("expected Ritual Dagger to gain 3 permanent damage on fatal, got %d", got)
+	}
+}
+
+func TestRitualDaggerNonFatalDoesNotIncreaseMisc(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := core.MakeRitualDagger()
+	enemy := newDummyEnemy(20)
+	g.foes = []*en.Enemy{enemy}
+
+	card.Effect(g, g.player, &enemy.Combatant, card)
+
+	if got := enemy.HP; got != 5 {
+		t.Fatalf("expected Ritual Dagger to leave 20 HP enemy at 5 HP, got %d", got)
+	}
+	if got := card.Misc; got != 0 {
+		t.Fatalf("expected Ritual Dagger not to gain permanent damage on non-fatal hit, got %d", got)
+	}
+}
+
+func TestMadnessSetsOneRandomOtherHandCardCostToZero(t *testing.T) {
+	g, catalog := newTestGame(t)
+	madness := core.MakeMadness()
+	strike := mustIroncladCard(t, catalog, "Strike")
+	bash := mustIroncladCard(t, catalog, "Bash")
+	g.player.Hand = []*core.Card{madness, strike, bash}
+
+	madness.Effect(g, g.player, nil, madness)
+
+	zeroed := 0
+	if strike.EffectiveCost() == 0 {
+		zeroed++
+	}
+	if bash.EffectiveCost() == 0 {
+		zeroed++
+	}
+	if zeroed != 1 {
+		t.Fatalf("expected Madness to set exactly one other hand card cost to 0, got %d", zeroed)
+	}
+	if madness.EffectiveCost() == 0 {
+		t.Fatal("expected Madness not to target itself")
 	}
 }

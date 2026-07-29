@@ -998,3 +998,21 @@ func TestArtifactAbsorbLineNamesWhatItAbsorbed(t *testing.T) {
 		t.Fatalf("expected an inflicted Strength loss to read as a loss, got:\n%s", landed)
 	}
 }
+
+func TestFlameBarrier_DealsRawReflectedDamageThroughBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	attacker := newDummyEnemy(20)
+	attacker.Block = 3
+	g.foes = []*en.Enemy{attacker}
+	g.currentEnemyAttacker = attacker
+	g.player.AddPower(core.PowerFlameBarrier, 4)
+
+	g.player.TriggerAttacked(&attacker.Combatant)
+
+	if got := attacker.Block; got != 0 {
+		t.Fatalf("expected Flame Barrier to remove attacker block first, got %d", got)
+	}
+	if got := attacker.HP; got != 19 {
+		t.Fatalf("expected Flame Barrier to deal 1 raw HP damage after block, got %d", got)
+	}
+}

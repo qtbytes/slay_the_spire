@@ -9,33 +9,6 @@ import (
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
 
-func mustIroncladCard(t *testing.T, catalog *cards.Catalog, name string) *core.Card {
-	t.Helper()
-	data, ok := core.FindCard(catalog.Ironclad, name)
-	if !ok {
-		t.Fatalf("missing ironclad card %q", name)
-	}
-	return core.NewCard(data, core.ResolveCardEffect(name))
-}
-
-func newTestGame(t *testing.T) (*Game, *cards.Catalog) {
-	t.Helper()
-
-	catalog, err := cards.LoadCatalog()
-	if err != nil {
-		t.Fatalf("cards.LoadCatalog: %v", err)
-	}
-
-	g := &Game{
-		rng:         core.NewRng(1),
-		catalog:     catalog,
-		testNoInput: true,
-	}
-	g.player = NewIronclad(catalog)
-	g.initCombat()
-	return g, catalog
-}
-
 func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g, _ := newTestGame(t)
 
@@ -127,16 +100,6 @@ func mustStatusCard(t *testing.T, catalog *cards.Catalog, name string) *core.Car
 		t.Fatalf("missing status card %q", name)
 	}
 	return core.NewCard(data, core.ResolveCardEffect(name))
-}
-
-func newDummyEnemy(hp uint) *en.Enemy {
-	return &en.Enemy{
-		Combatant: core.Combatant{
-			Name:   "Dummy",
-			HP:     hp,
-			MAX_HP: hp,
-		},
-	}
 }
 
 func TestArmaments_UpgradeForCombatOnlyOnChosenCard(t *testing.T) {
@@ -1460,5 +1423,23 @@ func TestDoubleTap_UpgradedReplaysTwoAttacks(t *testing.T) {
 	}
 	if g.player.HasPower(core.PowerDoubleTap) {
 		t.Fatalf("expected both charges spent, got %d left", g.player.PowerAmount(core.PowerDoubleTap))
+	}
+}
+
+// Disarm is a Skill whose effect reads its target, so it must be flagged
+// targeted; otherwise playCard passes a nil target and the Strength loss no-ops.
+func TestDisarm_ReducesEnemyStrengthThroughPlayCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	disarm := mustIroncladCard(t, catalog, "Disarm")
+	jaw := en.NewJawWorm(core.NewRng(1))
+	g.foes = []*en.Enemy{jaw}
+	g.player.Hand = []*core.Card{disarm}
+	g.player.Energy = 3
+
+	before := jaw.Strength
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := jaw.Strength; got != before-2 {
+		t.Fatalf("expected Disarm to lower enemy Strength by 2 (from %d), got %d", before, got)
 	}
 }
