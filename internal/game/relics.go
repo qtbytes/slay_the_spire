@@ -148,12 +148,17 @@ func (g *Game) resolveAstrolabe() {
 	}
 }
 
-// resolveCallingBell grants a Curse and one relic of each combat tier.
+// resolveCallingBell grants a Curse and one relic of each combat tier. The three
+// are offered rather than handed over: the player takes them one at a time, in
+// whatever order they like, and can leave behind any they would rather not have.
+// Order is not cosmetic — a relic taken earlier is one a later pickup effect can
+// see, and one more roll of the shop's or reward's dice has happened by then.
 func (g *Game) resolveCallingBell() {
 	curse := core.MakeWrithe() // the Bell's signature curse
 	g.AddCardToDeck(curse)
 	fmt.Printf("  Calling Bell curses your deck with %s.\n", curse.Name)
 
+	var offers []core.Relic
 	for _, tier := range []struct {
 		key  string
 		pool []core.Relic
@@ -162,11 +167,26 @@ func (g *Game) resolveCallingBell() {
 		{key: "combat-uncommon", pool: g.uncommonCombatRelicPool()},
 		{key: "combat-rare", pool: g.rareCombatRelicPool()},
 	} {
-		relic, ok := g.randomRelicFromPool(tier.key, tier.pool)
-		if !ok {
-			continue
+		if relic, ok := g.randomRelicFromPool(tier.key, tier.pool); ok {
+			offers = append(offers, relic)
 		}
-		fmt.Printf("  Calling Bell yields %v.\n", relic)
+	}
+
+	for len(offers) > 0 {
+		fmt.Println("  Calling Bell offers:")
+		for i, relic := range offers {
+			fmt.Printf("    %d. %s — %s\n", i+1, relic.Name, core.NormalizeEnergy(relic.Desc))
+		}
+		fmt.Printf("    %d. Leave the rest\n", len(offers)+1)
+
+		choice := int(g.Read(uint8(len(offers) + 1)))
+		if choice < 1 || choice > len(offers) {
+			fmt.Println("  You leave the rest of the Bell's relics behind.")
+			return
+		}
+		relic := offers[choice-1]
+		offers = append(offers[:choice-1], offers[choice:]...)
+		fmt.Printf("  Calling Bell yields %s.\n", relic.Name)
 		g.obtainRelic(relic)
 	}
 }

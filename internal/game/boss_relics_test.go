@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -443,6 +444,8 @@ func TestTinyHouse_GivesItsWholeShoppingList(t *testing.T) {
 func TestCallingBell_GivesACurseAndThreeRelics(t *testing.T) {
 	g, _ := newTestGame(t)
 	beforeRelics, beforeDeck := len(g.player.Relics), len(g.player.Deck)
+	// Take whatever is offered first, three times over.
+	g.queuedInputs = []uint{1, 1, 1}
 
 	captureStdout(t, func() { giveRelic(g, "Calling Bell") })
 
@@ -456,6 +459,54 @@ func TestCallingBell_GivesACurseAndThreeRelics(t *testing.T) {
 	if got := g.player.Deck[beforeDeck]; got.Type != core.TypeCurse {
 		t.Fatalf("expected a Curse, got %s (%s)", got.Name, got.Type)
 	}
+}
+
+// The Bell's three relics are offered, not handed over: the player picks the
+// order they arrive in and can walk away from the ones they do not want.
+func TestCallingBell_RelicsAreTakenInTheChosenOrderAndCanBeLeft(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Relics)
+	// Take the third on offer, then the second of what is left, then leave the
+	// last one behind.
+	g.queuedInputs = []uint{3, 2, 2}
+
+	out := captureStdout(t, func() { giveRelic(g, "Calling Bell") })
+
+	// The Bell itself plus the two that were taken.
+	if got := len(g.player.Relics) - before; got != 3 {
+		t.Fatalf("expected the Bell and 2 chosen relics, got %d new relics", got)
+	}
+	if !strings.Contains(out, "leave the rest of the Bell's relics behind") {
+		t.Fatalf("expected the last relic to be left behind, got:\n%s", out)
+	}
+
+	// The order taken is the order they were picked, not the order rolled.
+	offered := callingBellOffers(t, out)
+	taken := []string{g.player.Relics[before+1].Name, g.player.Relics[before+2].Name}
+	if taken[0] != offered[2] || taken[1] != offered[1] {
+		t.Fatalf("expected %q then %q, got %v", offered[2], offered[1], taken)
+	}
+}
+
+// callingBellOffers reads the three relic names off the Bell's first menu.
+func callingBellOffers(t *testing.T, out string) []string {
+	t.Helper()
+	_, menu, ok := strings.Cut(out, "Calling Bell offers:\n")
+	if !ok {
+		t.Fatalf("expected the Bell to offer 3 relics, got:\n%s", out)
+	}
+	var names []string
+	for i, line := range strings.Split(menu, "\n") {
+		if i >= 3 {
+			break
+		}
+		name, _, ok := strings.Cut(strings.TrimSpace(line), " — ")
+		if !ok {
+			t.Fatalf("expected a named relic row, got %q", line)
+		}
+		names = append(names, strings.TrimSpace(strings.TrimPrefix(name, fmt.Sprintf("%d.", i+1))))
+	}
+	return names
 }
 
 // ─── Sources ─────────────────────────────────────────────────────────────────
