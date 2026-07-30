@@ -317,3 +317,255 @@ func TestPotionPool_DropsTheOtherClassesPotions(t *testing.T) {
 		}
 	}
 }
+
+// ─── The Uncommon potions ─────────────────────────────────────────────────────
+
+// drinkPotion puts one potion on the belt and drinks it in combat, returning what
+// it printed. The belt is otherwise empty, so the potion is always at index 0.
+func drinkPotion(t *testing.T, g *Game, name string) string {
+	t.Helper()
+	g.player.Potions = []core.Potion{{Name: name}}
+	var out string
+	out = captureStdout(t, func() {
+		if !g.usePotion(0, true) {
+			t.Fatalf("expected %s to resolve", name)
+		}
+	})
+	if len(g.player.Potions) != 0 {
+		t.Fatalf("expected %s to be spent", name)
+	}
+	return out
+}
+
+func TestAncientPotion_GrantsTwoArtifact(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+
+	drinkPotion(t, g, "Ancient Potion")
+
+	if got := g.player.PowerAmount(core.PowerArtifact); got != 2 {
+		t.Fatalf("expected 2 Artifact, got %d", got)
+	}
+}
+
+func TestEssenceOfSteel_GrantsFourPlatedArmor(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+
+	drinkPotion(t, g, "Essence of Steel")
+
+	if got := g.player.PowerAmount(core.PowerPlatedArmor); got != 4 {
+		t.Fatalf("expected 4 Plated Armor, got %d", got)
+	}
+}
+
+func TestLiquidBronze_GrantsThreeThorns(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+
+	drinkPotion(t, g, "Liquid Bronze")
+
+	if got := g.player.PowerAmount(core.PowerThorns); got != 3 {
+		t.Fatalf("expected 3 Thorns, got %d", got)
+	}
+}
+
+// Regeneration heals at the end of the turn and fades by 1 each time, unlike the
+// enemies' Regenerate, which holds its number for the whole fight.
+func TestRegenPotion_HealsAtEndOfTurnAndFades(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.HP = g.player.MAX_HP - 30
+
+	drinkPotion(t, g, "Regen Potion")
+	if got := g.player.PowerAmount(core.PowerRegeneration); got != 5 {
+		t.Fatalf("expected 5 Regeneration, got %d", got)
+	}
+
+	before := g.player.HP
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.HP - before; got != 5 {
+		t.Fatalf("expected 5 HP healed at end of turn, got %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerRegeneration); got != 4 {
+		t.Fatalf("expected Regeneration to fade to 4, got %d", got)
+	}
+
+	// And it leaves for good once it has faded away.
+	for range 4 {
+		captureStdout(t, func() { g.endPlayerTurn() })
+	}
+	if g.player.HasPower(core.PowerRegeneration) {
+		t.Fatal("expected a faded Regeneration to leave the power list")
+	}
+}
+
+func TestDistilledChaos_PlaysTheTopThreeDrawPileCards(t *testing.T) {
+	g, catalog := newTestGame(t)
+	enemy := newDummyEnemy(60)
+	g.foes = []*en.Enemy{enemy}
+	g.player.Hand = nil
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+
+	drinkPotion(t, g, "Distilled Chaos")
+
+	// Three Strikes at 6, played off the top and free — the potion pays, not the
+	// energy pool.
+	if got := enemy.HP; got != 60-18 {
+		t.Fatalf("expected three Strikes to land (60 -> 42), got %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected 3 cards taken off the draw pile, %d left", got)
+	}
+}
+
+// The potion's charge replays any card, which is what separates it from Double
+// Tap: here it doubles a Skill.
+func TestDuplicationPotion_PlaysTheNextCardTwice(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Defend")}
+	g.player.Energy = 3
+
+	drinkPotion(t, g, "Duplication Potion")
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.Block; got != 10 {
+		t.Fatalf("expected a doubled Defend to give 10 Block, got %d", got)
+	}
+	if g.player.DuplicationCharges != 0 {
+		t.Fatal("expected the charge spent")
+	}
+}
+
+// The charge dies with the turn: it is "this turn", like Double Tap's.
+func TestDuplicationPotion_ChargeExpiresWithTheTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+
+	drinkPotion(t, g, "Duplication Potion")
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if g.player.DuplicationCharges != 0 {
+		t.Fatalf("expected the charge to expire, %d left", g.player.DuplicationCharges)
+	}
+}
+
+func TestElixir_ExhaustsTheChosenCards(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	// Exhaust the first card, then Skip.
+	g.queuedInputs = []uint{1, 2}
+
+	drinkPotion(t, g, "Elixir")
+
+	if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Defend" {
+		t.Fatalf("expected only the chosen card exhausted, hand: %v", g.player.Hand)
+	}
+	if len(g.player.ExhaustPile) != 1 || g.player.ExhaustPile[0].Name != "Strike" {
+		t.Fatalf("expected the Strike in the exhaust pile, got %v", g.player.ExhaustPile)
+	}
+}
+
+// Skipping the whole prompt is a cancel: the hand is untouched and the potion is
+// still on the belt.
+func TestElixir_SkippingKeepsThePotion(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.player.Potions = []core.Potion{{Name: "Elixir"}}
+	g.queuedInputs = []uint{2} // Skip
+
+	captureStdout(t, func() {
+		if g.usePotion(0, true) {
+			t.Fatal("expected a cancelled Elixir to report no use")
+		}
+	})
+
+	if len(g.player.Hand) != 1 || len(g.player.Potions) != 1 {
+		t.Fatalf("expected nothing spent, hand %d potions %d", len(g.player.Hand), len(g.player.Potions))
+	}
+}
+
+func TestGamblersBrew_DiscardsAndRedrawsThatMany(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Bash"),
+		mustIroncladCard(t, catalog, "Bash"),
+	}
+	// Discard the first two, then Skip.
+	g.queuedInputs = []uint{1, 1, 2}
+
+	drinkPotion(t, g, "Gambler's Brew")
+
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected the hand back to 3 cards, got %d", got)
+	}
+	if got := len(g.player.DiscardPile); got != 2 {
+		t.Fatalf("expected 2 cards discarded, got %d", got)
+	}
+	bashes := 0
+	for _, c := range g.player.Hand {
+		if c.Name == "Bash" {
+			bashes++
+		}
+	}
+	if bashes != 2 {
+		t.Fatalf("expected the two drawn Bashes in hand, got %d", bashes)
+	}
+}
+
+func TestLiquidMemories_ReturnsADiscardedCardFree(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Hand = nil
+	g.player.DiscardPile = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.queuedInputs = []uint{1}
+
+	drinkPotion(t, g, "Liquid Memories")
+
+	if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Bash" {
+		t.Fatalf("expected Bash back in hand, got %v", g.player.Hand)
+	}
+	if got := g.player.Hand[0].EffectiveCost(); got != 0 {
+		t.Fatalf("expected the returned card free this turn, costs %d", got)
+	}
+	if len(g.player.DiscardPile) != 0 {
+		t.Fatalf("expected it taken out of the discard pile, %d left", len(g.player.DiscardPile))
+	}
+}
+
+// The Ironclad's own two potions are offered to nobody else.
+func TestPotionPool_ElixirIsTheIroncladsOwn(t *testing.T) {
+	pool := core.BasicPotionPool()
+	found := false
+	for _, p := range pool {
+		if p.Name == "Elixir" {
+			found = true
+			if p.Class != "Ironclad" {
+				t.Fatalf("expected the Elixir to be the Ironclad's, got %q", p.Class)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("expected the Elixir in the pool")
+	}
+	if len(core.PotionsForClass(pool, "Silent")) == len(pool) {
+		t.Fatal("expected the class filter to withhold the Ironclad's potions from the Silent")
+	}
+}

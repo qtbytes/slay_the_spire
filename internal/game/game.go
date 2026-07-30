@@ -901,6 +901,7 @@ func (g *Game) resetPlayerPostCombatState() {
 	g.player.PlayedAttackThisTurn = false
 	g.player.PlayedSkillThisTurn = false
 	g.player.PlayedPowerThisTurn = false
+	g.player.DuplicationCharges = 0
 	g.player.Energy = 0
 }
 

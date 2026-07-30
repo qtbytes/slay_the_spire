@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -369,6 +370,130 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		g.player.ApplyBuff(&g.player.Combatant, core.BuffDexterity, 5*potency)
 		fmt.Printf("  Speed Potion grants %d Dexterity this turn.\n", 5*potency)
 		g.player.OweStatLoss(core.BuffDexterity, 5*potency)
+		used = true
+
+	case "Ancient Potion":
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffArtifact, 2*potency)
+		fmt.Printf("  Ancient Potion grants %d Artifact.\n", 2*potency)
+		used = true
+
+	case "Distilled Chaos":
+		// The top cards play themselves, in the order the pile hands them over,
+		// and go to the discard like any card played. A fight that ends part-way
+		// through stops the rest.
+		played := 0
+		for range 3 * potency {
+			if len(g.player.DrawPile) == 0 {
+				break
+			}
+			top := g.player.DrawPile[len(g.player.DrawPile)-1]
+			if top != nil {
+				fmt.Printf("  Distilled Chaos plays %s.\n", cardMenuName(top))
+			}
+			g.PlayTopDrawCardDirect(false)
+			played++
+			if len(g.foes) == 0 || g.player.HP == 0 {
+				break
+			}
+		}
+		if played == 0 {
+			fmt.Println("  Your draw pile is empty.")
+			return false
+		}
+		used = true
+
+	case "Duplication Potion":
+		g.player.DuplicationCharges += potency
+		if potency > 1 {
+			fmt.Printf("  Duplication Potion: your next %d cards are played twice this turn.\n", potency)
+		} else {
+			fmt.Println("  Duplication Potion: your next card is played twice this turn.")
+		}
+		used = true
+
+	case "Elixir":
+		// Any number of cards, and nothing is forced: skipping the prompt leaves
+		// the hand alone and the potion undrunk.
+		if len(g.player.Hand) == 0 {
+			fmt.Println("  You have no cards to exhaust.")
+			return false
+		}
+		picks := g.ChooseCardsFromHand("Choose a card to exhaust (Skip to keep the rest):", len(g.player.Hand))
+		if len(picks) == 0 {
+			fmt.Println("  Cancelled potion use.")
+			return false
+		}
+		// Descending, so an exhaust cannot shift the index of one still to come.
+		slices.SortFunc(picks, func(a, b int) int { return b - a })
+		for _, idx := range picks {
+			g.ExhaustHandCard(idx)
+		}
+		used = true
+
+	case "Essence of Steel":
+		g.player.AddPower(core.PowerPlatedArmor, 4*potency)
+		fmt.Printf("  Essence of Steel grants %d Plated Armor.\n", 4*potency)
+		used = true
+
+	case "Gambler's Brew":
+		if len(g.player.Hand) == 0 {
+			fmt.Println("  You have no cards to discard.")
+			return false
+		}
+		picks := g.ChooseCardsFromHand("Choose a card to discard (Skip to keep the rest):", len(g.player.Hand))
+		if len(picks) == 0 {
+			fmt.Println("  Cancelled potion use.")
+			return false
+		}
+		discarded := g.discardHandCards(picks)
+		if len(discarded) == 0 {
+			return false
+		}
+		names := make([]string, 0, len(discarded))
+		for _, c := range discarded {
+			names = append(names, cardMenuName(c))
+		}
+		fmt.Printf("  Gambler's Brew discards %s.\n", strings.Join(names, ", "))
+		g.drawCards(len(discarded))
+		used = true
+
+	case "Liquid Bronze":
+		g.player.AddPower(core.PowerThorns, 3*potency)
+		fmt.Printf("  Liquid Bronze grants %d Thorns.\n", 3*potency)
+		used = true
+
+	case "Liquid Memories":
+		if len(g.player.DiscardPile) == 0 {
+			fmt.Println("  Your discard pile is empty.")
+			return false
+		}
+		// Sacred Bark remembers one card more.
+		for range potency {
+			if len(g.player.DiscardPile) == 0 {
+				break
+			}
+			pick := g.ChooseCardFromSlice("  Choose a card to return to your hand:", g.player.DiscardPile, true)
+			if pick < 0 {
+				break
+			}
+			card := g.player.DiscardPile[pick]
+			g.player.DiscardPile = append(g.player.DiscardPile[:pick], g.player.DiscardPile[pick+1:]...)
+			if card == nil {
+				continue
+			}
+			card.SetTempCost(0)
+			g.AddCardToHand(card)
+			fmt.Printf("  Liquid Memories returns %s to your hand, free this turn.\n", cardMenuName(card))
+			used = true
+		}
+		if !used {
+			fmt.Println("  Cancelled potion use.")
+			return false
+		}
+
+	case "Regen Potion":
+		g.player.AddPower(core.PowerRegeneration, 5*potency)
+		fmt.Printf("  Regen Potion grants %d Regeneration.\n", 5*potency)
 		used = true
 
 	case "Strength Potion":

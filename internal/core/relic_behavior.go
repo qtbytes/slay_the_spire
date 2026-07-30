@@ -22,9 +22,9 @@ type RelicContext interface {
 	// shuffles the chosen one into the draw pile, or none. Nilry's Codex offers
 	// this at the end of every turn.
 	OfferCardToShuffleIntoDraw(prompt string, count int)
-	// Heal restores HP through the driver, so a heal a relic hands out is refused
-	// by Mark of the Bloom like every other. Bird-Faced Urn's 2 HP per Power.
-	Heal(amount int)
+	// Heal comes from PowerContext, which relics share with the powers:
+	// Bird-Faced Urn's 2 HP per Power is routed the same way as the player's
+	// Regeneration.
 	// MakeRandomCardInHandFree prices one random card in hand at 0 for the rest
 	// of the turn, and reports the card it picked (nil for an empty hand).
 	// Mummified Hand's answer to a Power being played.

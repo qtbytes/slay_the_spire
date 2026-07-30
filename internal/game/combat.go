@@ -1365,6 +1365,12 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		// A sentinel cost (X, Unplayable) is negative and so never qualifies.
 		g.player.NecronomiconReady = false
 		replaySource = "Necronomicon"
+	case g.player.DuplicationCharges > 0:
+		// Last, because the potion's charge is the only one that can double a
+		// Skill or a Power: spending it on an Attack the two above would have
+		// doubled anyway wastes the one replay they cannot cover.
+		g.player.DuplicationCharges--
+		replaySource = "Duplication Potion"
 	}
 	if replaySource != "" {
 		fmt.Printf("  %s replays %v.\n", replaySource, cardMenuName(card))
@@ -1481,7 +1487,13 @@ func (g *Game) endPlayerTurn() {
 	// deck that has one — where the two are supposed to stack.
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) })
 
+	// "This turn" is over: an unspent Duplication charge is lost.
+	g.player.DuplicationCharges = 0
+
 	g.player.TickPowersEndOfTurn(g)
+	// A power spent down to nothing during the tick (a faded Regeneration) stops
+	// being one the player has.
+	g.player.PruneZeroPowers()
 	if g.player.TheBombTurns > 0 {
 		g.player.TheBombTurns--
 		if g.player.TheBombTurns == 0 && g.player.TheBombDamage > 0 {

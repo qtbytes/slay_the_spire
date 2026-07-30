@@ -62,12 +62,15 @@ const (
 	PowerShifting      PowerID = "Shifting"
 	PowerExplosive     PowerID = "Explosive"
 	PowerRegenerate    PowerID = "Regenerate"
-	PowerStrengthUp    PowerID = "Strength Up"
-	PowerCuriosity     PowerID = "Curiosity"
-	PowerLifeLink      PowerID = "Life Link"
-	PowerUnawakened    PowerID = "Unawakened"
-	PowerReactive      PowerID = "Reactive"
-	PowerTimeWarp      PowerID = "Time Warp"
+	// Regeneration is the player's fading version of Regenerate, from the Regen
+	// Potion: it heals at the end of the turn and then drops by 1.
+	PowerRegeneration PowerID = "Regeneration"
+	PowerStrengthUp   PowerID = "Strength Up"
+	PowerCuriosity    PowerID = "Curiosity"
+	PowerLifeLink     PowerID = "Life Link"
+	PowerUnawakened   PowerID = "Unawakened"
+	PowerReactive     PowerID = "Reactive"
+	PowerTimeWarp     PowerID = "Time Warp"
 
 	// The Ending (Act 4): the two traits the Corrupt Heart is built on (see
 	// power_ending.go).
@@ -123,6 +126,10 @@ type PowerContext interface {
 	// EndPlayerTurn cuts the player's turn short after the card in flight has
 	// resolved. Time Warp is what needs it.
 	EndPlayerTurn()
+	// Heal restores the player's HP through the driver, so a Magic Flower is
+	// worth its extra half and Mark of the Bloom refuses it like every other
+	// heal. The player's Regeneration is what needs it.
+	Heal(amount int)
 }
 
 // Power is a stackable status effect attached to a Role. Concrete powers embed
@@ -246,6 +253,29 @@ func (p *demonFormPower) OnStartOfTurn(owner *Combatant, _ PowerContext) {
 	// every turn has to say so, or the Strength on the header appears from
 	// nowhere.
 	fmt.Printf("  Demon Form grants %d Strength. (Str %d)\n", p.Stacks, owner.Strength)
+}
+
+// Regeneration: the player heals this much at the end of each turn, and the
+// amount then fades by 1 — the Regen Potion's dwindling gift.
+//
+// The enemies' Regenerate (power_beyond.go) heals the same way but never fades,
+// which is why the two are separate powers rather than one with a flag: they are
+// different rules that happen to share a name in the game's text. The heal is the
+// driver's, so a Magic Flower and a Mark of the Bloom both get their say.
+type regenerationPower struct{ BasePower }
+
+func (p *regenerationPower) Describe() string {
+	return fmt.Sprintf("Regeneration %d (heals %d at end of turn, then fades by 1)", p.Stacks, p.Stacks)
+}
+
+func (p *regenerationPower) OnEndOfTurn(_ *Combatant, ctx PowerContext) {
+	if p.Stacks <= 0 || ctx == nil {
+		return
+	}
+	fmt.Printf("  Regeneration heals %d HP.\n", p.Stacks)
+	ctx.Heal(p.Stacks)
+	// Spent down to nothing, the power is pruned by the end-of-turn tick.
+	p.Stacks--
 }
 
 // Metallicize: at the end of each turn, gain Block equal to the stack count.
@@ -704,6 +734,8 @@ func newPower(id PowerID, amount int) Power {
 		return &explosivePower{base}
 	case PowerRegenerate:
 		return &regeneratePower{base}
+	case PowerRegeneration:
+		return &regenerationPower{base}
 	case PowerStrengthUp:
 		return &strengthUpPower{base}
 	case PowerCuriosity:

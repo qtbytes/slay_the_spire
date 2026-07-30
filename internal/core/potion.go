@@ -160,6 +160,54 @@ func BasicPotionPool() []Potion {
 			Desc:   "Apply 3 Weak.",
 			Rarity: PotionCommon,
 		},
+
+		// ── Uncommon ──────────────────────────────────────────────────────────
+		{
+			Name:   "Ancient Potion",
+			Desc:   "Gain 2 Artifact.",
+			Rarity: PotionUncommon,
+		},
+		{
+			Name:   "Distilled Chaos",
+			Desc:   "Play the top 3 cards of your draw pile.",
+			Rarity: PotionUncommon,
+		},
+		{
+			Name:   "Duplication Potion",
+			Desc:   "This turn, your next card is played twice.",
+			Rarity: PotionUncommon,
+		},
+		{
+			Name:   "Elixir",
+			Desc:   "Exhaust any number of cards in your hand.",
+			Rarity: PotionUncommon,
+			Class:  "Ironclad",
+		},
+		{
+			Name:   "Essence of Steel",
+			Desc:   "Gain 4 Plated Armor.",
+			Rarity: PotionUncommon,
+		},
+		{
+			Name:   "Gambler's Brew",
+			Desc:   "Discard any number of cards, then draw that many cards.",
+			Rarity: PotionUncommon,
+		},
+		{
+			Name:   "Liquid Bronze",
+			Desc:   "Gain 3 Thorns.",
+			Rarity: PotionUncommon,
+		},
+		{
+			Name:   "Liquid Memories",
+			Desc:   "Choose a card in your discard pile and return it to your hand. It costs 0 this turn.",
+			Rarity: PotionUncommon,
+		},
+		{
+			Name:   "Regen Potion",
+			Desc:   "Gain 5 Regeneration.",
+			Rarity: PotionUncommon,
+		},
 	}
 }
 
