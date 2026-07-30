@@ -1494,16 +1494,6 @@ func (g *Game) endPlayerTurn() {
 	// "This turn" is over: an unspent Duplication charge is lost.
 	g.player.DuplicationCharges = 0
 
-	// The player's Ritual, which only a Cultist Potion grants: Strength at the end
-	// of every turn, the one it was drunk on included. The enemies' twin lives
-	// inline in Enemy.TakeTurn, where it is armed to skip the turn it lands on —
-	// an Incantation is a threat you are given a turn to answer, a potion is one
-	// you paid for.
-	if ritual := g.player.PowerAmount(core.PowerRitual); ritual > 0 {
-		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, ritual)
-		fmt.Printf("  Ritual grants %d Strength. (Str %d)\n", ritual, g.player.Strength)
-	}
-
 	g.player.TickPowersEndOfTurn(g)
 	if g.player.TheBombTurns > 0 {
 		g.player.TheBombTurns--

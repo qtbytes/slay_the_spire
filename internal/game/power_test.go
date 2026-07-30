@@ -443,15 +443,17 @@ func TestChosenHexActionRespectsArtifact(t *testing.T) {
 	}
 }
 
-// TestCultistRitualGrantsStrength proves the enemy Ritual path still works
-// through the power: Cultist's Incantation grants 3 Ritual on turn 1 (no
-// Strength that turn), then gains 3 Strength at the end of each later turn.
+// Ritual is a power, fired by the end-of-turn tick like Metallicize and the rest:
+// the Cultist's Incantation grants 3 Ritual on turn 1 and withholds that turn's
+// payout, then pays 3 Strength at the end of every turn after.
 func TestCultistRitualGrantsStrength(t *testing.T) {
-	rng := core.NewRng(1)
-	cultist := en.NewCultist(rng)
-	target := &core.Role{Combatant: core.Combatant{Name: "Tester", HP: 100, MAX_HP: 100}}
+	g, _ := newTestGame(t)
+	cultist := en.NewCultist(g.rng)
+	g.foes = []*en.Enemy{cultist}
+	g.initCombat()
+	g.player.HP = 200 // long enough to watch the Ritual stack
 
-	cultist.TakeTurn(target, rng) // Incantation: gain 3 Ritual
+	runEnemyPhase(t, g) // Incantation: gain 3 Ritual
 	if got := cultist.PowerAmount(core.PowerRitual); got != 3 {
 		t.Fatalf("expected Cultist to gain 3 Ritual, got %d", got)
 	}
@@ -459,9 +461,34 @@ func TestCultistRitualGrantsStrength(t *testing.T) {
 		t.Fatalf("expected no Strength on the turn Ritual is gained, got %d", cultist.Strength)
 	}
 
-	cultist.TakeTurn(target, rng) // Ritual triggers: +3 Strength
+	runEnemyPhase(t, g)
 	if cultist.Strength != 3 {
-		t.Fatalf("expected Cultist to gain 3 Strength from Ritual next turn, got %d", cultist.Strength)
+		t.Fatalf("expected 3 Strength from Ritual on the next turn, got %d", cultist.Strength)
+	}
+	runEnemyPhase(t, g)
+	if cultist.Strength != 6 {
+		t.Fatalf("expected Ritual to keep paying every turn, got %d Strength", cultist.Strength)
+	}
+}
+
+// A second Incantation stacks onto Ritual that is already ticking; it does not
+// buy the enemy another turn of grace.
+func TestRitual_SecondApplicationDoesNotSkipATurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	cultist := en.NewCultist(g.rng)
+	g.foes = []*en.Enemy{cultist}
+	g.initCombat()
+	g.player.HP = 200
+
+	runEnemyPhase(t, g) // 3 Ritual, no payout yet
+	cultist.ApplyBuff(&cultist.Combatant, core.BuffRitual, 1)
+	if got := cultist.PowerAmount(core.PowerRitual); got != 4 {
+		t.Fatalf("expected the stacks to add up to 4, got %d", got)
+	}
+
+	runEnemyPhase(t, g)
+	if cultist.Strength != 4 {
+		t.Fatalf("expected all 4 stacks to pay out, got %d Strength", cultist.Strength)
 	}
 }
 

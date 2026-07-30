@@ -278,6 +278,33 @@ func (p *regenerationPower) OnEndOfTurn(_ *Combatant, ctx PowerContext) {
 	p.Stacks--
 }
 
+// Ritual: at the end of each of the owner's turns, gain Strength equal to the
+// stack count. Demon Form's effect, one step later in the turn — the Strength
+// lands at the end of the turn rather than the start, so it is there for the
+// turn after.
+//
+// skipFirst is the only place the two sides of the table differ: a Cultist's
+// Incantation withholds the first payout, so the turn it is cast on passes
+// without Strength and the player is given a turn to answer it. A Cultist Potion
+// bought that turn back, and pays out at the end of the turn it is drunk on.
+type ritualPower struct {
+	BasePower
+	skipFirst bool
+}
+
+func (p *ritualPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
+	if p.Stacks <= 0 || owner == nil {
+		return
+	}
+	if p.skipFirst {
+		p.skipFirst = false
+		return
+	}
+	owner.ApplyBuff(owner, BuffStrength, p.Stacks)
+	fmt.Printf("  %v gains %d Strength from Ritual. (Strength: %d)\n",
+		owner.Name, p.Stacks, owner.Strength)
+}
+
 // Metallicize: at the end of each turn, gain Block equal to the stack count.
 type metallicizePower struct{ BasePower }
 
@@ -666,6 +693,9 @@ func newPower(id PowerID, amount int) Power {
 		return &demonFormPower{base}
 	case PowerMetallicize:
 		return &metallicizePower{base}
+	case PowerRitual:
+		// Unarmed by default; ApplyRitual arms an enemy's Incantation.
+		return &ritualPower{BasePower: base}
 	case PowerBerserk:
 		return &berserkPower{base}
 	case PowerBrutality:

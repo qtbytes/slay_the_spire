@@ -62,8 +62,8 @@ type Enemy struct {
 	// Nil for single-enemy fights.
 	Allies *[]*Enemy
 
-	// PostTurn is called at the end of TakeTurn, after the action and Ritual
-	// tick. Use it for persistent per-turn effects (e.g. Metallicize).
+	// PostTurn is called at the end of TakeTurn, once the action has resolved.
+	// Use it for persistent per-turn effects (e.g. Metallicize).
 	PostTurn func(e *Enemy)
 
 	// InnateDesc describes a passive ability shown alongside the enemy in combat.
@@ -231,27 +231,21 @@ func (e *Enemy) Intent(target *core.Role) string {
 	return base
 }
 
-// TakeTurn executes the current action against target, applies end-of-turn
-// triggers (Ritual → Strength gain), then calls selectNext to queue the
-// next action. An enemy about to split never gets here: the driver spends that
-// turn on the split itself (see resolveSplit).
+// TakeTurn executes the current action against target, then calls selectNext to
+// queue the next action. An enemy about to split never gets here: the driver
+// spends that turn on the split itself (see resolveSplit).
+//
+// End-of-turn traits are not this method's business: Ritual and the rest are
+// powers, fired by the driver's TickPowersEndOfTurn once the turn is over.
 func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
 	if e.Refresh != nil {
 		e.Refresh(e, target)
 	}
 
 	a := e.actions[e.currentIdx]
-	prevRitual := e.PowerAmount(core.PowerRitual)
 
 	fmt.Printf("  %v uses %v!\n", e.Name, a.Name)
 	a.Effect(e, target)
-
-	// Ritual triggers at the end of every turn, but not on the same turn it is gained.
-	if prevRitual > 0 {
-		e.Strength += prevRitual
-		fmt.Printf("  %v gains %d Strength from Ritual. (Strength: %d)\n",
-			e.Name, prevRitual, e.Strength)
-	}
 
 	e.currentIdx = e.selectNext(rng, e.currentIdx)
 

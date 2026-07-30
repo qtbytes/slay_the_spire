@@ -550,7 +550,9 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		used = true
 
 	case "Cultist Potion":
-		g.player.ApplyBuff(&g.player.Combatant, core.BuffRitual, 1*potency)
+		// No turn of grace: the Strength lands at the end of the turn it is drunk
+		// on, which is what separates the potion from a Cultist's Incantation.
+		g.player.ApplyRitual(1*potency, false)
 		fmt.Printf("  Cultist Potion grants %d Ritual.\n", 1*potency)
 		used = true
 

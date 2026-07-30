@@ -179,6 +179,26 @@ func (r *Combatant) adjustPowerStacks(id PowerID, delta int) bool {
 	return r.PowerAmount(id) > before
 }
 
+// ApplyRitual grants Ritual, which is Strength at the end of every one of the
+// owner's turns. skipFirst withholds the first payout, so the turn it lands on
+// passes without Strength.
+//
+// Only the first application decides that: Ritual already ticking keeps ticking,
+// so a second Incantation adds its stacks without buying another turn of grace.
+func (r *Combatant) ApplyRitual(stacks int, skipFirst bool) {
+	if stacks == 0 {
+		return
+	}
+	fresh := !r.HasPower(PowerRitual)
+	r.adjustPowerStacks(PowerRitual, stacks)
+	if !fresh {
+		return
+	}
+	if p, ok := r.GetPower(PowerRitual).(*ritualPower); ok {
+		p.skipFirst = skipFirst
+	}
+}
+
 // ClearDebuffs removes every debuff: the four that count down, and the two that
 // last the fight (Hex, Confusion). Used by Orange Pellets and the Champ's
 // Anger, both of which are stated as removing all debuffs rather than only the
@@ -820,7 +840,10 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 	case BuffFrail:
 		appliedDebuff = target.adjustPowerStacks(PowerFrail, stacks)
 	case BuffRitual:
-		target.adjustPowerStacks(PowerRitual, stacks)
+		// Everything that applies Ritual through ApplyBuff is an enemy's
+		// Incantation, which gives up its first payout. The Cultist Potion calls
+		// ApplyRitual directly to keep that turn.
+		target.ApplyRitual(stacks, true)
 	case BuffStrength:
 		before := target.Strength
 		target.Strength += stacks
