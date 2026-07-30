@@ -216,8 +216,9 @@ func (g *Game) choosePotionFromInventory(prompt string, allowSkip bool) int {
 }
 
 // potionUsableOutsideCombat reports whether a potion can be used on the map /
-// rest sites. Only Blood Potion (plus Fruit Juice and Entropic Brew, which are
-// not in the basic pool) qualify; every other potion is combat-only.
+// rest sites: the Blood Potion's healing, Fruit Juice's Max HP and an Entropic
+// Brew's refill are worth having between fights. Every other potion is
+// combat-only, and the Fairy in a Bottle is never drunk at all.
 func potionUsableOutsideCombat(name string) bool {
 	switch name {
 	case "Blood Potion", "Fruit Juice", "Entropic Brew":
