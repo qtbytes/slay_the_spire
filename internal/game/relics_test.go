@@ -689,12 +689,12 @@ func TestCombatRelicPools_OfferEveryImplementedRelic(t *testing.T) {
 		// Uncommon.
 		"Darkstone Periapt": "Uncommon", "Eternal Feather": "Uncommon",
 		"Frozen Egg": "Uncommon", "Gremlin Horn": "Uncommon", "Ink Bottle": "Uncommon",
-		"Kunai": "Uncommon", "Meat on the Bone": "Uncommon",
+		"Kunai": "Uncommon", "Matryoshka": "Uncommon", "Meat on the Bone": "Uncommon",
 		"Molten Egg": "Uncommon", "Ornamental Fan": "Uncommon",
 		"Pear": "Uncommon", "Toxic Egg": "Uncommon",
 		// Rare.
 		"Girya": "Rare", "Mango": "Rare", "Old Coin": "Rare", "Peace Pipe": "Rare",
-		"Shovel": "Rare",
+		"Shovel": "Rare", "Wing Boots": "Rare",
 	}
 
 	g, _ := newTestGame(t)
@@ -707,6 +707,45 @@ func TestCombatRelicPools_OfferEveryImplementedRelic(t *testing.T) {
 			if otherTier != tier && slicesContainRelic(pool, name) {
 				t.Errorf("%s is a %s relic but the %s pool offers it too", name, tier, otherTier)
 			}
+		}
+	}
+}
+
+// A gate on a relic no pool offers gates nothing. Ten of them sat in
+// relicFloorGates for relics the run had no way to hand over — the gate was the
+// only mention of the relic anywhere in the game.
+func TestRelicGates_OnlyGateRelicsTheRunCanOffer(t *testing.T) {
+	g, _ := newTestGame(t)
+	pools := combatRelicPools(g)
+	pools["Boss"] = g.bossRelicPool()
+	pools["Shop"] = g.shopExclusiveRelicPool()
+
+	offered := func(name string) bool {
+		for _, pool := range pools {
+			if slicesContainRelic(pool, name) {
+				return true
+			}
+		}
+		return false
+	}
+
+	gated := map[string]string{}
+	for name := range relicFloorGates {
+		gated[name] = "relicFloorGates"
+	}
+	for name := range relicActGates {
+		gated[name] = "relicActGates"
+	}
+	for name := range relicDeckGates {
+		gated[name] = "relicDeckGates"
+	}
+	for name := range campfireRelics {
+		gated[name] = "campfireRelics"
+	}
+
+	for name, gate := range gated {
+		if !offered(name) {
+			t.Errorf("%s gates %s, which no pool offers", gate, name)
 		}
 	}
 }
@@ -778,7 +817,7 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 		"Uncommon": {
 			"Blue Candle", "Bottled Flame", "Bottled Lightning", "Bottled Tornado",
 			"Darkstone Periapt", "Eternal Feather", "Frozen Egg", "Gremlin Horn", "Horn Cleat",
-			"Ink Bottle", "Kunai", "Letter Opener",
+			"Ink Bottle", "Kunai", "Letter Opener", "Matryoshka",
 			"Meat on the Bone", "Mercury Hourglass", "Molten Egg", "Mummified Hand", "Ornamental Fan",
 			"Pantograph", "Paper Phrog", "Pear", "Question Card", "Self-Forming Clay",
 			"Shuriken", "Singing Bowl", "Strike Dummy", "Sundial", "The Courier", "Toxic Egg",
@@ -789,7 +828,7 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 			"Dead Branch", "Du-Vu Doll", "Fossilized Helix", "Gambling Chip", "Ginger", "Girya",
 			"Ice Cream", "Incense Burner", "Lizard Tail", "Magic Flower", "Mango", "Old Coin",
 			"Peace Pipe", "Pocketwatch", "Prayer Wheel", "Shovel", "Stone Calendar",
-			"Thread and Needle", "Torii", "Tungsten Rod", "Turnip", "Unceasing Top",
+			"Thread and Needle", "Torii", "Tungsten Rod", "Turnip", "Unceasing Top", "Wing Boots",
 		},
 	}
 
@@ -1414,4 +1453,93 @@ func TestCampfireRelics_TheThirdIsNeverOffered(t *testing.T) {
 	if !g.relicAvailableHere("Ginger") {
 		t.Fatal("the cap must only apply to the campfire relics")
 	}
+}
+
+// ─── Matryoshka and Wing Boots ────────────────────────────────────────────────
+
+func TestMatryoshka_DoublesTheFirstTwoChestsOnly(t *testing.T) {
+	g, _ := newTestGame(t)
+	giveCombatRelic(t, g, "Matryoshka")
+
+	for chest := 1; chest <= 3; chest++ {
+		// Open the chest, then leave whatever it holds — the doll's charge is spent
+		// by the opening, not by the taking.
+		g.queuedInputs = []uint{1, 3, 2, 2}
+		out := captureStdout(t, func() { g.runTreasure() })
+		doubled := strings.Contains(out, "Matryoshka splits open")
+		if want := chest <= 2; doubled != want {
+			t.Fatalf("chest %d: doubled=%v, want %v; output:\n%s", chest, doubled, want, out)
+		}
+	}
+	if cur, _, _ := g.player.RelicCounter("Matryoshka"); cur != 0 {
+		t.Fatalf("expected both charges spent, %d left", cur)
+	}
+}
+
+func TestWingBoots_FlyReachesAnUnconnectedRoomAndSpendsACharge(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.actMap = actmap.GenerateAct(core.NewRng(1), 1)
+	giveCombatRelic(t, g, "Wing Boots")
+
+	// A floor the paths only half reach: offer one column, and fly to another.
+	floor, cols := wingBootsTestFloor(t, g)
+	target := 0
+	for _, n := range g.nodesOnFloor(floor) {
+		if n.Col != cols[0] {
+			target = n.Col
+		}
+	}
+
+	// Fly (the row after the single path), then the flight row for the target.
+	flightRow := 0
+	for i, n := range g.nodesOnFloor(floor) {
+		if n.Col == target {
+			flightRow = i + 1
+		}
+	}
+	g.queuedInputs = []uint{2, uint(flightRow)}
+
+	var chosen *actmap.MapNode
+	out := captureStdout(t, func() { chosen = g.chooseNextRoom(floor, cols) })
+
+	if chosen == nil || chosen.Col != target {
+		t.Fatalf("expected the flight to land on column %d, got %v; output:\n%s", target, chosen, out)
+	}
+	if cur, _, _ := g.player.RelicCounter("Wing Boots"); cur != 2 {
+		t.Fatalf("expected one of three flights spent, %d left", cur)
+	}
+}
+
+// Opening the flight list and backing out costs nothing: looking is free.
+func TestWingBoots_BackingOutOfTheFlightKeepsTheCharge(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.actMap = actmap.GenerateAct(core.NewRng(1), 1)
+	giveCombatRelic(t, g, "Wing Boots")
+
+	floor, cols := wingBootsTestFloor(t, g)
+	back := uint(len(g.nodesOnFloor(floor)) + 1)
+	g.queuedInputs = []uint{2, back, 1} // Fly, Back, then the path itself
+
+	var chosen *actmap.MapNode
+	captureStdout(t, func() { chosen = g.chooseNextRoom(floor, cols) })
+
+	if chosen == nil || chosen.Col != cols[0] {
+		t.Fatalf("expected the path room after backing out, got %v", chosen)
+	}
+	if cur, _, _ := g.player.RelicCounter("Wing Boots"); cur != 3 {
+		t.Fatalf("expected all three flights intact, %d left", cur)
+	}
+}
+
+// wingBootsTestFloor finds a floor holding more than one room and returns it with
+// a single-column path into it — the situation the boots exist for.
+func wingBootsTestFloor(t *testing.T, g *Game) (floor int, cols []int) {
+	t.Helper()
+	for f := range g.actMap.Floors {
+		if nodes := g.nodesOnFloor(f); len(nodes) > 1 {
+			return f, []int{nodes[0].Col}
+		}
+	}
+	t.Fatal("no map floor holds more than one room")
+	return 0, nil
 }

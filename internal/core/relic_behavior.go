@@ -123,8 +123,8 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //     one-off moment (Bloody Idol on gold gain, Regal Pillow / Dream Catcher on
 //     rest, Meal Ticket on shop entry, Maw Bank on floor entry, Ssserpent Head
 //     on ? rooms, Girya / Peace Pipe / Shovel on the Rest Site menu they each
-//     add an option to). These live inline next to the flow they modify; promote one
-//     to a hook only when a second relic wants the same moment.
+//     add an option to). These live inline next to the flow they modify; promote
+//     one to a hook only when a second relic wants the same moment.
 //
 //     Five of them now want the deck-add moment (Omamori, the three eggs,
 //     Darkstone Periapt, Ceramic Fish), but that moment is out of combat and
@@ -166,12 +166,14 @@ type PersistentCounterRelic interface {
 
 // --- Charge relics -------------------------------------------------------
 //
-// A charge relic carries a fixed number of uses the run spends outside combat —
-// Omamori's two negated Curses. There is no combat moment to hang them on: the
-// driver spends a charge at the deck-add that consumes one. The count still has
-// to survive a save, so it is a PersistentCounterRelic like Happy Flower's turn
-// count and rides along in the same map. The counter is uses *left*, so the
-// relic view reads "Omamori 2/2" while both charges are still in hand.
+// A charge relic carries a fixed number of uses the run spends outside combat:
+// Omamori's two negated Curses, Matryoshka's two doubled chests, Wing Boots'
+// three ignored paths. There is no combat moment to hang them on — the driver
+// spends a charge at the deck-add, the chest and the map choice that consume
+// one — but the count still has to survive a save, so each is a
+// PersistentCounterRelic like Happy Flower's turn count and rides along in the
+// same map. The counter is uses *left*, so the relic view reads "Omamori 2/2"
+// while both charges are still in hand.
 type chargeRelicBehavior struct {
 	BaseRelicBehavior
 	left int
@@ -878,6 +880,8 @@ func init() {
 	RegisterRelicBehavior("Art of War", func() RelicBehavior { return artOfWarBehavior{} })
 
 	RegisterRelicBehavior("Omamori", newChargeRelic(2))
+	RegisterRelicBehavior("Matryoshka", newChargeRelic(2))
+	RegisterRelicBehavior("Wing Boots", newChargeRelic(3))
 	RegisterRelicBehavior("Girya", func() RelicBehavior { return &giryaBehavior{} })
 
 	RegisterRelicBehavior("Happy Flower", func() RelicBehavior { return &happyFlowerBehavior{} })

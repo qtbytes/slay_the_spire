@@ -157,9 +157,10 @@ func (r *Role) RelicCounter(name string) (cur, threshold int, ok bool) {
 	return 0, 0, false
 }
 
-// SpendRelicCharge consumes one use of a charge relic (Omamori) and reports
-// whether there was one left to spend. A relic that is not held, or holds no
-// counter, spends nothing — the caller's effect simply does not happen.
+// SpendRelicCharge consumes one use of a charge relic (Omamori, Matryoshka,
+// Wing Boots) and reports whether there was one left to spend. A relic that is
+// not held, or holds no counter, spends nothing — the caller's effect simply
+// does not happen.
 func (r *Role) SpendRelicCharge(name string) bool {
 	r.syncRelicBehaviors()
 	c, is := r.relicBehaviors[name].(PersistentCounterRelic)

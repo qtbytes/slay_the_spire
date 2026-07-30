@@ -574,6 +574,48 @@ func TestSaveLoad_HappyFlowerCounterSurvivesSave(t *testing.T) {
 	}
 }
 
+// Charges spent out of combat have to come back spent, and a relic picked up
+// after the save was written comes back with its charges full — the charge
+// relics start full and only the save moves them.
+func TestSaveLoad_SpentChargesAndLiftsSurviveSave(t *testing.T) {
+	chdirTemp(t)
+
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	g := midRunGame(t, catalog)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Wing Boots", Desc: "You may ignore paths when choosing the next room to travel to 3 times."},
+		core.Relic{Name: "Omamori", Desc: "Negate the next 2 Curses you obtain."},
+		core.Relic{Name: "Girya", Desc: "You can now gain Strength at Rest Sites (up to 3 times)."},
+	)
+	if !g.player.SpendRelicCharge("Wing Boots") || !g.player.SpendRelicCharge("Omamori") {
+		t.Fatal("expected both relics to have a charge to spend")
+	}
+	if _, _, ok := g.player.RaiseRelicCounter("Girya"); !ok {
+		t.Fatal("expected the Girya to allow a lift")
+	}
+
+	st, err := g.snapshot(phaseChoose, nil)
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	if err := writeSave(st); err != nil {
+		t.Fatalf("writeSave: %v", err)
+	}
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	for name, want := range map[string]int{"Wing Boots": 2, "Omamori": 1, "Girya": 1} {
+		if cur, _, ok := loaded.player.RelicCounter(name); !ok || cur != want {
+			t.Fatalf("expected %s counter %d after load, got %d (ok=%v)", name, want, cur, ok)
+		}
+	}
+}
+
 // Combat-scoped counters must not be restored: a save is written between rooms,
 // where their value is meaningless and the next combat resets them anyway.
 func TestSaveLoad_CombatScopedRelicCountersAreNotSaved(t *testing.T) {

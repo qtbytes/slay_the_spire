@@ -99,6 +99,7 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 		{Name: "Ink Bottle", Desc: "Whenever you play 10 cards, draw 1 card."},
 		{Name: "Kunai", Desc: "Every time you play 3 Attacks in a single turn, gain 1 Dexterity."},
 		{Name: "Letter Opener", Desc: "Every time you play 3 Skills in a single turn, deal 5 damage to ALL enemies."},
+		{Name: "Matryoshka", Desc: "The next 2 non-Boss chests you open contain 2 Relics."},
 		{Name: "Meat on the Bone", Desc: "If your HP is at or below 50% at the end of combat, heal 12 HP."},
 		{Name: "Mercury Hourglass", Desc: "At the start of your turn, deal 3 damage to ALL enemies."},
 		{Name: "Molten Egg", Desc: "Whenever you add an Attack into your deck, Upgrade it."},
@@ -148,6 +149,7 @@ func (g *Game) rareCombatRelicPool() []core.Relic {
 		{Name: "Tungsten Rod", Desc: "Whenever you would lose HP, lose 1 less."},
 		{Name: "Turnip", Desc: "You can no longer become Frail."},
 		{Name: "Unceasing Top", Desc: "Whenever you have no cards in hand during your turn, draw a card."},
+		{Name: "Wing Boots", Desc: "You may ignore paths when choosing the next room to travel to 3 times."},
 	}
 }
 
@@ -1185,6 +1187,10 @@ func (g *Game) checkpointMapChoice() {
 
 // chooseNextRoom shows the player the available nodes at `floor` limited to
 // `cols` and returns the chosen one. Always prompts — never auto-selects.
+//
+// Wing Boots adds a row of its own when the floor holds a room the paths do not
+// reach: taking it opens the whole floor and spends one of the boots' three
+// flights. Backing out of that list spends nothing, so looking is free.
 func (g *Game) chooseNextRoom(floor int, cols []int) *actmap.MapNode {
 	var options []*actmap.MapNode
 	for _, col := range cols {
@@ -1193,12 +1199,63 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *actmap.MapNode {
 		}
 	}
 
-	fmt.Printf("\n  Choose your path to Floor %d:\n", floor+1)
+	for {
+		fmt.Printf("\n  Choose your path to Floor %d:\n", floor+1)
+		for i, n := range options {
+			fmt.Printf("    %d. %s\n", i+1, n.Type)
+		}
+
+		fly := 0
+		if left, _, ok := g.player.RelicCounter("Wing Boots"); ok && left > 0 && len(g.nodesOnFloor(floor)) > len(options) {
+			fly = len(options) + 1
+			fmt.Printf("    %d. Fly   — Wing Boots ignores the paths (%d left)\n", fly, left)
+		}
+
+		rows := len(options)
+		if fly > 0 {
+			rows = fly
+		}
+		choice := int(g.Read(uint8(rows)))
+		if fly > 0 && choice == fly {
+			flight := g.chooseFlightRoom(floor)
+			if flight == nil {
+				continue // backed out — the paths are still there to choose from
+			}
+			g.player.SpendRelicCharge("Wing Boots")
+			left, _, _ := g.player.RelicCounter("Wing Boots")
+			fmt.Printf("  The Wing Boots carry you off the path. (%d left)\n", left)
+			return flight
+		}
+		return options[choice-1]
+	}
+}
+
+// chooseFlightRoom is the list Wing Boots opens: every room on the floor,
+// whether a path leads to it or not. A nil return is a back-out.
+func (g *Game) chooseFlightRoom(floor int) *actmap.MapNode {
+	options := g.nodesOnFloor(floor)
+	fmt.Printf("\n  Wing Boots — fly to any room on Floor %d:\n", floor+1)
 	for i, n := range options {
 		fmt.Printf("    %d. %s\n", i+1, n.Type)
 	}
-	choice := g.Read(uint8(len(options)))
+	fmt.Printf("    %d. Back\n", len(options)+1)
+
+	choice := int(g.Read(uint8(len(options) + 1)))
+	if choice < 1 || choice > len(options) {
+		return nil
+	}
 	return options[choice-1]
+}
+
+// nodesOnFloor is every room on a map floor, in column order.
+func (g *Game) nodesOnFloor(floor int) []*actmap.MapNode {
+	nodes := make([]*actmap.MapNode, 0, g.actMap.Cols)
+	for col := range g.actMap.Cols {
+		if n := g.actMap.NodeAt(floor, col); n != nil {
+			nodes = append(nodes, n)
+		}
+	}
+	return nodes
 }
 
 // chooseBossRoom is the boss room's counterpart to chooseNextRoom: a single
@@ -1935,7 +1992,29 @@ func (g *Game) runTreasure() {
 		fmt.Println("  The chest holds no relic.")
 		return
 	}
-	g.claimChestRelics([]core.Relic{relic})
+	g.claimChestRelics(g.matryoshkaChest(relic, spec))
+}
+
+// matryoshkaChest is the doll's doubling: the first two non-Boss chests of the
+// run hold a second relic, rolled on the same size table as the first.
+//
+// The roll comes before the charge is spent, so a chest that could not produce a
+// second relic (every pool already drawn from) does not cost the doll one of its
+// two — the same charge is still there for the next chest. The Boss chest never
+// gets here: it is its own room, and its relics are the Boss pool's.
+func (g *Game) matryoshkaChest(first core.Relic, spec chestSpec) []core.Relic {
+	relics := []core.Relic{first}
+	if cur, _, ok := g.player.RelicCounter("Matryoshka"); !ok || cur <= 0 {
+		return relics
+	}
+	second, ok := g.chestRelic(spec.relicWts)
+	if !ok {
+		return relics
+	}
+	g.player.SpendRelicCharge("Matryoshka")
+	left, _, _ := g.player.RelicCounter("Matryoshka")
+	fmt.Printf("  Matryoshka splits open: a second relic lies inside. (%d left)\n", left)
+	return append(relics, second)
 }
 
 // claimChestRelics offers the chest's contents as a menu: each relic is its own
