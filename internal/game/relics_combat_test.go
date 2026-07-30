@@ -1585,3 +1585,179 @@ func TestEnergy_ResetsToMaxWithoutIceCream(t *testing.T) {
 		t.Fatalf("expected the refill to replace leftover Energy (%d), got %d", g.player.MaxEnergy, got)
 	}
 }
+
+// ─── Relics that answer a combat event ───────────────────────────────────────
+
+// Bird-Faced Urn heals on Powers only, and Mummified Hand discounts a card in
+// hand on the same trigger. Inflame is the Power; a Strike proves the trigger is
+// not "any card".
+func TestBirdFacedUrnAndMummifiedHand_FireOnPowersOnly(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Bird-Faced Urn", Desc: "Whenever you play a Power, heal 2 HP."},
+		core.Relic{Name: "Mummified Hand", Desc: "Whenever you play a Power card, a random card in your hand costs 0 that turn."},
+	)
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+	g.player.HP, g.player.MAX_HP = 50, 80
+	g.player.Energy = 10
+
+	// An Attack triggers neither.
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	captureStdout(t, func() { g.playCard(0) })
+	if got := g.player.HP; got != 50 {
+		t.Fatalf("expected a Strike not to heal, got HP %d", got)
+	}
+
+	// A Power heals 2 and makes the other card in hand free.
+	bystander := mustIroncladCard(t, catalog, "Bash")
+	costBefore := bystander.EffectiveCost()
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Inflame"), bystander}
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.HP; got != 52 {
+		t.Fatalf("expected Bird-Faced Urn to heal 2 (50 -> 52), got %d", got)
+	}
+	if got := bystander.EffectiveCost(); got != 0 {
+		t.Fatalf("expected Mummified Hand to make the Bash free (was %d), got %d", costBefore, got)
+	}
+}
+
+// Mark of the Bloom refuses the Urn's healing like every other heal.
+func TestBirdFacedUrn_RefusedByMarkOfTheBloom(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Bird-Faced Urn", Desc: "Whenever you play a Power, heal 2 HP."},
+		markOfTheBloom,
+	)
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+	g.player.HP, g.player.MAX_HP = 50, 80
+	g.player.Energy = 10
+
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Inflame")}
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.HP; got != 50 {
+		t.Fatalf("expected Mark of the Bloom to refuse the Urn's heal, got HP %d", got)
+	}
+}
+
+// Bag of Preparation deals two extra cards on the opening hand and never again.
+func TestBagOfPreparation_DrawsTwoExtraOnTheOpeningHandOnly(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Bag of Preparation",
+		Desc: "At the start of each combat, draw 2 additional cards.",
+	})
+
+	g.initCombat()
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := len(g.player.Hand); got != 7 {
+		t.Fatalf("expected an opening hand of 7, got %d", got)
+	}
+
+	// Discard the opening hand so the next turn has a full pile to draw from.
+	g.player.DiscardPile = append(g.player.DiscardPile, g.player.Hand...)
+	g.player.Hand = nil
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := len(g.player.Hand); got != 5 {
+		t.Fatalf("expected the second turn to deal the usual 5, got %d", got)
+	}
+}
+
+// The puzzle draws 3 on the first HP loss of the combat, and stays quiet for the
+// rest of it — then rearms for the next fight.
+func TestCentennialPuzzle_DrawsOncePerCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Centennial Puzzle",
+		Desc: "The first time you lose HP each combat, draw 3 cards.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+	g.player.Hand = nil
+
+	captureStdout(t, func() { g.LoseHP(3) })
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected the first HP loss to draw 3, got a hand of %d", got)
+	}
+
+	captureStdout(t, func() { g.LoseHP(3) })
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected the second HP loss to draw nothing, got a hand of %d", got)
+	}
+
+	g.initCombat()
+	g.player.Hand = nil
+	captureStdout(t, func() { g.LoseHP(3) })
+	if got := len(g.player.Hand); got != 3 {
+		t.Fatalf("expected the puzzle to rearm for the next combat, got a hand of %d", got)
+	}
+}
+
+// Every exhaust grows a replacement card in hand.
+func TestDeadBranch_GrowsACardOnEveryExhaust(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Dead Branch",
+		Desc: "Whenever you Exhaust a card, add a random card to your hand.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+	g.player.Hand = nil
+
+	for i := 1; i <= 3; i++ {
+		captureStdout(t, func() { g.RecordCardExhausted(mustIroncladCard(t, catalog, "Strike")) })
+		if got := len(g.player.Hand); got != i {
+			t.Fatalf("expected exhaust %d to have grown %d cards, got %d", i, i, got)
+		}
+	}
+}
+
+// Sundial pays out on every 3rd shuffle, counting across combats the way Happy
+// Flower counts turns — three shuffles in one fight is rare.
+func TestSundial_GrantsEnergyOnEveryThirdShuffleAcrossCombats(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Sundial",
+		Desc: "Every 3 times you shuffle your draw pile, gain [E] [E].",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+	g.player.Energy = 0
+
+	captureStdout(t, func() { g.ShuffleDraw(); g.ShuffleDraw() })
+	if got := g.player.Energy; got != 0 {
+		t.Fatalf("expected no Energy after 2 shuffles, got %d", got)
+	}
+	if cur, threshold, ok := g.player.RelicCounter("Sundial"); !ok || cur != 2 || threshold != 3 {
+		t.Fatalf("expected the Sundial to read 2/3, got %d/%d (ok=%v)", cur, threshold, ok)
+	}
+
+	// A new combat must not wipe the progress: the 3rd shuffle still pays.
+	g.initCombat()
+	g.player.Energy = 0
+	captureStdout(t, func() { g.ShuffleDraw() })
+	if got := g.player.Energy; got != 2 {
+		t.Fatalf("expected the 3rd shuffle to grant 2 Energy, got %d", got)
+	}
+}
+
+// The Abacus moved onto the shuffle hook; it must still block on every shuffle.
+func TestTheAbacus_GrantsBlockOnEveryShuffle(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "The Abacus",
+		Desc: "Whenever you shuffle your draw pile, gain 6 Block.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+
+	captureStdout(t, func() { g.ShuffleDraw(); g.ShuffleDraw() })
+
+	if got := g.player.Block; got != 12 {
+		t.Fatalf("expected 6 Block per shuffle (12 after two), got %d", got)
+	}
+}

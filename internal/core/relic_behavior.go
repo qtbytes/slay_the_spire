@@ -19,6 +19,13 @@ type RelicContext interface {
 	// shuffles the chosen one into the draw pile, or none. Nilry's Codex offers
 	// this at the end of every turn.
 	OfferCardToShuffleIntoDraw(prompt string, count int)
+	// Heal restores HP through the driver, so a heal a relic hands out is refused
+	// by Mark of the Bloom like every other. Bird-Faced Urn's 2 HP per Power.
+	Heal(amount int)
+	// MakeRandomCardInHandFree prices one random card in hand at 0 for the rest
+	// of the turn, and reports the card it picked (nil for an empty hand).
+	// Mummified Hand's answer to a Power being played.
+	MakeRandomCardInHandFree() *Card
 }
 
 // RelicBehavior is the reactive logic behind a relic. The plain Relic struct
@@ -31,6 +38,9 @@ type RelicBehavior interface {
 	OnPlayerTurnStart(ctx RelicContext)
 	OnPlayerTurnEnd(ctx RelicContext)
 	OnCardPlayed(ctx RelicContext, cardType CardType)
+	// OnDrawPileShuffled fires each time the discard pile is shuffled back into
+	// the draw pile — The Abacus and the Sundial both count those.
+	OnDrawPileShuffled(ctx RelicContext)
 	// OnEnemyKilled fires once for each enemy slain (not for escapes).
 	OnEnemyKilled(ctx RelicContext)
 	// OnCombatEnd fires once as combat is won, during reward granting.
@@ -45,6 +55,7 @@ func (BaseRelicBehavior) OnCombatStart(RelicContext)          {}
 func (BaseRelicBehavior) OnPlayerTurnStart(RelicContext)      {}
 func (BaseRelicBehavior) OnPlayerTurnEnd(RelicContext)        {}
 func (BaseRelicBehavior) OnCardPlayed(RelicContext, CardType) {}
+func (BaseRelicBehavior) OnDrawPileShuffled(RelicContext)     {}
 func (BaseRelicBehavior) OnEnemyKilled(RelicContext)          {}
 func (BaseRelicBehavior) OnCombatEnd(RelicContext)            {}
 
@@ -85,9 +96,10 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //     as a Power, or as a field a hook has to set at combat start, duplicates
 //     state that the relic list already holds.
 //   - Order-coupled effects: Burning Blood + Meat on the Bone (Meat's <=50%
-//     test is snapshotted before Burning Blood heals) and The Abacus (a shuffle
-//     event); Mercury Hourglass / Warped Tongs need hand access and turn
-//     control-flow.
+//     test is snapshotted before Burning Blood heals); Mercury Hourglass /
+//     Warped Tongs need hand access and turn control-flow. Dead Branch answers
+//     an exhaust the driver owns and holds no state of its own, and the
+//     Centennial Puzzle rides the same HP-loss closure as Runic Cube.
 //   - Scattered map/rest/shop economy relics that each fire at a distinct
 //     one-off moment (Bloody Idol on gold gain, Ceramic Fish on deck-add,
 //     Regal Pillow / Dream Catcher on rest, Meal Ticket on shop entry,
@@ -252,6 +264,35 @@ func (b *nunchakuBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
 	}
 }
 
+// theAbacusBehavior grants 6 Block on every shuffle.
+type theAbacusBehavior struct{ BaseRelicBehavior }
+
+func (theAbacusBehavior) OnDrawPileShuffled(ctx RelicContext) {
+	ctx.Player().GainBlock(6)
+	fmt.Println("  The Abacus grants 6 Block.")
+}
+
+// sundialBehavior grants 2 Energy on every 3rd shuffle.
+//
+// The counter spans the run rather than resetting each combat, for the reason
+// Happy Flower's does: three shuffles inside one fight is rare, and a counter
+// wiped at every combat start would leave the relic all but dead.
+type sundialBehavior struct {
+	BaseRelicBehavior
+	count int
+}
+
+func (b *sundialBehavior) Counter() (int, int) { return b.count, 3 }
+func (b *sundialBehavior) SetCounter(cur int)  { b.count = cur }
+func (b *sundialBehavior) OnDrawPileShuffled(ctx RelicContext) {
+	b.count++
+	if b.count >= 3 {
+		b.count = 0
+		fmt.Println("  Sundial grants 2 Energy.")
+		ctx.GainEnergy(2)
+	}
+}
+
 // kunaiBehavior grants 1 Dexterity on every 3rd Attack played in a turn.
 type kunaiBehavior struct {
 	BaseRelicBehavior
@@ -367,6 +408,35 @@ type clockworkSouvenirBehavior struct{ BaseRelicBehavior }
 func (clockworkSouvenirBehavior) OnCombatStart(ctx RelicContext) {
 	ctx.Player().ApplyBuff(&ctx.Player().Combatant, BuffArtifact, 1)
 }
+
+// birdFacedUrnBehavior heals 2 HP on every Power played.
+type birdFacedUrnBehavior struct{ BaseRelicBehavior }
+
+func (birdFacedUrnBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+	if cardType != TypePower {
+		return
+	}
+	fmt.Println("  Bird-Faced Urn heals 2 HP.")
+	ctx.Heal(2)
+}
+
+// mummifiedHandBehavior discounts a random card in hand to 0 for the turn on
+// every Power played.
+type mummifiedHandBehavior struct{ BaseRelicBehavior }
+
+func (mummifiedHandBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+	if cardType != TypePower {
+		return
+	}
+	if card := ctx.MakeRandomCardInHandFree(); card != nil {
+		fmt.Printf("  Mummified Hand makes %s free this turn.\n", card.Name)
+	}
+}
+
+// bagOfPreparationBehavior deals 2 extra cards on the opening turn.
+type bagOfPreparationBehavior struct{ BaseRelicBehavior }
+
+func (bagOfPreparationBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().CombatStartDraw += 2 }
 
 // gremlinVisageBehavior starts combat with 1 Weak.
 type gremlinVisageBehavior struct{ BaseRelicBehavior }
@@ -531,6 +601,10 @@ func init() {
 
 	RegisterRelicBehavior("Clockwork Souvenir", func() RelicBehavior { return clockworkSouvenirBehavior{} })
 	RegisterRelicBehavior("Gremlin Visage", func() RelicBehavior { return gremlinVisageBehavior{} })
+	RegisterRelicBehavior("Bag of Preparation", func() RelicBehavior { return bagOfPreparationBehavior{} })
+	RegisterRelicBehavior("Bird-Faced Urn", func() RelicBehavior { return birdFacedUrnBehavior{} })
+	RegisterRelicBehavior("Mummified Hand", func() RelicBehavior { return mummifiedHandBehavior{} })
+	RegisterRelicBehavior("The Abacus", func() RelicBehavior { return theAbacusBehavior{} })
 	RegisterRelicBehavior("Sling of Courage", func() RelicBehavior { return slingOfCourageBehavior{} })
 	RegisterRelicBehavior("Anchor", func() RelicBehavior { return anchorBehavior{} })
 	RegisterRelicBehavior("Bag of Marbles", func() RelicBehavior { return bagOfMarblesBehavior{} })
@@ -550,6 +624,7 @@ func init() {
 	RegisterRelicBehavior("Art of War", func() RelicBehavior { return artOfWarBehavior{} })
 
 	RegisterRelicBehavior("Happy Flower", func() RelicBehavior { return &happyFlowerBehavior{} })
+	RegisterRelicBehavior("Sundial", func() RelicBehavior { return &sundialBehavior{} })
 	RegisterRelicBehavior("Incense Burner", func() RelicBehavior { return &incenseBurnerBehavior{} })
 	RegisterRelicBehavior("Mutagenic Strength", func() RelicBehavior { return &mutagenicStrengthBehavior{} })
 	RegisterRelicBehavior("Enchiridion", func() RelicBehavior { return &enchiridionBehavior{} })

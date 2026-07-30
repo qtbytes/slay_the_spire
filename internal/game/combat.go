@@ -70,6 +70,8 @@ func (g *Game) initCombat() {
 	g.player.CombatStartHeal = 0
 	g.player.CombatStartThorns = 0
 	g.player.CombatStartEnergy = 0
+	g.player.CombatStartDraw = 0
+	g.player.CentennialPuzzleFired = false
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -215,15 +217,24 @@ func (g *Game) installCombatHooks() {
 	// reflected damage and card costs; OnAttackSequenceLoseHP covers multi-hit
 	// attacks, which defer their HP-loss hook to the end of the sequence and so
 	// draw once for the whole attack rather than once per hit.
-	runicCubeDraw := func(hpLost int) {
-		if hpLost <= 0 || !core.HasRelic(g.player.Relics, "Runic Cube") {
+	// The Centennial Puzzle draws on the first HP loss of the combat and no more,
+	// so it rides the same two hooks: whichever fires first spends it.
+	drawOnHPLoss := func(hpLost int) {
+		if hpLost <= 0 {
 			return
 		}
-		fmt.Println("  Runic Cube draws a card.")
-		g.drawCards(1)
+		if core.HasRelic(g.player.Relics, "Runic Cube") {
+			fmt.Println("  Runic Cube draws a card.")
+			g.drawCards(1)
+		}
+		if core.HasRelic(g.player.Relics, "Centennial Puzzle") && !g.player.CentennialPuzzleFired {
+			g.player.CentennialPuzzleFired = true
+			fmt.Println("  Centennial Puzzle draws 3 cards.")
+			g.drawCards(3)
+		}
 	}
-	g.player.OnLoseHP = runicCubeDraw
-	g.player.OnAttackSequenceLoseHP = runicCubeDraw
+	g.player.OnLoseHP = drawOnHPLoss
+	g.player.OnAttackSequenceLoseHP = drawOnHPLoss
 
 	// Flame Barrier and Thorns are Powers now; they reflect via TriggerAttacked
 	// (broadcast from core DealDamage), so they correctly fire during the enemy
@@ -595,11 +606,22 @@ func (g *Game) MoveDiscardToDraw() {
 
 func (g *Game) ShuffleDraw() {
 	core.Shuffle(g.rng, g.player.DrawPile)
-	if core.HasRelic(g.player.Relics, "The Abacus") {
-		g.player.GainBlock(6)
-		fmt.Println("  The Abacus grants 6 Block.")
-	}
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnDrawPileShuffled(g) })
 	fmt.Println("(Reshuffled discard pile into draw pile.)")
+}
+
+// MakeRandomCardInHandFree prices one random card in hand at 0 for the rest of
+// the turn and returns it, or nil when the hand is empty. Mummified Hand's.
+func (g *Game) MakeRandomCardInHandFree() *core.Card {
+	if g == nil || g.player == nil || len(g.player.Hand) == 0 {
+		return nil
+	}
+	card := g.player.Hand[g.rng.Intn(len(g.player.Hand))]
+	if card == nil {
+		return nil
+	}
+	card.SetTempCost(0)
+	return card
 }
 
 func (g *Game) MoveHandToDrawTop(idx int) *core.Card {
@@ -775,6 +797,31 @@ func (g *Game) RecordCardExhausted(card *core.Card) {
 		g.player.OnCardExhausted()
 	}
 	g.player.TriggerCardExhausted(g)
+	g.deadBranchRefill()
+}
+
+// deadBranchRefill hands back a random card of the player's own colour for the
+// card just exhausted. It stays inline beside the exhaust it answers rather than
+// on the behavior bus: the exhaust pile is the driver's, and the relic is
+// stateless, so there is nothing for a behavior to hold.
+func (g *Game) deadBranchRefill() {
+	if g == nil || g.player == nil || !core.HasRelic(g.player.Relics, "Dead Branch") {
+		return
+	}
+	var card *core.Card
+	switch g.rng.Intn(3) {
+	case 0:
+		card = g.RandomAttackCard()
+	case 1:
+		card = g.RandomSkillCard()
+	default:
+		card = g.RandomPowerCard()
+	}
+	if card == nil {
+		return
+	}
+	fmt.Printf("  Dead Branch grows %s.\n", cardMenuName(card))
+	g.AddCardToHand(card)
 }
 
 func (g *Game) RecordLoseHPFromCard(amount int) {
@@ -1387,6 +1434,9 @@ func (g *Game) HandleUserTurn() {
 	if core.HasRelic(g.player.Relics, "Snecko Eye") {
 		draw += 2
 	}
+	// Bag of Preparation deals its two extra cards once, on the opening hand.
+	draw += g.player.CombatStartDraw
+	g.player.CombatStartDraw = 0
 	// Draw Reduction (the Time Eater's Head Slam) costs a card off the top of
 	// every turn it lasts.
 	if g.player.HasPower(core.PowerDrawReduction) {

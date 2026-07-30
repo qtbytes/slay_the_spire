@@ -81,6 +81,11 @@ type Role struct {
 	CombatStartHeal       int // Heal this much HP at combat start
 	CombatStartThorns     int // Start each combat with this much Thorns
 	CombatStartEnergy     int // Gain this much extra Energy on the first turn of combat
+	CombatStartDraw       int // Draw this many extra cards on the opening hand
+
+	// CentennialPuzzleFired marks the puzzle as spent for this combat: it draws
+	// on the first HP loss only.
+	CentennialPuzzleFired bool
 
 	PlayedAttackThisTurn bool
 	PlayedSkillThisTurn  bool
