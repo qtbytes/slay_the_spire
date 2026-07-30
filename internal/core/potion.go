@@ -86,6 +86,11 @@ func BasicPotionPool() []Potion {
 			Rarity: PotionCommon,
 		},
 		{
+			Name:   "Blessing of the Forge",
+			Desc:   "Upgrade all cards in your hand for the rest of combat.",
+			Rarity: PotionCommon,
+		},
+		{
 			Name:   "Block Potion",
 			Desc:   "Gain 12 Block.",
 			Rarity: PotionCommon,

@@ -355,6 +355,55 @@ func TestPotionPool_DropsTheOtherClassesPotions(t *testing.T) {
 	}
 }
 
+// Blessing of the Forge upgrades the hand for the fight only — the same upgrade
+// Armaments+ makes, so the deck is untouched when the combat ends.
+func TestBlessingOfTheForge_UpgradesTheHandForTheCombat(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	strike := mustIroncladCard(t, catalog, "Strike")
+	g.player.Hand = []*core.Card{strike}
+	g.player.Deck = []*core.Card{strike}
+
+	g.player.Potions = []core.Potion{{Name: "Blessing of the Forge"}}
+	captureStdout(t, func() {
+		if !g.usePotion(0, true) {
+			t.Fatal("expected Blessing of the Forge to resolve")
+		}
+	})
+
+	if !strike.IsUpgraded() {
+		t.Fatal("expected the hand upgraded")
+	}
+	if strike.Upgraded {
+		t.Fatal("expected a combat-only upgrade, not a permanent one")
+	}
+
+	// It leaves with the combat, like Armaments'.
+	strike.ClearCombatUpgrade()
+	if strike.IsUpgraded() {
+		t.Fatal("expected the upgrade to end with the combat")
+	}
+}
+
+// A hand with nothing to upgrade is a cancel, not a wasted potion.
+func TestBlessingOfTheForge_NothingToUpgradeKeepsThePotion(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	curse := mustCurseCard(t, catalog, "Regret")
+	g.player.Hand = []*core.Card{curse}
+	g.player.Potions = []core.Potion{{Name: "Blessing of the Forge"}}
+
+	captureStdout(t, func() {
+		if g.usePotion(0, true) {
+			t.Fatal("expected the potion to refuse a hand of curses")
+		}
+	})
+
+	if len(g.player.Potions) != 1 {
+		t.Fatal("expected the potion kept")
+	}
+}
+
 // ─── The Uncommon potions ─────────────────────────────────────────────────────
 
 // drinkPotion puts one potion on the belt and drinks it in combat, returning what

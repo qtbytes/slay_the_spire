@@ -345,6 +345,23 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 	}
 
 	switch potion.Name {
+	case "Blessing of the Forge":
+		// The same upgrade Armaments+ makes: for this combat only, and only over
+		// the cards an upgrade would do something to.
+		upgraded := 0
+		for _, c := range g.player.Hand {
+			if core.CanUpgradeForCombat(c) {
+				c.UpgradeForCombat()
+				upgraded++
+			}
+		}
+		if upgraded == 0 {
+			fmt.Println("  Nothing in your hand can be upgraded.")
+			return false
+		}
+		fmt.Printf("  Blessing of the Forge upgrades %d card(s) in your hand for this combat.\n", upgraded)
+		used = true
+
 	case "Block Potion":
 		block := 12 * potency
 		g.player.GainRawBlock(uint(block))
