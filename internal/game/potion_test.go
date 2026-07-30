@@ -192,6 +192,43 @@ func TestColorlessPotion_OffersThreeColorlessCardsFree(t *testing.T) {
 	}
 }
 
+// Sacred Bark hands over two copies of the card that was chosen, not a second
+// pick out of the three.
+func TestCardPotion_SacredBarkAddsTwoCopiesOfTheChosenCard(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Hand = nil
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Sacred Bark", Desc: "Double the effectiveness of potions.",
+	})
+	g.player.Potions = []core.Potion{{Name: "Skill Potion"}}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() {
+		if !g.usePotion(0, true) {
+			t.Fatal("expected the Skill Potion to resolve")
+		}
+	})
+
+	if n := strings.Count(out, "Choose 1 of"); n != 1 {
+		t.Fatalf("expected a single choice, got %d:\n%s", n, out)
+	}
+	if len(g.player.Hand) != 2 {
+		t.Fatalf("expected 2 cards in hand, got %d", len(g.player.Hand))
+	}
+	first, second := g.player.Hand[0], g.player.Hand[1]
+	if first.Name != second.Name {
+		t.Fatalf("expected two copies of one card, got %s and %s", first.Name, second.Name)
+	}
+	if first == second {
+		t.Fatal("expected the copy to be its own card, not the same pointer twice")
+	}
+	if first.EffectiveCost() != 0 || second.EffectiveCost() != 0 {
+		t.Fatalf("expected both copies free this turn, costs %d and %d",
+			first.EffectiveCost(), second.EffectiveCost())
+	}
+}
+
 func TestFirePotion_AutoTargetsLoneEnemy(t *testing.T) {
 	g, _ := newTestGame(t)
 	enemy := newDummyEnemy(30)

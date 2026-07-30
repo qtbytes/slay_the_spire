@@ -655,33 +655,38 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 			return false
 		}
 
-		// Sacred Bark hands over two of the three rather than one.
-		for taken := 0; taken < potency && len(offers) > 0; taken++ {
-			fmt.Printf("  Choose 1 of %d cards from %s:\n", len(offers), potion.Name)
-			for i, c := range offers {
-				name := c.Name
-				desc := c.Desc
-				if c.Upgraded {
-					name += "+"
-					desc = c.DescPlus
-				}
-				fmt.Printf("    %d. [%s] %-20s %s\n", i+1, formatCost(c.EffectiveCost()), name, desc)
+		// One choice out of the three, however potent the potion: Sacred Bark
+		// doubles the card that is handed over, not the pick. Skipping the menu
+		// leaves the potion on the belt.
+		fmt.Printf("  Choose 1 of %d cards from %s:\n", len(offers), potion.Name)
+		for i, c := range offers {
+			name := c.Name
+			desc := c.Desc
+			if c.Upgraded {
+				name += "+"
+				desc = c.DescPlus
 			}
-			fmt.Printf("    %d. Skip\n", len(offers)+1)
-
-			pick := int(g.Read(uint8(len(offers)+1))) - 1
-			if pick < 0 || pick >= len(offers) {
-				break
-			}
-			chosen := offers[pick]
-			offers = append(offers[:pick], offers[pick+1:]...)
-			g.AddCardToHand(chosen)
-			fmt.Printf("  %s adds %s to your hand.\n", potion.Name, chosen.Name)
-			used = true
+			fmt.Printf("    %d. [%s] %-20s %s\n", i+1, formatCost(c.EffectiveCost()), name, desc)
 		}
-		if !used {
+		fmt.Printf("    %d. Skip\n", len(offers)+1)
+
+		pick := int(g.Read(uint8(len(offers)+1))) - 1
+		if pick < 0 || pick >= len(offers) {
+			fmt.Println("  Cancelled potion use.")
 			return false
 		}
+		chosen := offers[pick]
+		for copies := 0; copies < potency; copies++ {
+			// Each copy is its own card — the second is a clone, so playing one
+			// does not disturb the other. The temp cost is copied with it.
+			card := chosen
+			if copies > 0 {
+				card = chosen.Clone()
+			}
+			g.AddCardToHand(card)
+			fmt.Printf("  %s adds %s to your hand.\n", potion.Name, cardMenuName(card))
+		}
+		used = true
 
 	default:
 		if strings.HasSuffix(potion.Name, "Potion") {
