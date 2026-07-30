@@ -139,6 +139,12 @@ func (p *regeneratePower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 	if p.Stacks <= 0 || owner.HP == 0 || owner.HP >= owner.MAX_HP {
 		return
 	}
+	// Regeneration is healing, so Mark of the Bloom refuses it like the rest.
+	// No enemy carries relics; this is here for the day a Regen Potion does.
+	if owner.RefusesHealing() {
+		fmt.Printf("  Mark of the Bloom refuses %s's regeneration.\n", owner.Name)
+		return
+	}
 	healed := min(uint(p.Stacks), owner.MAX_HP-owner.HP)
 	owner.HP += healed
 	fmt.Printf("  %s regenerates %d HP. (%d/%d)\n", owner.Name, healed, owner.HP, owner.MAX_HP)

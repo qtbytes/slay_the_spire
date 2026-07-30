@@ -59,11 +59,25 @@ func (g *Game) printCardRewardRows(rewards []core.CardData) (bowl, skip int) {
 }
 
 // takeSingingBowl trades the card reward for Max HP. Like every other Max HP
-// gain in the run it brings current HP up with it.
+// gain in the run it brings current HP up with it — see raiseMaxHP.
 func (g *Game) takeSingingBowl() {
-	g.player.MAX_HP += singingBowlMaxHP
-	g.player.HP += singingBowlMaxHP
+	g.raiseMaxHP(singingBowlMaxHP)
 	fmt.Printf("  Singing Bowl raises your Max HP to %d.\n", g.player.MAX_HP)
+}
+
+// raiseMaxHP is every Max HP gain in the run: the ceiling goes up, and the HP
+// that comes with it is healing.
+//
+// The two halves are separate on purpose. Mark of the Bloom refuses healing and
+// nothing else, so under it the ceiling still rises and the HP does not — you
+// get the room, not the blood. Raised before the heal, so the heal is not capped
+// by the old maximum.
+func (g *Game) raiseMaxHP(amount int) {
+	if g == nil || g.player == nil || amount <= 0 {
+		return
+	}
+	g.player.MAX_HP += uint(amount)
+	g.restoreHP(amount)
 }
 
 // chooseCardReward offers one card reward and reports whether a card was taken.
@@ -132,16 +146,13 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 		g.restoreHP(int(g.player.MAX_HP))
 		fmt.Printf("  Lee's Waffle raises your Max HP to %d and fully heals you.\n", g.player.MAX_HP)
 	case "Strawberry":
-		g.player.MAX_HP += 7
-		g.player.HP += 7
+		g.raiseMaxHP(7)
 		fmt.Printf("  Strawberry raises your Max HP to %d.\n", g.player.MAX_HP)
 	case "Pear":
-		g.player.MAX_HP += 10
-		g.player.HP += 10
+		g.raiseMaxHP(10)
 		fmt.Printf("  Pear raises your Max HP to %d.\n", g.player.MAX_HP)
 	case "Mango":
-		g.player.MAX_HP += 14
-		g.player.HP += 14
+		g.raiseMaxHP(14)
 		fmt.Printf("  Mango raises your Max HP to %d.\n", g.player.MAX_HP)
 	case "Old Coin":
 		fmt.Println("  Old Coin grants 300 gold.")
@@ -283,8 +294,7 @@ func (g *Game) resolveTinyHouse() {
 		g.AddPotion(pool[g.rng.Intn(len(pool))])
 	}
 	g.GainGold(50)
-	g.player.MAX_HP += 5
-	g.player.HP = min(g.player.HP+5, g.player.MAX_HP)
+	g.raiseMaxHP(5)
 	fmt.Printf("  Tiny House raises your Max HP to %d.\n", g.player.MAX_HP)
 
 	if rewards := g.player.GenCardReward(g.rng, g.relicRewardCardCount(3)); len(rewards) > 0 {

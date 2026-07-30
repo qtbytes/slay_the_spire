@@ -87,9 +87,7 @@ func (a AddMaxHP) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	amount := a.value(g.player)
-	g.player.MAX_HP += amount
-	g.player.HP = min(g.player.HP+amount, g.player.MAX_HP)
+	g.raiseMaxHP(int(a.value(g.player)))
 	fmt.Println(g.player)
 }
 

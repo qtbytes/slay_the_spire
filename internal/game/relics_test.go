@@ -973,3 +973,91 @@ func TestBottle_SurvivesASaveAndLoad(t *testing.T) {
 		t.Fatalf("expected exactly one bottled card after a load, got %d", bottled)
 	}
 }
+
+// ─── Mark of the Bloom and Max HP ────────────────────────────────────────────
+
+// Under Mark of the Bloom the ceiling still rises and the blood does not: every
+// Max HP gain in the run gives the room without the HP. The relic refuses
+// healing, and the HP that comes with a Max HP gain is healing.
+func TestMarkOfTheBloom_MaxHPStillRisesWithoutTheHealing(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		gain    int
+		apply   func(g *Game)
+		wantMax uint
+	}{
+		{"Strawberry", 7, func(g *Game) {
+			g.applyRelicPickupEffects(core.Relic{Name: "Strawberry", Desc: "Upon pickup, raise your Max HP by 7."})
+		}, 87},
+		{"Pear", 10, func(g *Game) {
+			g.applyRelicPickupEffects(core.Relic{Name: "Pear", Desc: "Upon pickup, raise your Max HP by 10."})
+		}, 90},
+		{"Mango", 14, func(g *Game) {
+			g.applyRelicPickupEffects(core.Relic{Name: "Mango", Desc: "Upon pickup, raise your Max HP by 14."})
+		}, 94},
+		{"Singing Bowl", 2, func(g *Game) { g.takeSingingBowl() }, 82},
+		{"the Donut", 5, func(g *Game) { AddMaxHP{amount: 5}.Apply(g) }, 85},
+	} {
+		g, _ := newTestGame(t)
+		g.player.Relics = append(g.player.Relics, markOfTheBloom)
+		g.player.MAX_HP, g.player.HP = 80, 40
+
+		captureStdout(t, func() { tc.apply(g) })
+
+		if got := g.player.MAX_HP; got != tc.wantMax {
+			t.Errorf("%s: expected Max HP to rise to %d under the Bloom, got %d", tc.name, tc.wantMax, got)
+		}
+		if got := g.player.HP; got != 40 {
+			t.Errorf("%s: expected the Bloom to refuse the HP that comes with it, got %d", tc.name, got)
+		}
+	}
+}
+
+// Without the Bloom the same gains bring their HP with them, as they always did.
+func TestMaxHPGains_BringTheirHPWithThem(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP, g.player.HP = 80, 40
+
+	captureStdout(t, func() {
+		g.applyRelicPickupEffects(core.Relic{Name: "Strawberry", Desc: "Upon pickup, raise your Max HP by 7."})
+	})
+
+	if g.player.MAX_HP != 87 || g.player.HP != 47 {
+		t.Fatalf("expected 47/87 after a Strawberry, got %d/%d", g.player.HP, g.player.MAX_HP)
+	}
+}
+
+// Lee's Waffle heals to full, so under the Bloom it is Max HP and nothing else.
+func TestMarkOfTheBloom_RefusesLeesWaffleHealing(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, markOfTheBloom)
+	g.player.MAX_HP, g.player.HP = 80, 30
+
+	captureStdout(t, func() {
+		g.applyRelicPickupEffects(core.Relic{Name: "Lee's Waffle", Desc: "Upon pickup, raise your Max HP by 7 and heal all of your HP."})
+	})
+
+	if got := g.player.MAX_HP; got != 87 {
+		t.Fatalf("expected the Waffle's Max HP regardless of the Bloom, got %d", got)
+	}
+	if got := g.player.HP; got != 30 {
+		t.Fatalf("expected the Bloom to refuse the full heal, got %d", got)
+	}
+}
+
+// Face Of Cleric and Feed are the two Max HP gains that happen mid-fight; the
+// Bloom takes the HP off both and leaves the Max HP alone.
+func TestMarkOfTheBloom_RefusesFaceOfClericsHealing(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		markOfTheBloom,
+		core.Relic{Name: "Face Of Cleric", Desc: "Raise your Max HP by 1 after each combat."},
+	)
+	g.player.MAX_HP, g.player.HP = 80, 50
+
+	captureStdout(t, func() { g.fireRelicHook(func(b core.RelicBehavior) { b.OnCombatEnd(g) }) })
+
+	if g.player.MAX_HP != 81 || g.player.HP != 50 {
+		t.Fatalf("expected 50/81 under the Bloom, got %d/%d", g.player.HP, g.player.MAX_HP)
+	}
+}

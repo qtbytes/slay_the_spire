@@ -431,7 +431,7 @@ func (g *Game) restoreHP(amount int) uint {
 	if amount <= 0 || g.player == nil {
 		return 0
 	}
-	if core.HasRelic(g.player.Relics, "Mark of the Bloom") {
+	if g.player.RefusesHealing() {
 		fmt.Println("  Mark of the Bloom refuses the healing.")
 		return 0
 	}

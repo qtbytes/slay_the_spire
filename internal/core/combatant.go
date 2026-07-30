@@ -540,6 +540,12 @@ func (r *Combatant) reduceForTorii(remaining int) int {
 // standing on.
 const lizardTailRevivePercent = 50
 
+// RefusesHealing reports whether a relic the combatant carries turns healing
+// away outright. Mark of the Bloom is the only one, and it turns away every
+// heal in the run — including the ones that come with a Max HP gain, which is
+// the Max HP's companion rather than the Max HP itself.
+func (r *Combatant) RefusesHealing() bool { return r.HasRelic("Mark of the Bloom") }
+
 // MagicFlowerBonusPercent is what the Magic Flower adds to a heal in combat.
 const MagicFlowerBonusPercent = 50
 
@@ -569,7 +575,7 @@ func (r *Combatant) SurviveLethalDamage() {
 	if r.HP > 0 || !r.HasRelic("Lizard Tail") {
 		return
 	}
-	if r.HasRelic("Mark of the Bloom") {
+	if r.RefusesHealing() {
 		fmt.Println("  Mark of the Bloom refuses the Lizard Tail's healing.")
 		return
 	}
