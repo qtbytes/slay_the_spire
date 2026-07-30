@@ -90,12 +90,26 @@ type CardPool struct {
 // or change the run permanently, which a per-turn relic would otherwise mint
 // every turn.
 //
-// For the Ironclad that is Reaper (heals for the damage it deals) and Feed
-// (raises Max HP); among the colorless cards, Bandage Up.
+// This is the whole of the wiki's Excluded Cards list that the rarity rule in
+// ConjurableCards does not already cover — every other entry on it (Shiv, Smite,
+// Through Violence, Bite, Ritual Dagger, Apparition, J.A.X., Beta, Insight,
+// Miracle, Safety, Omega) is a Special card, and Special cards are never sold or
+// rewarded, so nothing rolls against them.
+// https://slaythespire.wiki.gg/wiki/Dead_Branch
+//
+// Three of the five belong to classes whose cards no effect can reach yet. They
+// are listed anyway: the rule is the rule, and it should hold on the day those
+// classes are implemented rather than be rediscovered then.
 var noRandomGeneration = map[string]bool{
-	"Feed":       true,
-	"Reaper":     true,
-	"Bandage Up": true,
+	// Healing, directly or through what they hand you.
+	"Feed":        true, // raises Max HP
+	"Reaper":      true, // heals for the damage it deals
+	"Bandage Up":  true,
+	"Self Repair": true, // Defect
+	"Alchemize":   true, // Silent — its potion can be a Regen Potion
+	"Wish":        true, // Watcher — its gold triggers Bloody Idol
+	// Not healing: a permanent Upgrade the player could mint on repeat.
+	"Lesson Learned": true, // Watcher
 }
 
 // CanBeRandomlyGenerated reports whether a random-card effect may produce this

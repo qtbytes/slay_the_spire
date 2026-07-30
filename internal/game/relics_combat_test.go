@@ -1842,3 +1842,48 @@ func TestTheAbacus_GrantsBlockOnEveryShuffle(t *testing.T) {
 		t.Fatalf("expected 6 Block per shuffle (12 after two), got %d", got)
 	}
 }
+
+// The wiki's Excluded Cards list for Dead Branch, whole. Every name on it must
+// be unconjurable — most because they are Special cards that no shop or reward
+// ever offers, the rest by name in core's exclusion list. The Silent, Defect and
+// Watcher entries are unreachable today; they are here so the rule is already
+// right when those classes are.
+// https://slaythespire.wiki.gg/wiki/Dead_Branch
+func TestConjuring_ExcludesEveryCardTheWikiListsForDeadBranch(t *testing.T) {
+	excluded := []string{
+		// Attacks.
+		"Feed", "Reaper", "Lesson Learned", "Bite", "Ritual Dagger",
+		"Shiv", "Smite", "Through Violence",
+		// Skills.
+		"Alchemize", "Wish", "Bandage Up", "Apparition", "J.A.X.",
+		"Beta", "Insight", "Miracle", "Safety",
+		// Powers.
+		"Self Repair", "Omega",
+	}
+
+	_, catalog := newTestGame(t)
+	for _, name := range excluded {
+		data, ok := catalog.FindCardData(name)
+		if !ok {
+			t.Fatalf("%q is not in the catalog — the exclusion list has drifted from the card data", name)
+		}
+		if got := core.ConjurableCards([]core.CardData{data}); len(got) != 0 {
+			t.Fatalf("%q (%s %s) can be conjured; the wiki excludes it", name, data.Rarity, data.Type)
+		}
+	}
+}
+
+// The exclusion list must not swallow ordinary cards: a plain reward card of
+// each type stays conjurable.
+func TestConjuring_KeepsOrdinaryRewardCards(t *testing.T) {
+	_, catalog := newTestGame(t)
+	for _, name := range []string{"Cleave", "Shrug It Off", "Inflame", "Dark Embrace"} {
+		data, ok := catalog.FindCardData(name)
+		if !ok {
+			t.Fatalf("%q is not in the catalog", name)
+		}
+		if got := core.ConjurableCards([]core.CardData{data}); len(got) != 1 {
+			t.Fatalf("expected %q to stay conjurable", name)
+		}
+	}
+}
