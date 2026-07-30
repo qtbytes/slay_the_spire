@@ -214,3 +214,72 @@ func TestUsePotion_ToyOrnithopterHealsFiveHP(t *testing.T) {
 		t.Fatalf("expected used potion to be removed, got %d potions left", got)
 	}
 }
+
+// ─── The rarity tiers ─────────────────────────────────────────────────────────
+
+// The tiers exist to be rolled at 65/25/10 (global_statistics.md), so a long run
+// of rolls has to land in that shape — not uniformly across the whole list.
+func TestRollWeightedPotion_FollowsTheTierOdds(t *testing.T) {
+	g, _ := newTestGame(t)
+	pool := g.potionPool()
+	for _, rarity := range []core.PotionRarity{core.PotionCommon, core.PotionUncommon, core.PotionRare} {
+		if len(core.PotionsOfRarity(pool, rarity)) == 0 {
+			// An empty tier falls through to the next by design, which moves every
+			// share. There is nothing to measure until all three are stocked.
+			t.Skipf("no %v potions yet", rarity)
+		}
+	}
+
+	const rolls = 4000
+	got := map[core.PotionRarity]int{}
+	for range rolls {
+		got[g.rollWeightedPotion().Rarity]++
+	}
+
+	for rarity, want := range map[core.PotionRarity]int{
+		core.PotionCommon:   65,
+		core.PotionUncommon: 25,
+		core.PotionRare:     10,
+	} {
+		share := got[rarity] * 100 / rolls
+		if share < want-6 || share > want+6 {
+			t.Errorf("expected %v potions around %d%% of rolls, got %d%%", rarity, want, share)
+		}
+	}
+}
+
+// The events and relics the reference lists as exceptions ignore the tiers, so
+// their roll is flat across the whole pool.
+func TestRollUniformPotion_IgnoresTheTiers(t *testing.T) {
+	g, _ := newTestGame(t)
+	pool := g.potionPool()
+	if len(core.PotionsOfRarity(pool, core.PotionCommon)) == len(pool) {
+		t.Skip("every potion is still Common; the uniform roll cannot be told apart yet")
+	}
+
+	const rolls = 4000
+	commons := 0
+	for range rolls {
+		if g.rollUniformPotion().Rarity == core.PotionCommon {
+			commons++
+		}
+	}
+	// Flat means the Common share is just the Common share of the list.
+	want := len(core.PotionsOfRarity(pool, core.PotionCommon)) * 100 / len(pool)
+	if share := commons * 100 / rolls; share < want-6 || share > want+6 {
+		t.Fatalf("expected a flat roll to draw Commons about %d%% of the time, got %d%%", want, share)
+	}
+}
+
+// A potion belonging to another character is never rolled for this one.
+func TestPotionPool_DropsTheOtherClassesPotions(t *testing.T) {
+	g, _ := newTestGame(t)
+	if g.player.Name != "Ironclad" {
+		t.Fatalf("expected the test game to run the Ironclad, got %s", g.player.Name)
+	}
+	for _, p := range g.potionPool() {
+		if p.Class != "" && p.Class != "Ironclad" {
+			t.Fatalf("the Ironclad's pool offers %s, which belongs to %s", p.Name, p.Class)
+		}
+	}
+}

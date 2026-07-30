@@ -2,9 +2,39 @@ package core
 
 import "fmt"
 
+// PotionRarity is a potion's tier. It decides how often the potion is rolled —
+// 65% Common, 25% Uncommon, 10% Rare — and what the merchant charges for it,
+// 50/75/100 gold. Both sets of numbers are global_statistics.md's.
+type PotionRarity int
+
+const (
+	PotionCommon PotionRarity = iota
+	PotionUncommon
+	PotionRare
+)
+
+func (r PotionRarity) String() string {
+	switch r {
+	case PotionUncommon:
+		return "Uncommon"
+	case PotionRare:
+		return "Rare"
+	default:
+		return "Common"
+	}
+}
+
 type Potion struct {
 	Name string
 	Desc string
+	// Rarity is the tier the potion is rolled and priced at. It is absent from
+	// saves written before the tiers existed, where it reads as Common — which is
+	// what every potion in those runs was.
+	Rarity PotionRarity
+	// Class names the character whose own potion this is (the Ironclad's Elixir
+	// and Heart of Iron), empty for one anybody can find. The same rule the class
+	// relics follow.
+	Class string
 }
 
 func (p Potion) String() string {
@@ -39,77 +69,168 @@ func RemovePotionAt(potions []Potion, idx int) ([]Potion, bool) {
 	return append(potions[:idx], potions[idx+1:]...), true
 }
 
+// BasicPotionPool is every potion the game can hand out, in one flat list with
+// each entry carrying its own tier and class. The tiers are derived from it
+// (PotionsOfRarity) rather than kept as three lists, so each potion is written
+// down exactly once.
+//
+// It is also the pool the sources that ignore rarity draw from uniformly — the
+// Cauldron, Tiny House, and the events that hand a potion over
+// (global_statistics.md names them).
 func BasicPotionPool() []Potion {
 	return []Potion{
+		// ── Common ────────────────────────────────────────────────────────────
 		{
-			Name: "Attack Potion",
-			Desc: "Choose 1 of 3 random Attack cards to add to your hand this turn. It costs 0 this turn.",
+			Name:   "Attack Potion",
+			Desc:   "Choose 1 of 3 random Attack cards to add to your hand this turn. It costs 0 this turn.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Block Potion",
-			Desc: "Gain 12 Block.",
+			Name:   "Block Potion",
+			Desc:   "Gain 12 Block.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Blood Potion",
-			Desc: "Heal 20% of your Max HP.",
+			Name:   "Blood Potion",
+			Desc:   "Heal 20% of your Max HP.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Dexterity Potion",
-			Desc: "Gain 2 Dexterity.",
+			Name:   "Dexterity Potion",
+			Desc:   "Gain 2 Dexterity.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Energy Potion",
-			Desc: "Gain 2 Energy.",
+			Name:   "Energy Potion",
+			Desc:   "Gain 2 Energy.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Explosive Potion",
-			Desc: "Deal 10 damage to ALL enemies.",
+			Name:   "Explosive Potion",
+			Desc:   "Deal 10 damage to ALL enemies.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Fear Potion",
-			Desc: "Apply 3 Vulnerable.",
+			Name:   "Fear Potion",
+			Desc:   "Apply 3 Vulnerable.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Fire Potion",
-			Desc: "Deal 20 damage.",
+			Name:   "Fire Potion",
+			Desc:   "Deal 20 damage.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Flex Potion",
-			Desc: "Gain 5 Strength this turn.",
+			Name:   "Flex Potion",
+			Desc:   "Gain 5 Strength this turn.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Power Potion",
-			Desc: "Choose 1 of 3 random Power cards to add to your hand this turn. It costs 0 this turn.",
+			Name:   "Power Potion",
+			Desc:   "Choose 1 of 3 random Power cards to add to your hand this turn. It costs 0 this turn.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Skill Potion",
-			Desc: "Choose 1 of 3 random Skill cards to add to your hand this turn. It costs 0 this turn.",
+			Name:   "Skill Potion",
+			Desc:   "Choose 1 of 3 random Skill cards to add to your hand this turn. It costs 0 this turn.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Speed Potion",
-			Desc: "Gain 5 Dexterity this turn.",
+			Name:   "Speed Potion",
+			Desc:   "Gain 5 Dexterity this turn.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Strength Potion",
-			Desc: "Gain 2 Strength.",
+			Name:   "Strength Potion",
+			Desc:   "Gain 2 Strength.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Swift Potion",
-			Desc: "Draw 3 cards.",
+			Name:   "Swift Potion",
+			Desc:   "Draw 3 cards.",
+			Rarity: PotionCommon,
 		},
 		{
-			Name: "Weak Potion",
-			Desc: "Apply 3 Weak.",
+			Name:   "Weak Potion",
+			Desc:   "Apply 3 Weak.",
+			Rarity: PotionCommon,
 		},
 	}
 }
 
-func RandomPotion(rng interface{ Intn(int) int }) Potion {
-	pool := BasicPotionPool()
+// PotionsOfRarity is the entries of pool at one tier.
+func PotionsOfRarity(pool []Potion, rarity PotionRarity) []Potion {
+	out := make([]Potion, 0, len(pool))
+	for _, p := range pool {
+		if p.Rarity == rarity {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// PotionsForClass drops the potions that belong to another character, leaving the
+// ones this run can actually find.
+func PotionsForClass(pool []Potion, class string) []Potion {
+	out := make([]Potion, 0, len(pool))
+	for _, p := range pool {
+		if p.Class == "" || p.Class == class {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// potionRarityWeights is the 65/25/10 roll, Common first.
+var potionRarityWeights = []struct {
+	rarity PotionRarity
+	chance int
+}{
+	{PotionCommon, 65},
+	{PotionUncommon, 25},
+	{PotionRare, 10},
+}
+
+// RandomPotionFrom rolls one potion out of pool by rarity. A tier the pool has
+// nothing at falls through to the next one, so a pool thinned by the class
+// filter — or one tier short — still yields a potion instead of nothing.
+func RandomPotionFrom(rng interface{ Intn(int) int }, pool []Potion) Potion {
+	if len(pool) == 0 {
+		return Potion{}
+	}
+	roll := rng.Intn(100)
+	start := 0
+	for i, w := range potionRarityWeights {
+		if roll < w.chance {
+			start = i
+			break
+		}
+		roll -= w.chance
+		start = i
+	}
+	// From the rolled tier downwards, then wrapping, so an empty tier is skipped
+	// rather than returning an empty potion.
+	for i := range potionRarityWeights {
+		tier := PotionsOfRarity(pool, potionRarityWeights[(start+i)%len(potionRarityWeights)].rarity)
+		if len(tier) > 0 {
+			return tier[rng.Intn(len(tier))]
+		}
+	}
+	return Potion{}
+}
+
+// UniformPotionFrom rolls one potion out of pool ignoring rarity, which is how
+// the Cauldron, Tiny House and the potion events hand theirs over.
+func UniformPotionFrom(rng interface{ Intn(int) int }, pool []Potion) Potion {
 	if len(pool) == 0 {
 		return Potion{}
 	}
 	return pool[rng.Intn(len(pool))]
+}
+
+// RandomPotion rolls a potion by rarity out of the whole pool.
+func RandomPotion(rng interface{ Intn(int) int }) Potion {
+	return RandomPotionFrom(rng, BasicPotionPool())
 }
 
 type PotionHolder interface {

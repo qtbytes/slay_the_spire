@@ -105,11 +105,32 @@ func (g *Game) RemovePotionAt(idx int) bool {
 	return true
 }
 
-func (g *Game) randomPotion() core.Potion {
+// potionPool is every potion this run can find: the whole list, minus the
+// potions that belong to another character.
+func (g *Game) potionPool() []core.Potion {
+	if g == nil || g.player == nil {
+		return core.BasicPotionPool()
+	}
+	return core.PotionsForClass(core.BasicPotionPool(), g.player.Name)
+}
+
+// rollWeightedPotion rolls a potion at the 65/25/10 tier odds — what a combat
+// drop, the merchant's shelf and an Entropic Brew hand over.
+func (g *Game) rollWeightedPotion() core.Potion {
 	if g == nil || g.rng == nil {
 		return core.Potion{}
 	}
-	return core.RandomPotion(g.rng)
+	return core.RandomPotionFrom(g.rng, g.potionPool())
+}
+
+// rollUniformPotion rolls a potion ignoring the tiers, which is how the Cauldron,
+// Tiny House and the events that hand one over do it (global_statistics.md names
+// those as the exceptions to the rarity odds).
+func (g *Game) rollUniformPotion() core.Potion {
+	if g == nil || g.rng == nil {
+		return core.Potion{}
+	}
+	return core.UniformPotionFrom(g.rng, g.potionPool())
 }
 
 func (g *Game) rollCombatPotionReward(force bool) (core.Potion, bool) {
@@ -124,7 +145,7 @@ func (g *Game) rollCombatPotionReward(force bool) (core.Potion, bool) {
 		return core.Potion{}, false
 	}
 	g.potionDropChance = max(g.potionDropChance-10, 0)
-	potion := g.randomPotion()
+	potion := g.rollWeightedPotion()
 	if potion.Name == "" {
 		return core.Potion{}, false
 	}
@@ -135,7 +156,7 @@ func (g *Game) randomPotionOffers(count int) []core.Potion {
 	if g == nil || g.rng == nil || count <= 0 {
 		return nil
 	}
-	pool := core.BasicPotionPool()
+	pool := g.potionPool()
 	if len(pool) == 0 {
 		return nil
 	}

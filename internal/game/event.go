@@ -334,7 +334,7 @@ func (p GainRandomPotions) Apply(g *Game) {
 		return
 	}
 	for range p.count {
-		potion := g.randomPotion()
+		potion := g.rollUniformPotion()
 		if potion.Name == "" {
 			return
 		}

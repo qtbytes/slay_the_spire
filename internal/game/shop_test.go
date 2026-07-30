@@ -225,11 +225,18 @@ func TestShopRemoveCard_ChoosingACardStillCharges(t *testing.T) {
 	}
 }
 
-func TestShopPotionBasePrice(t *testing.T) {
+// The merchant charges by tier: 50 Common, 75 Uncommon, 100 Rare.
+func TestShopPotionBasePrice_ByRarity(t *testing.T) {
 	g, _ := newTestGame(t)
 
-	if got := g.shopPotionBasePrice(); got != 50 {
-		t.Fatalf("expected potion base price 50, got %d", got)
+	for rarity, want := range map[core.PotionRarity]int{
+		core.PotionCommon:   50,
+		core.PotionUncommon: 75,
+		core.PotionRare:     100,
+	} {
+		if got := g.shopPotionBasePrice(core.Potion{Name: "x", Rarity: rarity}); got != want {
+			t.Fatalf("expected a %v potion to cost %d, got %d", rarity, want, got)
+		}
 	}
 }
 
@@ -465,7 +472,7 @@ func TestMembershipCard_AppliesToCardRelicAndPotionPrices(t *testing.T) {
 	classBase := g.shopCardBasePrice(common, false)
 	colorlessBase := g.shopCardBasePrice(colorless, true)
 	relicBase := g.shopRelicBasePrice(relicTierCommon)
-	potionBase := g.shopPotionBasePrice()
+	potionBase := g.shopPotionBasePrice(core.Potion{Name: "Fire Potion"})
 
 	if got := g.shopPriceWithVariance(classBase, 0); got != classBase {
 		t.Fatalf("expected deterministic class card price %d, got %d", classBase, got)

@@ -392,9 +392,8 @@ func (g *Game) resolvePandorasBox() {
 // resolveTinyHouse hands over its whole shopping list: a potion, gold, Max HP,
 // a card, and one random upgrade.
 func (g *Game) resolveTinyHouse() {
-	pool := core.BasicPotionPool()
-	if len(pool) > 0 {
-		g.AddPotion(pool[g.rng.Intn(len(pool))])
+	if potion := g.rollUniformPotion(); potion.Name != "" {
+		g.AddPotion(potion)
 	}
 	g.GainGold(50)
 	g.raiseMaxHP(5)
@@ -424,13 +423,13 @@ func (g *Game) obtainRelic(relic core.Relic) {
 // discard when the belt is full, so a full belt still lets the player keep the
 // brews they want.
 func (g *Game) resolveCauldron() {
-	pool := core.BasicPotionPool()
-	if len(pool) == 0 {
-		return
-	}
 	fmt.Println("  Cauldron brews 5 random potions.")
 	for range 5 {
-		g.AddPotion(pool[g.rng.Intn(len(pool))])
+		potion := g.rollUniformPotion()
+		if potion.Name == "" {
+			return
+		}
+		g.AddPotion(potion)
 	}
 }
 

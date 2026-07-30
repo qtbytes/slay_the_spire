@@ -62,8 +62,17 @@ func (g *Game) shopRelicBasePrice(tier relicTier) int {
 	}
 }
 
-func (g *Game) shopPotionBasePrice() int {
-	return 50
+// shopPotionBasePrice charges by tier: 50 Common, 75 Uncommon, 100 Rare
+// (global_statistics.md).
+func (g *Game) shopPotionBasePrice(potion core.Potion) int {
+	switch potion.Rarity {
+	case core.PotionUncommon:
+		return 75
+	case core.PotionRare:
+		return 100
+	default:
+		return 50
+	}
 }
 
 func (g *Game) shopPriceWithVariance(base int, percent int) int {
@@ -93,8 +102,8 @@ func (g *Game) shopRelicPrice(tier relicTier) int {
 	return g.shopPriceWithVariance(g.shopRelicBasePrice(tier), 5)
 }
 
-func (g *Game) shopPotionPrice() int {
-	return g.shopPriceWithVariance(g.shopPotionBasePrice(), 5)
+func (g *Game) shopPotionPrice(potion core.Potion) int {
+	return g.shopPriceWithVariance(g.shopPotionBasePrice(potion), 5)
 }
 
 func (g *Game) shopRemovalCost() int {
@@ -241,19 +250,21 @@ func (g *Game) shopExclusiveRelicPool() []core.Relic {
 	return pool
 }
 
+// shopGeneratePotionOffers stocks the shelf at the tier odds, each potion priced
+// by the tier it came from — the merchant is one of the sources rarity applies to.
 func (g *Game) shopGeneratePotionOffers(count int) []shopPotionOffer {
-	pool := core.BasicPotionPool()
+	pool := g.potionPool()
 	offers := make([]shopPotionOffer, 0, count)
 	used := make(map[string]bool)
 	for len(offers) < count && len(used) < len(pool) {
-		potion := pool[g.rng.Intn(len(pool))]
-		if used[potion.Name] {
+		potion := core.RandomPotionFrom(g.rng, pool)
+		if potion.Name == "" || used[potion.Name] {
 			continue
 		}
 		used[potion.Name] = true
 		offers = append(offers, shopPotionOffer{
 			potion: potion,
-			price:  g.shopPotionPrice(),
+			price:  g.shopPotionPrice(potion),
 		})
 	}
 	return offers
@@ -361,8 +372,9 @@ func (g *Game) courierRestocksPotion(shelf []shopPotionOffer) (shopPotionOffer, 
 	for _, offer := range shelf {
 		onShelf[offer.potion.Name] = true
 	}
-	candidates := make([]core.Potion, 0, len(core.BasicPotionPool()))
-	for _, potion := range core.BasicPotionPool() {
+	pool := g.potionPool()
+	candidates := make([]core.Potion, 0, len(pool))
+	for _, potion := range pool {
 		if !onShelf[potion.Name] {
 			candidates = append(candidates, potion)
 		}
@@ -370,8 +382,13 @@ func (g *Game) courierRestocksPotion(shelf []shopPotionOffer) (shopPotionOffer, 
 	if len(candidates) == 0 {
 		return shopPotionOffer{}, false
 	}
-	potion := candidates[g.rng.Intn(len(candidates))]
-	return shopPotionOffer{potion: potion, price: g.shopPotionPrice()}, true
+	// Restocked at the tier odds like the rest of the shelf, out of what is not
+	// already on it.
+	potion := core.RandomPotionFrom(g.rng, candidates)
+	if potion.Name == "" {
+		return shopPotionOffer{}, false
+	}
+	return shopPotionOffer{potion: potion, price: g.shopPotionPrice(potion)}, true
 }
 
 // courierRestocksRelic rolls a replacement relic. It comes from the normal
