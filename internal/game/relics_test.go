@@ -753,3 +753,88 @@ func TestShop_NeverStocksTheRelicsThatUndercutIt(t *testing.T) {
 		}
 	}
 }
+
+// Every pool offers the tier relics.md gives it. Five relics were in the wrong
+// one: Bag of Preparation and the Centennial Puzzle are Common, Prayer Wheel is
+// Rare, Mummified Hand is Uncommon, and Red Mask is Special — so it belongs in
+// no random pool at all.
+func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
+	// The tier each relic is expected to be found in, for every relic the three
+	// combat pools offer. Boss and Shop relics are tiers of their own.
+	byTier := map[string][]string{
+		"Common": {
+			"Anchor", "Ancient Tea Set", "Art of War", "Bag of Marbles", "Bag of Preparation",
+			"Blood Vial", "Bronze Scales", "Centennial Puzzle", "Ceramic Fish", "Dream Catcher",
+			"Happy Flower", "Juzu Bracelet", "Lantern", "Maw Bank", "Meal Ticket", "Nunchaku",
+			"Oddly Smooth Stone", "Orichalcum", "Potion Belt", "Preserved Insect", "Regal Pillow",
+			"Smiling Mask", "Strawberry", "Tiny Chest", "Toy Ornithopter", "Vajra", "War Paint",
+			"Whetstone",
+		},
+		"Uncommon": {
+			"Eternal Feather", "Gremlin Horn", "Horn Cleat", "Ink Bottle", "Kunai", "Letter Opener",
+			"Meat on the Bone", "Mercury Hourglass", "Mummified Hand", "Ornamental Fan", "Pear",
+			"Question Card", "Shuriken", "Singing Bowl", "Sundial", "The Courier",
+			"White Beast Statue",
+		},
+		"Rare": {
+			"Bird-Faced Urn", "Calipers", "Captain's Wheel", "Dead Branch", "Fossilized Helix",
+			"Gambling Chip", "Ice Cream", "Incense Burner", "Lizard Tail", "Mango", "Old Coin",
+			"Prayer Wheel", "Torii",
+		},
+	}
+
+	g, _ := newTestGame(t)
+	for tier, pool := range combatRelicPools(g) {
+		want := byTier[tier]
+		if len(pool) != len(want) {
+			t.Errorf("the %s pool holds %d relics, expected %d", tier, len(pool), len(want))
+		}
+		for _, name := range want {
+			if !slicesContainRelic(pool, name) {
+				t.Errorf("expected the %s pool to offer %s", tier, name)
+			}
+		}
+	}
+}
+
+// Red Mask is Special: no random pool offers it, and the two events that hand it
+// over are the only way to it.
+func TestRedMask_ComesFromItsEventsAndNoPool(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	for tier, pool := range combatRelicPools(g) {
+		if slicesContainRelic(pool, "Red Mask") {
+			t.Fatalf("Red Mask is Special but the %s pool offers it", tier)
+		}
+	}
+	if slicesContainRelic(g.bossRelicPool(), "Red Mask") || slicesContainRelic(g.shopExclusiveRelicPool(), "Red Mask") {
+		t.Fatal("Red Mask is Special but a Boss or Shop shelf offers it")
+	}
+
+	// Masked Bandits: beat the leader and the mask is yours.
+	g.skipCombatLoop = true
+	captureStdout(t, func() { maskedBanditsFight{}.Apply(g) })
+	if !core.HasRelic(g.player.Relics, "Red Mask") {
+		t.Fatalf("expected the bandit leader's mask, relics: %v", g.player.Relics)
+	}
+
+	// The Tomb of Lord Red Mask hands one to anyone who arrives without it.
+	g2, _ := newTestGame(t)
+	var offerGold EventChoice
+	for _, c := range NewTombOfLordRedMaskEvent().Choices {
+		if c.Label == "Offer Gold" {
+			offerGold = c
+		}
+	}
+	if offerGold.Label == "" {
+		t.Fatal("expected the Tomb to offer the gold branch")
+	}
+	captureStdout(t, func() {
+		for _, action := range offerGold.Actions {
+			action.Apply(g2)
+		}
+	})
+	if !core.HasRelic(g2.player.Relics, "Red Mask") {
+		t.Fatalf("expected the Tomb to hand over the mask, relics: %v", g2.player.Relics)
+	}
+}

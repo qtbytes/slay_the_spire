@@ -418,6 +418,8 @@ func NewColosseumEvent() EventDef {
 
 // ─── Masked Bandits ──────────────────────────────────────────────────────────
 
+// redMask is a Special relic, so it is in no random pool: the bandit leader
+// wearing it and the Tomb of Lord Red Mask are the only two ways to it.
 var redMask = core.Relic{
 	Name: "Red Mask",
 	Desc: "At the start of each combat, apply 1 Weak to ALL enemies.",

@@ -45,8 +45,10 @@ func (g *Game) commonCombatRelicPool() []core.Relic {
 		{Name: "Ancient Tea Set", Desc: "Whenever you enter a Rest Site, start the next combat with [E] [E]."},
 		{Name: "Art of War", Desc: "If you do not play any Attacks during your turn, gain an additional [E] next turn."},
 		{Name: "Bag of Marbles", Desc: "At the start of each combat, apply 1 Vulnerable to ALL enemies."},
+		{Name: "Bag of Preparation", Desc: "At the start of each combat, draw 2 additional cards."},
 		{Name: "Blood Vial", Desc: "At the start of each combat, heal 2 HP."},
 		{Name: "Bronze Scales", Desc: "Start each combat with 3 Thorns."},
+		{Name: "Centennial Puzzle", Desc: "The first time you lose HP each combat, draw 3 cards."},
 		{Name: "Ceramic Fish", Desc: "Whenever you add a card to your deck, gain 9 Gold."},
 		{Name: "Dream Catcher", Desc: "Whenever you Rest, you may add a card into your deck."},
 		{Name: "Happy Flower", Desc: "Every 3 turns, gain [E]."},
@@ -72,8 +74,6 @@ func (g *Game) commonCombatRelicPool() []core.Relic {
 
 func (g *Game) uncommonCombatRelicPool() []core.Relic {
 	return []core.Relic{
-		{Name: "Bag of Preparation", Desc: "At the start of each combat, draw 2 additional cards."},
-		{Name: "Centennial Puzzle", Desc: "The first time you lose HP each combat, draw 3 cards."},
 		{Name: "Eternal Feather", Desc: "For every 5 cards in your deck, heal 3 HP whenever you enter a Rest Site."},
 		{Name: "Gremlin Horn", Desc: "Whenever an enemy dies, gain [E] and draw 1 card."},
 		{Name: "Horn Cleat", Desc: "At the start of your 2nd turn, gain 14 Block."},
@@ -82,11 +82,10 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 		{Name: "Letter Opener", Desc: "Every time you play 3 Skills in a single turn, deal 5 damage to ALL enemies."},
 		{Name: "Meat on the Bone", Desc: "If your HP is at or below 50% at the end of combat, heal 12 HP."},
 		{Name: "Mercury Hourglass", Desc: "At the start of your turn, deal 3 damage to ALL enemies."},
+		{Name: "Mummified Hand", Desc: "Whenever you play a Power card, a random card in your hand costs 0 that turn."},
 		{Name: "Ornamental Fan", Desc: "Every time you play 3 Attacks in a single turn, gain 4 Block."},
 		{Name: "Pear", Desc: "Upon pickup, raise your Max HP by 10."},
-		{Name: "Prayer Wheel", Desc: "Normal enemies drop an additional card reward."},
 		{Name: "Question Card", Desc: "Future card rewards have 1 additional card to choose from."},
-		{Name: "Red Mask", Desc: "At the start of each combat, apply 1 Weak to ALL enemies."},
 		{Name: "Shuriken", Desc: "Every time you play 3 Attacks in a single turn, gain 1 Strength."},
 		{Name: "Singing Bowl", Desc: "When adding cards into your deck, you may raise your Max HP by 2 instead."},
 		{Name: "Sundial", Desc: "Every 3 times you shuffle your draw pile, gain [E] [E]."},
@@ -107,8 +106,8 @@ func (g *Game) rareCombatRelicPool() []core.Relic {
 		{Name: "Incense Burner", Desc: "Every 6 turns, gain 1 Intangible."},
 		{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."},
 		{Name: "Mango", Desc: "Upon pickup, raise your Max HP by 14."},
-		{Name: "Mummified Hand", Desc: "Whenever you play a Power card, a random card in your hand costs 0 that turn."},
 		{Name: "Old Coin", Desc: "Upon pickup, gain 300 Gold."},
+		{Name: "Prayer Wheel", Desc: "Normal enemies drop an additional card reward."},
 		{Name: "Torii", Desc: "Whenever you would receive 5 or less unblocked Attack damage, reduce it to 1."},
 	}
 }
