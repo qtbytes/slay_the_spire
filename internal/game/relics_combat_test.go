@@ -1716,6 +1716,87 @@ func TestDeadBranch_GrowsACardOnEveryExhaust(t *testing.T) {
 	}
 }
 
+// The branch conjures at printed cost. Every relic that discounts what it makes
+// says so — Enchiridion "It costs 0 for that turn", Mummified Hand "costs 0 that
+// turn" — and Dead Branch's wording has no such clause.
+func TestDeadBranch_GrowsCardsAtTheirPrintedCost(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Dead Branch",
+		Desc: "Whenever you Exhaust a card, add a random card to your hand.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+	g.player.Hand = nil
+
+	free := 0
+	for range 40 {
+		captureStdout(t, func() { g.RecordCardExhausted(mustIroncladCard(t, catalog, "Strike")) })
+		grown := g.player.Hand[len(g.player.Hand)-1]
+		if grown.EffectiveCost() != grown.Cost {
+			free++
+			t.Fatalf("%s came in at %d, printed cost is %d", grown.Name, grown.EffectiveCost(), grown.Cost)
+		}
+		g.player.Hand = nil
+	}
+	if free > 0 {
+		t.Fatalf("%d of 40 conjured cards were discounted", free)
+	}
+}
+
+// One uniform draw over the class pool, not a type rolled first: the Ironclad's
+// conjurable pool is 40/40/20 Attack/Skill/Power, so a third of everything being
+// a Power would mean the type was picked before the card.
+func TestDeadBranch_DrawsUniformlyFromTheClassPool(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Dead Branch",
+		Desc: "Whenever you Exhaust a card, add a random card to your hand.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+
+	pool := g.conjurableClassCards()
+	if len(pool) == 0 {
+		t.Fatal("expected the Ironclad to have a conjurable pool")
+	}
+	var wantPowers int
+	for _, c := range pool {
+		if c.Type == core.TypePower {
+			wantPowers++
+		}
+	}
+
+	const draws = 600
+	powers, colorless := 0, 0
+	for range draws {
+		g.player.Hand = nil
+		captureStdout(t, func() { g.RecordCardExhausted(mustIroncladCard(t, catalog, "Strike")) })
+		grown := g.player.Hand[len(g.player.Hand)-1]
+		switch grown.Type {
+		case core.TypePower:
+			powers++
+		case core.TypeCurse, core.TypeStatus:
+			t.Fatalf("Dead Branch conjured %s, a %s", grown.Name, grown.Type)
+		}
+		if _, isColorless := core.FindCard(g.catalog.Colorless, grown.Name); isColorless {
+			colorless++
+		}
+	}
+
+	if colorless > 0 {
+		t.Fatalf("expected no colorless cards (the branch is class-coloured), got %d of %d", colorless, draws)
+	}
+	// The pool share is 20%; a type-first roll would sit at 33%. Allow generous
+	// slack around the true share and still separate the two hypotheses.
+	share := float64(powers) / draws
+	want := float64(wantPowers) / float64(len(pool))
+	if share < want-0.06 || share > want+0.06 {
+		t.Fatalf("Powers came up %.0f%% of %d draws; the pool share is %.0f%% (a type-first roll would be 33%%)",
+			share*100, draws, want*100)
+	}
+}
+
 // Sundial pays out on every 3rd shuffle, counting across combats the way Happy
 // Flower counts turns — three shuffles in one fight is rare.
 func TestSundial_GrantsEnergyOnEveryThirdShuffleAcrossCombats(t *testing.T) {

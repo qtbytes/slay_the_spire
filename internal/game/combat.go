@@ -500,10 +500,11 @@ func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
 	fmt.Printf("  %s shuffled into your draw pile.\n", cardMenuName(card))
 }
 
-// conjurableCards is every card a random-card effect may produce: the player's
-// class cards plus the colorless ones, since a shop sells those too. The
-// rarity and healing rules are applied by core.ConjurableCards.
-func (g *Game) conjurableCards() []core.CardData {
+// conjurableClassCards is every card of the player's own colour a random-card
+// effect may produce. The Pool holds only Common/Uncommon/Rare, so the Basic
+// starters and the Special event cards are out by construction; the healing rule
+// is applied by core.ConjurableCards.
+func (g *Game) conjurableClassCards() []core.CardData {
 	if g.player == nil || g.player.Pool == nil {
 		return nil
 	}
@@ -512,10 +513,17 @@ func (g *Game) conjurableCards() []core.CardData {
 	all = append(all, g.player.Pool.Common...)
 	all = append(all, g.player.Pool.Uncommon...)
 	all = append(all, g.player.Pool.Rare...)
-	if g.catalog != nil {
-		all = append(all, g.catalog.Colorless...)
-	}
 	return core.ConjurableCards(all)
+}
+
+// conjurableCards is every card a random-card effect may produce: the player's
+// class cards plus the colorless ones, since a shop sells those too.
+func (g *Game) conjurableCards() []core.CardData {
+	class := g.conjurableClassCards()
+	if g.catalog == nil {
+		return class
+	}
+	return append(class, core.ConjurableCards(g.catalog.Colorless)...)
 }
 
 // AddRandomPowerCardToHand satisfies core.RelicContext for Enchiridion. The
@@ -804,22 +812,25 @@ func (g *Game) RecordCardExhausted(card *core.Card) {
 // card just exhausted. It stays inline beside the exhaust it answers rather than
 // on the behavior bus: the exhaust pile is the driver's, and the relic is
 // stateless, so there is nothing for a behavior to hold.
+//
+// Two things the relic's wording decides. It is one uniform draw over the whole
+// class pool, not a card type picked first and a card second — that would hand
+// out a Power on a third of exhausts where the pool says a fifth. And the card
+// arrives at its printed cost: every relic that discounts what it conjures says
+// so (Enchiridion "It costs 0 for that turn", Mummified Hand "costs 0 that
+// turn"), and Dead Branch says only "add a random card into your hand".
+// Colorless cards are another colour as far as the branch is concerned, so it
+// draws from the class pool alone.
 func (g *Game) deadBranchRefill() {
 	if g == nil || g.player == nil || !core.HasRelic(g.player.Relics, "Dead Branch") {
 		return
 	}
-	var card *core.Card
-	switch g.rng.Intn(3) {
-	case 0:
-		card = g.RandomAttackCard()
-	case 1:
-		card = g.RandomSkillCard()
-	default:
-		card = g.RandomPowerCard()
-	}
-	if card == nil {
+	candidates := g.conjurableClassCards()
+	if len(candidates) == 0 {
 		return
 	}
+	data := candidates[g.rng.Intn(len(candidates))]
+	card := core.NewCard(data, core.ResolveCardEffect(data.Name))
 	fmt.Printf("  Dead Branch grows %s.\n", cardMenuName(card))
 	g.AddCardToHand(card)
 }
