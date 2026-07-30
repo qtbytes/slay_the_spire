@@ -164,7 +164,7 @@ func BasicPotionPool() []Potion {
 		// ── Uncommon ──────────────────────────────────────────────────────────
 		{
 			Name:   "Ancient Potion",
-			Desc:   "Gain 2 Artifact.",
+			Desc:   "Gain 1 Artifact.",
 			Rarity: PotionUncommon,
 		},
 		{

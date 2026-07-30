@@ -408,8 +408,8 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		used = true
 
 	case "Ancient Potion":
-		g.player.ApplyBuff(&g.player.Combatant, core.BuffArtifact, 2*potency)
-		fmt.Printf("  Ancient Potion grants %d Artifact.\n", 2*potency)
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffArtifact, 1*potency)
+		fmt.Printf("  Ancient Potion grants %d Artifact.\n", 1*potency)
 		used = true
 
 	case "Distilled Chaos":

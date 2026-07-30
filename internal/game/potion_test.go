@@ -337,14 +337,29 @@ func drinkPotion(t *testing.T, g *Game, name string) string {
 	return out
 }
 
-func TestAncientPotion_GrantsTwoArtifact(t *testing.T) {
+func TestAncientPotion_GrantsOneArtifact(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.foes = []*en.Enemy{newDummyEnemy(30)}
 
 	drinkPotion(t, g, "Ancient Potion")
 
+	if got := g.player.PowerAmount(core.PowerArtifact); got != 1 {
+		t.Fatalf("expected 1 Artifact, got %d", got)
+	}
+}
+
+// Sacred Bark is the only way to two charges.
+func TestAncientPotion_SacredBarkGrantsTwo(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Sacred Bark", Desc: "Double the effectiveness of potions.",
+	})
+
+	drinkPotion(t, g, "Ancient Potion")
+
 	if got := g.player.PowerAmount(core.PowerArtifact); got != 2 {
-		t.Fatalf("expected 2 Artifact, got %d", got)
+		t.Fatalf("expected 2 Artifact under Sacred Bark, got %d", got)
 	}
 }
 
