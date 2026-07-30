@@ -239,6 +239,11 @@ func NewWingStatueEvent() EventDef {
 	}
 }
 
+var goldenIdol = core.Relic{Name: "Golden Idol", Desc: "Enemies drop 25% more Gold."}
+
+// NewGoldenIdolEvent — the idol is free for the taking, but the room it sits in
+// is not. Taking it means picking which way the trap gets you; the three ways
+// are top-level choices rather than a Take submenu, with Leave beside them.
 func NewGoldenIdolEvent() EventDef {
 	return EventDef{
 		Name:    "Golden Idol",
@@ -248,10 +253,7 @@ func NewGoldenIdolEvent() EventDef {
 				Label:       "Outrun",
 				Description: "Obtain Golden Idol. Become Cursed: Injury.",
 				Actions: []EventAction{
-					GainSpecificRelic{relic: core.Relic{
-						Name: "Golden Idol",
-						Desc: "Enemies drop 25% more Gold.",
-					}},
+					GainSpecificRelic{relic: goldenIdol},
 					AddCurse{name: "Injury"},
 				},
 			},
@@ -259,10 +261,7 @@ func NewGoldenIdolEvent() EventDef {
 				Label:       "Smash",
 				Description: "Obtain Golden Idol. Take 25% of your Max HP as damage.",
 				Actions: []EventAction{
-					GainSpecificRelic{relic: core.Relic{
-						Name: "Golden Idol",
-						Desc: "Enemies drop 25% more Gold.",
-					}},
+					GainSpecificRelic{relic: goldenIdol},
 					LoseHP{percent: 25},
 				},
 			},
@@ -270,12 +269,13 @@ func NewGoldenIdolEvent() EventDef {
 				Label:       "Hide",
 				Description: "Obtain Golden Idol. Lose 8% of your Max HP.",
 				Actions: []EventAction{
-					GainSpecificRelic{relic: core.Relic{
-						Name: "Golden Idol",
-						Desc: "Enemies drop 25% more Gold.",
-					}},
+					GainSpecificRelic{relic: goldenIdol},
 					LoseMaxHP{percent: 8},
 				},
+			},
+			{
+				Label:       "Leave",
+				Description: "Nothing happens.",
 			},
 		},
 	}
@@ -306,6 +306,29 @@ func NewScrapOozeEvent() EventDef {
 	}
 }
 
+var oddMushroom = core.Relic{
+	Name: "Odd Mushroom",
+	Desc: "When Vulnerable, take 25% more attack damage rather than 50%.",
+}
+
+// mushroomsFight is the fight plus the loot the patch was hiding: one of the
+// mushrooms was not a mushroom, and whoever it ate was carrying gold.
+type mushroomsFight struct{}
+
+func (mushroomsFight) String() string { return "Enter combat with 3 Fungi Beasts." }
+
+func (mushroomsFight) Apply(g *Game) {
+	if g == nil || g.player == nil {
+		return
+	}
+	g.runEventCombat([]*en.Enemy{en.NewFungiBeast(g.rng), en.NewFungiBeast(g.rng), en.NewFungiBeast(g.rng)}, false)
+	if g.player.HP <= 0 {
+		return
+	}
+	GainSpecificRelic{relic: oddMushroom}.Apply(g)
+	GainRandomGold{min: 20, max: 30}.Apply(g)
+}
+
 // NewMushroomsEvent (floor 7+): stomp the mushrooms for a fight, or eat them.
 func NewMushroomsEvent() EventDef {
 	return EventDef{
@@ -314,18 +337,13 @@ func NewMushroomsEvent() EventDef {
 		Choices: []EventChoice{
 			{
 				Label:       "Stomp",
-				Description: "Enter combat with 3 Fungi Beasts.",
-				Actions: []EventAction{EnterEventCombat{
-					label: "Fight 3 Fungi Beasts.",
-					spawn: func(g *Game) []*en.Enemy {
-						return []*en.Enemy{en.NewFungiBeast(g.rng), en.NewFungiBeast(g.rng), en.NewFungiBeast(g.rng)}
-					},
-				}},
+				Description: "Fight 3 Fungi Beasts. Obtain Odd Mushroom and 20-30 gold.",
+				Actions:     []EventAction{mushroomsFight{}},
 			},
 			{
 				Label:       "Eat",
-				Description: "Heal 25% of your Max HP.",
-				Actions:     []EventAction{Heal{percent: 25}},
+				Description: "Heal 25% of your Max HP. Become Cursed: Parasite.",
+				Actions:     []EventAction{Heal{percent: 25}, AddCurse{name: "Parasite"}},
 			},
 		},
 	}

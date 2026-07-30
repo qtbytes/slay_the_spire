@@ -35,6 +35,10 @@ type Combatant struct {
 	TurnActive              bool
 	HPDamageTakenThisCombat int // Blood for Blood
 	NoBlockFromCardsTurns   int // Cannot gain Block from cards for N turns
+	// VulnerableDamagePercent bends how much extra damage this combatant takes
+	// while Vulnerable. Zero means the usual 50%; Odd Mushroom sets the player's
+	// to 25 at the start of each combat.
+	VulnerableDamagePercent int
 
 	// Combat hooks fired by the shared methods. Nil unless installed; both the
 	// player and enemies set some of these (e.g. curl-up on OnLoseHP).
@@ -376,9 +380,10 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	if r.PowerAmount(PowerWeak) > 0 {
 		d = int(float64(d) * 0.75)
 	}
-	// Vulnerable: target takes 50% more damage (floor)
+	// Vulnerable: target takes 50% more damage (floor), or whatever the target
+	// has bent that to — Odd Mushroom softens it to 25%.
 	if target.PowerAmount(PowerVulnerable) > 0 {
-		d = int(float64(d) * 1.5)
+		d = int(float64(d) * (1 + float64(target.vulnerablePercent())/100))
 	}
 	// Slow: the target takes 10% more per card it has played this turn, so the
 	// same attack hits a busy turn far harder than a quiet one.
@@ -392,6 +397,17 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	}
 	// Last, like Flying, so the intent preview and the hit agree on the figure.
 	return target.ReduceForIntangible(d)
+}
+
+// DefaultVulnerablePercent is the extra damage a Vulnerable target takes.
+const DefaultVulnerablePercent = 50
+
+// vulnerablePercent is the extra damage r takes while Vulnerable, in percent.
+func (r *Combatant) vulnerablePercent() int {
+	if r.VulnerableDamagePercent > 0 {
+		return r.VulnerableDamagePercent
+	}
+	return DefaultVulnerablePercent
 }
 
 // ReduceForIntangible caps incoming damage at 1 while the owner is Intangible.

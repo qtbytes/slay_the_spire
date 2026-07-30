@@ -887,3 +887,37 @@ func TestForgottenAltar_OffersTheIdolOnlyWhenHeld(t *testing.T) {
 		t.Fatalf("expected the idol to be traded, relics: %v", g.player.Relics)
 	}
 }
+
+// Blood buys Max HP, not the Bloody Idol: the altar only trades that for the
+// Golden Idol, so Sacrifice is a straight 25%-for-5 exchange.
+func TestForgottenAltar_SacrificeTradesHPForMaxHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 80, 80
+
+	var sacrifice EventChoice
+	for _, c := range NewForgottenAltarEvent().Choices {
+		if c.Label == "Sacrifice" {
+			sacrifice = c
+		}
+	}
+	if sacrifice.Label == "" {
+		t.Fatal("expected the altar to offer Sacrifice")
+	}
+
+	captureStdout(t, func() {
+		for _, action := range sacrifice.Actions {
+			action.Apply(g)
+		}
+	})
+
+	if got := g.player.MAX_HP; got != 85 {
+		t.Fatalf("expected Sacrifice to raise Max HP to 85, got %d", got)
+	}
+	// 20 damage off 80, then the 5 Max HP comes with 5 current HP.
+	if got := g.player.HP; got != 65 {
+		t.Fatalf("expected Sacrifice to leave 65 HP, got %d", got)
+	}
+	if core.HasRelic(g.player.Relics, "Bloody Idol") {
+		t.Fatal("expected Sacrifice not to hand over the Bloody Idol")
+	}
+}

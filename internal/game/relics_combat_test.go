@@ -29,6 +29,62 @@ func TestGremlinVisage_AppliesWeakAtCombatStart(t *testing.T) {
 	}
 }
 
+// Odd Mushroom bends the Vulnerable multiplier for the player alone: a 20-damage
+// swing lands for 30 on a Vulnerable player, and for 25 on one holding the
+// mushroom. It is set at combat start, so a fight already under way is unchanged.
+func TestOddMushroom_SoftensVulnerableToQuarter(t *testing.T) {
+	const baseDamage = 20
+
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(50)
+
+	g.initCombat()
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffVulnerable, 2)
+
+	if got := foe.CalcDamage(&g.player.Combatant, baseDamage); got != 30 {
+		t.Fatalf("expected a Vulnerable player to take 30, got %d", got)
+	}
+
+	g.player.Relics = append(g.player.Relics, oddMushroom)
+	g.initCombat()
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffVulnerable, 2)
+
+	if got := foe.CalcDamage(&g.player.Combatant, baseDamage); got != 25 {
+		t.Fatalf("expected Odd Mushroom to soften the hit to 25, got %d", got)
+	}
+}
+
+// Give the mushroom to N'loth and the next fight is back to taking 50%.
+func TestOddMushroom_SofteningEndsWithTheRelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, oddMushroom)
+	foe := newDummyEnemy(50)
+
+	g.initCombat()
+	g.player.Relics = core.RemoveRelic(g.player.Relics, "Odd Mushroom")
+	g.initCombat()
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffVulnerable, 2)
+
+	if got := foe.CalcDamage(&g.player.Combatant, 20); got != 30 {
+		t.Fatalf("expected the full 50%% once the mushroom is gone, got %d", got)
+	}
+}
+
+// Nobody else gets the mushroom's benefit — an enemy the player has made
+// Vulnerable still takes the full 50%.
+func TestOddMushroom_LeavesEnemyVulnerableAlone(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, oddMushroom)
+	foe := newDummyEnemy(50)
+
+	g.initCombat()
+	g.player.ApplyBuff(&foe.Combatant, core.BuffVulnerable, 2)
+
+	if got := g.player.CalcDamage(&foe.Combatant, 20); got != 30 {
+		t.Fatalf("expected a Vulnerable enemy to still take 30, got %d", got)
+	}
+}
+
 func TestInitCombat_ClockworkSouvenirGrantsArtifact(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

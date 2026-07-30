@@ -64,7 +64,8 @@ func hasRelicPrereq(name string) EventPrereq {
 	}
 }
 
-// bloodyIdol is the Forgotten Altar's reward, whichever way it is fed.
+// bloodyIdol is what the Forgotten Altar trades for the Golden Idol, and the
+// only thing it will trade for: blood buys Max HP, not the idol.
 var bloodyIdol = core.Relic{Name: "Bloody Idol", Desc: "Whenever you gain Gold, heal 5 HP."}
 
 // NewAncientWritingEvent — Back to Basics. Sharpen the basics, or be rid of them.
@@ -99,8 +100,8 @@ func NewForgottenAltarEvent() EventDef {
 			},
 			{
 				Label:       "Sacrifice",
-				Description: "Lose 25% of your Max HP. Obtain the Bloody Idol.",
-				Actions:     []EventAction{LoseMaxHP{percent: 25}, GainSpecificRelic{relic: bloodyIdol}},
+				Description: "Take 25% of your Max HP as damage. Gain 5 Max HP.",
+				Actions:     []EventAction{LoseHP{percent: 25}, AddMaxHP{amount: 5}},
 			},
 			{
 				Label:       "Desecrate",

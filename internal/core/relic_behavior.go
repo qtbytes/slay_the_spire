@@ -363,6 +363,19 @@ func (clockworkSouvenirBehavior) OnCombatStart(ctx RelicContext) {
 	ctx.Player().ApplyBuff(&ctx.Player().Combatant, BuffArtifact, 1)
 }
 
+// OddMushroomVulnerablePercent is the extra damage Odd Mushroom leaves a
+// Vulnerable player taking, in place of the usual 50%.
+const OddMushroomVulnerablePercent = 25
+
+// oddMushroomBehavior softens Vulnerable for the rest of the combat. Set at
+// combat start rather than on pickup so the relic needs nothing saved: holding
+// it is the whole state.
+type oddMushroomBehavior struct{ BaseRelicBehavior }
+
+func (oddMushroomBehavior) OnCombatStart(ctx RelicContext) {
+	ctx.Player().VulnerableDamagePercent = OddMushroomVulnerablePercent
+}
+
 // gremlinVisageBehavior starts combat with 1 Weak.
 type gremlinVisageBehavior struct{ BaseRelicBehavior }
 
@@ -526,6 +539,7 @@ func init() {
 
 	RegisterRelicBehavior("Clockwork Souvenir", func() RelicBehavior { return clockworkSouvenirBehavior{} })
 	RegisterRelicBehavior("Gremlin Visage", func() RelicBehavior { return gremlinVisageBehavior{} })
+	RegisterRelicBehavior("Odd Mushroom", func() RelicBehavior { return oddMushroomBehavior{} })
 	RegisterRelicBehavior("Sling of Courage", func() RelicBehavior { return slingOfCourageBehavior{} })
 	RegisterRelicBehavior("Anchor", func() RelicBehavior { return anchorBehavior{} })
 	RegisterRelicBehavior("Bag of Marbles", func() RelicBehavior { return bagOfMarblesBehavior{} })

@@ -285,17 +285,56 @@ func TestWorldOfGoopLeaveItLosesGoldWithinRange(t *testing.T) {
 	}
 }
 
-func TestMushrooms_EatHeals25Percent(t *testing.T) {
+func TestMushrooms_EatHeals25PercentAndAddsParasite(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.MAX_HP = 80
 	g.player.HP = 40
+	beforeDeck := len(g.player.Deck)
 
 	ev := NewMushroomsEvent()
-	for _, a := range ev.Choices[1].Actions { // "Eat"
-		a.Apply(g)
-	}
+	captureStdout(t, func() {
+		for _, a := range ev.Choices[1].Actions { // "Eat"
+			a.Apply(g)
+		}
+	})
 	if g.player.HP != 60 {
 		t.Fatalf("expected Eat to heal 25%% of 80 (40 -> 60), got %d", g.player.HP)
+	}
+	if got := len(g.player.Deck); got != beforeDeck+1 {
+		t.Fatalf("expected Eat to add a curse, got deck size %d -> %d", beforeDeck, got)
+	}
+	if got := g.player.Deck[len(g.player.Deck)-1].Name; got != "Parasite" {
+		t.Fatalf("expected Eat to add Parasite, got %q", got)
+	}
+}
+
+// Stomping the patch is the only source of the Odd Mushroom, and the fight has
+// to be won for it: whoever the mushrooms ate keeps their gold otherwise.
+func TestMushrooms_StompPaysOutOddMushroomAndGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.skipCombatLoop = true
+	g.player.Gold = 0
+
+	captureStdout(t, func() { mushroomsFight{}.Apply(g) })
+
+	if !core.HasRelic(g.player.Relics, "Odd Mushroom") {
+		t.Fatalf("expected Stomp to grant the Odd Mushroom, relics: %v", g.player.Relics)
+	}
+	if got := g.player.Gold; got < 20 || got > 30 {
+		t.Fatalf("expected Stomp to pay 20-30 gold, got %d", got)
+	}
+}
+
+func TestMushrooms_StompPaysNothingOnDefeat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.skipCombatLoop = true
+	g.player.Gold = 0
+	g.player.HP = 0
+
+	captureStdout(t, func() { mushroomsFight{}.Apply(g) })
+
+	if core.HasRelic(g.player.Relics, "Odd Mushroom") || g.player.Gold != 0 {
+		t.Fatalf("expected no loot after dying to the Fungi Beasts, got gold %d relics %v", g.player.Gold, g.player.Relics)
 	}
 }
 
@@ -428,15 +467,31 @@ func TestGoldenIdolHideAddsRelicAndLosesEightPercentHP(t *testing.T) {
 	}
 }
 
-func TestGoldenIdolHasNoLeaveChoice(t *testing.T) {
+// The idol can be declined: three ways to take it, and Leave beside them.
+func TestGoldenIdolLeaveTakesNothing(t *testing.T) {
 	event := NewGoldenIdolEvent()
-	if got := len(event.Choices); got != 3 {
-		t.Fatalf("expected Golden Idol to have exactly 3 choices, got %d", got)
+	if got := len(event.Choices); got != 4 {
+		t.Fatalf("expected Golden Idol to have exactly 4 choices, got %d", got)
 	}
-	for _, choice := range event.Choices {
-		if choice.Label == "Leave" {
-			t.Fatal("expected Golden Idol not to include a Leave choice")
+
+	leave := event.Choices[len(event.Choices)-1]
+	if leave.Label != "Leave" {
+		t.Fatalf("expected the last Golden Idol choice to be Leave, got %q", leave.Label)
+	}
+
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 80, 80
+	beforeDeck, beforeRelics := len(g.player.Deck), len(g.player.Relics)
+
+	captureStdout(t, func() {
+		for _, action := range leave.Actions {
+			action.Apply(g)
 		}
+	})
+
+	if len(g.player.Relics) != beforeRelics || len(g.player.Deck) != beforeDeck || g.player.HP != 80 {
+		t.Fatalf("expected Leave to change nothing, got HP %d, %d relics, deck %d",
+			g.player.HP, len(g.player.Relics), len(g.player.Deck))
 	}
 }
 

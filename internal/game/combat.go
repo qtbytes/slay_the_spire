@@ -100,6 +100,9 @@ func (g *Game) initCombat() {
 	g.player.TurnActive = false
 	g.player.Powers = nil
 	g.player.NoBlockFromCardsTurns = 0
+	// Cleared so the relic hooks below are what set it: a softened Vulnerable
+	// multiplier must not outlive the relic that softened it (N'loth eats relics).
+	g.player.VulnerableDamagePercent = 0
 
 	g.player.OnCardExhausted = nil
 	g.player.OnCardDrawn = nil
