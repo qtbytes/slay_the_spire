@@ -10,18 +10,40 @@ import (
 
 // The potion belt and what drinking does (potion.go).
 
-func TestHasOutOfCombatPotion_BloodPotionOnlyBelowMaxHP(t *testing.T) {
+// A map-usable potion is offered whatever the state of the run: drinking a Blood
+// Potion at full HP wastes it, but that is the player's decision to make.
+func TestHasOutOfCombatPotion_BloodPotionOfferedEvenAtFullHP(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Potions = []core.Potion{{Name: "Blood Potion", Desc: "Heal 20% HP."}}
 
 	g.player.HP = g.player.MAX_HP
-	if g.hasOutOfCombatPotion() {
-		t.Fatal("Blood Potion at full HP should not surface the map [V] prompt")
+	if !g.hasOutOfCombatPotion() {
+		t.Fatal("Blood Potion at full HP should still surface the map [V] prompt")
 	}
 
 	g.player.HP = g.player.MAX_HP - 1
 	if !g.hasOutOfCombatPotion() {
 		t.Fatal("Blood Potion below max HP should surface the map [V] prompt")
+	}
+}
+
+// And drinking it there spends it, healing nothing it cannot heal.
+func TestBloodPotion_DrinkableAtFullHP(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{{Name: "Blood Potion"}}
+	g.player.HP = g.player.MAX_HP
+
+	captureStdout(t, func() {
+		if !g.usePotion(0, false) {
+			t.Fatal("expected a Blood Potion at full HP to be drinkable on the map")
+		}
+	})
+
+	if g.player.HP != g.player.MAX_HP {
+		t.Fatalf("expected HP to stay at the maximum, got %d/%d", g.player.HP, g.player.MAX_HP)
+	}
+	if len(g.player.Potions) != 0 {
+		t.Fatal("expected the potion spent")
 	}
 }
 

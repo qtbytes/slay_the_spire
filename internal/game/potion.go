@@ -227,28 +227,16 @@ func potionUsableOutsideCombat(name string) bool {
 	return false
 }
 
-// potionUsefulOutsideCombat reports whether drinking potion p on the map right
-// now would actually do something, so the [V] prompt and picker only surface a
-// potion that has an effect here — a Blood Potion is wasted at full HP.
-func (g *Game) potionUsefulOutsideCombat(p core.Potion) bool {
-	if !potionUsableOutsideCombat(p.Name) {
-		return false
-	}
-	if p.Name == "Blood Potion" {
-		return g.player.HP < g.player.MAX_HP
-	}
-	// Fruit Juice raises Max HP for good, and an Entropic Brew is worth at least
-	// the potion that takes its own place on the belt, so neither is ever wasted.
-	return true
-}
-
-// hasOutOfCombatPotion reports whether any held potion is worth using on the map.
+// hasOutOfCombatPotion reports whether any held potion can be used on the map.
+// Whether it is worth using is the player's call: a Blood Potion drunk at full
+// HP is a potion thrown away, but so is one held to the end of the run, and it
+// is not the game's business to hide the option.
 func (g *Game) hasOutOfCombatPotion() bool {
 	if g == nil || g.player == nil {
 		return false
 	}
 	for _, p := range g.player.Potions {
-		if g.potionUsefulOutsideCombat(p) {
+		if potionUsableOutsideCombat(p.Name) {
 			return true
 		}
 	}
@@ -259,7 +247,7 @@ func (g *Game) hasOutOfCombatPotion() bool {
 func (g *Game) useOutOfCombatPotion() {
 	usable := make([]int, 0, len(g.player.Potions))
 	for i, p := range g.player.Potions {
-		if g.potionUsefulOutsideCombat(p) {
+		if potionUsableOutsideCombat(p.Name) {
 			usable = append(usable, i)
 		}
 	}
