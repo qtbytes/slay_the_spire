@@ -67,6 +67,10 @@ type eventRampSave struct {
 type cardSave struct {
 	Data core.CardData
 	Misc int
+	// Bottled is the mark a Bottled Flame/Lightning/Tornado put on this card.
+	// Absent from saves written before the bottles existed, which is correct:
+	// nothing in those runs was bottled.
+	Bottled bool
 }
 
 // refreshCardData rebuilds a saved card's static data from the catalog, keeping
@@ -177,7 +181,7 @@ func (g *Game) snapshot(phase string, current *actmap.MapNode) (*SaveState, erro
 		if c == nil {
 			continue
 		}
-		deck = append(deck, cardSave{Data: c.CardData, Misc: c.Misc})
+		deck = append(deck, cardSave{Data: c.CardData, Misc: c.Misc, Bottled: c.Bottled})
 	}
 
 	visited := make([]nodeRef, 0, len(g.mapVisited))
@@ -377,6 +381,7 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 	for _, cs := range st.Player.Deck {
 		card := core.NewCard(refreshCardData(catalog, cs.Data), core.ResolveCardEffect(cs.Data.Name))
 		card.Misc = cs.Misc
+		card.Bottled = cs.Bottled
 		deck = append(deck, card)
 	}
 	role.Deck = deck

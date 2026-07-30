@@ -1230,11 +1230,28 @@ func (g *Game) playCost(card *core.Card) int {
 	if g.player.Corruption && card.Type == core.TypeSkill && cost != core.CostX {
 		return 0
 	}
-	// Medical Kit turns a Status into something you may play, for nothing.
-	if card.Unplayable && card.Type == core.TypeStatus && core.HasRelic(g.player.Relics, "Medical Kit") {
+	// Medical Kit and Blue Candle turn an unplayable card into something you may
+	// play, for nothing.
+	if card.Unplayable && g.relicUnlocksCard(card) {
 		return 0
 	}
 	return cost
+}
+
+// relicUnlocksCard reports whether a relic makes this otherwise unplayable card
+// playable: Medical Kit for a Status, Blue Candle for a Curse. Both exhaust what
+// they unlock, and the Candle charges 1 HP for it.
+func (g *Game) relicUnlocksCard(card *core.Card) bool {
+	if card == nil || g == nil || g.player == nil {
+		return false
+	}
+	switch card.Type {
+	case core.TypeStatus:
+		return core.HasRelic(g.player.Relics, "Medical Kit")
+	case core.TypeCurse:
+		return core.HasRelic(g.player.Relics, "Blue Candle")
+	}
+	return false
 }
 
 // willExhaustOnPlay reports whether playing this card sends it to the exhaust
@@ -1254,7 +1271,7 @@ func (g *Game) willExhaustOnPlay(card *core.Card) bool {
 	if g.player.Corruption && card.Type == core.TypeSkill {
 		return true
 	}
-	return core.HasRelic(g.player.Relics, "Medical Kit") && card.Type == core.TypeStatus
+	return g.relicUnlocksCard(card)
 }
 
 func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
@@ -1328,6 +1345,14 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		g.player.PlayedAttackThisTurn = false
 		g.player.PlayedSkillThisTurn = false
 		g.player.PlayedPowerThisTurn = false
+	}
+
+	// The Blue Candle's price for letting a Curse be played at all. Paid before
+	// the card resolves, and it can kill: burning the last HP off is the Candle's
+	// own risk, not something the curse did.
+	if card.Type == core.TypeCurse && core.HasRelic(g.player.Relics, "Blue Candle") {
+		fmt.Println("  The Blue Candle burns 1 HP.")
+		g.LoseHP(1)
 	}
 
 	// The card is in flight from here until it has resolved, which is what lets
@@ -1590,6 +1615,11 @@ func (g *Game) HandleUserTurn() {
 	// Bag of Preparation deals its two extra cards once, on the opening hand.
 	draw += g.player.ExtraDrawNextTurn
 	g.player.ExtraDrawNextTurn = 0
+	// A bottled card is one of the cards you open with, not an extra one, so what
+	// the bottles hand over comes off the deal.
+	if g.player.CombatTurnCount == 1 {
+		draw = max(0, draw-g.dealBottledCards())
+	}
 	// Draw Reduction (the Time Eater's Head Slam) costs a card off the top of
 	// every turn it lasts.
 	if g.player.HasPower(core.PowerDrawReduction) {
@@ -1721,7 +1751,7 @@ func (g *Game) HandleUserTurn() {
 				fmt.Printf("  Need %d energy, have %d.\n", cost, g.player.Energy)
 				continue
 			}
-			if card.Unplayable && !(core.HasRelic(g.player.Relics, "Medical Kit") && card.Type == core.TypeStatus) {
+			if card.Unplayable && !g.relicUnlocksCard(card) {
 				fmt.Printf("  %v is unplayable.\n", cardMenuName(card))
 				continue
 			}

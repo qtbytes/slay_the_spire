@@ -365,6 +365,12 @@ type Card struct {
 	Misc          int
 	CombatMisc    int
 
+	// Bottled marks the one card a Bottled Flame, Lightning or Tornado chose: it
+	// opens every combat in hand. The mark is on the card rather than on the
+	// relic, so removing or transforming the card empties the bottle, and Clone
+	// carries it into the draw pile with the copy.
+	Bottled bool
+
 	// costRandomized marks a CostForCombat that came from Confusion rather than
 	// from a card effect, so an upgrade knows which it may undo. It is a plain
 	// value, so Clone carries it with the copy.

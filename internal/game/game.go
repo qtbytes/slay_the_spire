@@ -86,6 +86,10 @@ func (g *Game) commonCombatRelicPool() []core.Relic {
 
 func (g *Game) uncommonCombatRelicPool() []core.Relic {
 	return []core.Relic{
+		{Name: "Blue Candle", Desc: "Unplayable Curse cards can now be played. Whenever you play a Curse, lose 1 HP and Exhaust it."},
+		{Name: "Bottled Flame", Desc: "Upon pickup, choose an Attack. Start each combat with this card in your hand."},
+		{Name: "Bottled Lightning", Desc: "Upon pickup, choose a Skill. Start each combat with this card in your hand."},
+		{Name: "Bottled Tornado", Desc: "Upon pickup, choose a Power card. Start each combat with this card in your hand."},
 		{Name: "Eternal Feather", Desc: "For every 5 cards in your deck, heal 3 HP whenever you enter a Rest Site."},
 		{Name: "Gremlin Horn", Desc: "Whenever an enemy dies, gain [E] and draw 1 card."},
 		{Name: "Horn Cleat", Desc: "At the start of your 2nd turn, gain 14 Block."},
@@ -264,13 +268,25 @@ var relicsNeverSoldInShops = map[string]bool{
 	"The Courier":  true,
 }
 
+// relicDeckGates are the relics that need something in the deck to be worth
+// offering, from the deck half of relics.md's spawning conditions. A bottle with
+// nothing to hold is not a relic.
+var relicDeckGates = map[string]func(*Game) bool{
+	"Bottled Flame":     func(g *Game) bool { return g.deckHasBottleableCard(core.TypeAttack) },
+	"Bottled Lightning": func(g *Game) bool { return g.deckHasBottleableCard(core.TypeSkill) },
+	"Bottled Tornado":   func(g *Game) bool { return g.deckHasBottleableCard(core.TypePower) },
+}
+
 // relicAvailableHere reports whether a relic may still be offered at the run's
-// current depth.
+// current depth, and to this deck.
 func (g *Game) relicAvailableHere(name string) bool {
 	if act, ok := relicActGates[name]; ok && g.act != act {
 		return false
 	}
 	if last, ok := relicFloorGates[name]; ok && int(g.floor) > last {
+		return false
+	}
+	if eligible, ok := relicDeckGates[name]; ok && !eligible(g) {
 		return false
 	}
 	return true
@@ -536,25 +552,39 @@ func (g *Game) chooseDeckCard(prompt string, backOut string, filter deckCardFilt
 		return -1
 	}
 
+	eligible := func(c *core.Card) bool {
+		switch filter {
+		case upgradeableDeckCards:
+			return canUpgrade(c)
+		case removableDeckCards:
+			return c == nil || !c.Unremovable
+		}
+		return true
+	}
+	return g.chooseDeckCardWhere(prompt, backOut, eligible, filter == upgradeableDeckCards)
+}
+
+// chooseDeckCardWhere is chooseDeckCard over an arbitrary rule, for the prompts
+// whose eligibility is not one of the standing filters — the three bottles,
+// which each want a non-basic card of one type. showUpgrades previews what an
+// upgrade would do to each listed card.
+func (g *Game) chooseDeckCardWhere(prompt string, backOut string, eligible func(*core.Card) bool, showUpgrades bool) int {
+	if len(g.player.Deck) == 0 {
+		return -1
+	}
+
 	options := make([]int, 0, len(g.player.Deck))
 	listed := make([]*core.Card, 0, len(g.player.Deck))
 	for i, c := range g.player.Deck {
-		switch filter {
-		case upgradeableDeckCards:
-			if !canUpgrade(c) {
-				continue
-			}
-		case removableDeckCards:
-			if c != nil && c.Unremovable {
-				continue
-			}
+		if !eligible(c) {
+			continue
 		}
 		options = append(options, i)
 		listed = append(listed, c)
 	}
 
 	fmt.Println(prompt)
-	printCardMenu(listed, filter == upgradeableDeckCards)
+	printCardMenu(listed, showUpgrades)
 
 	if len(options) == 0 {
 		return -1

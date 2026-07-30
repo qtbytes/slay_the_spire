@@ -2452,3 +2452,65 @@ func TestRedSkull_StacksWithCombatStartStrength(t *testing.T) {
 		t.Fatalf("expected Vajra's 1 plus the Skull's 3, got %d", got)
 	}
 }
+
+// The Blue Candle makes a Curse playable, charges 1 HP for it, and exhausts it —
+// which is how a Curse finally leaves a deck that cannot remove it.
+func TestBlueCandle_PlaysACurseForOneHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Blue Candle",
+		Desc: "Unplayable Curse cards can now be played. Whenever you play a Curse, lose 1 HP and Exhaust it.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+	g.player.HP, g.player.MAX_HP = 80, 80
+	g.player.Energy = 3
+
+	curse := mustCurseCard(t, catalog, "Regret")
+	if !curse.Unplayable {
+		t.Fatal("expected Regret to be unplayable without the Candle")
+	}
+	if !g.relicUnlocksCard(curse) {
+		t.Fatal("expected the Candle to unlock a Curse")
+	}
+
+	g.player.Hand = []*core.Card{curse}
+	energyBefore := g.player.Energy
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.HP; got != 79 {
+		t.Fatalf("expected the Candle to burn 1 HP (80 -> 79), got %d", got)
+	}
+	if got := g.player.Energy; got != energyBefore {
+		t.Fatalf("expected the Curse to cost no energy, got %d -> %d", energyBefore, got)
+	}
+	if len(g.player.ExhaustPile) != 1 || g.player.ExhaustPile[0].Name != "Regret" {
+		t.Fatalf("expected the Curse to exhaust, exhaust pile: %v", g.player.ExhaustPile)
+	}
+	if len(g.player.Hand) != 0 {
+		t.Fatalf("expected the Curse to leave the hand, got %v", g.player.Hand)
+	}
+}
+
+// Without the Candle a Status is still unlocked by the Medical Kit and a Curse by
+// nothing: the two relics unlock their own card type and no other.
+func TestRelicUnlocksCard_EachRelicUnlocksItsOwnType(t *testing.T) {
+	g, catalog := newTestGame(t)
+	curse := mustCurseCard(t, catalog, "Regret")
+	status := core.MakeWound()
+
+	if g.relicUnlocksCard(curse) || g.relicUnlocksCard(status) {
+		t.Fatal("expected nothing to be unlocked with neither relic held")
+	}
+
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Medical Kit", Desc: "Unplayable Status cards can now be played."})
+	if !g.relicUnlocksCard(status) || g.relicUnlocksCard(curse) {
+		t.Fatal("expected the Medical Kit to unlock a Status and not a Curse")
+	}
+
+	g.player.Relics = core.RemoveRelic(g.player.Relics, "Medical Kit")
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Blue Candle", Desc: "Unplayable Curse cards can now be played."})
+	if !g.relicUnlocksCard(curse) || g.relicUnlocksCard(status) {
+		t.Fatal("expected the Blue Candle to unlock a Curse and not a Status")
+	}
+}

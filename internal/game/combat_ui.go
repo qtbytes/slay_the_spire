@@ -53,7 +53,7 @@ func (g *Game) printCombatState() {
 		// while the hand holds anything that is not an Attack.
 		entangled := c.Type == core.TypeAttack && g.player.PowerAmount(core.PowerEntangle) > 0
 		clashBlocked := c.Name == "Clash" && !g.canPlayClash()
-		unlocked := c.Type == core.TypeStatus && core.HasRelic(g.player.Relics, "Medical Kit")
+		unlocked := g.relicUnlocksCard(c)
 		blocked := (c.Unplayable && !unlocked) || entangled || clashBlocked
 		costLabel := formatCost(cost)
 		if blocked {

@@ -101,6 +101,12 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 	switch relic.Name {
 	case "Astrolabe":
 		g.resolveAstrolabe()
+	case "Bottled Flame":
+		g.resolveBottle(relic.Name, core.TypeAttack)
+	case "Bottled Lightning":
+		g.resolveBottle(relic.Name, core.TypeSkill)
+	case "Bottled Tornado":
+		g.resolveBottle(relic.Name, core.TypePower)
 	case "Black Blood":
 		// Black Blood is an upgrade of the starter, not a second relic.
 		g.player.Relics = core.RemoveRelic(g.player.Relics, "Burning Blood")
@@ -412,4 +418,73 @@ func (g *Game) resolveOrrery() {
 		// cannot cost the player the rest of the relic.
 		g.chooseCardReward(rewards, fmt.Sprintf("  Choose a card to add to your deck (%d of %d):", i+1, orreryPicks))
 	}
+}
+
+// ─── The bottles ─────────────────────────────────────────────────────────────
+
+// bottleableCard reports whether a bottle may take this card: one of its own
+// type, and not a Basic starter — a bottle that could hold a Strike would be
+// holding nothing worth carrying, which is what relics.md's "non-basic attack in
+// deck" condition says.
+func bottleableCard(c *core.Card, cardType core.CardType) bool {
+	return c != nil && c.Type == cardType &&
+		c.Rarity != core.RarityBasic && !c.Bottled
+}
+
+// deckHasBottleableCard reports whether the deck holds anything the bottle for
+// cardType could take. It gates the relic's appearance: an empty bottle is no
+// relic at all.
+func (g *Game) deckHasBottleableCard(cardType core.CardType) bool {
+	if g == nil || g.player == nil {
+		return false
+	}
+	for _, c := range g.player.Deck {
+		if bottleableCard(c, cardType) {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveBottle asks which card goes into the bottle and marks it. The mark
+// travels with the card, so removing or transforming it later empties the
+// bottle — the relic keeps its place on the shelf and stops doing anything,
+// exactly as it would if the card had never been chosen.
+func (g *Game) resolveBottle(relicName string, cardType core.CardType) {
+	if !g.deckHasBottleableCard(cardType) {
+		fmt.Printf("  %s has nothing to hold.\n", relicName)
+		return
+	}
+	prompt := fmt.Sprintf("  %s: choose the %s it will hold:", relicName, strings.ToLower(string(cardType)))
+	idx := g.chooseDeckCardWhere(prompt, "", func(c *core.Card) bool {
+		return bottleableCard(c, cardType)
+	}, false)
+	if idx < 0 || idx >= len(g.player.Deck) || g.player.Deck[idx] == nil {
+		return
+	}
+	g.player.Deck[idx].Bottled = true
+	fmt.Printf("  %s now holds %s. It will open every combat in your hand.\n",
+		relicName, cardMenuName(g.player.Deck[idx]))
+}
+
+// dealBottledCards moves every bottled card out of the draw pile and into the
+// opening hand, and reports how many it moved so the deal can be that much
+// shorter: a bottled card is one of the five you open with, not a sixth.
+func (g *Game) dealBottledCards() int {
+	if g == nil || g.player == nil {
+		return 0
+	}
+	moved := 0
+	kept := g.player.DrawPile[:0]
+	for _, c := range g.player.DrawPile {
+		if c != nil && c.Bottled && len(g.player.Hand) < maxHandSize {
+			g.player.Hand = append(g.player.Hand, c)
+			fmt.Printf("  The bottle opens: %s.\n", cardMenuName(c))
+			moved++
+			continue
+		}
+		kept = append(kept, c)
+	}
+	g.player.DrawPile = kept
+	return moved
 }

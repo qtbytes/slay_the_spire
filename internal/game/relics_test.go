@@ -772,6 +772,7 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 			"War Paint", "Whetstone",
 		},
 		"Uncommon": {
+			"Blue Candle", "Bottled Flame", "Bottled Lightning", "Bottled Tornado",
 			"Eternal Feather", "Gremlin Horn", "Horn Cleat", "Ink Bottle", "Kunai", "Letter Opener",
 			"Meat on the Bone", "Mercury Hourglass", "Mummified Hand", "Ornamental Fan",
 			"Pantograph", "Paper Phrog", "Pear", "Question Card", "Self-Forming Clay",
@@ -840,5 +841,135 @@ func TestRedMask_ComesFromItsEventsAndNoPool(t *testing.T) {
 	})
 	if !core.HasRelic(g2.player.Relics, "Red Mask") {
 		t.Fatalf("expected the Tomb to hand over the mask, relics: %v", g2.player.Relics)
+	}
+}
+
+// ─── The bottles ─────────────────────────────────────────────────────────────
+
+// A bottle is offered only to a deck that holds something it could take, and
+// Basic starters do not count: a bottle holding a Strike holds nothing.
+func TestBottles_OfferedOnlyWithANonBasicCardOfTheirType(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.floor = 1
+
+	// The starting deck is Strikes, Defends and a Bash, every one of them Basic,
+	// so no bottle has anything to hold yet.
+	for _, name := range []string{"Bottled Flame", "Bottled Lightning", "Bottled Tornado"} {
+		if g.relicAvailableHere(name) {
+			t.Fatalf("expected %s to be withheld from a deck of only Basic cards", name)
+		}
+	}
+
+	// One card of a type is enough, and only for that type's bottle.
+	g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Inflame")) // a Power
+	if !g.relicAvailableHere("Bottled Tornado") {
+		t.Fatal("expected Bottled Tornado once the deck holds a Power")
+	}
+	for _, name := range []string{"Bottled Flame", "Bottled Lightning"} {
+		if g.relicAvailableHere(name) {
+			t.Fatalf("expected %s to still be withheld, the Power is not its type", name)
+		}
+	}
+
+	g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Cleave")) // an Attack
+	if !g.relicAvailableHere("Bottled Flame") {
+		t.Fatal("expected Bottled Flame once the deck holds a non-basic Attack")
+	}
+}
+
+// Picking the bottle up marks a card, and that card then opens every combat in
+// hand — as one of the five dealt, not a sixth.
+func TestBottledTornado_OpensEveryCombatInHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	inflame := mustIroncladCard(t, catalog, "Inflame")
+	g.player.Deck = append(g.player.Deck, inflame)
+	g.queuedInputs = []uint{1} // the only Power on offer
+
+	captureStdout(t, func() {
+		g.applyRelicPickupEffects(core.Relic{Name: "Bottled Tornado", Desc: "Upon pickup, choose a Power card."})
+	})
+
+	if !inflame.Bottled {
+		t.Fatal("expected the chosen Power to be marked as bottled")
+	}
+
+	for combat := 1; combat <= 2; combat++ {
+		g.initCombat()
+		captureStdout(t, func() { g.HandleUserTurn() })
+
+		if got := len(g.player.Hand); got != 5 {
+			t.Fatalf("combat %d: expected a hand of 5, got %d", combat, got)
+		}
+		held := false
+		for _, c := range g.player.Hand {
+			held = held || (c != nil && c.Name == "Inflame")
+		}
+		if !held {
+			t.Fatalf("combat %d: expected the bottled Inflame in the opening hand, got %v", combat, g.player.Hand)
+		}
+	}
+}
+
+// Removing the bottled card empties the bottle: the mark lives on the card.
+func TestBottle_EmptiesWhenItsCardLeavesTheDeck(t *testing.T) {
+	g, catalog := newTestGame(t)
+	inflame := mustIroncladCard(t, catalog, "Inflame")
+	g.player.Deck = append(g.player.Deck, inflame)
+	g.queuedInputs = []uint{1}
+	captureStdout(t, func() {
+		g.applyRelicPickupEffects(core.Relic{Name: "Bottled Tornado", Desc: "Upon pickup, choose a Power card."})
+	})
+
+	if !g.removeDeckCardAt(len(g.player.Deck) - 1) {
+		t.Fatal("expected to remove the bottled card")
+	}
+
+	g.initCombat()
+	captureStdout(t, func() { g.HandleUserTurn() })
+
+	for _, c := range g.player.Hand {
+		if c != nil && c.Name == "Inflame" {
+			t.Fatal("expected the emptied bottle to hand over nothing")
+		}
+	}
+}
+
+// The mark survives a save and a load: the bottle is still full next session.
+func TestBottle_SurvivesASaveAndLoad(t *testing.T) {
+	g, catalog := newTestGame(t)
+	inflame := mustIroncladCard(t, catalog, "Inflame")
+	g.player.Deck = append(g.player.Deck, inflame)
+	g.queuedInputs = []uint{1}
+	captureStdout(t, func() {
+		g.applyRelicPickupEffects(core.Relic{Name: "Bottled Tornado", Desc: "Upon pickup, choose a Power card."})
+	})
+
+	// A save is written between rooms and read back the next session.
+	chdirTemp(t)
+	g.actMap = actmap.GenerateAct(g.rng, 1)
+	g.mapNextFloor, g.mapNextCols = 1, []int{0}
+	st, err := g.snapshot(phaseRoom, g.actMap.NodeAt(g.mapNextFloor, g.mapNextCols[0]))
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	if err := writeSave(st); err != nil {
+		t.Fatalf("writeSave: %v", err)
+	}
+	loaded, err := LoadGame(g.catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+
+	bottled := 0
+	for _, c := range loaded.player.Deck {
+		if c != nil && c.Bottled {
+			bottled++
+			if c.Name != "Inflame" {
+				t.Fatalf("the wrong card came back bottled: %s", c.Name)
+			}
+		}
+	}
+	if bottled != 1 {
+		t.Fatalf("expected exactly one bottled card after a load, got %d", bottled)
 	}
 }
