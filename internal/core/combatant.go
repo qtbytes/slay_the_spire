@@ -132,11 +132,8 @@ func (r *Combatant) TickPowersStartOfTurn(ctx PowerContext) {
 }
 
 // TickPowersEndOfTurn fires every power's end-of-turn hook, then prunes powers
-// that have dropped to zero stacks (turn-scoped powers zero themselves here).
-// PruneZeroPowers drops every power spent down to nothing, so a charge used up
-// or a Regeneration faded out stops being listed.
-func (r *Combatant) PruneZeroPowers() { r.pruneZeroPowers() }
-
+// that have dropped to zero stacks (turn-scoped powers zero themselves here, and
+// so does a Regeneration that has faded out).
 func (r *Combatant) TickPowersEndOfTurn(ctx PowerContext) {
 	for _, p := range r.Powers {
 		p.OnEndOfTurn(r, ctx)

@@ -1505,9 +1505,6 @@ func (g *Game) endPlayerTurn() {
 	}
 
 	g.player.TickPowersEndOfTurn(g)
-	// A power spent down to nothing during the tick (a faded Regeneration) stops
-	// being one the player has.
-	g.player.PruneZeroPowers()
 	if g.player.TheBombTurns > 0 {
 		g.player.TheBombTurns--
 		if g.player.TheBombTurns == 0 && g.player.TheBombDamage > 0 {
