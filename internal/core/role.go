@@ -29,12 +29,13 @@ const (
 	BuffDrawReduction BuffType = "Draw Reduction"
 )
 
-// Role is the player: a Combatant plus the deck, piles, relics, energy economy,
-// and the Ironclad card-effect bookkeeping that only the player needs.
+// Role is the player: a Combatant plus the deck, piles, energy economy, and the
+// Ironclad card-effect bookkeeping that only the player needs. The relics
+// themselves live on the embedded Combatant (r.Relics still reaches them), so
+// the shared combat math can ask a target what it is carrying.
 type Role struct {
 	Combatant
 
-	Relics              []Relic
 	Potions             []Potion
 	Gold                int
 	ToolboxPending      bool

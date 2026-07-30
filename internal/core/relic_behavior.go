@@ -78,7 +78,12 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //     Strange Spoon / Chemical X / Hand Drill (card handling), shop pricing
 //     (Membership Card, Smiling Mask, The Courier), room shaping (Tiny Chest,
 //     Juzu Bracelet), enemy-HP scaling (Preserved Insect, Neow's Lament),
-//     potion heal (Toy Ornithopter).
+//     potion heal (Toy Ornithopter). A relic that bends a rule of the combat
+//     math belongs here too, asked via Combatant.HasRelic where the rule is
+//     applied — Odd Mushroom on the Vulnerable multiplier, and Ginger and
+//     Turnip refusing Weak and Frail in ApplyBuff when they land. Modelling one
+//     as a Power, or as a field a hook has to set at combat start, duplicates
+//     state that the relic list already holds.
 //   - Order-coupled effects: Burning Blood + Meat on the Bone (Meat's <=50%
 //     test is snapshotted before Burning Blood heals) and The Abacus (a shuffle
 //     event); Mercury Hourglass / Warped Tongs need hand access and turn
@@ -363,19 +368,6 @@ func (clockworkSouvenirBehavior) OnCombatStart(ctx RelicContext) {
 	ctx.Player().ApplyBuff(&ctx.Player().Combatant, BuffArtifact, 1)
 }
 
-// OddMushroomVulnerablePercent is the extra damage Odd Mushroom leaves a
-// Vulnerable player taking, in place of the usual 50%.
-const OddMushroomVulnerablePercent = 25
-
-// oddMushroomBehavior softens Vulnerable for the rest of the combat. Set at
-// combat start rather than on pickup so the relic needs nothing saved: holding
-// it is the whole state.
-type oddMushroomBehavior struct{ BaseRelicBehavior }
-
-func (oddMushroomBehavior) OnCombatStart(ctx RelicContext) {
-	ctx.Player().VulnerableDamagePercent = OddMushroomVulnerablePercent
-}
-
 // gremlinVisageBehavior starts combat with 1 Weak.
 type gremlinVisageBehavior struct{ BaseRelicBehavior }
 
@@ -539,7 +531,6 @@ func init() {
 
 	RegisterRelicBehavior("Clockwork Souvenir", func() RelicBehavior { return clockworkSouvenirBehavior{} })
 	RegisterRelicBehavior("Gremlin Visage", func() RelicBehavior { return gremlinVisageBehavior{} })
-	RegisterRelicBehavior("Odd Mushroom", func() RelicBehavior { return oddMushroomBehavior{} })
 	RegisterRelicBehavior("Sling of Courage", func() RelicBehavior { return slingOfCourageBehavior{} })
 	RegisterRelicBehavior("Anchor", func() RelicBehavior { return anchorBehavior{} })
 	RegisterRelicBehavior("Bag of Marbles", func() RelicBehavior { return bagOfMarblesBehavior{} })

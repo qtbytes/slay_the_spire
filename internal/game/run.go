@@ -206,8 +206,8 @@ func (c Character) build(catalog *cards.Catalog) *core.Role {
 			HP:        c.MaxHP,
 			MAX_HP:    c.MaxHP,
 			MaxEnergy: c.StartEnergy,
+			Relics:    []core.Relic{c.StarterRelic},
 		},
-		Relics: []core.Relic{c.StarterRelic},
 	}
 
 	cards := c.pool(catalog)

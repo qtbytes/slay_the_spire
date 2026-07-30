@@ -35,10 +35,12 @@ type Combatant struct {
 	TurnActive              bool
 	HPDamageTakenThisCombat int // Blood for Blood
 	NoBlockFromCardsTurns   int // Cannot gain Block from cards for N turns
-	// VulnerableDamagePercent bends how much extra damage this combatant takes
-	// while Vulnerable. Zero means the usual 50%; Odd Mushroom sets the player's
-	// to 25 at the start of each combat.
-	VulnerableDamagePercent int
+
+	// Relics is what this combatant carries. Only the player ever holds any, but
+	// it lives here rather than on Role because the shared combat math has to ask
+	// a *Combatant* what it is carrying: the rule a relic bends belongs to the
+	// side being hit, not to whoever is swinging. See HasRelic.
+	Relics []Relic
 
 	// Combat hooks fired by the shared methods. Nil unless installed; both the
 	// player and enemies set some of these (e.g. curl-up on OnLoseHP).
@@ -399,13 +401,26 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	return target.ReduceForIntangible(d)
 }
 
-// DefaultVulnerablePercent is the extra damage a Vulnerable target takes.
-const DefaultVulnerablePercent = 50
+// HasRelic reports whether this combatant carries the named relic. Always false
+// for enemies, which carry none.
+//
+// This is how a relic that bends a rule of the combat math states its case:
+// asked at the moment the rule is applied, never mirrored into a Power or into a
+// field some hook has to remember to set. Odd Mushroom below is the pattern;
+// Ginger and Turnip refusing Weak and Frail in ApplyBuff will be the same shape.
+func (r *Combatant) HasRelic(name string) bool { return HasRelic(r.Relics, name) }
+
+// The extra damage a Vulnerable target takes: half again as much, or a quarter
+// more for whoever is carrying an Odd Mushroom.
+const (
+	DefaultVulnerablePercent     = 50
+	OddMushroomVulnerablePercent = 25
+)
 
 // vulnerablePercent is the extra damage r takes while Vulnerable, in percent.
 func (r *Combatant) vulnerablePercent() int {
-	if r.VulnerableDamagePercent > 0 {
-		return r.VulnerableDamagePercent
+	if r.HasRelic("Odd Mushroom") {
+		return OddMushroomVulnerablePercent
 	}
 	return DefaultVulnerablePercent
 }
