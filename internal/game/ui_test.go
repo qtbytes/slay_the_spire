@@ -685,3 +685,30 @@ func TestReadHandSelection_SmallHandRejectsOutOfRange(t *testing.T) {
 		}
 	})
 }
+
+// The event menu describes a choice with its Description when it has one, and
+// falls back to what its actions say they do — a fight or a card draft would
+// otherwise be offered as "Nothing happens.". Never both: a choice carrying a
+// Description that its actions repeat must not print the sentence twice.
+func TestEventChoiceText_PrefersDescriptionThenActions(t *testing.T) {
+	described := EventChoice{
+		Label:       "Outrun",
+		Description: "Obtain Golden Idol. Become Cursed: Injury.",
+		Actions: []EventAction{
+			GainSpecificRelic{relic: goldenIdol},
+			AddCurse{name: "Injury"},
+		},
+	}
+	if got := eventChoiceText(described); got != described.Description {
+		t.Fatalf("expected the Description alone, got %q", got)
+	}
+
+	fight := EventChoice{Label: "Fight", Actions: []EventAction{maskedBanditsFight{}}}
+	if got := eventChoiceText(fight); got != (maskedBanditsFight{}).String() {
+		t.Fatalf("expected a described fight, got %q", got)
+	}
+
+	if got := eventChoiceText(EventChoice{Label: "Leave"}); got != "Nothing happens." {
+		t.Fatalf("expected an empty choice to read as nothing happening, got %q", got)
+	}
+}

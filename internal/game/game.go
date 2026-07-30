@@ -512,6 +512,19 @@ func (g *Game) chooseDeckCard(prompt string, backOut string, filter deckCardFilt
 	return options[choice]
 }
 
+// eventChoiceText is the line a choice offers itself with: its own Description
+// when it has one, otherwise whatever its actions describe themselves as — a
+// fight or a card draft would read as "Nothing happens." without that fallback.
+func eventChoiceText(choice EventChoice) string {
+	if choice.Description != "" {
+		return choice.Description
+	}
+	if text := choice.String(); text != "" {
+		return text
+	}
+	return "Nothing happens."
+}
+
 func (g *Game) runEvent() {
 	event := g.randomEvent()
 	if len(event.Choices) == 0 {
@@ -568,20 +581,12 @@ func (g *Game) runEvent() {
 	// Potions are already shown by the room-entry status line (enterRoom); don't
 	// print them again here.
 	for i, choice := range choices {
-		desc := choice.Description
-		if desc == "" {
-			desc = "Nothing happens."
-		}
-		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, desc)
+		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, eventChoiceText(choice))
 	}
 
 	choiceIdx := int(g.Read(uint8(len(choices)))) - 1
 	choice := choices[choiceIdx]
-	desc := choice.Description
-	if desc == "" {
-		desc = "Nothing happens."
-	}
-	fmt.Printf("  Chose: %s — %s\n", choice.Label, desc)
+	fmt.Printf("  Chose: %s — %s\n", choice.Label, eventChoiceText(choice))
 	for _, action := range choice.Actions {
 		if action != nil {
 			action.Apply(g)
