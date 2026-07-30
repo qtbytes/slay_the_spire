@@ -24,11 +24,12 @@ var markOfTheBloom = core.Relic{Name: "Mark of the Bloom", Desc: "You can no lon
 // one of its two charges to do it. A negated Curse never reaches the deck, so
 // none of the other obtain relics see it either.
 //
-// A Curse that cannot be removed from the deck is beyond the charm: those are
-// the ones a relic charges as its own price (the Necronomicurse, the Bell's), and
-// a charm that undid the price would hand over the relic for free.
+// Every Curse counts, the unremovable ones included: a charm that stops a Curse
+// from arriving is never asked whether the deck could have shed it later, so the
+// Necronomicurse is turned away at the door like any other — the relic that
+// charges it keeps its upside and loses its price.
 func (g *Game) omamoriNegates(card *core.Card) bool {
-	if card.Type != core.TypeCurse || card.Unremovable {
+	if card.Type != core.TypeCurse {
 		return false
 	}
 	if !g.player.SpendRelicCharge("Omamori") {

@@ -1262,10 +1262,10 @@ func TestOmamori_NegatesTwoCursesThenLetsTheThirdThrough(t *testing.T) {
 	}
 }
 
-// The charm cannot undo a Curse that is a relic's own price: the Necronomicurse
-// cannot leave the deck by any means, and negating it would hand the
-// Necronomicon over for free.
-func TestOmamori_LeavesAnUnremovableCurseAlone(t *testing.T) {
+// A Curse that could never leave the deck is exactly the one worth negating, so
+// the charm turns the Necronomicurse away too — the Necronomicon keeps its
+// upside and loses its price.
+func TestOmamori_NegatesAnUnremovableCurseToo(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Deck = nil
 	giveCombatRelic(t, g, "Omamori")
@@ -1274,13 +1274,16 @@ func TestOmamori_LeavesAnUnremovableCurseAlone(t *testing.T) {
 	if !curse.Unremovable {
 		t.Fatal("expected the Necronomicurse to be unremovable")
 	}
-	captureStdout(t, func() { g.AddCardToDeck(curse) })
+	out := captureStdout(t, func() { g.AddCardToDeck(curse) })
 
-	if len(g.player.Deck) != 1 {
-		t.Fatalf("expected the Necronomicurse to stick, deck holds %d cards", len(g.player.Deck))
+	if len(g.player.Deck) != 0 {
+		t.Fatalf("expected the Necronomicurse negated, deck holds %d cards", len(g.player.Deck))
 	}
-	if cur, _, _ := g.player.RelicCounter("Omamori"); cur != 2 {
-		t.Fatalf("expected both charges intact, got %d", cur)
+	if !strings.Contains(out, "Omamori negates Necronomicurse.") {
+		t.Fatalf("expected the negation to be reported, got:\n%s", out)
+	}
+	if cur, _, _ := g.player.RelicCounter("Omamori"); cur != 1 {
+		t.Fatalf("expected one charge spent, %d left", cur)
 	}
 }
 
