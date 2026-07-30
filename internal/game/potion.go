@@ -390,12 +390,20 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		fmt.Printf("  Weak Potion applies %d Weak to %s.\n", 3*potency, target.Name)
 		used = true
 
-	case "Attack Potion", "Power Potion", "Skill Potion":
+	// The four potions that conjure a card: one type each, chosen from three.
+	case "Attack Potion", "Power Potion", "Skill Potion", "Colorless Potion":
 		var offers []*core.Card
 		switch potion.Name {
 		case "Attack Potion":
 			for range 3 {
 				if c := g.RandomAttackCard(); c != nil {
+					c.SetTempCost(0)
+					offers = append(offers, c)
+				}
+			}
+		case "Colorless Potion":
+			for range 3 {
+				if c := g.RandomColorlessCard(); c != nil {
 					c.SetTempCost(0)
 					offers = append(offers, c)
 				}

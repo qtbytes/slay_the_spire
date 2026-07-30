@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -155,6 +156,39 @@ func TestAttackPotion_OffersZeroCostAttackCards(t *testing.T) {
 	}
 	if c.EffectiveCost() != 0 {
 		t.Fatalf("expected a potion-generated card to cost 0 this turn, got %d", c.EffectiveCost())
+	}
+}
+
+// The Colorless Potion is the fourth of the card-conjuring potions: three
+// Colorless cards to choose from, the chosen one free for the turn.
+func TestColorlessPotion_OffersThreeColorlessCardsFree(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Hand = nil
+	g.player.Potions = []core.Potion{{Name: "Colorless Potion"}}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() {
+		if !g.usePotion(0, true) {
+			t.Fatal("expected the Colorless Potion to resolve")
+		}
+	})
+
+	if n := strings.Count(out, "Choose 1 of 3 cards from Colorless Potion:"); n != 1 {
+		t.Fatalf("expected one offer of three cards, got:\n%s", out)
+	}
+	if len(g.player.Hand) != 1 {
+		t.Fatalf("expected one card in hand, got %d", len(g.player.Hand))
+	}
+	card := g.player.Hand[0]
+	if _, ok := core.FindCard(catalog.Colorless, card.Name); !ok {
+		t.Fatalf("expected a Colorless card, got %s", card.Name)
+	}
+	if card.EffectiveCost() != 0 {
+		t.Fatalf("expected the conjured card free this turn, costs %d", card.EffectiveCost())
+	}
+	if len(g.player.Potions) != 0 {
+		t.Fatal("expected the potion spent")
 	}
 }
 

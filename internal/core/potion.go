@@ -96,6 +96,11 @@ func BasicPotionPool() []Potion {
 			Rarity: PotionCommon,
 		},
 		{
+			Name:   "Colorless Potion",
+			Desc:   "Choose 1 of 3 random Colorless cards to add to your hand this turn. It costs 0 this turn.",
+			Rarity: PotionCommon,
+		},
+		{
 			Name:   "Dexterity Potion",
 			Desc:   "Gain 2 Dexterity.",
 			Rarity: PotionCommon,
