@@ -2724,3 +2724,60 @@ func TestHPLoss_RelicsStayQuietOutsideCombat(t *testing.T) {
 		t.Fatalf("expected the HP cost itself to land (80 -> 73), got %d", got)
 	}
 }
+
+// Orichalcum stacks with the Block granted at the same moment it fires. It asks
+// whether the turn is ending bare, and Metallicize, Plated Armor and Thread and
+// Needle all pay out at the end of the turn too — so the answer must be taken
+// before they do, or the relic is dead in every deck that has one.
+// https://slay-the-spire.fandom.com/wiki/Orichalcum
+func TestOrichalcum_StacksWithEndOfTurnBlockSources(t *testing.T) {
+	orichalcum := core.Relic{Name: "Orichalcum", Desc: "If you end your turn without Block, gain 6 Block."}
+
+	for _, tc := range []struct {
+		name  string
+		setup func(g *Game)
+		want  uint
+	}{
+		{"Metallicize", func(g *Game) { g.player.AddPower(core.PowerMetallicize, 4) }, 10},
+		{"Plated Armor", func(g *Game) { g.player.AddPower(core.PowerPlatedArmor, 4) }, 10},
+		{"Thread and Needle", func(g *Game) {
+			g.player.Relics = append(g.player.Relics, core.Relic{
+				Name: "Thread and Needle",
+				Desc: "Start each combat with 4 Plated Armor.",
+			})
+			captureStdout(t, func() { g.initCombat() })
+		}, 10},
+		{"nothing else", func(g *Game) {}, 6},
+	} {
+		g, _ := newTestGame(t)
+		g.player.Relics = append(g.player.Relics, orichalcum)
+		tc.setup(g)
+		g.player.Hand = nil
+		g.player.Block = 0
+
+		captureStdout(t, func() { g.endPlayerTurn() })
+
+		if got := g.player.Block; got != tc.want {
+			t.Fatalf("Orichalcum with %s: ended the turn on %d Block, want %d", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A card played for Block is what Orichalcum answers to: the turn did not end
+// bare, so the relic stays quiet and only Metallicize pays.
+func TestOrichalcum_StaysQuietWhenACardBlocked(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Orichalcum",
+		Desc: "If you end your turn without Block, gain 6 Block.",
+	})
+	g.player.AddPower(core.PowerMetallicize, 4)
+	g.player.Hand = nil
+	g.player.Block = 5 // a Defend earlier in the turn
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if got := g.player.Block; got != 9 {
+		t.Fatalf("expected the 5 Block plus Metallicize's 4 and nothing from Orichalcum, got %d", got)
+	}
+}

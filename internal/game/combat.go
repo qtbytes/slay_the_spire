@@ -1474,6 +1474,13 @@ func (g *Game) endPlayerTurn() {
 
 	g.player.CannotDrawThisTurn = false
 
+	// Relics answer the end of the turn before the powers do, and Orichalcum is
+	// why: it asks whether the turn is ending with no Block, and Metallicize,
+	// Plated Armor and the rest grant theirs at this same moment. Asked after
+	// them it would never find a bare turn, and the relic would be dead in every
+	// deck that has one — where the two are supposed to stack.
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) })
+
 	g.player.TickPowersEndOfTurn(g)
 	if g.player.TheBombTurns > 0 {
 		g.player.TheBombTurns--
@@ -1486,7 +1493,6 @@ func (g *Game) endPlayerTurn() {
 			g.removeDead()
 		}
 	}
-	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) })
 }
 
 // HandleUserTurn runs the player's full turn:
