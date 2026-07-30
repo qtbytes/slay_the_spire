@@ -382,10 +382,10 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	if r.PowerAmount(PowerWeak) > 0 {
 		d = int(float64(d) * 0.75)
 	}
-	// Vulnerable: target takes 50% more damage (floor), or whatever the target
-	// has bent that to — Odd Mushroom softens it to 25%.
+	// Vulnerable: target takes 50% more damage (floor), or whatever either side
+	// has bent that to — Odd Mushroom softens it, Paper Phrog sharpens it.
 	if target.PowerAmount(PowerVulnerable) > 0 {
-		d = int(float64(d) * (1 + float64(target.vulnerablePercent())/100))
+		d = int(float64(d) * (1 + float64(target.vulnerablePercent(r))/100))
 	}
 	// Slow: the target takes 10% more per card it has played this turn, so the
 	// same attack hits a busy turn far harder than a quiet one.
@@ -410,19 +410,70 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 // Ginger and Turnip refusing Weak and Frail in ApplyBuff will be the same shape.
 func (r *Combatant) HasRelic(name string) bool { return HasRelic(r.Relics, name) }
 
-// The extra damage a Vulnerable target takes: half again as much, or a quarter
-// more for whoever is carrying an Odd Mushroom.
+// The extra damage a Vulnerable target takes: half again as much, a quarter more
+// for whoever carries an Odd Mushroom, three quarters more when a Paper Phrog is
+// on the other side of the swing.
 const (
 	DefaultVulnerablePercent     = 50
 	OddMushroomVulnerablePercent = 25
+	PaperPhrogVulnerablePercent  = 75
 )
 
-// vulnerablePercent is the extra damage r takes while Vulnerable, in percent.
-func (r *Combatant) vulnerablePercent() int {
+// vulnerablePercent is the extra damage r takes while Vulnerable from a hit by
+// attacker, in percent. The two relics that bend it cannot both apply: the Phrog
+// belongs to whoever is swinging and the Mushroom to whoever is being hit, and
+// only the player carries relics, so at most one side of any swing has either.
+func (r *Combatant) vulnerablePercent(attacker *Combatant) int {
 	if r.HasRelic("Odd Mushroom") {
 		return OddMushroomVulnerablePercent
 	}
+	if attacker != nil && attacker.HasRelic("Paper Phrog") {
+		return PaperPhrogVulnerablePercent
+	}
 	return DefaultVulnerablePercent
+}
+
+// theBootMinimum is the unblocked attack damage The Boot brings a feeble hit up
+// to. It is Torii's mirror image, on the other side of the swing.
+const theBootMinimum = 5
+
+// raiseForTheBoot brings a hit of 4 or less up to 5 for an attacker carrying The
+// Boot. Like Torii it is measured on what got past Block, and it applies to
+// attacks alone.
+func (r *Combatant) raiseForTheBoot(remaining int) int {
+	if remaining <= 0 || remaining >= theBootMinimum || !r.HasRelic("The Boot") {
+		return remaining
+	}
+	fmt.Printf("  The Boot stomps the hit up to %d.\n", theBootMinimum)
+	return theBootMinimum
+}
+
+// ReduceForTungstenRod takes 1 off any HP loss for a combatant carrying a
+// Tungsten Rod. Every path that costs HP calls it, so it answers a card's
+// self-damage and reflected damage as readily as an attack — and it lands after
+// Torii, so the two together shrug a small hit off entirely.
+func (r *Combatant) ReduceForTungstenRod(loss int) int {
+	if loss <= 0 || !r.HasRelic("Tungsten Rod") {
+		return loss
+	}
+	fmt.Println("  Tungsten Rod shrugs off 1 damage.")
+	return loss - 1
+}
+
+// refusesDebuff reports whether a relic r carries turns this debuff away
+// outright: Ginger for Weakened, Turnip for Frail. Unlike an Artifact charge
+// nothing is spent — the refusal holds for the whole run.
+func (r *Combatant) refusesDebuff(buff BuffType, stacks int) bool {
+	if stacks <= 0 {
+		return false
+	}
+	switch buff {
+	case BuffWeak:
+		return r.HasRelic("Ginger")
+	case BuffFrail:
+		return r.HasRelic("Turnip")
+	}
+	return false
 }
 
 // toriiThreshold is the largest unblocked attack a Torii will shrug off.
@@ -516,7 +567,11 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		target.TriggerAttacked(r)
 	}
 	blockBefore := target.Block
-	remaining := target.reduceForTorii(target.AbsorbWithBlock(d))
+	// What got past Block, then the three relics that argue about it: The Boot
+	// props a feeble hit up, Torii cuts a small one down, and the Tungsten Rod
+	// takes its 1 off whatever is left.
+	remaining := r.raiseForTheBoot(target.AbsorbWithBlock(d))
+	remaining = target.ReduceForTungstenRod(target.reduceForTorii(remaining))
 	if blockBefore > 0 && target.Block == 0 && target.HP > 0 && r.OnBrokeBlock != nil {
 		r.OnBrokeBlock(target)
 	}
@@ -556,7 +611,7 @@ func (r *Combatant) TakeRawDamage(amount int) {
 		return
 	}
 	amount = r.CapForInvincible(r.ReduceForIntangible(amount))
-	if remaining := r.AbsorbWithBlock(amount); remaining > 0 && !r.ConsumeBuffer(remaining) {
+	if remaining := r.ReduceForTungstenRod(r.AbsorbWithBlock(amount)); remaining > 0 && !r.ConsumeBuffer(remaining) {
 		r.HP = uint(max(0, int(r.HP)-remaining))
 		r.HPDamageTakenThisCombat += remaining
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", r.Name, remaining, r.HP, r.MAX_HP)
@@ -658,6 +713,10 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 	if target == nil {
 		return false
 	}
+	if target.refusesDebuff(buff, stacks) {
+		fmt.Printf("  %v cannot become %s.\n", target.Name, debuffLabel(buff, stacks))
+		return false
+	}
 	if r.isDebuffApplication(target, buff, stacks) && target.absorbWithArtifact(debuffLabel(buff, stacks)) {
 		return false
 	}
@@ -725,6 +784,13 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 		if d, ok := target.GetPower(durationDebuffID(buff)).(durationDebuff); ok {
 			d.setArmed(r == target && target.TurnActive)
 		}
+	}
+
+	// Champion Belt rides every Vulnerable you land on someone else. Only the
+	// Vulnerable triggers it, so the Weak it adds cannot come back around.
+	if buff == BuffVulnerable && appliedDebuff && r != nil && r != target && r.HasRelic("Champion Belt") {
+		fmt.Println("  Champion Belt adds 1 Weak.")
+		r.ApplyBuff(target, BuffWeak, 1)
 	}
 
 	if appliedDebuff && r != nil && r.OnDebuffApplied != nil {

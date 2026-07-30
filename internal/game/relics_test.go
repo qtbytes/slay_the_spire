@@ -767,19 +767,20 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 			"Blood Vial", "Bronze Scales", "Centennial Puzzle", "Ceramic Fish", "Dream Catcher",
 			"Happy Flower", "Juzu Bracelet", "Lantern", "Maw Bank", "Meal Ticket", "Nunchaku",
 			"Oddly Smooth Stone", "Orichalcum", "Potion Belt", "Preserved Insect", "Regal Pillow",
-			"Smiling Mask", "Strawberry", "Tiny Chest", "Toy Ornithopter", "Vajra", "War Paint",
-			"Whetstone",
+			"Smiling Mask", "Strawberry", "The Boot", "Tiny Chest", "Toy Ornithopter", "Vajra",
+			"War Paint", "Whetstone",
 		},
 		"Uncommon": {
 			"Eternal Feather", "Gremlin Horn", "Horn Cleat", "Ink Bottle", "Kunai", "Letter Opener",
-			"Meat on the Bone", "Mercury Hourglass", "Mummified Hand", "Ornamental Fan", "Pear",
-			"Question Card", "Shuriken", "Singing Bowl", "Sundial", "The Courier",
-			"White Beast Statue",
+			"Meat on the Bone", "Mercury Hourglass", "Mummified Hand", "Ornamental Fan",
+			"Paper Phrog", "Pear", "Question Card", "Shuriken", "Singing Bowl", "Sundial",
+			"The Courier", "White Beast Statue",
 		},
 		"Rare": {
-			"Bird-Faced Urn", "Calipers", "Captain's Wheel", "Dead Branch", "Fossilized Helix",
-			"Gambling Chip", "Ice Cream", "Incense Burner", "Lizard Tail", "Mango", "Old Coin",
-			"Prayer Wheel", "Torii",
+			"Bird-Faced Urn", "Calipers", "Captain's Wheel", "Champion Belt", "Dead Branch",
+			"Fossilized Helix", "Gambling Chip", "Ginger", "Ice Cream", "Incense Burner",
+			"Lizard Tail", "Magic Flower", "Mango", "Old Coin", "Prayer Wheel", "Torii",
+			"Tungsten Rod", "Turnip",
 		},
 	}
 

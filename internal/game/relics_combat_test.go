@@ -1887,3 +1887,188 @@ func TestConjuring_KeepsOrdinaryRewardCards(t *testing.T) {
 		}
 	}
 }
+
+// ─── More relics that bend the combat math ───────────────────────────────────
+
+// The Boot is Torii's mirror: it props a feeble hit up to 5, and leaves a real
+// one alone. Measured on what got past Block, like Torii.
+func TestTheBoot_RaisesFeebleHitsToFive(t *testing.T) {
+	boot := core.Relic{Name: "The Boot", Desc: "Whenever you would deal 4 or less unblocked attack damage, increase it to 5."}
+
+	for _, tc := range []struct {
+		damage, block, want uint
+	}{
+		{4, 0, 5},  // a weak hit is stomped up
+		{5, 0, 5},  // already 5, untouched
+		{9, 0, 9},  // a real hit is left alone
+		{10, 8, 5}, // Block took it down to 2, so the Boot props that up
+	} {
+		g, _ := newTestGame(t)
+		g.player.Relics = append(g.player.Relics, boot)
+		foe := newDummyEnemy(60)
+		foe.Block = tc.block
+
+		captureStdout(t, func() { g.player.DealDamage(&foe.Combatant, tc.damage) })
+
+		if got := 60 - foe.HP; got != tc.want {
+			t.Fatalf("a %d-damage hit into %d Block cost %d HP, want %d", tc.damage, tc.block, got, tc.want)
+		}
+	}
+}
+
+// The Rod takes 1 off every kind of HP loss, and stacks with Torii: a small
+// attack becomes 1, then nothing at all.
+func TestTungstenRod_TakesOneOffEveryHPLoss(t *testing.T) {
+	rod := core.Relic{Name: "Tungsten Rod", Desc: "Whenever you would lose HP, lose 1 less."}
+
+	// An attack.
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 80, 80
+	g.player.Relics = append(g.player.Relics, rod)
+	foe := newDummyEnemy(50)
+	captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 10) })
+	if got := g.player.HP; got != 71 {
+		t.Fatalf("expected a 10-damage attack to cost 9 (80 -> 71), got %d", got)
+	}
+
+	// Direct HP loss from a card.
+	captureStdout(t, func() { g.LoseHP(3) })
+	if got := g.player.HP; got != 69 {
+		t.Fatalf("expected a 3-HP card cost to take 2 (71 -> 69), got %d", got)
+	}
+
+	// Reflected damage.
+	captureStdout(t, func() { g.player.TakeRawDamage(4) })
+	if got := g.player.HP; got != 66 {
+		t.Fatalf("expected 4 reflected damage to take 3 (69 -> 66), got %d", got)
+	}
+
+	// With Torii, a small attack is cut to 1 and then to nothing.
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Torii", Desc: "Reduce it to 1."})
+	captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 5) })
+	if got := g.player.HP; got != 66 {
+		t.Fatalf("expected Torii and the Rod together to shrug the hit off entirely, got %d", got)
+	}
+}
+
+// Ginger and Turnip refuse their debuff outright, and refuse it every time —
+// unlike an Artifact charge, nothing is spent.
+func TestGingerAndTurnip_RefuseWeakAndFrailForever(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Ginger", Desc: "You can no longer become Weakened."},
+		core.Relic{Name: "Turnip", Desc: "You can no longer become Frail."},
+	)
+	foe := newDummyEnemy(50)
+
+	for range 3 {
+		captureStdout(t, func() {
+			foe.ApplyBuff(&g.player.Combatant, core.BuffWeak, 2)
+			foe.ApplyBuff(&g.player.Combatant, core.BuffFrail, 2)
+		})
+	}
+	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
+		t.Fatalf("expected Ginger to refuse every Weak, got %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerFrail); got != 0 {
+		t.Fatalf("expected Turnip to refuse every Frail, got %d", got)
+	}
+
+	// Vulnerable is nobody's business here and still lands.
+	captureStdout(t, func() { foe.ApplyBuff(&g.player.Combatant, core.BuffVulnerable, 2) })
+	if got := g.player.PowerAmount(core.PowerVulnerable); got != 2 {
+		t.Fatalf("expected Vulnerable to land regardless, got %d", got)
+	}
+}
+
+// An Artifact charge must not be spent on a debuff Ginger was going to refuse
+// for free.
+func TestGinger_RefusalDoesNotSpendArtifact(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Ginger", Desc: "You can no longer become Weakened."})
+	g.player.AddPower(core.PowerArtifact, 1)
+	foe := newDummyEnemy(50)
+
+	captureStdout(t, func() { foe.ApplyBuff(&g.player.Combatant, core.BuffWeak, 1) })
+
+	if got := g.player.PowerAmount(core.PowerArtifact); got != 1 {
+		t.Fatalf("expected the Artifact charge to survive a free refusal, got %d", got)
+	}
+}
+
+// Champion Belt rides every Vulnerable the player lands, and does not come back
+// around on the Weak it adds.
+func TestChampionBelt_AddsWeakToEveryVulnerable(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Champion Belt", Desc: "Whenever you apply Vulnerable, apply 1 Weak."})
+	foe := newDummyEnemy(50)
+
+	captureStdout(t, func() { g.player.ApplyBuff(&foe.Combatant, core.BuffVulnerable, 2) })
+
+	if got := foe.PowerAmount(core.PowerVulnerable); got != 2 {
+		t.Fatalf("expected 2 Vulnerable, got %d", got)
+	}
+	if got := foe.PowerAmount(core.PowerWeak); got != 1 {
+		t.Fatalf("expected the Belt to add exactly 1 Weak, got %d", got)
+	}
+
+	// A second application adds another single Weak.
+	captureStdout(t, func() { g.player.ApplyBuff(&foe.Combatant, core.BuffVulnerable, 1) })
+	if got := foe.PowerAmount(core.PowerWeak); got != 2 {
+		t.Fatalf("expected a second Vulnerable to add a second Weak, got %d", got)
+	}
+}
+
+// A Vulnerable the player inflicts on themselves (Berserk) must not Weaken them
+// too.
+func TestChampionBelt_IgnoresSelfInflictedVulnerable(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Champion Belt", Desc: "Whenever you apply Vulnerable, apply 1 Weak."})
+
+	captureStdout(t, func() { g.player.ApplyBuff(&g.player.Combatant, core.BuffVulnerable, 1) })
+
+	if got := g.player.PowerAmount(core.PowerWeak); got != 0 {
+		t.Fatalf("expected no self-Weaken from the Belt, got %d", got)
+	}
+}
+
+// Paper Phrog sharpens Vulnerable to 75% for the enemies the player hits, and
+// changes nothing about what the player takes.
+func TestPaperPhrog_SharpensVulnerableOnEnemiesOnly(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Paper Phrog", Desc: "Enemies with Vulnerable take 75% more damage rather than 50%."})
+	foe := newDummyEnemy(200)
+
+	g.player.ApplyBuff(&foe.Combatant, core.BuffVulnerable, 2)
+	if got := g.player.CalcDamage(&foe.Combatant, 20); got != 35 {
+		t.Fatalf("expected a Vulnerable enemy to take 35 with the Phrog, got %d", got)
+	}
+
+	// The player's own Vulnerable is still the usual 50%.
+	g.player.ApplyBuff(&g.player.Combatant, core.BuffVulnerable, 2)
+	if got := foe.CalcDamage(&g.player.Combatant, 20); got != 30 {
+		t.Fatalf("expected the player to still take 30, got %d", got)
+	}
+}
+
+// The Magic Flower is worth half again as much in a fight, and nothing outside
+// one — a Rest Site heals the same with it as without.
+func TestMagicFlower_BoostsHealingInCombatOnly(t *testing.T) {
+	flower := core.Relic{Name: "Magic Flower", Desc: "Healing is 50% more effective during combat."}
+
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, flower)
+	g.player.MAX_HP, g.player.HP = 80, 40
+	g.inCombat = true
+	captureStdout(t, func() { g.Heal(10) })
+	if got := g.player.HP; got != 55 {
+		t.Fatalf("expected 10 healing to land as 15 in combat (40 -> 55), got %d", got)
+	}
+
+	g.inCombat = false
+	g.player.HP = 40
+	captureStdout(t, func() { g.Heal(10) })
+	if got := g.player.HP; got != 50 {
+		t.Fatalf("expected 10 healing outside combat to stay 10 (40 -> 50), got %d", got)
+	}
+}

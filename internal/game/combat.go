@@ -359,6 +359,10 @@ func (g *Game) LoseHP(amount int) {
 		return
 	}
 	amount = g.player.ReduceForIntangible(amount)
+	amount = g.player.ReduceForTungstenRod(amount)
+	if amount <= 0 {
+		return
+	}
 	// Block never applies to direct HP loss (Burn, Brutality, Offering), but
 	// Buffer does — it prevents the loss outright.
 	if g.player.ConsumeBuffer(amount) {
@@ -403,10 +407,18 @@ func (g *Game) restoreHP(amount int) uint {
 		fmt.Println("  Mark of the Bloom refuses the healing.")
 		return 0
 	}
+	// The Magic Flower is worth half again as much, in a fight only: it makes a
+	// Reaper or a Bite go further, and does nothing for a Rest Site.
+	if g.inCombat && core.HasRelic(g.player.Relics, "Magic Flower") {
+		amount = amount * (100 + magicFlowerBonusPercent) / 100
+	}
 	before := g.player.HP
 	g.player.HP = min(g.player.HP+uint(amount), g.player.MAX_HP)
 	return g.player.HP - before
 }
+
+// magicFlowerBonusPercent is what the Magic Flower adds to a heal in combat.
+const magicFlowerBonusPercent = 50
 
 func (g *Game) Heal(amount int) {
 	if healed := g.restoreHP(amount); healed > 0 {
