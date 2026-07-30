@@ -881,6 +881,11 @@ func TestBottles_OfferedOnlyWithANonBasicCardOfTheirType(t *testing.T) {
 // hand — as one of the five dealt, not a sixth.
 func TestBottledTornado_OpensEveryCombatInHand(t *testing.T) {
 	g, catalog := newTestGame(t)
+	// Bury it: with 30 other cards in the deck, a hand of 5 finds it by luck
+	// about one time in six, so drawing it every time is the bottle's doing.
+	for range 20 {
+		g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Strike"))
+	}
 	inflame := mustIroncladCard(t, catalog, "Inflame")
 	g.player.Deck = append(g.player.Deck, inflame)
 	g.queuedInputs = []uint{1} // the only Power on offer
@@ -893,7 +898,7 @@ func TestBottledTornado_OpensEveryCombatInHand(t *testing.T) {
 		t.Fatal("expected the chosen Power to be marked as bottled")
 	}
 
-	for combat := 1; combat <= 2; combat++ {
+	for combat := 1; combat <= 6; combat++ {
 		g.initCombat()
 		captureStdout(t, func() { g.HandleUserTurn() })
 
@@ -910,8 +915,80 @@ func TestBottledTornado_OpensEveryCombatInHand(t *testing.T) {
 	}
 }
 
-// Removing the bottled card empties the bottle: the mark lives on the card.
-func TestBottle_EmptiesWhenItsCardLeavesTheDeck(t *testing.T) {
+// A bottled card cannot be removed — the bottle holds it in the deck — but it
+// can be transformed, and what it becomes is not bottled. The relic keeps its
+// place on the shelf and quietly stops doing anything.
+// https://slay-the-spire.fandom.com/wiki/Bottled_Lightning
+func TestBottle_HoldsItsCardInTheDeckButNotAgainstTransforming(t *testing.T) {
+	g, catalog := newTestGame(t)
+	inflame := mustIroncladCard(t, catalog, "Inflame")
+	g.player.Deck = append(g.player.Deck, inflame)
+	g.queuedInputs = []uint{1}
+	captureStdout(t, func() {
+		g.applyRelicPickupEffects(core.Relic{Name: "Bottled Tornado", Desc: "Upon pickup, choose a Power card."})
+	})
+	idx := len(g.player.Deck) - 1
+
+	// No removal menu lists it, and no caller can route around that.
+	if g.removeDeckCardAt(idx) {
+		t.Fatal("expected the bottled card to be unremovable")
+	}
+	// Transforming it is allowed, and empties the bottle: the mark stays with the
+	// card that is gone.
+	captureStdout(t, func() {
+		if !g.transformDeckCard(idx) {
+			t.Fatal("expected the bottled card to be transformable")
+		}
+	})
+	for _, c := range g.player.Deck {
+		if c != nil && c.Bottled {
+			t.Fatalf("expected nothing bottled after the transform, found %s", c.Name)
+		}
+	}
+
+	g.initCombat()
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := len(g.player.Hand); got != 5 {
+		t.Fatalf("expected an ordinary hand of 5 from an empty bottle, got %d", got)
+	}
+}
+
+// The removal menus do not list a bottled card, while the transform menus do.
+func TestBottle_RemovalMenusSkipItAndTransformMenusDoNot(t *testing.T) {
+	g, catalog := newTestGame(t)
+	inflame := mustIroncladCard(t, catalog, "Inflame")
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Strike"), inflame}
+	g.queuedInputs = []uint{1}
+	captureStdout(t, func() {
+		g.applyRelicPickupEffects(core.Relic{Name: "Bottled Tornado", Desc: "Upon pickup, choose a Power card."})
+	})
+
+	// Removal: only the Strike is on offer, so choosing row 1 takes that.
+	g.queuedInputs = []uint{1}
+	var out string
+	idx := -1
+	out = captureStdout(t, func() { idx = g.chooseDeckCard("  remove:", "", removableDeckCards) })
+	if strings.Contains(out, "Inflame") {
+		t.Fatalf("expected the removal menu to hide the bottled card:\n%s", out)
+	}
+	if idx != 0 {
+		t.Fatalf("expected the Strike to be the only removable card, got index %d", idx)
+	}
+
+	// Transform: the bottled card is on offer.
+	g.queuedInputs = []uint{2}
+	out = captureStdout(t, func() { idx = g.chooseDeckCard("  transform:", "", transformableDeckCards) })
+	if !strings.Contains(out, "Inflame") {
+		t.Fatalf("expected the transform menu to list the bottled card:\n%s", out)
+	}
+	if idx != 1 {
+		t.Fatalf("expected to be able to choose the bottled card, got index %d", idx)
+	}
+}
+
+// Duplicating a bottled card does not put the copy in your opening hand: the
+// bottle holds one card, and a copy of it is a different card.
+func TestBottle_DuplicatingDoesNotCopyTheMark(t *testing.T) {
 	g, catalog := newTestGame(t)
 	inflame := mustIroncladCard(t, catalog, "Inflame")
 	g.player.Deck = append(g.player.Deck, inflame)
@@ -920,17 +997,12 @@ func TestBottle_EmptiesWhenItsCardLeavesTheDeck(t *testing.T) {
 		g.applyRelicPickupEffects(core.Relic{Name: "Bottled Tornado", Desc: "Upon pickup, choose a Power card."})
 	})
 
-	if !g.removeDeckCardAt(len(g.player.Deck) - 1) {
-		t.Fatal("expected to remove the bottled card")
+	copyCard := duplicateDeckCard(inflame)
+	if copyCard.Bottled {
+		t.Fatal("expected the copy not to be bottled")
 	}
-
-	g.initCombat()
-	captureStdout(t, func() { g.HandleUserTurn() })
-
-	for _, c := range g.player.Hand {
-		if c != nil && c.Name == "Inflame" {
-			t.Fatal("expected the emptied bottle to hand over nothing")
-		}
+	if !inflame.Bottled {
+		t.Fatal("expected the original to stay bottled")
 	}
 }
 
@@ -1059,5 +1131,48 @@ func TestMarkOfTheBloom_RefusesFaceOfClericsHealing(t *testing.T) {
 
 	if g.player.MAX_HP != 81 || g.player.HP != 50 {
 		t.Fatalf("expected 50/81 under the Bloom, got %d/%d", g.player.HP, g.player.MAX_HP)
+	}
+}
+
+// The bottled card is drawn rather than slipped into the hand behind the deal's
+// back, so everything the draw does happens to it — Snecko Eye's Confusion
+// randomises its cost, exactly as the wiki says.
+func TestBottle_ItsCardIsDrawnLikeAnyOther(t *testing.T) {
+	g, catalog := newTestGame(t)
+	for range 20 {
+		g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Strike"))
+	}
+	inflame := mustIroncladCard(t, catalog, "Inflame")
+	printedCost := inflame.Cost
+	g.player.Deck = append(g.player.Deck, inflame)
+	g.queuedInputs = []uint{1}
+	captureStdout(t, func() {
+		g.applyRelicPickupEffects(core.Relic{Name: "Bottled Tornado", Desc: "Upon pickup, choose a Power card."})
+	})
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Snecko Eye",
+		Desc: "At the start of your turn, draw 2 additional cards. Start each combat Confused.",
+	})
+
+	// Snecko Eye prices cards as they are drawn, so a bottled card that reaches
+	// the hand any other way keeps its printed cost for the whole run of seeds.
+	randomised := false
+	for seed := uint64(0); seed < 12 && !randomised; seed++ {
+		g.rng = core.NewRng(seed)
+		captureStdout(t, func() { g.initCombat(); g.HandleUserTurn() })
+
+		var drawn *core.Card
+		for _, c := range g.player.Hand {
+			if c != nil && c.Name == "Inflame" {
+				drawn = c
+			}
+		}
+		if drawn == nil {
+			t.Fatalf("seed %d: expected the bottled card in the opening hand", seed)
+		}
+		randomised = drawn.EffectiveCost() != printedCost
+	}
+	if !randomised {
+		t.Fatal("expected Snecko Eye to randomise the bottled card's cost across 12 seeds — it was not drawn")
 	}
 }

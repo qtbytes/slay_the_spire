@@ -867,7 +867,7 @@ func (d DuplicateChosenDeckCard) Apply(g *Game) {
 	if idx < 0 || idx >= len(g.player.Deck) {
 		return
 	}
-	copyCard := g.player.Deck[idx].Clone()
+	copyCard := duplicateDeckCard(g.player.Deck[idx])
 	g.AddCardToDeck(copyCard)
 	fmt.Printf("  Duplicated %s.\n", copyCard.Name)
 }

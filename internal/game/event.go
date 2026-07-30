@@ -421,7 +421,7 @@ func (t TransformChosenDeckCard) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	idx := g.chooseDeckCard("  Choose a card to transform:", "", removableDeckCards)
+	idx := g.chooseDeckCard("  Choose a card to transform:", "", transformableDeckCards)
 	if idx >= 0 {
 		g.transformDeckCard(idx)
 	}

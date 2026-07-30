@@ -200,7 +200,7 @@ func (g *Game) resolveAstrolabe() {
 		if len(g.player.Deck) == 0 {
 			return
 		}
-		idx := g.chooseDeckCard(fmt.Sprintf("  Astrolabe: choose a card to Transform (%d of 3):", i+1), "", removableDeckCards)
+		idx := g.chooseDeckCard(fmt.Sprintf("  Astrolabe: choose a card to Transform (%d of 3):", i+1), "", transformableDeckCards)
 		if idx < 0 || !g.transformDeckCard(idx) {
 			return
 		}
@@ -406,9 +406,22 @@ func (g *Game) resolveDollysMirror() {
 		fmt.Printf("    %d. %s\n", i+1, name)
 	}
 	choice := g.Read(uint8(len(g.player.Deck)))
-	copyCard := g.player.Deck[choice-1].Clone()
+	copyCard := duplicateDeckCard(g.player.Deck[choice-1])
 	g.AddCardToDeck(copyCard)
 	fmt.Printf("  Dolly's Mirror duplicates %s.\n", copyCard.Name)
+}
+
+// duplicateDeckCard copies a card for a duplication effect. The copy is not
+// bottled however bottled the original was: a bottle holds one card, and a copy
+// of it is a different card — which is why duplicating a bottled card does not
+// put the copy in your opening hand.
+func duplicateDeckCard(c *core.Card) *core.Card {
+	if c == nil {
+		return nil
+	}
+	cp := c.Clone()
+	cp.Bottled = false
+	return cp
 }
 
 func (g *Game) resolveOrrery() {
@@ -477,24 +490,31 @@ func (g *Game) resolveBottle(relicName string, cardType core.CardType) {
 		relicName, cardMenuName(g.player.Deck[idx]))
 }
 
-// dealBottledCards moves every bottled card out of the draw pile and into the
-// opening hand, and reports how many it moved so the deal can be that much
-// shorter: a bottled card is one of the five you open with, not a sixth.
-func (g *Game) dealBottledCards() int {
+// placeBottledCardsOnTop lifts every bottled card to the top of the freshly
+// shuffled draw pile, so the opening deal picks it up.
+//
+// Putting it there rather than handing it straight to the hand is what makes the
+// wiki's two sentences true at once: it takes the place of a drawn card, and it
+// is still considered drawn. Everything the draw does happens to it — Snecko Eye
+// randomises its cost, the Void drains its Energy, and every on-draw hook fires
+// — none of which would if the card were slipped into the hand behind the
+// deal's back.
+func (g *Game) placeBottledCardsOnTop() {
 	if g == nil || g.player == nil {
-		return 0
+		return
 	}
-	moved := 0
 	kept := g.player.DrawPile[:0]
+	var bottled []*core.Card
 	for _, c := range g.player.DrawPile {
-		if c != nil && c.Bottled && len(g.player.Hand) < maxHandSize {
-			g.player.Hand = append(g.player.Hand, c)
-			fmt.Printf("  The bottle opens: %s.\n", cardMenuName(c))
-			moved++
+		if c != nil && c.Bottled {
+			bottled = append(bottled, c)
 			continue
 		}
 		kept = append(kept, c)
 	}
-	g.player.DrawPile = kept
-	return moved
+	if len(bottled) == 0 {
+		return
+	}
+	// The draw takes from the end of the pile, so the end is the top.
+	g.player.DrawPile = append(kept, bottled...)
 }

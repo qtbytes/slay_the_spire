@@ -436,7 +436,7 @@ func (g *Game) hasRemovableCard() bool {
 		return false
 	}
 	for _, c := range g.player.Deck {
-		if c != nil && !c.Unremovable {
+		if c != nil && !c.Unremovable && !c.Bottled {
 			return true
 		}
 	}

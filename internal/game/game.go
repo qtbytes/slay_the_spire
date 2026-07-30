@@ -420,6 +420,14 @@ func (g *Game) removeDeckCardAt(idx int) bool {
 	if idx < 0 || idx >= len(g.player.Deck) {
 		return false
 	}
+	// The two kinds of card that never leave: the ones that say so, and the one a
+	// bottle is holding. The menus filter both out already; this is the rule
+	// itself, so no caller can route around it. Transforming is not removing —
+	// transformDeckCard splices the deck itself, and a bottled card may be
+	// transformed (the bottle empties with it).
+	if c := g.player.Deck[idx]; c != nil && (c.Unremovable || c.Bottled) {
+		return false
+	}
 	removed := g.player.Deck[idx]
 	g.player.Deck = append(g.player.Deck[:idx], g.player.Deck[idx+1:]...)
 	fmt.Printf("  Removed %s from your deck.\n", removed.Name)
@@ -536,6 +544,10 @@ const (
 	// upgradeableDeckCards lists only cards that can still be upgraded, and
 	// shows each with its upgrade preview.
 	upgradeableDeckCards
+	// transformableDeckCards hides only the cards that may never leave the deck
+	// at all. A bottled card is transformable — the bottle empties with it — but
+	// not removable, which is why this is not the same list.
+	transformableDeckCards
 	// removableDeckCards hides the cards that may never leave the deck, so a
 	// removal or transform cannot be pointed at Ascender's Bane, Curse of the
 	// Bell or a Necronomicurse.
@@ -556,8 +568,11 @@ func (g *Game) chooseDeckCard(prompt string, backOut string, filter deckCardFilt
 		switch filter {
 		case upgradeableDeckCards:
 			return canUpgrade(c)
-		case removableDeckCards:
+		case transformableDeckCards:
 			return c == nil || !c.Unremovable
+		case removableDeckCards:
+			// A bottled card cannot be removed: the bottle holds it in the deck.
+			return c == nil || (!c.Unremovable && !c.Bottled)
 		}
 		return true
 	}

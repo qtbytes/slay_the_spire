@@ -46,6 +46,8 @@ func (g *Game) initCombat() {
 		g.player.DrawPile = append(g.player.DrawPile, cp)
 	}
 	core.Shuffle(g.rng, g.player.DrawPile)
+	// After the shuffle, or the shuffle would bury them again.
+	g.placeBottledCardsOnTop()
 	g.player.Hand = nil
 	g.player.DiscardPile = nil
 	g.player.ExhaustPile = nil
@@ -1580,11 +1582,6 @@ func (g *Game) HandleUserTurn() {
 	// Bag of Preparation deals its two extra cards once, on the opening hand.
 	draw += g.player.ExtraDrawNextTurn
 	g.player.ExtraDrawNextTurn = 0
-	// A bottled card is one of the cards you open with, not an extra one, so what
-	// the bottles hand over comes off the deal.
-	if g.player.CombatTurnCount == 1 {
-		draw = max(0, draw-g.dealBottledCards())
-	}
 	// Draw Reduction (the Time Eater's Head Slam) costs a card off the top of
 	// every turn it lasts.
 	if g.player.HasPower(core.PowerDrawReduction) {
