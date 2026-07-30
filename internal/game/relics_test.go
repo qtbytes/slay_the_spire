@@ -773,14 +773,15 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 		"Uncommon": {
 			"Eternal Feather", "Gremlin Horn", "Horn Cleat", "Ink Bottle", "Kunai", "Letter Opener",
 			"Meat on the Bone", "Mercury Hourglass", "Mummified Hand", "Ornamental Fan",
-			"Paper Phrog", "Pear", "Question Card", "Shuriken", "Singing Bowl", "Sundial",
-			"The Courier", "White Beast Statue",
+			"Pantograph", "Paper Phrog", "Pear", "Question Card", "Self-Forming Clay",
+			"Shuriken", "Singing Bowl", "Sundial", "The Courier", "White Beast Statue",
 		},
 		"Rare": {
-			"Bird-Faced Urn", "Calipers", "Captain's Wheel", "Champion Belt", "Dead Branch",
-			"Fossilized Helix", "Gambling Chip", "Ginger", "Ice Cream", "Incense Burner",
-			"Lizard Tail", "Magic Flower", "Mango", "Old Coin", "Prayer Wheel", "Torii",
-			"Tungsten Rod", "Turnip",
+			"Bird-Faced Urn", "Calipers", "Captain's Wheel", "Champion Belt", "Charon's Ashes",
+			"Dead Branch", "Du-Vu Doll", "Fossilized Helix", "Gambling Chip", "Ginger",
+			"Ice Cream", "Incense Burner", "Lizard Tail", "Magic Flower", "Mango", "Old Coin",
+			"Pocketwatch", "Prayer Wheel", "Stone Calendar", "Thread and Needle", "Torii",
+			"Tungsten Rod", "Turnip", "Unceasing Top",
 		},
 	}
 

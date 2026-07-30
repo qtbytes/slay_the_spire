@@ -12,6 +12,9 @@ type RelicContext interface {
 	ApplyBuffToAllEnemies(buff BuffType, amount int)
 	// LastCombatWasElite reports whether the previous combat was an elite.
 	LastCombatWasElite() bool
+	// InBossCombat reports whether the fight under way is an act boss. The
+	// Pantograph pays out for those alone.
+	InBossCombat() bool
 	// AddRandomPowerCardToHand puts a random Power card into hand, free for the
 	// turn — Enchiridion's gift at the start of each combat.
 	AddRandomPowerCardToHand()
@@ -436,7 +439,89 @@ func (mummifiedHandBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
 // bagOfPreparationBehavior deals 2 extra cards on the opening turn.
 type bagOfPreparationBehavior struct{ BaseRelicBehavior }
 
-func (bagOfPreparationBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().CombatStartDraw += 2 }
+func (bagOfPreparationBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().ExtraDrawNextTurn += 2 }
+
+// pantographBehavior heals 25 HP at the start of a boss fight, and only a boss
+// fight.
+type pantographBehavior struct{ BaseRelicBehavior }
+
+func (pantographBehavior) OnCombatStart(ctx RelicContext) {
+	if !ctx.InBossCombat() {
+		return
+	}
+	fmt.Println("  Pantograph heals 25 HP for the boss fight.")
+	ctx.Heal(25)
+}
+
+// duVuDollBehavior turns the curses in the deck into opening Strength.
+type duVuDollBehavior struct{ BaseRelicBehavior }
+
+func (duVuDollBehavior) OnCombatStart(ctx RelicContext) {
+	p := ctx.Player()
+	curses := 0
+	for _, c := range p.Deck {
+		if c != nil && c.Type == TypeCurse {
+			curses++
+		}
+	}
+	if curses == 0 {
+		return
+	}
+	fmt.Printf("  Du-Vu Doll draws %d Strength from the curses in your deck.\n", curses)
+	p.CombatStartStrength += curses
+}
+
+// threadAndNeedleBehavior starts combat with 4 Plated Armor.
+type threadAndNeedleBehavior struct{ BaseRelicBehavior }
+
+func (threadAndNeedleBehavior) OnCombatStart(ctx RelicContext) {
+	p := ctx.Player()
+	p.AddPower(PowerPlatedArmor, 4)
+	fmt.Println("  Thread and Needle plates you with 4 Armor.")
+}
+
+// stoneCalendarDamage and stoneCalendarTurn are the blow the calendar counts
+// down to, and the turn it lands on.
+const (
+	stoneCalendarTurn   = 7
+	stoneCalendarDamage = 52
+)
+
+// stoneCalendarBehavior is a countdown to one enormous hit at the end of turn 7.
+type stoneCalendarBehavior struct{ BaseRelicBehavior }
+
+// Counter shows the wait on the relic screen, which is the whole tension of it.
+func (stoneCalendarBehavior) Counter() (int, int) { return 0, stoneCalendarTurn }
+
+func (stoneCalendarBehavior) OnPlayerTurnEnd(ctx RelicContext) {
+	if ctx.Player().CombatTurnCount != stoneCalendarTurn {
+		return
+	}
+	fmt.Printf("  The Stone Calendar comes due: %d damage to ALL enemies.\n", stoneCalendarDamage)
+	ctx.DealRawDamageToAllEnemies(stoneCalendarDamage)
+}
+
+// pocketwatchDraw is the extra hand a quiet turn buys, and pocketwatchMaxCards
+// the most cards that still counts as quiet.
+const (
+	pocketwatchMaxCards = 3
+	pocketwatchDraw     = 3
+)
+
+// pocketwatchBehavior rewards a turn spent playing almost nothing with a bigger
+// hand on the next one.
+type pocketwatchBehavior struct{ BaseRelicBehavior }
+
+func (pocketwatchBehavior) OnPlayerTurnEnd(ctx RelicContext) {
+	p := ctx.Player()
+	if p.CardsPlayedThisTurn > pocketwatchMaxCards {
+		return
+	}
+	fmt.Printf("  Pocketwatch readies %d extra cards for next turn.\n", pocketwatchDraw)
+	p.ExtraDrawNextTurn += pocketwatchDraw
+}
+
+// gremlinVisageBehavior starts combat with 1 Weak.
 
 // gremlinVisageBehavior starts combat with 1 Weak.
 type gremlinVisageBehavior struct{ BaseRelicBehavior }
@@ -602,6 +687,11 @@ func init() {
 	RegisterRelicBehavior("Clockwork Souvenir", func() RelicBehavior { return clockworkSouvenirBehavior{} })
 	RegisterRelicBehavior("Gremlin Visage", func() RelicBehavior { return gremlinVisageBehavior{} })
 	RegisterRelicBehavior("Bag of Preparation", func() RelicBehavior { return bagOfPreparationBehavior{} })
+	RegisterRelicBehavior("Du-Vu Doll", func() RelicBehavior { return duVuDollBehavior{} })
+	RegisterRelicBehavior("Pantograph", func() RelicBehavior { return pantographBehavior{} })
+	RegisterRelicBehavior("Pocketwatch", func() RelicBehavior { return pocketwatchBehavior{} })
+	RegisterRelicBehavior("Stone Calendar", func() RelicBehavior { return stoneCalendarBehavior{} })
+	RegisterRelicBehavior("Thread and Needle", func() RelicBehavior { return threadAndNeedleBehavior{} })
 	RegisterRelicBehavior("Bird-Faced Urn", func() RelicBehavior { return birdFacedUrnBehavior{} })
 	RegisterRelicBehavior("Mummified Hand", func() RelicBehavior { return mummifiedHandBehavior{} })
 	RegisterRelicBehavior("The Abacus", func() RelicBehavior { return theAbacusBehavior{} })

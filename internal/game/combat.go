@@ -70,7 +70,7 @@ func (g *Game) initCombat() {
 	g.player.CombatStartHeal = 0
 	g.player.CombatStartThorns = 0
 	g.player.CombatStartEnergy = 0
-	g.player.CombatStartDraw = 0
+	g.player.ExtraDrawNextTurn = 0
 	g.player.CentennialPuzzleFired = false
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
@@ -217,9 +217,9 @@ func (g *Game) installCombatHooks() {
 	// reflected damage and card costs; OnAttackSequenceLoseHP covers multi-hit
 	// attacks, which defer their HP-loss hook to the end of the sequence and so
 	// draw once for the whole attack rather than once per hit.
-	// The Centennial Puzzle draws on the first HP loss of the combat and no more,
-	// so it rides the same two hooks: whichever fires first spends it.
-	drawOnHPLoss := func(hpLost int) {
+	// The three relics that answer HP loss. The Centennial Puzzle answers the
+	// first of the combat and no more, so whichever hook fires first spends it.
+	onLoseHP := func(hpLost int) {
 		if hpLost <= 0 {
 			return
 		}
@@ -232,9 +232,14 @@ func (g *Game) installCombatHooks() {
 			fmt.Println("  Centennial Puzzle draws 3 cards.")
 			g.drawCards(3)
 		}
+		// The clay promises the Block for next turn, not this one.
+		if core.HasRelic(g.player.Relics, "Self-Forming Clay") {
+			g.player.NextTurnBlock += selfFormingClayBlock
+			fmt.Printf("  Self-Forming Clay promises %d Block next turn.\n", selfFormingClayBlock)
+		}
 	}
-	g.player.OnLoseHP = drawOnHPLoss
-	g.player.OnAttackSequenceLoseHP = drawOnHPLoss
+	g.player.OnLoseHP = onLoseHP
+	g.player.OnAttackSequenceLoseHP = onLoseHP
 
 	// Flame Barrier and Thorns are Powers now; they reflect via TriggerAttacked
 	// (broadcast from core DealDamage), so they correctly fire during the enemy
@@ -344,6 +349,9 @@ func (g *Game) ApplyBuffToAllEnemies(buff core.BuffType, amount int) {
 // LastCombatWasElite reports whether the previous combat was an elite fight,
 // for relics like Sling of Courage.
 func (g *Game) LastCombatWasElite() bool { return g.lastCombatWasElite }
+
+// InBossCombat satisfies core.RelicContext for the Pantograph.
+func (g *Game) InBossCombat() bool { return g.inBossCombat }
 
 // fireRelicHook invokes fn for every owned relic's behavior, in relic order.
 // This is the single dispatch point that replaces the scattered inline
@@ -818,6 +826,7 @@ func (g *Game) RecordCardExhausted(card *core.Card) {
 	}
 	g.player.TriggerCardExhausted(g)
 	g.deadBranchRefill()
+	g.charonsAshesBurn()
 }
 
 // deadBranchRefill hands back a random card of the player's own colour for the
@@ -845,6 +854,48 @@ func (g *Game) deadBranchRefill() {
 	card := core.NewCard(data, core.ResolveCardEffect(data.Name))
 	fmt.Printf("  Dead Branch grows %s.\n", cardMenuName(card))
 	g.AddCardToHand(card)
+}
+
+// selfFormingClayBlock is the Block the clay promises for the turn after an
+// HP loss.
+const selfFormingClayBlock = 3
+
+// charonsAshesDamage is what the ashes burn every enemy for on each exhaust.
+const charonsAshesDamage = 3
+
+// charonsAshesBurn deals the ashes' damage to every living enemy. It sits beside
+// Dead Branch, on the same exhaust, for the same reason: the exhaust pile is the
+// driver's and the relic holds no state.
+func (g *Game) charonsAshesBurn() {
+	if g == nil || g.player == nil || !core.HasRelic(g.player.Relics, "Charon's Ashes") {
+		return
+	}
+	if len(g.foes) == 0 {
+		return
+	}
+	fmt.Printf("  Charon's Ashes burn ALL enemies for %d.\n", charonsAshesDamage)
+	for _, foe := range g.foes {
+		if foe != nil && foe.HP > 0 {
+			g.dealRawDamageToEnemy(&foe.Combatant, charonsAshesDamage)
+		}
+	}
+	g.queueSplits()
+	g.removeDead()
+}
+
+// unceasingTopDraw refills an empty hand mid-turn. The Top asks only that the
+// hand be empty while it is your turn, so it fires after a card leaves the hand
+// and after an Ethereal one burns away — and it cannot spin forever, since the
+// card it draws is what stops it.
+func (g *Game) unceasingTopDraw() {
+	if g == nil || g.player == nil || !g.player.TurnActive {
+		return
+	}
+	if len(g.player.Hand) > 0 || !core.HasRelic(g.player.Relics, "Unceasing Top") {
+		return
+	}
+	fmt.Println("  Unceasing Top spins you a card.")
+	g.drawCards(1)
 }
 
 func (g *Game) RecordLoseHPFromCard(amount int) {
@@ -1307,6 +1358,9 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 
 	g.queueSplits()
 	g.removeDead()
+	// Last, once the card is wherever it ends up: an emptied hand is the Top's
+	// cue, and it must not fire while the card played is still in flight.
+	g.unceasingTopDraw()
 	return true
 }
 
@@ -1420,6 +1474,14 @@ func (g *Game) HandleUserTurn() {
 	if !g.player.Barricade && g.player.CombatTurnCount > 1 {
 		g.player.Block = g.blockKeptThroughTurnStart()
 	}
+	// Block promised by the last turn arrives after the decay, or the decay would
+	// take it straight back off. Self-Forming Clay is what promises it.
+	if g.player.NextTurnBlock > 0 {
+		promised := g.player.NextTurnBlock
+		g.player.NextTurnBlock = 0
+		g.player.GainRawBlock(uint(promised))
+		fmt.Printf("  Self-Forming Clay hardens into %d Block.\n", promised)
+	}
 	if g.player.NoBlockFromCardsTurns > 0 {
 		g.player.NoBlockFromCardsTurns--
 	}
@@ -1458,8 +1520,8 @@ func (g *Game) HandleUserTurn() {
 		draw += 2
 	}
 	// Bag of Preparation deals its two extra cards once, on the opening hand.
-	draw += g.player.CombatStartDraw
-	g.player.CombatStartDraw = 0
+	draw += g.player.ExtraDrawNextTurn
+	g.player.ExtraDrawNextTurn = 0
 	// Draw Reduction (the Time Eater's Head Slam) costs a card off the top of
 	// every turn it lasts.
 	if g.player.HasPower(core.PowerDrawReduction) {

@@ -2072,3 +2072,219 @@ func TestMagicFlower_BoostsHealingInCombatOnly(t *testing.T) {
 		t.Fatalf("expected 10 healing outside combat to stay 10 (40 -> 50), got %d", got)
 	}
 }
+
+// ─── Relics that answer the shape of a turn ──────────────────────────────────
+
+// The Pantograph pays out for a boss and nobody else.
+func TestPantograph_HealsOnlyForBossFights(t *testing.T) {
+	pantograph := core.Relic{Name: "Pantograph", Desc: "At the start of Boss combats, heal 25 HP."}
+
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, pantograph)
+	g.player.MAX_HP, g.player.HP = 80, 40
+	captureStdout(t, func() { g.initCombat() })
+	if got := g.player.HP; got != 40 {
+		t.Fatalf("expected no healing outside a boss fight, got %d", got)
+	}
+
+	g.inBossCombat = true
+	captureStdout(t, func() { g.initCombat() })
+	if got := g.player.HP; got != 65 {
+		t.Fatalf("expected the Pantograph to heal 25 for the boss (40 -> 65), got %d", got)
+	}
+}
+
+// The doll turns each curse into a point of opening Strength, and gives nothing
+// for a clean deck.
+func TestDuVuDoll_TradesCursesForOpeningStrength(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Du-Vu Doll",
+		Desc: "For each Curse in your deck, start each combat with 1 Strength.",
+	})
+
+	captureStdout(t, func() { g.initCombat(); g.HandleUserTurn() })
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected no Strength from a clean deck, got %d", got)
+	}
+
+	g.player.Deck = append(g.player.Deck,
+		mustCurseCard(t, catalog, "Regret"),
+		mustCurseCard(t, catalog, "Injury"),
+	)
+	captureStdout(t, func() { g.initCombat(); g.HandleUserTurn() })
+	if got := g.player.Strength; got != 2 {
+		t.Fatalf("expected 1 Strength per curse (2), got %d", got)
+	}
+}
+
+func TestThreadAndNeedle_StartsCombatWithPlatedArmor(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Thread and Needle",
+		Desc: "Start each combat with 4 Plated Armor.",
+	})
+
+	captureStdout(t, func() { g.initCombat() })
+
+	if got := g.player.PowerAmount(core.PowerPlatedArmor); got != 4 {
+		t.Fatalf("expected 4 Plated Armor at combat start, got %d", got)
+	}
+}
+
+// The calendar comes due at the end of turn 7 and not before.
+func TestStoneCalendar_FiresAtTheEndOfTurnSeven(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Stone Calendar",
+		Desc: "At the end of turn 7, deal 52 damage to ALL enemies.",
+	})
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+
+	for turn := 1; turn <= 6; turn++ {
+		g.player.CombatTurnCount = turn
+		captureStdout(t, func() { g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) }) })
+	}
+	if got := foe.HP; got != 200 {
+		t.Fatalf("expected the calendar to hold until turn 7, enemy at %d", got)
+	}
+
+	g.player.CombatTurnCount = 7
+	captureStdout(t, func() { g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) }) })
+	if got := foe.HP; got != 148 {
+		t.Fatalf("expected 52 damage at the end of turn 7 (200 -> 148), got %d", got)
+	}
+}
+
+// A quiet turn buys a bigger hand; a busy one buys nothing.
+func TestPocketwatch_RewardsAQuietTurnWithThreeCards(t *testing.T) {
+	for _, tc := range []struct{ played, wantHand int }{
+		{3, 8}, // quiet: 5 + 3
+		{4, 5}, // busy: the usual 5
+	} {
+		g, _ := newTestGame(t)
+		g.player.Relics = append(g.player.Relics, core.Relic{
+			Name: "Pocketwatch",
+			Desc: "Whenever you play 3 or less cards during your turn, draw 3 additional cards at the start of your next turn.",
+		})
+		g.initCombat()
+		g.player.CardsPlayedThisTurn = tc.played
+
+		captureStdout(t, func() { g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) }) })
+		g.player.Hand = nil
+		captureStdout(t, func() { g.HandleUserTurn() })
+
+		if got := len(g.player.Hand); got != tc.wantHand {
+			t.Fatalf("after playing %d cards the next hand was %d, want %d", tc.played, got, tc.wantHand)
+		}
+	}
+}
+
+// The clay promises Block for the turn after the hit, not the turn of it — and
+// the promise survives the Block decay that opens that turn.
+func TestSelfFormingClay_HardensOnTheNextTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Self-Forming Clay",
+		Desc: "Whenever you lose HP, gain 3 Block next turn.",
+	})
+	g.player.HP, g.player.MAX_HP = 80, 80
+	g.initCombat()
+	g.player.CombatTurnCount = 1
+
+	captureStdout(t, func() { g.LoseHP(5) })
+	if got := g.player.Block; got != 0 {
+		t.Fatalf("expected no Block on the turn of the hit, got %d", got)
+	}
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.Block; got != 3 {
+		t.Fatalf("expected 3 Block on the turn after the hit, got %d", got)
+	}
+
+	// And it is spent: the turn after that opens bare.
+	captureStdout(t, func() { g.HandleUserTurn() })
+	if got := g.player.Block; got != 0 {
+		t.Fatalf("expected the promise to be spent once, got %d Block", got)
+	}
+}
+
+// Two hits in a turn promise twice the Block.
+func TestSelfFormingClay_StacksWithinATurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Self-Forming Clay",
+		Desc: "Whenever you lose HP, gain 3 Block next turn.",
+	})
+	g.player.HP, g.player.MAX_HP = 80, 80
+	g.initCombat()
+	g.player.CombatTurnCount = 1
+
+	captureStdout(t, func() { g.LoseHP(5); g.LoseHP(5) })
+	captureStdout(t, func() { g.HandleUserTurn() })
+
+	if got := g.player.Block; got != 6 {
+		t.Fatalf("expected two hits to promise 6 Block, got %d", got)
+	}
+}
+
+// The ashes burn every enemy on every exhaust.
+func TestCharonsAshes_BurnsAllEnemiesOnExhaust(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Charon's Ashes",
+		Desc: "Whenever you Exhaust a card, deal 3 damage to ALL enemies.",
+	})
+	first, second := newDummyEnemy(50), newDummyEnemy(50)
+	g.foes = []*en.Enemy{first, second}
+	g.initCombat()
+
+	captureStdout(t, func() {
+		g.RecordCardExhausted(mustIroncladCard(t, catalog, "Strike"))
+		g.RecordCardExhausted(mustIroncladCard(t, catalog, "Strike"))
+	})
+
+	if first.HP != 44 || second.HP != 44 {
+		t.Fatalf("expected two exhausts to burn both enemies for 6, got %d and %d", first.HP, second.HP)
+	}
+}
+
+// An empty hand mid-turn spins the Top, once per emptying.
+func TestUnceasingTop_DrawsWhenTheHandRunsOut(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Unceasing Top",
+		Desc: "Whenever you have no cards in hand during your turn, draw a card.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+	g.player.Energy = 10
+	g.player.TurnActive = true
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected the Top to refill the emptied hand, got %d cards", got)
+	}
+}
+
+// Outside the player's turn the Top is still.
+func TestUnceasingTop_StaysStillOutsideYourTurn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Unceasing Top",
+		Desc: "Whenever you have no cards in hand during your turn, draw a card.",
+	})
+	g.initCombat()
+	g.player.Hand = nil
+	g.player.TurnActive = false
+
+	captureStdout(t, func() { g.unceasingTopDraw() })
+
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected no draw outside the player's turn, got %d cards", got)
+	}
+}
