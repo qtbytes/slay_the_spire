@@ -2635,3 +2635,32 @@ func TestMarkOfTheBloom_RefusesFeedsHealingNotItsMaxHP(t *testing.T) {
 		t.Fatalf("expected the Bloom to refuse the healing, got %d", got)
 	}
 }
+
+// One exhaust, one moment: the powers that answer it and the relics that answer
+// it all fire from the same point, so a card exhausted by any route sets off
+// Dark Embrace, Dead Branch and Charon's Ashes together.
+func TestExhaust_PowersAndRelicsShareTheMoment(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Dead Branch", Desc: "Whenever you Exhaust a card, add a random card to your hand."},
+		core.Relic{Name: "Charon's Ashes", Desc: "Whenever you Exhaust a card, deal 3 damage to ALL enemies."},
+	)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+	g.player.Hand = nil
+	g.player.AddPower(core.PowerDarkEmbrace, 1) // draws 1 on every exhaust
+
+	captureStdout(t, func() { g.recordExhaust(mustIroncladCard(t, catalog, "Strike")) })
+
+	// Dark Embrace's card and Dead Branch's card, from the one exhaust.
+	if got := len(g.player.Hand); got != 2 {
+		t.Fatalf("expected the power and the relic to each add a card, got a hand of %d", got)
+	}
+	if got := 50 - foe.HP; got != 3 {
+		t.Fatalf("expected Charon's Ashes to burn the enemy for 3, got %d", got)
+	}
+	if got := len(g.player.ExhaustPile); got != 1 {
+		t.Fatalf("expected the card to be in the exhaust pile, got %d", got)
+	}
+}

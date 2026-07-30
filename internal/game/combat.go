@@ -851,14 +851,13 @@ func (g *Game) RecordCardExhausted(card *core.Card) {
 		g.player.OnCardExhausted()
 	}
 	g.player.TriggerCardExhausted(g)
-	g.deadBranchRefill()
-	g.charonsAshesBurn()
+	// The powers that answer an exhaust (Dark Embrace, Feel No Pain), then the
+	// relics that answer the same moment (Dead Branch, Charon's Ashes).
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardExhausted(g) })
 }
 
-// deadBranchRefill hands back a random card of the player's own colour for the
-// card just exhausted. It stays inline beside the exhaust it answers rather than
-// on the behavior bus: the exhaust pile is the driver's, and the relic is
-// stateless, so there is nothing for a behavior to hold.
+// AddRandomClassCardToHand satisfies core.RelicContext for Dead Branch: one
+// random card of the player's own colour, added at its printed cost.
 //
 // Two things the relic's wording decides. It is one uniform draw over the whole
 // class pool, not a card type picked first and a card second — that would hand
@@ -868,18 +867,19 @@ func (g *Game) RecordCardExhausted(card *core.Card) {
 // turn"), and Dead Branch says only "add a random card into your hand".
 // Colorless cards are another colour as far as the branch is concerned, so it
 // draws from the class pool alone.
-func (g *Game) deadBranchRefill() {
-	if g == nil || g.player == nil || !core.HasRelic(g.player.Relics, "Dead Branch") {
-		return
+func (g *Game) AddRandomClassCardToHand() *core.Card {
+	if g == nil || g.player == nil {
+		return nil
 	}
 	candidates := g.conjurableClassCards()
 	if len(candidates) == 0 {
-		return
+		return nil
 	}
 	data := candidates[g.rng.Intn(len(candidates))]
 	card := core.NewCard(data, core.ResolveCardEffect(data.Name))
 	fmt.Printf("  Dead Branch grows %s.\n", cardMenuName(card))
 	g.AddCardToHand(card)
+	return card
 }
 
 // selfFormingClayBlock is the Block the clay promises for the turn after an
@@ -919,29 +919,6 @@ func (g *Game) reconcileRedSkull() {
 	}
 	g.player.Strength -= redSkullStrength
 	fmt.Printf("  Red Skull settles: %d Strength.\n", -redSkullStrength)
-}
-
-// charonsAshesDamage is what the ashes burn every enemy for on each exhaust.
-const charonsAshesDamage = 3
-
-// charonsAshesBurn deals the ashes' damage to every living enemy. It sits beside
-// Dead Branch, on the same exhaust, for the same reason: the exhaust pile is the
-// driver's and the relic holds no state.
-func (g *Game) charonsAshesBurn() {
-	if g == nil || g.player == nil || !core.HasRelic(g.player.Relics, "Charon's Ashes") {
-		return
-	}
-	if len(g.foes) == 0 {
-		return
-	}
-	fmt.Printf("  Charon's Ashes burn ALL enemies for %d.\n", charonsAshesDamage)
-	for _, foe := range g.foes {
-		if foe != nil && foe.HP > 0 {
-			g.dealRawDamageToEnemy(&foe.Combatant, charonsAshesDamage)
-		}
-	}
-	g.queueSplits()
-	g.removeDead()
 }
 
 // unceasingTopDraw refills an empty hand mid-turn. The Top asks only that the

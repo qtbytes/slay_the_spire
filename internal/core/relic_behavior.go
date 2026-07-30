@@ -29,6 +29,9 @@ type RelicContext interface {
 	// of the turn, and reports the card it picked (nil for an empty hand).
 	// Mummified Hand's answer to a Power being played.
 	MakeRandomCardInHandFree() *Card
+	// AddRandomClassCardToHand puts one random card of the player's own colour
+	// into hand at its printed cost, and reports it. Dead Branch's growth.
+	AddRandomClassCardToHand() *Card
 }
 
 // RelicBehavior is the reactive logic behind a relic. The plain Relic struct
@@ -44,6 +47,9 @@ type RelicBehavior interface {
 	// OnDrawPileShuffled fires each time the discard pile is shuffled back into
 	// the draw pile — The Abacus and the Sundial both count those.
 	OnDrawPileShuffled(ctx RelicContext)
+	// OnCardExhausted fires whenever the player exhausts a card, alongside the
+	// powers that answer the same moment (Dark Embrace, Feel No Pain).
+	OnCardExhausted(ctx RelicContext)
 	// OnEnemyKilled fires once for each enemy slain (not for escapes).
 	OnEnemyKilled(ctx RelicContext)
 	// OnCombatEnd fires once as combat is won, during reward granting.
@@ -59,6 +65,7 @@ func (BaseRelicBehavior) OnPlayerTurnStart(RelicContext)      {}
 func (BaseRelicBehavior) OnPlayerTurnEnd(RelicContext)        {}
 func (BaseRelicBehavior) OnCardPlayed(RelicContext, CardType) {}
 func (BaseRelicBehavior) OnDrawPileShuffled(RelicContext)     {}
+func (BaseRelicBehavior) OnCardExhausted(RelicContext)        {}
 func (BaseRelicBehavior) OnEnemyKilled(RelicContext)          {}
 func (BaseRelicBehavior) OnCombatEnd(RelicContext)            {}
 
@@ -80,8 +87,14 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //
 // This bus owns the combat lifecycle, where relics react to events and where
 // new-class relics will attach: OnCombatStart, OnPlayerTurnStart/End,
-// OnCardPlayed, OnEnemyKilled, OnCombatEnd. Adding such a relic is one behavior
-// struct plus one RegisterRelicBehavior call.
+// OnCardPlayed, OnDrawPileShuffled, OnCardExhausted, OnEnemyKilled,
+// OnCombatEnd. Adding such a relic is one behavior struct plus one
+// RegisterRelicBehavior call.
+//
+// A relic that answers a moment the powers already answer belongs here rather
+// than inline beside them: Dead Branch and Charon's Ashes ride the same exhaust
+// as Dark Embrace and Feel No Pain, and the Sundial the same shuffle as The
+// Abacus. If a moment has no hook yet, add the hook.
 //
 // Some relics deliberately stay as inline HasRelic checks in the game loop
 // because a fire-and-forget hook is the wrong shape for them:
@@ -100,9 +113,8 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //     state that the relic list already holds.
 //   - Order-coupled effects: Burning Blood + Meat on the Bone (Meat's <=50%
 //     test is snapshotted before Burning Blood heals); Mercury Hourglass /
-//     Warped Tongs need hand access and turn control-flow. Dead Branch answers
-//     an exhaust the driver owns and holds no state of its own, and the
-//     Centennial Puzzle rides the same HP-loss closure as Runic Cube.
+//     Warped Tongs need hand access and turn control-flow. The Centennial
+//     Puzzle rides the same HP-loss closure as Runic Cube.
 //   - Scattered map/rest/shop economy relics that each fire at a distinct
 //     one-off moment (Bloody Idol on gold gain, Ceramic Fish on deck-add,
 //     Regal Pillow / Dream Catcher on rest, Meal Ticket on shop entry,
@@ -324,6 +336,24 @@ func (b *penNibBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
 		fmt.Println("  Pen Nib doubles this Attack.")
 		ctx.Player().CardDamageDoubled = true
 	}
+}
+
+// charonsAshesDamage is what the ashes burn every enemy for on each exhaust.
+const charonsAshesDamage = 3
+
+// charonsAshesBehavior burns every enemy whenever a card is exhausted.
+type charonsAshesBehavior struct{ BaseRelicBehavior }
+
+func (charonsAshesBehavior) OnCardExhausted(ctx RelicContext) {
+	fmt.Printf("  Charon's Ashes burn ALL enemies for %d.\n", charonsAshesDamage)
+	ctx.DealRawDamageToAllEnemies(charonsAshesDamage)
+}
+
+// deadBranchBehavior grows a replacement card for every card exhausted.
+type deadBranchBehavior struct{ BaseRelicBehavior }
+
+func (deadBranchBehavior) OnCardExhausted(ctx RelicContext) {
+	ctx.AddRandomClassCardToHand()
 }
 
 // akabekoBehavior arms the combat's first Attack with 8 extra damage.
@@ -756,6 +786,8 @@ func init() {
 	RegisterRelicBehavior("Sundial", func() RelicBehavior { return &sundialBehavior{} })
 	RegisterRelicBehavior("Pen Nib", func() RelicBehavior { return &penNibBehavior{} })
 	RegisterRelicBehavior("Akabeko", func() RelicBehavior { return akabekoBehavior{} })
+	RegisterRelicBehavior("Charon's Ashes", func() RelicBehavior { return charonsAshesBehavior{} })
+	RegisterRelicBehavior("Dead Branch", func() RelicBehavior { return deadBranchBehavior{} })
 	RegisterRelicBehavior("Incense Burner", func() RelicBehavior { return &incenseBurnerBehavior{} })
 	RegisterRelicBehavior("Mutagenic Strength", func() RelicBehavior { return &mutagenicStrengthBehavior{} })
 	RegisterRelicBehavior("Enchiridion", func() RelicBehavior { return &enchiridionBehavior{} })
