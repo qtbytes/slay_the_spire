@@ -77,7 +77,6 @@ func (g *Game) initCombat() {
 	g.player.CombatStartThorns = 0
 	g.player.CombatStartEnergy = 0
 	g.player.ExtraDrawNextTurn = 0
-	g.player.CentennialPuzzleFired = false
 	g.player.CardInFlight = nil
 	g.player.CardDamageDoubled = false
 	g.player.AkabekoReady = false
@@ -228,35 +227,21 @@ func (g *Game) installCombatHooks() {
 		g.removeDead()
 	}
 
-	// Runic Cube draws a card on every HP loss. OnLoseHP covers single hits,
+	// Every relic that answers HP loss, on one hook. OnLoseHP covers single hits,
 	// reflected damage and card costs; OnAttackSequenceLoseHP covers multi-hit
-	// attacks, which defer their HP-loss hook to the end of the sequence and so
-	// draw once for the whole attack rather than once per hit.
-	// The three relics that answer HP loss. The Centennial Puzzle answers the
-	// first of the combat and no more, so whichever hook fires first spends it.
+	// attacks, which defer their HP-loss hook to the end of the sequence, so a
+	// relic answers the whole attack once rather than once per hit.
 	onLoseHP := func(hpLost int) {
-		if hpLost <= 0 {
+		// In a fight only. The closure stays installed between rooms, so an
+		// event's HP cost arrives here too — and a Runic Cube drawing cards on
+		// the map, or a Self-Forming Clay promising Block for a turn that will
+		// never come, is not what any of them say.
+		if hpLost <= 0 || !g.inCombat {
 			return
 		}
-		if core.HasRelic(g.player.Relics, "Runic Cube") {
-			fmt.Println("  Runic Cube draws a card.")
-			g.drawCards(1)
-		}
-		if core.HasRelic(g.player.Relics, "Centennial Puzzle") && !g.player.CentennialPuzzleFired {
-			g.player.CentennialPuzzleFired = true
-			fmt.Println("  Centennial Puzzle draws 3 cards.")
-			g.drawCards(3)
-		}
-		// The clay promises the Block for next turn, not this one.
-		if core.HasRelic(g.player.Relics, "Self-Forming Clay") {
-			g.player.NextTurnBlock += selfFormingClayBlock
-			fmt.Printf("  Self-Forming Clay promises %d Block next turn.\n", selfFormingClayBlock)
-		}
-		// In a fight only: an event's HP cost reaches this same closure, and the
-		// Skull has nothing to say about Strength on the map.
-		if g.inCombat {
-			g.reconcileRedSkull()
-		}
+		g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerLoseHP(g, hpLost) })
+		// Not a relic reacting but a rule being re-derived from the new HP.
+		g.reconcileRedSkull()
 	}
 	g.player.OnLoseHP = onLoseHP
 	g.player.OnAttackSequenceLoseHP = onLoseHP
@@ -881,10 +866,6 @@ func (g *Game) AddRandomClassCardToHand() *core.Card {
 	g.AddCardToHand(card)
 	return card
 }
-
-// selfFormingClayBlock is the Block the clay promises for the turn after an
-// HP loss.
-const selfFormingClayBlock = 3
 
 // redSkullStrength is what the Skull is worth while the Ironclad is at half
 // health or less.

@@ -88,10 +88,6 @@ type Role struct {
 	ExtraDrawNextTurn int
 	NextTurnBlock     int
 
-	// CentennialPuzzleFired marks the puzzle as spent for this combat: it draws
-	// on the first HP loss only.
-	CentennialPuzzleFired bool
-
 	PlayedAttackThisTurn bool
 	PlayedSkillThisTurn  bool
 	PlayedPowerThisTurn  bool

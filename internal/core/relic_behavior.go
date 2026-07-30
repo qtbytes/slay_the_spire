@@ -50,6 +50,10 @@ type RelicBehavior interface {
 	// OnCardExhausted fires whenever the player exhausts a card, alongside the
 	// powers that answer the same moment (Dark Embrace, Feel No Pain).
 	OnCardExhausted(ctx RelicContext)
+	// OnPlayerLoseHP fires once for each HP loss the player takes, whatever cost
+	// it: an attack, a card's own price, reflected damage. A multi-hit attack
+	// fires it once for the whole attack, with the total.
+	OnPlayerLoseHP(ctx RelicContext, amount int)
 	// OnEnemyKilled fires once for each enemy slain (not for escapes).
 	OnEnemyKilled(ctx RelicContext)
 	// OnCombatEnd fires once as combat is won, during reward granting.
@@ -66,6 +70,7 @@ func (BaseRelicBehavior) OnPlayerTurnEnd(RelicContext)        {}
 func (BaseRelicBehavior) OnCardPlayed(RelicContext, CardType) {}
 func (BaseRelicBehavior) OnDrawPileShuffled(RelicContext)     {}
 func (BaseRelicBehavior) OnCardExhausted(RelicContext)        {}
+func (BaseRelicBehavior) OnPlayerLoseHP(RelicContext, int)    {}
 func (BaseRelicBehavior) OnEnemyKilled(RelicContext)          {}
 func (BaseRelicBehavior) OnCombatEnd(RelicContext)            {}
 
@@ -87,8 +92,8 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //
 // This bus owns the combat lifecycle, where relics react to events and where
 // new-class relics will attach: OnCombatStart, OnPlayerTurnStart/End,
-// OnCardPlayed, OnDrawPileShuffled, OnCardExhausted, OnEnemyKilled,
-// OnCombatEnd. Adding such a relic is one behavior struct plus one
+// OnCardPlayed, OnDrawPileShuffled, OnCardExhausted, OnPlayerLoseHP,
+// OnEnemyKilled, OnCombatEnd. Adding such a relic is one behavior struct plus one
 // RegisterRelicBehavior call.
 //
 // A relic that answers a moment the powers already answer belongs here rather
@@ -113,8 +118,7 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //     state that the relic list already holds.
 //   - Order-coupled effects: Burning Blood + Meat on the Bone (Meat's <=50%
 //     test is snapshotted before Burning Blood heals); Mercury Hourglass /
-//     Warped Tongs need hand access and turn control-flow. The Centennial
-//     Puzzle rides the same HP-loss closure as Runic Cube.
+//     Warped Tongs need hand access and turn control-flow.
 //   - Scattered map/rest/shop economy relics that each fire at a distinct
 //     one-off moment (Bloody Idol on gold gain, Ceramic Fish on deck-add,
 //     Regal Pillow / Dream Catcher on rest, Meal Ticket on shop entry,
@@ -336,6 +340,45 @@ func (b *penNibBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
 		fmt.Println("  Pen Nib doubles this Attack.")
 		ctx.Player().CardDamageDoubled = true
 	}
+}
+
+// selfFormingClayBlock is the Block the clay promises for the turn after a hit.
+const selfFormingClayBlock = 3
+
+// runicCubeBehavior draws a card on every HP loss.
+type runicCubeBehavior struct{ BaseRelicBehavior }
+
+func (runicCubeBehavior) OnPlayerLoseHP(ctx RelicContext, _ int) {
+	fmt.Println("  Runic Cube draws a card.")
+	ctx.DrawCards(1)
+}
+
+// selfFormingClayBehavior promises Block for the turn after a hit, not the turn
+// of it.
+type selfFormingClayBehavior struct{ BaseRelicBehavior }
+
+func (selfFormingClayBehavior) OnPlayerLoseHP(ctx RelicContext, _ int) {
+	ctx.Player().NextTurnBlock += selfFormingClayBlock
+	fmt.Printf("  Self-Forming Clay promises %d Block next turn.\n", selfFormingClayBlock)
+}
+
+// centennialPuzzleBehavior draws 3 on the first HP loss of each combat and no
+// more. The "already fired" mark is the behavior's own state, held for the
+// combat and reset at the start of the next one, the way the counter relics hold
+// theirs.
+type centennialPuzzleBehavior struct {
+	BaseRelicBehavior
+	fired bool
+}
+
+func (b *centennialPuzzleBehavior) OnCombatStart(RelicContext) { b.fired = false }
+func (b *centennialPuzzleBehavior) OnPlayerLoseHP(ctx RelicContext, _ int) {
+	if b.fired {
+		return
+	}
+	b.fired = true
+	fmt.Println("  Centennial Puzzle draws 3 cards.")
+	ctx.DrawCards(3)
 }
 
 // charonsAshesDamage is what the ashes burn every enemy for on each exhaust.
@@ -788,6 +831,9 @@ func init() {
 	RegisterRelicBehavior("Akabeko", func() RelicBehavior { return akabekoBehavior{} })
 	RegisterRelicBehavior("Charon's Ashes", func() RelicBehavior { return charonsAshesBehavior{} })
 	RegisterRelicBehavior("Dead Branch", func() RelicBehavior { return deadBranchBehavior{} })
+	RegisterRelicBehavior("Runic Cube", func() RelicBehavior { return runicCubeBehavior{} })
+	RegisterRelicBehavior("Self-Forming Clay", func() RelicBehavior { return selfFormingClayBehavior{} })
+	RegisterRelicBehavior("Centennial Puzzle", func() RelicBehavior { return &centennialPuzzleBehavior{} })
 	RegisterRelicBehavior("Incense Burner", func() RelicBehavior { return &incenseBurnerBehavior{} })
 	RegisterRelicBehavior("Mutagenic Strength", func() RelicBehavior { return &mutagenicStrengthBehavior{} })
 	RegisterRelicBehavior("Enchiridion", func() RelicBehavior { return &enchiridionBehavior{} })

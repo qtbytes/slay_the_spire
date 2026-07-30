@@ -2664,3 +2664,63 @@ func TestExhaust_PowersAndRelicsShareTheMoment(t *testing.T) {
 		t.Fatalf("expected the card to be in the exhaust pile, got %d", got)
 	}
 }
+
+// One HP loss, one moment: every relic that answers it fires from the same
+// point, and a multi-hit attack is one loss rather than one per hit.
+func TestHPLoss_EveryRelicAnswersTheSameMoment(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Runic Cube", Desc: "Whenever you lose HP, draw 1 card."},
+		core.Relic{Name: "Centennial Puzzle", Desc: "The first time you lose HP each combat, draw 3 cards."},
+		core.Relic{Name: "Self-Forming Clay", Desc: "Whenever you lose HP, gain 3 Block next turn."},
+	)
+	g.player.HP, g.player.MAX_HP = 80, 80
+	g.initCombat()
+	g.player.Hand = nil
+
+	captureStdout(t, func() { g.LoseHP(5) })
+
+	// Runic Cube's 1 and the Puzzle's 3, from the one loss.
+	if got := len(g.player.Hand); got != 4 {
+		t.Fatalf("expected the Cube's 1 and the Puzzle's 3, got a hand of %d", got)
+	}
+	if got := g.player.NextTurnBlock; got != 3 {
+		t.Fatalf("expected the clay to promise 3 Block, got %d", got)
+	}
+
+	// A second loss: the Cube and the clay again, the Puzzle spent.
+	g.player.Hand = nil
+	captureStdout(t, func() { g.LoseHP(5) })
+	if got := len(g.player.Hand); got != 1 {
+		t.Fatalf("expected only the Cube's card on the second loss, got %d", got)
+	}
+	if got := g.player.NextTurnBlock; got != 6 {
+		t.Fatalf("expected the clay to promise 3 more, got %d", got)
+	}
+}
+
+// The closure stays installed between rooms, so an event's HP cost reaches it —
+// and none of these relics may answer it. A Shining Light is not a fight.
+func TestHPLoss_RelicsStayQuietOutsideCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Runic Cube", Desc: "Whenever you lose HP, draw 1 card."},
+		core.Relic{Name: "Self-Forming Clay", Desc: "Whenever you lose HP, gain 3 Block next turn."},
+	)
+	g.player.HP, g.player.MAX_HP = 80, 80
+	g.initCombat()     // installs the closure
+	g.inCombat = false // the fight is over; the run is back on the map
+	g.player.Hand = nil
+
+	captureStdout(t, func() { g.LoseHP(7) })
+
+	if got := len(g.player.Hand); got != 0 {
+		t.Fatalf("expected no drawing on the map, got a hand of %d", got)
+	}
+	if got := g.player.NextTurnBlock; got != 0 {
+		t.Fatalf("expected no Block promised on the map, got %d", got)
+	}
+	if got := g.player.HP; got != 73 {
+		t.Fatalf("expected the HP cost itself to land (80 -> 73), got %d", got)
+	}
+}
