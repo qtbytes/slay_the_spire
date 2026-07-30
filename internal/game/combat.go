@@ -13,6 +13,12 @@ import (
 // initCombat copies the deck into a freshly shuffled draw pile and
 // resets all per-fight card state. Call once at the start of each combat.
 func (g *Game) initCombat() {
+	// The fight starts here, not at the first turn: everything from this point to
+	// the victory line is "during combat", which is what lets the Magic Flower
+	// boost a combat-start heal (Blood Vial, Pantograph) and lets the Red Skull
+	// read the HP the fight opens on. runCombat lowers it again on the way out.
+	g.inCombat = true
+
 	clearCombatState := func(cards []*core.Card) {
 		for _, c := range cards {
 			if c == nil {
@@ -430,9 +436,13 @@ func (g *Game) restoreHP(amount int) uint {
 		return 0
 	}
 	// The Magic Flower is worth half again as much, in a fight only: it makes a
-	// Reaper or a Bite go further, and does nothing for a Rest Site.
-	if g.inCombat && core.HasRelic(g.player.Relics, "Magic Flower") {
-		amount = amount * (100 + magicFlowerBonusPercent) / 100
+	// Reaper or a Bite go further, and does nothing for a Rest Site. "During
+	// combat" reaches from the opening bell to the victory line, so the healing
+	// Blood Vial and the Pantograph do at the start of a fight counts, and so
+	// does Burning Blood's at the end of one — initCombat is where inCombat is
+	// raised, and grantCombatRewards runs before it is lowered.
+	if g.inCombat {
+		amount = g.player.ScaleCombatHealing(amount)
 	}
 	before := g.player.HP
 	g.player.HP = min(g.player.HP+uint(amount), g.player.MAX_HP)
@@ -443,9 +453,6 @@ func (g *Game) restoreHP(amount int) uint {
 	}
 	return g.player.HP - before
 }
-
-// magicFlowerBonusPercent is what the Magic Flower adds to a heal in combat.
-const magicFlowerBonusPercent = 50
 
 func (g *Game) Heal(amount int) {
 	if healed := g.restoreHP(amount); healed > 0 {

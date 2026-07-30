@@ -206,8 +206,10 @@ func TestGrantCombatRewards_FaceOfClericRaisesMaxHPByOne(t *testing.T) {
 	if got := g.player.MAX_HP; got != 81 {
 		t.Fatalf("expected Face Of Cleric to raise max HP by 1, got %d", got)
 	}
-	if got := g.player.HP; got != 76 {
-		t.Fatalf("expected current HP to reflect Burning Blood healing only, got %d", got)
+	// The Max HP brings its HP with it, as every other Max HP gain in the run
+	// does: 70, plus Burning Blood's 6, plus the Cleric's 1.
+	if got := g.player.HP; got != 77 {
+		t.Fatalf("expected Burning Blood's 6 and the Cleric's 1, got %d", got)
 	}
 }
 

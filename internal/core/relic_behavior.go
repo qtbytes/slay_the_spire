@@ -713,6 +713,10 @@ func (faceOfClericBehavior) OnCombatEnd(ctx RelicContext) {
 	p := ctx.Player()
 	p.MAX_HP++
 	fmt.Printf("  Face Of Cleric raises your Max HP to %d.\n", p.MAX_HP)
+	// The point of Max HP is the HP that comes with it. Routed through the driver
+	// like Feed's, so a Magic Flower is worth 2 here and Mark of the Bloom stops
+	// it at the Max HP.
+	ctx.Heal(1)
 }
 
 func init() {

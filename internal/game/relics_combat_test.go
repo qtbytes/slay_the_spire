@@ -2514,3 +2514,124 @@ func TestRelicUnlocksCard_EachRelicUnlocksItsOwnType(t *testing.T) {
 		t.Fatal("expected the Blue Candle to unlock a Curse and not a Status")
 	}
 }
+
+// ─── What the Magic Flower reaches ───────────────────────────────────────────
+
+// The Flower rounds up, which is the difference between 7 and 8 on an odd heal.
+// https://slay-the-spire.fandom.com/wiki/Magic_Flower
+func TestMagicFlower_RoundsUp(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Magic Flower", Desc: "Healing is 50% more effective during combat."})
+	g.player.MAX_HP = 200
+
+	for _, tc := range []struct{ heal, want int }{
+		{1, 2},   // Face Of Cleric
+		{2, 3},   // Blood Vial, Bird-Faced Urn
+		{5, 8},   // Toy Ornithopter
+		{6, 9},   // Burning Blood
+		{12, 18}, // Meat on the Bone, Black Blood
+		{25, 38}, // Pantograph
+	} {
+		g.player.HP = 1
+		g.inCombat = true
+		captureStdout(t, func() { g.Heal(tc.heal) })
+		if got := int(g.player.HP) - 1; got != tc.want {
+			t.Fatalf("a %d-HP heal landed as %d, want %d (rounded up)", tc.heal, got, tc.want)
+		}
+	}
+}
+
+// "During combat" reaches the opening bell: a Blood Vial's healing is boosted,
+// which it was not while inCombat only went up at the first turn.
+func TestMagicFlower_BoostsCombatStartHealing(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Magic Flower", Desc: "Healing is 50% more effective during combat."},
+		core.Relic{Name: "Blood Vial", Desc: "At the start of each combat, heal 2 HP."},
+	)
+	g.player.MAX_HP, g.player.HP = 80, 40
+
+	captureStdout(t, func() { g.initCombat() })
+
+	if got := g.player.HP; got != 43 {
+		t.Fatalf("expected the Blood Vial's 2 to heal 3 (40 -> 43), got %d", got)
+	}
+}
+
+// The Pantograph's 25 becomes 38 at the start of a boss fight.
+func TestMagicFlower_BoostsThePantograph(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Magic Flower", Desc: "Healing is 50% more effective during combat."},
+		core.Relic{Name: "Pantograph", Desc: "At the start of Boss combats, heal 25 HP."},
+	)
+	g.player.MAX_HP, g.player.HP = 100, 20
+	g.inBossCombat = true
+
+	captureStdout(t, func() { g.initCombat() })
+
+	if got := g.player.HP; got != 58 {
+		t.Fatalf("expected the Pantograph's 25 to heal 38 (20 -> 58), got %d", got)
+	}
+}
+
+// The Lizard Tail heals, so the Flower stands you up at 75% of Max HP.
+func TestMagicFlower_LizardTailRevivesAtThreeQuarters(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Magic Flower", Desc: "Healing is 50% more effective during combat."},
+		core.Relic{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."},
+	)
+	g.player.MAX_HP, g.player.HP = 80, 10
+	foe := newDummyEnemy(50)
+
+	captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 30) })
+
+	if got := g.player.HP; got != 60 {
+		t.Fatalf("expected the tail to revive at 75%% of 80 = 60, got %d", got)
+	}
+}
+
+// Feed's Max HP is a gain and the HP that comes with it is a heal, so the Flower
+// reaches the second and not the first: +3 Max HP, +5 HP.
+func TestMagicFlower_BoostsFeedsHealingNotItsMaxHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Magic Flower", Desc: "Healing is 50% more effective during combat."})
+	g.player.MAX_HP, g.player.HP = 80, 40
+	foe := newDummyEnemy(4) // dies to Feed, so it counts as Fatal
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+	g.player.Energy = 5
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Feed")}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.MAX_HP; got != 83 {
+		t.Fatalf("expected Feed's Max HP gain to stay 3 (80 -> 83), got %d", got)
+	}
+	if got := g.player.HP; got != 45 {
+		t.Fatalf("expected Feed's 3 HP to heal 5 (40 -> 45), got %d", got)
+	}
+}
+
+// Mark of the Bloom refuses the healing half of a Max HP gain, and leaves the
+// Max HP itself alone.
+func TestMarkOfTheBloom_RefusesFeedsHealingNotItsMaxHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, markOfTheBloom)
+	g.player.MAX_HP, g.player.HP = 80, 40
+	foe := newDummyEnemy(4)
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+	g.player.Energy = 5
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Feed")}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.MAX_HP; got != 83 {
+		t.Fatalf("expected the Max HP to rise regardless (80 -> 83), got %d", got)
+	}
+	if got := g.player.HP; got != 40 {
+		t.Fatalf("expected the Bloom to refuse the healing, got %d", got)
+	}
+}

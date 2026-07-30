@@ -469,8 +469,12 @@ func init() {
 				if card != nil && card.IsUpgraded() {
 					amt = 4
 				}
+				// The Max HP is a gain, the HP that comes with it is a heal: it
+				// goes through the driver so a Magic Flower makes it worth half
+				// again as much, and Mark of the Bloom refuses it. Raised first,
+				// so the heal is not capped by the old maximum.
 				r.MAX_HP += amt
-				r.HP = min(r.HP+amt, r.MAX_HP)
+				g.Heal(int(amt))
 			}
 		},
 		"Fiend Fire": func(g GameState, r *Role, target *Combatant, card *Card) {

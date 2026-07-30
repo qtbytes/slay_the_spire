@@ -540,6 +540,24 @@ func (r *Combatant) reduceForTorii(remaining int) int {
 // standing on.
 const lizardTailRevivePercent = 50
 
+// MagicFlowerBonusPercent is what the Magic Flower adds to a heal in combat.
+const MagicFlowerBonusPercent = 50
+
+// ScaleCombatHealing adjusts a heal for what the combatant carries: the Magic
+// Flower makes one half again as effective, rounded up — 5 heals 8, not 7.
+//
+// It lives here rather than in the driver's restoreHP because the Lizard Tail
+// heals from inside core, and the two must agree on the Flower's arithmetic.
+// Whether a heal counts as "during combat" is the driver's business; every
+// caller in core is by definition mid-fight.
+func (r *Combatant) ScaleCombatHealing(amount int) int {
+	if amount <= 0 || !r.HasRelic("Magic Flower") {
+		return amount
+	}
+	scaled := amount * (100 + MagicFlowerBonusPercent)
+	return (scaled + 99) / 100 // rounded up
+}
+
 // SurviveLethalDamage gives a combatant one way out of the death it has just
 // taken: a Lizard Tail snaps off and leaves it on half its Max HP. Every path
 // that can drop HP to zero calls this, so no source of damage bypasses the tail.
@@ -556,7 +574,11 @@ func (r *Combatant) SurviveLethalDamage() {
 		return
 	}
 	r.Relics = RemoveRelic(r.Relics, "Lizard Tail")
-	r.HP = max(1, r.MAX_HP*lizardTailRevivePercent/100)
+	// The tail heals, so a Magic Flower makes it worth 75% of Max HP rather than
+	// 50%. Healing from zero, so the amount and the level it leaves you on are
+	// the same number.
+	revive := r.ScaleCombatHealing(int(r.MAX_HP) * lizardTailRevivePercent / 100)
+	r.HP = min(r.MAX_HP, uint(max(1, revive)))
 	fmt.Printf("  The Lizard Tail snaps off — %v stands back up at %d/%d HP.\n", r.Name, r.HP, r.MAX_HP)
 }
 

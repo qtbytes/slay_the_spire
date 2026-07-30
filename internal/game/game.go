@@ -1308,6 +1308,8 @@ func (g *Game) runMonsterRoom(elite bool) {
 
 	g.initCombat()
 	if g.skipCombatLoop {
+		// No runCombat to lower it on the way out.
+		g.inCombat = false
 		return
 	}
 	g.runCombat()
@@ -1334,6 +1336,8 @@ func (g *Game) runEventCombat(foes []*en.Enemy, elite bool) {
 	g.combatCount++
 	g.initCombat()
 	if g.skipCombatLoop {
+		// No runCombat to lower it on the way out.
+		g.inCombat = false
 		return
 	}
 	g.runCombat()
