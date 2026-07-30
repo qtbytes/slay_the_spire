@@ -626,3 +626,38 @@ func TestMarkOfTheBloomRefusesEveryHeal(t *testing.T) {
 		t.Fatalf("expected a Max HP gain to still raise HP, got %d", g.player.HP)
 	}
 }
+
+// N'Loth's Hungry Face eats the next chest whole — relic and gold — and is spent
+// doing it, so the chest after that is a normal chest.
+func TestNlothsHungryFace_EmptiesTheNextChestOnce(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "N'Loth's Hungry Face",
+		Desc: "The next non-Boss chest you open is empty.",
+	})
+	beforeRelics := len(g.player.Relics)
+	g.player.Gold = 0
+	g.queuedInputs = []uint{1} // open the chest
+
+	out := captureStdout(t, func() { g.runTreasure() })
+
+	if !strings.Contains(out, "The chest is empty.") {
+		t.Fatalf("expected the chest to be empty, got:\n%s", out)
+	}
+	if got := g.player.Gold; got != 0 {
+		t.Fatalf("expected an empty chest to hold no gold either, got %d", got)
+	}
+	if core.HasRelic(g.player.Relics, "N'Loth's Hungry Face") {
+		t.Fatal("expected the face to be spent on the chest it ate")
+	}
+	if got := len(g.player.Relics); got != beforeRelics-1 {
+		t.Fatalf("expected only the face to leave, got %d -> %d relics", beforeRelics, got)
+	}
+
+	// The next chest behaves normally.
+	g.queuedInputs = []uint{1, 1}
+	out = captureStdout(t, func() { g.runTreasure() })
+	if strings.Contains(out, "The chest is empty.") {
+		t.Fatalf("expected the second chest to be a normal one, got:\n%s", out)
+	}
+}

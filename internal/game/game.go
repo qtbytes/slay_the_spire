@@ -1673,6 +1673,14 @@ func (g *Game) runTreasure() {
 		return
 	}
 
+	// The face got here first, and it eats the whole chest — gold included. It is
+	// spent by being removed, the way Maw Bank leaves when it stops paying.
+	if core.HasRelic(g.player.Relics, "N'Loth's Hungry Face") {
+		g.player.Relics = core.RemoveRelic(g.player.Relics, "N'Loth's Hungry Face")
+		fmt.Println("  The chest is empty. N'Loth's Hungry Face licks its lips and crumbles away.")
+		return
+	}
+
 	if g.rng.Intn(100) < spec.goldChance {
 		gold := spec.goldMin + g.rng.Intn(spec.goldMax-spec.goldMin+1)
 		g.GainGold(gold)

@@ -526,3 +526,68 @@ func TestToolboxGenerateOffers_ReturnsUniqueColorlessCards(t *testing.T) {
 		}
 	}
 }
+
+// The Courier takes 20% off, and stacks with the Membership Card's half price:
+// 50 → 25 → 20.
+func TestTheCourier_DiscountsAndStacksWithMembershipCard(t *testing.T) {
+	base := 50
+
+	g, _ := newTestGame(t)
+	if got := g.shopPriceWithVariance(base, 0); got != 50 {
+		t.Fatalf("expected the undiscounted price to be 50, got %d", got)
+	}
+
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "The Courier",
+		Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%.",
+	})
+	if got := g.shopPriceWithVariance(base, 0); got != 40 {
+		t.Fatalf("expected the Courier to charge 40 of 50, got %d", got)
+	}
+
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Membership Card", Desc: "50% discount on all products!"})
+	if got := g.shopPriceWithVariance(base, 0); got != 20 {
+		t.Fatalf("expected the Card and the Courier to stack to 20 of 50, got %d", got)
+	}
+}
+
+// Buying anything off a shelf refills that shelf, so the row count the player
+// reads is the same before and after the sale.
+func TestTheCourier_RestocksTheShelfAfterASale(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "The Courier",
+		Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%.",
+	})
+	g.player.Gold = 5000
+	// Buy the first card, the first potion and the first relic, then leave. The
+	// menu is renumbered after each sale, and a restocked shelf keeps the count.
+	g.queuedInputs = []uint{1, 8, 11, 15}
+
+	out := captureStdout(t, func() { g.runShop() })
+
+	if got := strings.Count(out, "The Courier restocks:"); got != 3 {
+		t.Fatalf("expected a restock after each of the three sales, got %d:\n%s", got, out)
+	}
+	if !strings.Contains(out, "You leave the shop.") {
+		t.Fatalf("expected the shelves to keep their numbering to the Leave row, got:\n%s", out)
+	}
+}
+
+// Without the relic a sold slot stays empty.
+func TestShop_SoldSlotStaysEmptyWithoutTheCourier(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 5000
+	g.queuedInputs = []uint{1, 14}
+
+	out := captureStdout(t, func() { g.runShop() })
+
+	if strings.Contains(out, "restocks") {
+		t.Fatalf("expected no restocking without the Courier, got:\n%s", out)
+	}
+	// One row fewer after the sale, so Leave moves up from 15 to 14 — which is
+	// the input that closed the shop.
+	if !strings.Contains(out, "14. Leave") || !strings.Contains(out, "You leave the shop.") {
+		t.Fatalf("expected the sold slot to leave the shelf a row shorter, got:\n%s", out)
+	}
+}

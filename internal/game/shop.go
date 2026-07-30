@@ -10,6 +10,9 @@ import (
 type shopCardOffer struct {
 	card  core.CardData
 	price int
+	// colorless records which shelf the card is on, so a sale is restocked from
+	// the shelf it emptied (The Courier).
+	colorless bool
 }
 
 // shopRelicOffer is a purchasable relic entry in the merchant inventory.
@@ -69,6 +72,11 @@ func (g *Game) shopPriceWithVariance(base int, percent int) int {
 	}
 	if core.HasRelic(g.player.Relics, "Membership Card") {
 		base /= 2
+	}
+	// Stacks with the Card, and after it: the Courier's cut is 20% of whatever
+	// the shelf is asking by then.
+	if core.HasRelic(g.player.Relics, "The Courier") {
+		base = base * (100 - courierDiscountPercent) / 100
 	}
 	span := base * percent / 100
 	if span <= 0 {
@@ -145,7 +153,7 @@ func (g *Game) shopGenerateCardOffers(cards []core.CardData, count int, colorles
 			return
 		}
 		used[card.Name] = true
-		offers = append(offers, shopCardOffer{card: card, price: price})
+		offers = append(offers, shopCardOffer{card: card, price: price, colorless: colorless})
 	}
 
 	if colorless {
@@ -270,11 +278,10 @@ func (g *Game) shopStockRelic(poolKey string, pool []core.Relic, stocked map[str
 	return relic, true
 }
 
-// shopGenerateRelicOffers stocks the merchant's relic shelf the way the wiki
-// describes it: two relics rolled from the normal Common/Uncommon/Rare pools
-// (50/33/17, falling through to the neighbouring tiers when one is exhausted)
-// plus one Shop-tier relic the merchant alone sells.
-func (g *Game) shopGenerateRelicOffers() []shopRelicOffer {
+// shopRollTierRelic stocks one relic from the normal Common/Uncommon/Rare pools
+// (50/33/17, falling through to the neighbouring tiers when one is exhausted),
+// skipping anything already on the shelf.
+func (g *Game) shopRollTierRelic(stocked map[string]bool) (shopRelicOffer, bool) {
 	tiers := []struct {
 		key  string
 		pool []core.Relic
@@ -284,24 +291,93 @@ func (g *Game) shopGenerateRelicOffers() []shopRelicOffer {
 		{key: "shop-uncommon", pool: g.uncommonCombatRelicPool(), tier: relicTierUncommon},
 		{key: "shop-rare", pool: g.rareCombatRelicPool(), tier: relicTierRare},
 	}
+	rarity := core.WeightedIndex(g.rng, []int{50, 33, 17})
+	for _, idx := range []int{rarity, (rarity + 1) % 3, (rarity + 2) % 3} {
+		relic, ok := g.shopStockRelic(tiers[idx].key, tiers[idx].pool, stocked)
+		if !ok {
+			continue
+		}
+		return shopRelicOffer{relic: relic, price: g.shopRelicPrice(tiers[idx].tier)}, true
+	}
+	return shopRelicOffer{}, false
+}
 
+// shopGenerateRelicOffers stocks the merchant's relic shelf the way the wiki
+// describes it: two relics rolled from the normal Common/Uncommon/Rare pools
+// plus one Shop-tier relic the merchant alone sells.
+func (g *Game) shopGenerateRelicOffers() []shopRelicOffer {
 	offers := make([]shopRelicOffer, 0, 3)
 	stocked := make(map[string]bool)
 	for range 2 {
-		rarity := core.WeightedIndex(g.rng, []int{50, 33, 17})
-		for _, idx := range []int{rarity, (rarity + 1) % 3, (rarity + 2) % 3} {
-			relic, ok := g.shopStockRelic(tiers[idx].key, tiers[idx].pool, stocked)
-			if !ok {
-				continue
-			}
-			offers = append(offers, shopRelicOffer{relic: relic, price: g.shopRelicPrice(tiers[idx].tier)})
-			break
+		if offer, ok := g.shopRollTierRelic(stocked); ok {
+			offers = append(offers, offer)
 		}
 	}
 	if relic, ok := g.shopStockRelic("shop-exclusive", g.shopExclusiveRelicPool(), stocked); ok {
 		offers = append(offers, shopRelicOffer{relic: relic, price: g.shopRelicPrice(relicTierShop)})
 	}
 	return offers
+}
+
+// ─── The Courier ─────────────────────────────────────────────────────────────
+
+// courierDiscountPercent is what the Courier takes off every price.
+const courierDiscountPercent = 20
+
+// hasCourier reports whether the merchant is restocking behind the player.
+func (g *Game) hasCourier() bool {
+	return g != nil && g.player != nil && core.HasRelic(g.player.Relics, "The Courier")
+}
+
+// courierRestocksCard rolls a replacement for a card just bought off the shelf,
+// skipping what is still on it. The rarity roll is the shelf's own, so a restock
+// is as likely to be a Rare as the slot it fills was.
+func (g *Game) courierRestocksCard(pool []core.CardData, colorless bool, shelf []shopCardOffer) (shopCardOffer, bool) {
+	onShelf := make(map[string]bool, len(shelf))
+	for _, offer := range shelf {
+		onShelf[offer.card.Name] = true
+	}
+	for range len(pool) + 1 {
+		card, ok := g.shopRollCard(pool)
+		if !ok {
+			return shopCardOffer{}, false
+		}
+		if onShelf[card.Name] {
+			continue
+		}
+		return shopCardOffer{card: card, price: g.shopCardPrice(card, colorless), colorless: colorless}, true
+	}
+	return shopCardOffer{}, false
+}
+
+// courierRestocksPotion rolls a potion the shelf is not already holding.
+func (g *Game) courierRestocksPotion(shelf []shopPotionOffer) (shopPotionOffer, bool) {
+	onShelf := make(map[string]bool, len(shelf))
+	for _, offer := range shelf {
+		onShelf[offer.potion.Name] = true
+	}
+	candidates := make([]core.Potion, 0, len(core.BasicPotionPool()))
+	for _, potion := range core.BasicPotionPool() {
+		if !onShelf[potion.Name] {
+			candidates = append(candidates, potion)
+		}
+	}
+	if len(candidates) == 0 {
+		return shopPotionOffer{}, false
+	}
+	potion := candidates[g.rng.Intn(len(candidates))]
+	return shopPotionOffer{potion: potion, price: g.shopPotionPrice()}, true
+}
+
+// courierRestocksRelic rolls a replacement relic. It comes from the normal
+// tiers: the Shop-exclusive slot is stocked once per visit, and a relic already
+// offered anywhere this run stays offered nowhere else (shopStockRelic).
+func (g *Game) courierRestocksRelic(shelf []shopRelicOffer) (shopRelicOffer, bool) {
+	stocked := make(map[string]bool, len(shelf))
+	for _, offer := range shelf {
+		stocked[offer.relic.Name] = true
+	}
+	return g.shopRollTierRelic(stocked)
 }
 
 func (g *Game) shopApplyRelic(relic core.Relic) {
@@ -523,6 +599,20 @@ func (g *Game) runShop() {
 					}
 				}
 				colorlessOffers = nextColorless
+
+				// The Courier refills the slot the sale emptied, on whichever
+				// shelf it came off.
+				if g.hasCourier() {
+					if offer.colorless {
+						if restock, ok := g.courierRestocksCard(g.catalog.ColorlessRewards(), true, colorlessOffers); ok {
+							colorlessOffers = append(colorlessOffers, restock)
+							fmt.Printf("  The Courier restocks: %s.\n", restock.card.Name)
+						}
+					} else if restock, ok := g.courierRestocksCard(g.shopCardPool(), false, classOffers); ok {
+						classOffers = append(classOffers, restock)
+						fmt.Printf("  The Courier restocks: %s.\n", restock.card.Name)
+					}
+				}
 			}
 			continue
 		}
@@ -536,6 +626,12 @@ func (g *Game) runShop() {
 					}
 				}
 				potionOffers = next
+				if g.hasCourier() {
+					if restock, ok := g.courierRestocksPotion(potionOffers); ok {
+						potionOffers = append(potionOffers, restock)
+						fmt.Printf("  The Courier restocks: %s.\n", restock.potion.Name)
+					}
+				}
 			}
 			continue
 		}
@@ -549,6 +645,12 @@ func (g *Game) runShop() {
 					}
 				}
 				relicOffers = next
+				if g.hasCourier() {
+					if restock, ok := g.courierRestocksRelic(relicOffers); ok {
+						relicOffers = append(relicOffers, restock)
+						fmt.Printf("  The Courier restocks: %s.\n", restock.relic.Name)
+					}
+				}
 			}
 			continue
 		}
