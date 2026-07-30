@@ -683,12 +683,15 @@ func TestCombatRelicPools_OfferEveryImplementedRelic(t *testing.T) {
 		"Ancient Tea Set": "Common", "Art of War": "Common", "Ceramic Fish": "Common",
 		"Maw Bank": "Common", "Meal Ticket": "Common", "Nunchaku": "Common",
 		"Potion Belt": "Common", "Smiling Mask": "Common", "Strawberry": "Common",
+		"Omamori":    "Common",
 		"Tiny Chest": "Common", "Toy Ornithopter": "Common", "War Paint": "Common",
 		"Whetstone": "Common",
 		// Uncommon.
-		"Eternal Feather": "Uncommon", "Gremlin Horn": "Uncommon", "Ink Bottle": "Uncommon",
-		"Kunai": "Uncommon", "Meat on the Bone": "Uncommon", "Ornamental Fan": "Uncommon",
-		"Pear": "Uncommon",
+		"Darkstone Periapt": "Uncommon", "Eternal Feather": "Uncommon",
+		"Frozen Egg": "Uncommon", "Gremlin Horn": "Uncommon", "Ink Bottle": "Uncommon",
+		"Kunai": "Uncommon", "Meat on the Bone": "Uncommon",
+		"Molten Egg": "Uncommon", "Ornamental Fan": "Uncommon",
+		"Pear": "Uncommon", "Toxic Egg": "Uncommon",
 		// Rare.
 		"Mango": "Rare", "Old Coin": "Rare",
 	}
@@ -766,17 +769,18 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 			"Akabeko", "Anchor", "Ancient Tea Set", "Art of War", "Bag of Marbles", "Bag of Preparation",
 			"Blood Vial", "Bronze Scales", "Centennial Puzzle", "Ceramic Fish", "Dream Catcher",
 			"Happy Flower", "Juzu Bracelet", "Lantern", "Maw Bank", "Meal Ticket", "Nunchaku",
-			"Oddly Smooth Stone", "Orichalcum", "Pen Nib", "Potion Belt", "Preserved Insect",
+			"Oddly Smooth Stone", "Omamori", "Orichalcum", "Pen Nib", "Potion Belt", "Preserved Insect",
 			"Red Skull", "Regal Pillow",
 			"Smiling Mask", "Strawberry", "The Boot", "Tiny Chest", "Toy Ornithopter", "Vajra",
 			"War Paint", "Whetstone",
 		},
 		"Uncommon": {
 			"Blue Candle", "Bottled Flame", "Bottled Lightning", "Bottled Tornado",
-			"Eternal Feather", "Gremlin Horn", "Horn Cleat", "Ink Bottle", "Kunai", "Letter Opener",
-			"Meat on the Bone", "Mercury Hourglass", "Mummified Hand", "Ornamental Fan",
+			"Darkstone Periapt", "Eternal Feather", "Frozen Egg", "Gremlin Horn", "Horn Cleat",
+			"Ink Bottle", "Kunai", "Letter Opener",
+			"Meat on the Bone", "Mercury Hourglass", "Molten Egg", "Mummified Hand", "Ornamental Fan",
 			"Pantograph", "Paper Phrog", "Pear", "Question Card", "Self-Forming Clay",
-			"Shuriken", "Singing Bowl", "Strike Dummy", "Sundial", "The Courier",
+			"Shuriken", "Singing Bowl", "Strike Dummy", "Sundial", "The Courier", "Toxic Egg",
 			"White Beast Statue",
 		},
 		"Rare": {
@@ -1174,5 +1178,136 @@ func TestBottle_ItsCardIsDrawnLikeAnyOther(t *testing.T) {
 	}
 	if !randomised {
 		t.Fatal("expected Snecko Eye to randomise the bottled card's cost across 12 seeds — it was not drawn")
+	}
+}
+
+// ─── Relics that answer a card entering the deck ──────────────────────────────
+
+// giveCombatRelic hands over a relic from one of the three combat pools, pickup
+// effects and all — the way a chest or a shop would.
+func giveCombatRelic(t *testing.T, g *Game, name string) core.Relic {
+	t.Helper()
+	for _, pool := range combatRelicPools(g) {
+		for _, relic := range pool {
+			if relic.Name == name {
+				captureStdout(t, func() { g.obtainRelic(relic) })
+				return relic
+			}
+		}
+	}
+	t.Fatalf("no combat pool offers %s", name)
+	return core.Relic{}
+}
+
+func TestOmamori_NegatesTwoCursesThenLetsTheThirdThrough(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = nil
+	giveCombatRelic(t, g, "Omamori")
+
+	for i := range 3 {
+		out := captureStdout(t, func() {
+			g.AddCardToDeck(mustCurseCard(t, catalog, "Regret"))
+		})
+		negated := strings.Contains(out, "Omamori negates Regret.")
+		if want := i < 2; negated != want {
+			t.Fatalf("curse %d: negated=%v, want %v; output:\n%s", i+1, negated, want, out)
+		}
+	}
+
+	if len(g.player.Deck) != 1 {
+		t.Fatalf("expected only the third curse to stick, deck holds %d cards", len(g.player.Deck))
+	}
+	if cur, threshold, ok := g.player.RelicCounter("Omamori"); !ok || cur != 0 || threshold != 2 {
+		t.Fatalf("expected a spent Omamori to read 0/2, got %d/%d (ok=%v)", cur, threshold, ok)
+	}
+}
+
+// The charm cannot undo a Curse that is a relic's own price: the Necronomicurse
+// cannot leave the deck by any means, and negating it would hand the
+// Necronomicon over for free.
+func TestOmamori_LeavesAnUnremovableCurseAlone(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = nil
+	giveCombatRelic(t, g, "Omamori")
+
+	curse := mustCurseCard(t, catalog, "Necronomicurse")
+	if !curse.Unremovable {
+		t.Fatal("expected the Necronomicurse to be unremovable")
+	}
+	captureStdout(t, func() { g.AddCardToDeck(curse) })
+
+	if len(g.player.Deck) != 1 {
+		t.Fatalf("expected the Necronomicurse to stick, deck holds %d cards", len(g.player.Deck))
+	}
+	if cur, _, _ := g.player.RelicCounter("Omamori"); cur != 2 {
+		t.Fatalf("expected both charges intact, got %d", cur)
+	}
+}
+
+func TestDarkstonePeriapt_TurnsEachCurseIntoMaxHP(t *testing.T) {
+	g, catalog := newTestGame(t)
+	giveCombatRelic(t, g, "Darkstone Periapt")
+	maxHP, hp := g.player.MAX_HP, g.player.HP
+
+	captureStdout(t, func() { g.AddCardToDeck(mustCurseCard(t, catalog, "Regret")) })
+
+	if got := g.player.MAX_HP; got != maxHP+6 {
+		t.Fatalf("expected Max HP %d, got %d", maxHP+6, got)
+	}
+	// Max HP brings the HP with it, like every other Max HP gain in the run.
+	if got := g.player.HP; got != hp+6 {
+		t.Fatalf("expected the 6 Max HP to be healed too, HP %d", got)
+	}
+
+	// Only Curses pay out.
+	captureStdout(t, func() { g.AddCardToDeck(mustIroncladCard(t, catalog, "Bash")) })
+	if got := g.player.MAX_HP; got != maxHP+6 {
+		t.Fatalf("expected a non-Curse to change nothing, Max HP %d", got)
+	}
+}
+
+func TestEggRelics_UpgradeOnlyTheirOwnCardType(t *testing.T) {
+	cases := []struct {
+		relic    string
+		upgrades string // a card of the type the egg hatches over
+		ignores  string // a card of another type
+	}{
+		{relic: "Molten Egg", upgrades: "Cleave", ignores: "Shrug It Off"},
+		{relic: "Toxic Egg", upgrades: "Shrug It Off", ignores: "Cleave"},
+		{relic: "Frozen Egg", upgrades: "Inflame", ignores: "Cleave"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.relic, func(t *testing.T) {
+			g, catalog := newTestGame(t)
+			g.player.Deck = nil
+			giveCombatRelic(t, g, tc.relic)
+
+			captureStdout(t, func() {
+				g.AddCardToDeck(mustIroncladCard(t, catalog, tc.upgrades))
+				g.AddCardToDeck(mustIroncladCard(t, catalog, tc.ignores))
+			})
+
+			if !g.player.Deck[0].Upgraded {
+				t.Fatalf("expected %s to upgrade %s on the way in", tc.relic, tc.upgrades)
+			}
+			if g.player.Deck[1].Upgraded {
+				t.Fatalf("expected %s to leave %s alone", tc.relic, tc.ignores)
+			}
+		})
+	}
+}
+
+// A card that is already upgraded is nothing to an egg.
+func TestEggRelics_LeaveAnUpgradedCardAsItIs(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = nil
+	giveCombatRelic(t, g, "Molten Egg")
+
+	cleave := mustIroncladCard(t, catalog, "Cleave")
+	cleave.Upgrade()
+	out := captureStdout(t, func() { g.AddCardToDeck(cleave) })
+
+	if strings.Contains(out, "Molten Egg") {
+		t.Fatalf("expected no egg line for an upgraded card, got:\n%s", out)
 	}
 }

@@ -120,11 +120,15 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //     test is snapshotted before Burning Blood heals); Mercury Hourglass /
 //     Warped Tongs need hand access and turn control-flow.
 //   - Scattered map/rest/shop economy relics that each fire at a distinct
-//     one-off moment (Bloody Idol on gold gain, Ceramic Fish on deck-add,
-//     Regal Pillow / Dream Catcher on rest, Meal Ticket on shop entry,
-//     Maw Bank on floor entry, Ssserpent Head on ? rooms). These live inline
-//     next to the flow they modify; promote one to a hook only when a second
-//     relic wants the same moment.
+//     one-off moment (Bloody Idol on gold gain, Regal Pillow / Dream Catcher on
+//     rest, Meal Ticket on shop entry, Maw Bank on floor entry, Ssserpent Head
+//     on ? rooms). These live inline next to the flow they modify; promote one
+//     to a hook only when a second relic wants the same moment.
+//
+//     Five of them now want the deck-add moment (Omamori, the three eggs,
+//     Darkstone Periapt, Ceramic Fish), but that moment is out of combat and
+//     Omamori's veto is not a broadcast, so they are collected in the driver
+//     beside AddCardToDeck — see game/relics.go — not promoted to this bus.
 
 // newRelicBehavior builds the behavior for a relic name, or nil if the relic
 // has no reactive behavior (pure-data relics, or the inline relics described
@@ -158,6 +162,29 @@ type PersistentCounterRelic interface {
 	CounterRelic
 	SetCounter(cur int)
 }
+
+// --- Charge relics -------------------------------------------------------
+//
+// A charge relic carries a fixed number of uses the run spends outside combat —
+// Omamori's two negated Curses. There is no combat moment to hang them on: the
+// driver spends a charge at the deck-add that consumes one. The count still has
+// to survive a save, so it is a PersistentCounterRelic like Happy Flower's turn
+// count and rides along in the same map. The counter is uses *left*, so the
+// relic view reads "Omamori 2/2" while both charges are still in hand.
+type chargeRelicBehavior struct {
+	BaseRelicBehavior
+	left int
+	max  int
+}
+
+// newChargeRelic is the constructor every charge relic registers with: the
+// charges start full, and a save restores whatever is left of them.
+func newChargeRelic(charges int) func() RelicBehavior {
+	return func() RelicBehavior { return &chargeRelicBehavior{left: charges, max: charges} }
+}
+
+func (b *chargeRelicBehavior) Counter() (int, int) { return b.left, b.max }
+func (b *chargeRelicBehavior) SetCounter(cur int)  { b.left = cur }
 
 // happyFlowerBehavior grants 1 Energy on every 3rd turn start (cumulative).
 //
@@ -824,6 +851,8 @@ func init() {
 	RegisterRelicBehavior("Brimstone", func() RelicBehavior { return brimstoneBehavior{} })
 	RegisterRelicBehavior("Orichalcum", func() RelicBehavior { return orichalcumBehavior{} })
 	RegisterRelicBehavior("Art of War", func() RelicBehavior { return artOfWarBehavior{} })
+
+	RegisterRelicBehavior("Omamori", newChargeRelic(2))
 
 	RegisterRelicBehavior("Happy Flower", func() RelicBehavior { return &happyFlowerBehavior{} })
 	RegisterRelicBehavior("Sundial", func() RelicBehavior { return &sundialBehavior{} })

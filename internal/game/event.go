@@ -298,8 +298,9 @@ func (a AddCurse) Apply(g *Game) {
 		CostPlus:   core.CostUnplayable,
 		Unplayable: true,
 	}, core.ResolveCardEffect(a.name))
-	g.AddCardToDeck(card)
-	fmt.Printf("  Added curse card: %s.\n", card.Name)
+	if g.addCardToDeck(card) {
+		fmt.Printf("  Added curse card: %s.\n", card.Name)
+	}
 }
 
 type GainRandomRelic struct{}
@@ -575,8 +576,10 @@ func (c GainSpecificCard) Apply(g *Game) {
 	if g == nil || g.player == nil || c.card.Name == "" {
 		return
 	}
-	g.AddCardToDeck(core.NewCard(c.card, core.ResolveCardEffect(c.card.Name)))
-	fmt.Printf("  Added %s to your deck.\n", c.card.Name)
+	// Some events hand over a Curse this way, and Omamori may eat it.
+	if g.addCardToDeck(core.NewCard(c.card, core.ResolveCardEffect(c.card.Name))) {
+		fmt.Printf("  Added %s to your deck.\n", c.card.Name)
+	}
 }
 
 type DraftCardReward struct {

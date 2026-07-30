@@ -13,6 +13,69 @@ import (
 // in no random pool; the event is the only way to it.
 var markOfTheBloom = core.Relic{Name: "Mark of the Bloom", Desc: "You can no longer heal."}
 
+// ── Relics that answer a card entering the deck ───────────────────────────────
+//
+// Five relics share that one moment, so they live together here rather than
+// inline in AddCardToDeck, which calls them in the order below: Omamori refuses
+// the card outright, an egg upgrades it on the way in, and Darkstone Periapt and
+// Ceramic Fish pay out for it once it has landed.
+
+// omamoriNegates reports whether Omamori swallows an obtained Curse, spending
+// one of its two charges to do it. A negated Curse never reaches the deck, so
+// none of the other obtain relics see it either.
+//
+// A Curse that cannot be removed from the deck is beyond the charm: those are
+// the ones a relic charges as its own price (the Necronomicurse, the Bell's), and
+// a charm that undid the price would hand over the relic for free.
+func (g *Game) omamoriNegates(card *core.Card) bool {
+	if card.Type != core.TypeCurse || card.Unremovable {
+		return false
+	}
+	if !g.player.SpendRelicCharge("Omamori") {
+		return false
+	}
+	left, _, _ := g.player.RelicCounter("Omamori")
+	fmt.Printf("  Omamori negates %s. (%d left)\n", card.Name, left)
+	return true
+}
+
+// eggRelics pairs each card type with the egg that upgrades it on its way into
+// the deck. An already-upgraded card is nothing to an egg — canUpgrade decides,
+// which is also what lets a Searing Blow keep climbing.
+var eggRelics = map[core.CardType]string{
+	core.TypeAttack: "Molten Egg",
+	core.TypeSkill:  "Toxic Egg",
+	core.TypePower:  "Frozen Egg",
+}
+
+// hatchEggRelic upgrades the deck card at idx if the egg for its type is held.
+func (g *Game) hatchEggRelic(idx int) {
+	if idx < 0 || idx >= len(g.player.Deck) {
+		return
+	}
+	card := g.player.Deck[idx]
+	egg, ok := eggRelics[card.Type]
+	if !ok || !canUpgrade(card) || !core.HasRelic(g.player.Relics, egg) {
+		return
+	}
+	fmt.Printf("  %s hatches over %s.\n", egg, card.Name)
+	g.UpgradeDeckCard(idx)
+}
+
+// payForObtainedCard is the pair of relics that pay out for a card obtained:
+// Ceramic Fish's gold for any card at all, and Darkstone Periapt's Max HP for
+// the Curses nobody else wants.
+func (g *Game) payForObtainedCard(card *core.Card) {
+	if core.HasRelic(g.player.Relics, "Ceramic Fish") {
+		fmt.Println("  Ceramic Fish grants 9 Gold.")
+		g.GainGold(9)
+	}
+	if card.Type == core.TypeCurse && core.HasRelic(g.player.Relics, "Darkstone Periapt") {
+		g.raiseMaxHP(6)
+		fmt.Printf("  Darkstone Periapt draws vitality from the curse. (Max HP %d)\n", g.player.MAX_HP)
+	}
+}
+
 func (g *Game) relicRewardCardCount(base int) int {
 	if g == nil || g.player == nil {
 		return base
@@ -215,8 +278,9 @@ func (g *Game) resolveAstrolabe() {
 // see, and one more roll of the shop's or reward's dice has happened by then.
 func (g *Game) resolveCallingBell() {
 	curse := core.MakeWrithe() // the Bell's signature curse
-	g.AddCardToDeck(curse)
-	fmt.Printf("  Calling Bell curses your deck with %s.\n", curse.Name)
+	if g.addCardToDeck(curse) {
+		fmt.Printf("  Calling Bell curses your deck with %s.\n", curse.Name)
+	}
 
 	var offers []core.Relic
 	for _, tier := range []struct {
@@ -407,8 +471,9 @@ func (g *Game) resolveDollysMirror() {
 	}
 	choice := g.Read(uint8(len(g.player.Deck)))
 	copyCard := duplicateDeckCard(g.player.Deck[choice-1])
-	g.AddCardToDeck(copyCard)
-	fmt.Printf("  Dolly's Mirror duplicates %s.\n", copyCard.Name)
+	if g.addCardToDeck(copyCard) {
+		fmt.Printf("  Dolly's Mirror duplicates %s.\n", copyCard.Name)
+	}
 }
 
 // duplicateDeckCard copies a card for a duplication effect. The copy is not

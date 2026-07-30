@@ -155,10 +155,16 @@ func (c GainNamedCards) Apply(g *Game) {
 	if !ok {
 		return
 	}
+	added := 0
 	for range c.count {
-		g.AddCardToDeck(core.NewCard(data, core.ResolveCardEffect(data.Name)))
+		if g.addCardToDeck(core.NewCard(data, core.ResolveCardEffect(data.Name))) {
+			added++
+		}
 	}
-	fmt.Printf("  Added %d × %s to your deck.\n", c.count, data.Name)
+	// Fewer than asked for when the card is a Curse and Omamori is holding.
+	if added > 0 {
+		fmt.Printf("  Added %d × %s to your deck.\n", added, data.Name)
+	}
 }
 
 // RemoveAllCardsNamed strips every copy of a card from the deck, upgraded ones
@@ -868,8 +874,9 @@ func (d DuplicateChosenDeckCard) Apply(g *Game) {
 		return
 	}
 	copyCard := duplicateDeckCard(g.player.Deck[idx])
-	g.AddCardToDeck(copyCard)
-	fmt.Printf("  Duplicated %s.\n", copyCard.Name)
+	if g.addCardToDeck(copyCard) {
+		fmt.Printf("  Duplicated %s.\n", copyCard.Name)
+	}
 }
 
 func NewJoustEvent() EventDef {

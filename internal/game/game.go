@@ -59,6 +59,7 @@ func (g *Game) commonCombatRelicPool() []core.Relic {
 		{Name: "Meal Ticket", Desc: "Whenever you enter a shop, heal 15 HP."},
 		{Name: "Nunchaku", Desc: "Every time you play 10 Attacks, gain [E]."},
 		{Name: "Oddly Smooth Stone", Desc: "Start each combat with 1 Dexterity."},
+		{Name: "Omamori", Desc: "Negate the next 2 Curses you obtain."},
 		{Name: "Orichalcum", Desc: "If you end your turn without Block, gain 6 Block."},
 		{Name: "Pen Nib", Desc: "Every 10th Attack you play deals double damage."},
 		{Name: "Potion Belt", Desc: "Upon pickup, gain 2 Potion slots."},
@@ -90,7 +91,9 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 		{Name: "Bottled Flame", Desc: "Upon pickup, choose an Attack. Start each combat with this card in your hand."},
 		{Name: "Bottled Lightning", Desc: "Upon pickup, choose a Skill. Start each combat with this card in your hand."},
 		{Name: "Bottled Tornado", Desc: "Upon pickup, choose a Power card. Start each combat with this card in your hand."},
+		{Name: "Darkstone Periapt", Desc: "Whenever you obtain a Curse, increase your Max HP by 6."},
 		{Name: "Eternal Feather", Desc: "For every 5 cards in your deck, heal 3 HP whenever you enter a Rest Site."},
+		{Name: "Frozen Egg", Desc: "Whenever you add a Power card into your deck, Upgrade it."},
 		{Name: "Gremlin Horn", Desc: "Whenever an enemy dies, gain [E] and draw 1 card."},
 		{Name: "Horn Cleat", Desc: "At the start of your 2nd turn, gain 14 Block."},
 		{Name: "Ink Bottle", Desc: "Whenever you play 10 cards, draw 1 card."},
@@ -98,6 +101,7 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 		{Name: "Letter Opener", Desc: "Every time you play 3 Skills in a single turn, deal 5 damage to ALL enemies."},
 		{Name: "Meat on the Bone", Desc: "If your HP is at or below 50% at the end of combat, heal 12 HP."},
 		{Name: "Mercury Hourglass", Desc: "At the start of your turn, deal 3 damage to ALL enemies."},
+		{Name: "Molten Egg", Desc: "Whenever you add an Attack into your deck, Upgrade it."},
 		{Name: "Mummified Hand", Desc: "Whenever you play a Power card, a random card in your hand costs 0 that turn."},
 		{Name: "Ornamental Fan", Desc: "Every time you play 3 Attacks in a single turn, gain 4 Block."},
 		{Name: "Pantograph", Desc: "At the start of Boss combats, heal 25 HP."},
@@ -110,6 +114,7 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 		{Name: "Strike Dummy", Desc: "Cards containing \"Strike\" deal 3 additional damage."},
 		{Name: "Sundial", Desc: "Every 3 times you shuffle your draw pile, gain [E] [E]."},
 		{Name: "The Courier", Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%."},
+		{Name: "Toxic Egg", Desc: "Whenever you add a Skill into your deck, Upgrade it."},
 		{Name: "White Beast Statue", Desc: "Potions always appear in combat rewards."},
 	}
 }
@@ -809,15 +814,28 @@ func (g *Game) GainGold(amount int) {
 	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
+// AddCardToDeck is every card the run puts into the deck — a reward taken, a
+// card bought, a curse inflicted. The relics that answer that moment get their
+// say around the append; they are collected in relics.go.
 func (g *Game) AddCardToDeck(card *core.Card) {
+	g.addCardToDeck(card)
+}
+
+// addCardToDeck is AddCardToDeck plus the answer core's GameState signature
+// cannot carry: whether the card actually landed. Omamori is the only thing that
+// turns one away, and the callers that announce a curse need to know it was
+// eaten before they say the deck now holds it.
+func (g *Game) addCardToDeck(card *core.Card) bool {
 	if g == nil || g.player == nil || card == nil {
-		return
+		return false
+	}
+	if g.omamoriNegates(card) {
+		return false
 	}
 	g.player.Deck = append(g.player.Deck, card)
-	if core.HasRelic(g.player.Relics, "Ceramic Fish") {
-		fmt.Println("  Ceramic Fish grants 9 Gold.")
-		g.GainGold(9)
-	}
+	g.hatchEggRelic(len(g.player.Deck) - 1)
+	g.payForObtainedCard(card)
+	return true
 }
 
 func (g *Game) resetPlayerPostCombatState() {
