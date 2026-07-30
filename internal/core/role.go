@@ -174,6 +174,24 @@ func (r *Role) SpendRelicCharge(name string) bool {
 	return true
 }
 
+// RaiseRelicCounter adds one to a relic's counter and reports what it reached
+// and what it is climbing towards, or false if the relic is not held or is
+// already at its threshold. Girya's lifts are the one counter the player raises
+// directly.
+func (r *Role) RaiseRelicCounter(name string) (cur, threshold int, ok bool) {
+	r.syncRelicBehaviors()
+	c, is := r.relicBehaviors[name].(PersistentCounterRelic)
+	if !is {
+		return 0, 0, false
+	}
+	cur, threshold = c.Counter()
+	if cur >= threshold {
+		return cur, threshold, false
+	}
+	c.SetCounter(cur + 1)
+	return cur + 1, threshold, true
+}
+
 // PersistentRelicCounters returns the progress of every owned relic whose
 // counter spans combats, keyed by relic name, so a save can capture it. Relics
 // with combat-scoped counters are omitted — restoring those would be wrong.

@@ -355,6 +355,32 @@ func TestInitCombat_VajraGrantsStrength(t *testing.T) {
 	}
 }
 
+// Girya is Strength bought at the campfire: every lift taken there is worth 1
+// Strength at the start of every combat afterwards, and it keeps paying — an
+// unlifted Girya is worth nothing.
+func TestInitCombat_GiryaGrantsOneStrengthPerLift(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Girya",
+		Desc: "You can now gain Strength at Rest Sites (up to 3 times).",
+	})
+
+	captureStdout(t, func() { g.initCombat() })
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected an unlifted Girya to grant nothing, got %d", got)
+	}
+
+	for lift := 1; lift <= 2; lift++ {
+		if _, _, ok := g.player.RaiseRelicCounter("Girya"); !ok {
+			t.Fatalf("expected lift %d to be allowed", lift)
+		}
+		captureStdout(t, func() { g.initCombat() })
+		if got := g.player.Strength; got != lift {
+			t.Fatalf("expected %d Strength after %d lift(s), got %d", lift, lift, got)
+		}
+	}
+}
+
 func TestHandleUserTurn_HappyFlowerGrantsEnergyEveryThirdTurn(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{

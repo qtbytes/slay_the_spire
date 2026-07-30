@@ -122,7 +122,8 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //   - Scattered map/rest/shop economy relics that each fire at a distinct
 //     one-off moment (Bloody Idol on gold gain, Regal Pillow / Dream Catcher on
 //     rest, Meal Ticket on shop entry, Maw Bank on floor entry, Ssserpent Head
-//     on ? rooms). These live inline next to the flow they modify; promote one
+//     on ? rooms, Girya / Peace Pipe / Shovel on the Rest Site menu they each
+//     add an option to). These live inline next to the flow they modify; promote one
 //     to a hook only when a second relic wants the same moment.
 //
 //     Five of them now want the deck-add moment (Omamori, the three eggs,
@@ -185,6 +186,30 @@ func newChargeRelic(charges int) func() RelicBehavior {
 
 func (b *chargeRelicBehavior) Counter() (int, int) { return b.left, b.max }
 func (b *chargeRelicBehavior) SetCounter(cur int)  { b.left = cur }
+
+// giryaMaxLifts is how many times the weight can be lifted in one run.
+const giryaMaxLifts = 3
+
+// giryaBehavior is the campfire's weight: each lift taken at a Rest Site is
+// worth 1 Strength at the start of every combat that follows, up to three.
+//
+// The counter counts lifts *taken* rather than lifts left — it is the Strength
+// the relic is now worth, which is what the relic view shows ("Girya 2/3") and
+// what each combat reads.
+type giryaBehavior struct {
+	BaseRelicBehavior
+	lifts int
+}
+
+func (b *giryaBehavior) Counter() (int, int) { return b.lifts, giryaMaxLifts }
+func (b *giryaBehavior) SetCounter(cur int)  { b.lifts = cur }
+func (b *giryaBehavior) OnCombatStart(ctx RelicContext) {
+	if b.lifts <= 0 {
+		return
+	}
+	fmt.Printf("  Girya's training holds: %d Strength.\n", b.lifts)
+	ctx.Player().CombatStartStrength += b.lifts
+}
 
 // happyFlowerBehavior grants 1 Energy on every 3rd turn start (cumulative).
 //
@@ -853,6 +878,7 @@ func init() {
 	RegisterRelicBehavior("Art of War", func() RelicBehavior { return artOfWarBehavior{} })
 
 	RegisterRelicBehavior("Omamori", newChargeRelic(2))
+	RegisterRelicBehavior("Girya", func() RelicBehavior { return &giryaBehavior{} })
 
 	RegisterRelicBehavior("Happy Flower", func() RelicBehavior { return &happyFlowerBehavior{} })
 	RegisterRelicBehavior("Sundial", func() RelicBehavior { return &sundialBehavior{} })

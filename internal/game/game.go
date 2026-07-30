@@ -131,14 +131,17 @@ func (g *Game) rareCombatRelicPool() []core.Relic {
 		{Name: "Fossilized Helix", Desc: "Prevent the first time you would lose HP each combat."},
 		{Name: "Gambling Chip", Desc: "At the start of each combat, discard any number of cards, then draw that many cards."},
 		{Name: "Ginger", Desc: "You can no longer become Weakened."},
+		{Name: "Girya", Desc: "You can now gain Strength at Rest Sites (up to 3 times)."},
 		{Name: "Ice Cream", Desc: "Energy is now conserved between turns."},
 		{Name: "Incense Burner", Desc: "Every 6 turns, gain 1 Intangible."},
 		{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."},
 		{Name: "Magic Flower", Desc: "Healing is 50% more effective during combat."},
 		{Name: "Mango", Desc: "Upon pickup, raise your Max HP by 14."},
 		{Name: "Old Coin", Desc: "Upon pickup, gain 300 Gold."},
+		{Name: "Peace Pipe", Desc: "You can now remove cards from your deck at Rest Sites."},
 		{Name: "Pocketwatch", Desc: "Whenever you play 3 or less cards during your turn, draw 3 additional cards at the start of your next turn."},
 		{Name: "Prayer Wheel", Desc: "Normal enemies drop an additional card reward."},
+		{Name: "Shovel", Desc: "You can now Dig for relics at Rest Sites."},
 		{Name: "Stone Calendar", Desc: "At the end of turn 7, deal 52 damage to ALL enemies."},
 		{Name: "Thread and Needle", Desc: "Start each combat with 4 Plated Armor."},
 		{Name: "Torii", Desc: "Whenever you would receive 5 or less unblocked Attack damage, reduce it to 1."},
@@ -282,6 +285,29 @@ var relicDeckGates = map[string]func(*Game) bool{
 	"Bottled Tornado":   func(g *Game) bool { return g.deckHasBottleableCard(core.TypePower) },
 }
 
+// campfireRelics are the three that each add an option to the Rest Site menu.
+// The spire hands out at most two of them in a run — the third is not offered
+// once two are held, which is the "Max 2 campfire relics" half of their
+// spawning conditions.
+var campfireRelics = map[string]bool{
+	"Girya":      true,
+	"Peace Pipe": true,
+	"Shovel":     true,
+}
+
+const maxCampfireRelics = 2
+
+// campfireRelicsHeld counts how many of the Rest Site relics the player owns.
+func (g *Game) campfireRelicsHeld() int {
+	held := 0
+	for name := range campfireRelics {
+		if core.HasRelic(g.player.Relics, name) {
+			held++
+		}
+	}
+	return held
+}
+
 // relicAvailableHere reports whether a relic may still be offered at the run's
 // current depth, and to this deck.
 func (g *Game) relicAvailableHere(name string) bool {
@@ -292,6 +318,9 @@ func (g *Game) relicAvailableHere(name string) bool {
 		return false
 	}
 	if eligible, ok := relicDeckGates[name]; ok && !eligible(g) {
+		return false
+	}
+	if campfireRelics[name] && g.campfireRelicsHeld() >= maxCampfireRelics {
 		return false
 	}
 	return true
@@ -1692,38 +1721,66 @@ func (g *Game) spawnExordiumWildlife() []*en.Enemy {
 	return []*en.Enemy{first, second}
 }
 
-// runRestSite lets the player rest (heal 30 % max HP) or smith (upgrade a card).
-// Coffee Dripper and Fusion Hammer each close one of those doors for good, so
-// the menu is built from what is actually available.
+// The Rest Site menu's actions. Rest and Smith are always on it (unless a boss
+// relic has closed one), Leave always ends it; the middle three are each bought
+// with a campfire relic and appear only while it is held.
+const (
+	restActionRest = iota
+	restActionSmith
+	restActionLift // Girya
+	restActionToke // Peace Pipe
+	restActionDig  // Shovel
+	restActionLeave
+)
+
+// runRestSite lets the player rest (heal 30 % max HP) or smith (upgrade a card),
+// plus whatever the campfire relics have added: Girya's lift, Peace Pipe's toke,
+// Shovel's dig. Coffee Dripper and Fusion Hammer each close one of the two
+// standing doors for good, so the menu is built from what is actually available.
 //
-// Only resting, smithing or leaving ends the visit: backing out of the smith's
-// card list returns here, so opening it to read the upgrades is not a decision.
+// Only an action that actually happens ends the visit: backing out of the
+// smith's card list or Peace Pipe's, or digging up nothing, returns here — so
+// opening a menu to read it is not a decision.
 func (g *Game) runRestSite() {
 	for {
 		fmt.Println("\n  ── Rest Site ──")
 		canRest := !core.HasRelic(g.player.Relics, "Coffee Dripper")
 		canSmith := !core.HasRelic(g.player.Relics, "Fusion Hammer")
+		lifts, giryaMax, hasGirya := g.player.RelicCounter("Girya")
 
-		options := make([]int, 0, 3)
+		options := make([]int, 0, 6)
 		label := func(action int, text string) {
 			options = append(options, action)
 			fmt.Printf("    %d. %s\n", len(options), text)
 		}
 		if canRest {
-			label(1, "Rest  — Heal 30% of your max HP")
+			label(restActionRest, "Rest  — Heal 30% of your max HP")
 		} else {
 			fmt.Println("    -  Rest  — Coffee Dripper has cost you your sleep")
 		}
 		if canSmith {
-			label(2, "Smith — Upgrade a card")
+			label(restActionSmith, "Smith — Upgrade a card")
 		} else {
 			fmt.Println("    -  Smith — Fusion Hammer cannot be set down")
 		}
-		label(3, "Leave")
+		if hasGirya {
+			if lifts < giryaMax {
+				label(restActionLift, fmt.Sprintf("Lift  — Gain 1 Strength permanently (Girya %d/%d)", lifts, giryaMax))
+			} else {
+				fmt.Printf("    -  Lift  — the Girya has nothing left to teach you (%d/%d)\n", lifts, giryaMax)
+			}
+		}
+		if core.HasRelic(g.player.Relics, "Peace Pipe") {
+			label(restActionToke, "Toke  — Remove a card from your deck (Peace Pipe)")
+		}
+		if core.HasRelic(g.player.Relics, "Shovel") {
+			label(restActionDig, "Dig   — Dig up a relic (Shovel)")
+		}
+		label(restActionLeave, "Leave")
 
 		choice := options[g.Read(uint8(len(options)))-1]
 		switch choice {
-		case 1:
+		case restActionRest:
 			heal := g.player.MAX_HP * 30 / 100
 			if heal == 0 {
 				heal = 1
@@ -1744,16 +1801,70 @@ func (g *Game) runRestSite() {
 				}
 			}
 			return
-		case 2:
+		case restActionSmith:
 			if !g.runSmith() {
 				continue // cancelled — back to the rest site menu
 			}
 			return
-		case 3:
+		case restActionLift:
+			g.runLift()
+			return
+		case restActionToke:
+			if !g.runToke() {
+				continue // cancelled — back to the rest site menu
+			}
+			return
+		case restActionDig:
+			if !g.runDig() {
+				continue // nothing left to dig up — the site is still unspent
+			}
+			return
+		case restActionLeave:
 			fmt.Println("  You leave the rest site.")
 			return
 		}
 	}
+}
+
+// runLift is Girya's option: one more lift of the weight, worth 1 Strength at the
+// start of every combat from here on. The menu only offers it below the third
+// lift, so the counter always has room.
+func (g *Game) runLift() {
+	lifts, maxLifts, ok := g.player.RaiseRelicCounter("Girya")
+	if !ok {
+		return
+	}
+	fmt.Printf("  You lift the Girya. Every combat now opens with %d Strength. (%d/%d)\n",
+		lifts, lifts, maxLifts)
+}
+
+// runToke is Peace Pipe's option: smoke a card out of the deck for good. It
+// reports whether a card was actually removed — backing out spends nothing.
+func (g *Game) runToke() bool {
+	if !g.hasRemovableCard() {
+		fmt.Println("  Nothing in your deck can be removed.")
+		return false
+	}
+	idx := g.chooseDeckCard("\n  Choose a card to remove from your deck:", "Back", removableDeckCards)
+	if idx < 0 || !g.removeDeckCardAt(idx) {
+		fmt.Println("  You put the pipe down.")
+		return false
+	}
+	return true
+}
+
+// runDig is Shovel's option: turn up one relic from the same table a combat
+// rewards from. It reports whether anything was found — with every pool
+// exhausted there is nothing to dig, and the rest site is still unspent.
+func (g *Game) runDig() bool {
+	relic, ok := g.randomCombatRelic()
+	if !ok {
+		fmt.Println("  You dig, and turn up nothing but rubble.")
+		return false
+	}
+	fmt.Printf("  You dig up %v\n", relic)
+	g.obtainRelic(relic)
+	return true
 }
 
 // runSmith offers the deck for upgrading and reports whether the forge was

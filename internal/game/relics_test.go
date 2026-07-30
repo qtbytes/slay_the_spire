@@ -693,7 +693,8 @@ func TestCombatRelicPools_OfferEveryImplementedRelic(t *testing.T) {
 		"Molten Egg": "Uncommon", "Ornamental Fan": "Uncommon",
 		"Pear": "Uncommon", "Toxic Egg": "Uncommon",
 		// Rare.
-		"Mango": "Rare", "Old Coin": "Rare",
+		"Girya": "Rare", "Mango": "Rare", "Old Coin": "Rare", "Peace Pipe": "Rare",
+		"Shovel": "Rare",
 	}
 
 	g, _ := newTestGame(t)
@@ -785,10 +786,10 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 		},
 		"Rare": {
 			"Bird-Faced Urn", "Calipers", "Captain's Wheel", "Champion Belt", "Charon's Ashes",
-			"Dead Branch", "Du-Vu Doll", "Fossilized Helix", "Gambling Chip", "Ginger",
+			"Dead Branch", "Du-Vu Doll", "Fossilized Helix", "Gambling Chip", "Ginger", "Girya",
 			"Ice Cream", "Incense Burner", "Lizard Tail", "Magic Flower", "Mango", "Old Coin",
-			"Pocketwatch", "Prayer Wheel", "Stone Calendar", "Thread and Needle", "Torii",
-			"Tungsten Rod", "Turnip", "Unceasing Top",
+			"Peace Pipe", "Pocketwatch", "Prayer Wheel", "Shovel", "Stone Calendar",
+			"Thread and Needle", "Torii", "Tungsten Rod", "Turnip", "Unceasing Top",
 		},
 	}
 
@@ -1309,5 +1310,108 @@ func TestEggRelics_LeaveAnUpgradedCardAsItIs(t *testing.T) {
 
 	if strings.Contains(out, "Molten Egg") {
 		t.Fatalf("expected no egg line for an upgraded card, got:\n%s", out)
+	}
+}
+
+// ─── The campfire relics ──────────────────────────────────────────────────────
+
+// Girya's lifts are permanent Strength: each one is worth 1 at the start of
+// every combat that follows, and the third is the last.
+func TestRestSite_GiryaLiftsUpToThreeTimes(t *testing.T) {
+	g, _ := newTestGame(t)
+	giveCombatRelic(t, g, "Girya")
+
+	for lift := 1; lift <= 3; lift++ {
+		g.queuedInputs = []uint{3} // Rest, Smith, Lift
+		captureStdout(t, func() { g.runRestSite() })
+		if cur, _, _ := g.player.RelicCounter("Girya"); cur != lift {
+			t.Fatalf("expected %d lift(s), counter reads %d", lift, cur)
+		}
+	}
+
+	// A fourth visit no longer offers the weight, so row 3 is Leave.
+	g.queuedInputs = []uint{3}
+	out := captureStdout(t, func() { g.runRestSite() })
+	if !strings.Contains(out, "nothing left to teach you") {
+		t.Fatalf("expected the exhausted Girya to be shown as unavailable, got:\n%s", out)
+	}
+	if !strings.Contains(out, "You leave the rest site.") {
+		t.Fatalf("expected row 3 to be Leave once the Girya is spent, got:\n%s", out)
+	}
+	if cur, _, _ := g.player.RelicCounter("Girya"); cur != 3 {
+		t.Fatalf("expected the counter to stop at 3, got %d", cur)
+	}
+}
+
+func TestRestSite_PeacePipeRemovesACard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	giveCombatRelic(t, g, "Peace Pipe")
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Bash"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+	g.queuedInputs = []uint{3, 1} // Toke, then the first card
+
+	captureStdout(t, func() { g.runRestSite() })
+
+	if len(g.player.Deck) != 1 || g.player.Deck[0].Name != "Strike" {
+		t.Fatalf("expected Bash smoked out of the deck, got %v", g.player.Deck)
+	}
+}
+
+// Backing out of the pipe's card list is a cancel, not a spent rest site.
+func TestRestSite_PeacePipeBackReturnsToTheMenu(t *testing.T) {
+	g, catalog := newTestGame(t)
+	giveCombatRelic(t, g, "Peace Pipe")
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.player.HP = 10
+	g.queuedInputs = []uint{3, 2, 1} // Toke, Back, then Rest
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if len(g.player.Deck) != 1 {
+		t.Fatal("Back must not remove a card")
+	}
+	if n := strings.Count(out, "── Rest Site ──"); n != 2 {
+		t.Fatalf("expected the menu to come back after Back, saw it %d time(s) in:\n%s", n, out)
+	}
+	if g.player.HP <= 10 {
+		t.Fatalf("expected the following Rest to still heal, got HP %d", g.player.HP)
+	}
+}
+
+func TestRestSite_ShovelDigsUpARelic(t *testing.T) {
+	g, _ := newTestGame(t)
+	giveCombatRelic(t, g, "Shovel")
+	held := len(g.player.Relics)
+	g.queuedInputs = []uint{3} // Dig
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if !strings.Contains(out, "You dig up") {
+		t.Fatalf("expected the dig to turn up a relic, got:\n%s", out)
+	}
+	if got := len(g.player.Relics); got != held+1 {
+		t.Fatalf("expected one more relic, held %d then %d", held, got)
+	}
+}
+
+// The spire hands out at most two of the three Rest Site relics per run.
+func TestCampfireRelics_TheThirdIsNeverOffered(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.floor = 1
+	for name := range campfireRelics {
+		if !g.relicAvailableHere(name) {
+			t.Fatalf("expected %s to be available before any is held", name)
+		}
+	}
+
+	giveCombatRelic(t, g, "Girya")
+	giveCombatRelic(t, g, "Peace Pipe")
+	if g.relicAvailableHere("Shovel") {
+		t.Fatal("expected the third campfire relic to be withheld once two are held")
+	}
+	if !g.relicAvailableHere("Ginger") {
+		t.Fatal("the cap must only apply to the campfire relics")
 	}
 }
