@@ -42,18 +42,31 @@ func (g *Game) initRelicPools() {
 func (g *Game) commonCombatRelicPool() []core.Relic {
 	return []core.Relic{
 		{Name: "Anchor", Desc: "Start each combat with 10 Block."},
+		{Name: "Ancient Tea Set", Desc: "Whenever you enter a Rest Site, start the next combat with [E] [E]."},
+		{Name: "Art of War", Desc: "If you do not play any Attacks during your turn, gain an additional [E] next turn."},
 		{Name: "Bag of Marbles", Desc: "At the start of each combat, apply 1 Vulnerable to ALL enemies."},
 		{Name: "Blood Vial", Desc: "At the start of each combat, heal 2 HP."},
 		{Name: "Bronze Scales", Desc: "Start each combat with 3 Thorns."},
+		{Name: "Ceramic Fish", Desc: "Whenever you add a card to your deck, gain 9 Gold."},
 		{Name: "Dream Catcher", Desc: "Whenever you Rest, you may add a card into your deck."},
 		{Name: "Happy Flower", Desc: "Every 3 turns, gain [E]."},
 		{Name: "Juzu Bracelet", Desc: "Normal enemy combats are no longer encountered in ? rooms."},
 		{Name: "Lantern", Desc: "Start each combat with an additional [E]."},
+		{Name: "Maw Bank", Desc: "Whenever you climb a floor, gain 12 Gold. No longer works when you spend any Gold at a shop."},
+		{Name: "Meal Ticket", Desc: "Whenever you enter a shop, heal 15 HP."},
+		{Name: "Nunchaku", Desc: "Every time you play 10 Attacks, gain [E]."},
 		{Name: "Oddly Smooth Stone", Desc: "Start each combat with 1 Dexterity."},
 		{Name: "Orichalcum", Desc: "If you end your turn without Block, gain 6 Block."},
+		{Name: "Potion Belt", Desc: "Upon pickup, gain 2 Potion slots."},
 		{Name: "Preserved Insect", Desc: "Enemies in Elite combats have 25% less HP."},
 		{Name: "Regal Pillow", Desc: "Whenever you Rest, heal an additional 15 HP."},
+		{Name: "Smiling Mask", Desc: "The Merchant's card removal service now always costs 50 Gold."},
+		{Name: "Strawberry", Desc: "Upon pickup, raise your Max HP by 7."},
+		{Name: "Tiny Chest", Desc: "Every 4th ? room is a Treasure room."},
+		{Name: "Toy Ornithopter", Desc: "Whenever you use a potion, heal 5 HP."},
 		{Name: "Vajra", Desc: "Start each combat with 1 Strength."},
+		{Name: "War Paint", Desc: "Upon pickup, Upgrade 2 random Skills."},
+		{Name: "Whetstone", Desc: "Upon pickup, Upgrade 2 random Attacks."},
 	}
 }
 
@@ -61,9 +74,16 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 	return []core.Relic{
 		{Name: "Bag of Preparation", Desc: "At the start of each combat, draw 2 additional cards."},
 		{Name: "Centennial Puzzle", Desc: "The first time you lose HP each combat, draw 3 cards."},
+		{Name: "Eternal Feather", Desc: "For every 5 cards in your deck, heal 3 HP whenever you enter a Rest Site."},
+		{Name: "Gremlin Horn", Desc: "Whenever an enemy dies, gain [E] and draw 1 card."},
 		{Name: "Horn Cleat", Desc: "At the start of your 2nd turn, gain 14 Block."},
+		{Name: "Ink Bottle", Desc: "Whenever you play 10 cards, draw 1 card."},
+		{Name: "Kunai", Desc: "Every time you play 3 Attacks in a single turn, gain 1 Dexterity."},
 		{Name: "Letter Opener", Desc: "Every time you play 3 Skills in a single turn, deal 5 damage to ALL enemies."},
+		{Name: "Meat on the Bone", Desc: "If your HP is at or below 50% at the end of combat, heal 12 HP."},
 		{Name: "Mercury Hourglass", Desc: "At the start of your turn, deal 3 damage to ALL enemies."},
+		{Name: "Ornamental Fan", Desc: "Every time you play 3 Attacks in a single turn, gain 4 Block."},
+		{Name: "Pear", Desc: "Upon pickup, raise your Max HP by 10."},
 		{Name: "Prayer Wheel", Desc: "Normal enemies drop an additional card reward."},
 		{Name: "Question Card", Desc: "Future card rewards have 1 additional card to choose from."},
 		{Name: "Red Mask", Desc: "At the start of each combat, apply 1 Weak to ALL enemies."},
@@ -83,10 +103,12 @@ func (g *Game) rareCombatRelicPool() []core.Relic {
 		{Name: "Dead Branch", Desc: "Whenever you Exhaust a card, add a random card to your hand."},
 		{Name: "Fossilized Helix", Desc: "Prevent the first time you would lose HP each combat."},
 		{Name: "Gambling Chip", Desc: "At the start of each combat, discard any number of cards, then draw that many cards."},
-		{Name: "Incense Burner", Desc: "Every 6 turns, gain 1 Intangible."},
 		{Name: "Ice Cream", Desc: "Energy is now conserved between turns."},
+		{Name: "Incense Burner", Desc: "Every 6 turns, gain 1 Intangible."},
 		{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."},
+		{Name: "Mango", Desc: "Upon pickup, raise your Max HP by 14."},
 		{Name: "Mummified Hand", Desc: "Whenever you play a Power card, a random card in your hand costs 0 that turn."},
+		{Name: "Old Coin", Desc: "Upon pickup, gain 300 Gold."},
 		{Name: "Torii", Desc: "Whenever you would receive 5 or less unblocked Attack damage, reduce it to 1."},
 	}
 }
@@ -202,6 +224,19 @@ var relicFloorGates = map[string]int{
 // with every scrap of gold you would earn afterwards, which is only a trade
 // worth offering while the whole run is still ahead.
 var relicActGates = map[string]int{"Ectoplasm": 1}
+
+// relicsNeverSoldInShops are the four the merchant does not stock, from the
+// "not in a shop" half of relics.md's spawning conditions. Each would be bought
+// with the gold it is about to hand back, or would pay for itself at the till it
+// was bought from: Maw Bank stops the moment gold is spent in a shop, Smiling
+// Mask and The Courier discount the very shop selling them, and the Old Coin's
+// 300 Gold would come straight back off the price.
+var relicsNeverSoldInShops = map[string]bool{
+	"Maw Bank":     true,
+	"Old Coin":     true,
+	"Smiling Mask": true,
+	"The Courier":  true,
+}
 
 // relicAvailableHere reports whether a relic may still be offered at the run's
 // current depth.

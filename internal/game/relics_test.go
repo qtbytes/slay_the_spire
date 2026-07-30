@@ -661,3 +661,95 @@ func TestNlothsHungryFace_EmptiesTheNextChestOnce(t *testing.T) {
 		t.Fatalf("expected the second chest to be a normal one, got:\n%s", out)
 	}
 }
+
+// ─── Pool membership ─────────────────────────────────────────────────────────
+
+// combatRelicPools is the three tiers a normal reward, chest or shop shelf rolls
+// against, keyed by the tier name relics.md uses.
+func combatRelicPools(g *Game) map[string][]core.Relic {
+	return map[string][]core.Relic{
+		"Common":   g.commonCombatRelicPool(),
+		"Uncommon": g.uncommonCombatRelicPool(),
+		"Rare":     g.rareCombatRelicPool(),
+	}
+}
+
+// Every relic whose effect is implemented has to be reachable, in the tier
+// relics.md gives it. These 22 each had working logic and a test for it while
+// sitting in no pool at all, so the run could never hand one over.
+func TestCombatRelicPools_OfferEveryImplementedRelic(t *testing.T) {
+	wantTier := map[string]string{
+		// Common.
+		"Ancient Tea Set": "Common", "Art of War": "Common", "Ceramic Fish": "Common",
+		"Maw Bank": "Common", "Meal Ticket": "Common", "Nunchaku": "Common",
+		"Potion Belt": "Common", "Smiling Mask": "Common", "Strawberry": "Common",
+		"Tiny Chest": "Common", "Toy Ornithopter": "Common", "War Paint": "Common",
+		"Whetstone": "Common",
+		// Uncommon.
+		"Eternal Feather": "Uncommon", "Gremlin Horn": "Uncommon", "Ink Bottle": "Uncommon",
+		"Kunai": "Uncommon", "Meat on the Bone": "Uncommon", "Ornamental Fan": "Uncommon",
+		"Pear": "Uncommon",
+		// Rare.
+		"Mango": "Rare", "Old Coin": "Rare",
+	}
+
+	g, _ := newTestGame(t)
+	pools := combatRelicPools(g)
+	for name, tier := range wantTier {
+		if !slicesContainRelic(pools[tier], name) {
+			t.Errorf("%s is implemented but the %s pool does not offer it", name, tier)
+		}
+		for otherTier, pool := range pools {
+			if otherTier != tier && slicesContainRelic(pool, name) {
+				t.Errorf("%s is a %s relic but the %s pool offers it too", name, tier, otherTier)
+			}
+		}
+	}
+}
+
+// A relic in two tiers would roll at both their rates.
+func TestCombatRelicPools_NoRelicAppearsTwice(t *testing.T) {
+	g, _ := newTestGame(t)
+	seen := map[string]string{}
+	for tier, pool := range combatRelicPools(g) {
+		for _, relic := range pool {
+			if first, dup := seen[relic.Name]; dup {
+				t.Errorf("%s is in both the %s and %s pools", relic.Name, first, tier)
+				continue
+			}
+			seen[relic.Name] = tier
+		}
+	}
+}
+
+// The merchant does not stock the four relics.md marks "not in a shop" — each
+// would be bought with the gold it hands back, or would discount the till it was
+// bought from. They stay reachable everywhere else.
+func TestShop_NeverStocksTheRelicsThatUndercutIt(t *testing.T) {
+	never := []string{"Maw Bank", "Old Coin", "Smiling Mask", "The Courier"}
+
+	g, _ := newTestGame(t)
+	pools := combatRelicPools(g)
+	for _, name := range never {
+		inSomePool := false
+		for _, pool := range pools {
+			inSomePool = inSomePool || slicesContainRelic(pool, name)
+		}
+		if !inSomePool {
+			t.Fatalf("%s should still drop outside shops", name)
+		}
+	}
+
+	// Stock the shelf until the pools are exhausted; none of the four may show.
+	for range 40 {
+		g, _ := newTestGame(t)
+		g.floor = 1
+		for _, offer := range g.shopGenerateRelicOffers() {
+			for _, name := range never {
+				if offer.relic.Name == name {
+					t.Fatalf("the merchant stocked %s, which relics.md says a shop never sells", name)
+				}
+			}
+		}
+	}
+}

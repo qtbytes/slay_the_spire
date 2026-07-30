@@ -258,14 +258,17 @@ func (g *Game) shopGeneratePotionOffers(count int) []shopPotionOffer {
 }
 
 // shopStockRelic draws one relic from pool for the merchant's shelf: it skips
-// relics already owned, already offered elsewhere (per-pool seen tracking), and
-// already stocked on this shelf, then marks the pick as seen so it does not
-// resurface later in the run.
+// relics already owned, already offered elsewhere (per-pool seen tracking),
+// already stocked on this shelf, and the handful relics.md says a shop never
+// sells, then marks the pick as seen so it does not resurface later in the run.
+//
+// Every shelf goes through here — the opening stock and The Courier's restocks —
+// so it is the one place the shop's own conditions have to hold.
 func (g *Game) shopStockRelic(poolKey string, pool []core.Relic, stocked map[string]bool) (core.Relic, bool) {
 	available := g.availableRelics(poolKey, pool)
 	filtered := available[:0]
 	for _, relic := range available {
-		if !stocked[relic.Name] {
+		if !stocked[relic.Name] && !relicsNeverSoldInShops[relic.Name] {
 			filtered = append(filtered, relic)
 		}
 	}
