@@ -200,6 +200,10 @@ func (g *Game) installCombatHooks() {
 	}
 	g.forcedTurnEnd = false
 
+	// The Fairy in a Bottle empties itself instead of letting the player die.
+	// Installed here because the belt is the driver's: core asks through the hook.
+	g.player.SurviveLethal = g.fairyInABottleRevive
+
 	// Hand Drill: when the player's attack breaks an enemy's Block, apply 2
 	// Vulnerable. Lives here as a relic hook rather than in core.DealDamage.
 	g.player.OnBrokeBlock = func(target *core.Combatant) {
@@ -1490,6 +1494,16 @@ func (g *Game) endPlayerTurn() {
 	// "This turn" is over: an unspent Duplication charge is lost.
 	g.player.DuplicationCharges = 0
 
+	// The player's Ritual, which only a Cultist Potion grants: Strength at the end
+	// of every turn, the one it was drunk on included. The enemies' twin lives
+	// inline in Enemy.TakeTurn, where it is armed to skip the turn it lands on —
+	// an Incantation is a threat you are given a turn to answer, a potion is one
+	// you paid for.
+	if ritual := g.player.PowerAmount(core.PowerRitual); ritual > 0 {
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, ritual)
+		fmt.Printf("  Ritual grants %d Strength. (Str %d)\n", ritual, g.player.Strength)
+	}
+
 	g.player.TickPowersEndOfTurn(g)
 	// A power spent down to nothing during the tick (a faded Regeneration) stops
 	// being one the player has.
@@ -1713,7 +1727,7 @@ func (g *Game) HandleUserTurn() {
 			if choice < 0 || choice >= len(g.player.Potions) {
 				continue
 			}
-			if g.usePotion(choice, true) && (len(g.foes) == 0 || g.player.HP == 0) {
+			if g.usePotion(choice, true) && (len(g.foes) == 0 || g.player.HP == 0 || g.escapedCombat) {
 				return
 			}
 		case key >= '1' && key <= '9':
@@ -1795,6 +1809,12 @@ func (g *Game) runCombat() {
 		if g.player.HP <= 0 {
 			return
 		}
+		// A Smoke Bomb leaves the enemies standing, so this is not a victory and
+		// combatWon must not see it.
+		if g.escapedCombat {
+			g.escapeCombat()
+			return
+		}
 
 		// Remove enemies that died during the player's turn (safety pass).
 		g.removeDead()
@@ -1817,6 +1837,18 @@ func (g *Game) runCombat() {
 			return
 		}
 	}
+}
+
+// escapeCombat ends the fight the Smoke Bomb's way. The enemies are left
+// standing, so nothing about it is a victory: no rewards, and none of the
+// end-of-combat relics that pay out for one (Burning Blood among them). The
+// combat state is still torn down, since the run walks straight on to the next
+// room.
+func (g *Game) escapeCombat() {
+	g.escapedCombat = false
+	g.foes = nil
+	g.resetPlayerPostCombatState()
+	fmt.Println("\n  You slip away. The fight is over, and there is nothing to show for it.")
 }
 
 // combatWon reports whether the field is clear, announcing the victory and

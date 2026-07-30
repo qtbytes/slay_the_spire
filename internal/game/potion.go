@@ -228,20 +228,17 @@ func potionUsableOutsideCombat(name string) bool {
 
 // potionUsefulOutsideCombat reports whether drinking potion p on the map right
 // now would actually do something, so the [V] prompt and picker only surface a
-// potion that has an effect here — a Blood Potion is wasted at full HP, an
-// Entropic Brew pointless with no empty slots.
+// potion that has an effect here — a Blood Potion is wasted at full HP.
 func (g *Game) potionUsefulOutsideCombat(p core.Potion) bool {
 	if !potionUsableOutsideCombat(p.Name) {
 		return false
 	}
-	switch p.Name {
-	case "Blood Potion":
+	if p.Name == "Blood Potion" {
 		return g.player.HP < g.player.MAX_HP
-	case "Entropic Brew":
-		return len(g.CurrentPotions()) < g.maxPotionSlots()
-	default: // Fruit Juice permanently raises Max HP, always worthwhile
-		return true
 	}
+	// Fruit Juice raises Max HP for good, and an Entropic Brew is worth at least
+	// the potion that takes its own place on the belt, so neither is ever wasted.
+	return true
 }
 
 // hasOutOfCombatPotion reports whether any held potion is worth using on the map.
@@ -281,6 +278,44 @@ func (g *Game) useOutOfCombatPotion() {
 		return
 	}
 	g.usePotion(usable[choice-1], false)
+}
+
+// fairyRevivePercent is the share of Max HP a Fairy in a Bottle stands the player
+// back up on.
+const fairyRevivePercent = 30
+
+// fairyInABottleRevive spends a Fairy in a Bottle to stand the player back up
+// instead of dying. It is wired into core's SurviveLethalDamage as the player's
+// SurviveLethal hook, so every path that can take the last HP off goes through
+// it — and it runs before the Lizard Tail, being the cheaper save of the two.
+//
+// It is a heal, so Mark of the Bloom refuses it and a Magic Flower makes it worth
+// more, exactly as they treat the tail's.
+func (g *Game) fairyInABottleRevive() bool {
+	if g == nil || g.player == nil {
+		return false
+	}
+	idx := -1
+	for i, p := range g.player.Potions {
+		if p.Name == "Fairy in a Bottle" {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return false
+	}
+	if g.player.RefusesHealing() {
+		fmt.Println("  Mark of the Bloom refuses the Fairy's healing.")
+		return false
+	}
+	// Sacred Bark doubles the share of Max HP the Fairy brings back.
+	revive := g.player.ScaleCombatHealing(int(g.player.MAX_HP) * fairyRevivePercent * g.potionPotency() / 100)
+	g.player.HP = min(g.player.MAX_HP, uint(max(1, revive)))
+	g.player.Potions = append(g.player.Potions[:idx], g.player.Potions[idx+1:]...)
+	fmt.Printf("  The Fairy in a Bottle empties itself — you stand back up at %d/%d HP.\n",
+		g.player.HP, g.player.MAX_HP)
+	return true
 }
 
 // potionPotency is the multiplier Sacred Bark applies to everything a potion
@@ -495,6 +530,73 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		g.player.AddPower(core.PowerRegeneration, 5*potency)
 		fmt.Printf("  Regen Potion grants %d Regeneration.\n", 5*potency)
 		used = true
+
+	case "Cultist Potion":
+		g.player.ApplyBuff(&g.player.Combatant, core.BuffRitual, 1*potency)
+		fmt.Printf("  Cultist Potion grants %d Ritual.\n", 1*potency)
+		used = true
+
+	case "Heart of Iron":
+		g.player.AddPower(core.PowerMetallicize, 6*potency)
+		fmt.Printf("  Heart of Iron grants %d Metallicize.\n", 6*potency)
+		used = true
+
+	case "Snecko Oil":
+		g.drawCards(5 * potency)
+		randomized := 0
+		for _, c := range g.player.Hand {
+			if c == nil {
+				continue
+			}
+			// Same roll Snecko Eye makes on every draw, but on the hand as it
+			// stands and for the rest of the combat.
+			c.RandomizeCostForCombat(g.rng.Intn(4))
+			randomized++
+		}
+		fmt.Printf("  Snecko Oil randomizes the cost of %d card(s) in your hand.\n", randomized)
+		used = true
+
+	case "Smoke Bomb":
+		if g.inBossCombat {
+			fmt.Println("  There is no slipping away from a boss.")
+			return false
+		}
+		fmt.Println("  The Smoke Bomb bursts.")
+		g.escapedCombat = true
+		used = true
+
+	case "Fruit Juice":
+		g.raiseMaxHP(5 * potency)
+		fmt.Printf("  Fruit Juice raises your Max HP to %d.\n", g.player.MAX_HP)
+		used = true
+
+	case "Entropic Brew":
+		// The brew's own slot is freed by drinking it, so it counts as one of the
+		// empty ones it fills. The brews go straight onto the belt rather than
+		// through AddPotion: there is no room to prompt about, and a Sozu could
+		// never have let this potion in to begin with.
+		room := g.maxPotionSlots() - len(g.player.Potions) + 1
+		brewed := make([]string, 0, room)
+		for range room {
+			p := g.rollWeightedPotion()
+			if p.Name == "" {
+				break
+			}
+			g.player.Potions = append(g.player.Potions, p)
+			brewed = append(brewed, p.Name)
+		}
+		if len(brewed) == 0 {
+			fmt.Println("  There is nothing to brew.")
+			return false
+		}
+		fmt.Printf("  Entropic Brew fills your belt: %s.\n", strings.Join(brewed, ", "))
+		used = true
+
+	case "Fairy in a Bottle":
+		// The one potion that is never drunk: it empties itself the moment the
+		// player would die. See fairyInABottleRevive.
+		fmt.Println("  The Fairy in a Bottle cannot be drunk — it empties itself if you would die.")
+		return false
 
 	case "Strength Potion":
 		g.player.ApplyBuff(&g.player.Combatant, core.BuffStrength, 2*potency)

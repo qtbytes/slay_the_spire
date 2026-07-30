@@ -69,6 +69,11 @@ type Combatant struct {
 	OnDebuffApplied        func(source, target *Combatant, buff BuffType, stacks int)
 	OnAttackSequenceLoseHP func(amount int)        // Called once after an attack sequence finishes dealing HP damage
 	OnBrokeBlock           func(target *Combatant) // Fired on the attacker when it breaks the target's Block (e.g. Hand Drill)
+	// SurviveLethal is a last chance the driver supplies from outside core: the
+	// Fairy in a Bottle on the player's belt, which core cannot see. Called by
+	// SurviveLethalDamage once HP has already reached zero; true means the owner is
+	// back on their feet.
+	SurviveLethal func() bool
 
 	attackSequenceDepth     int
 	attackSequenceHPLossAcc int
@@ -568,15 +573,26 @@ func (r *Combatant) ScaleCombatHealing(amount int) int {
 	return (scaled + 99) / 100 // rounded up
 }
 
-// SurviveLethalDamage gives a combatant one way out of the death it has just
-// taken: a Lizard Tail snaps off and leaves it on half its Max HP. Every path
-// that can drop HP to zero calls this, so no source of damage bypasses the tail.
+// SurviveLethalDamage gives a combatant its ways out of the death it has just
+// taken: a Fairy in a Bottle emptying itself, or a Lizard Tail snapping off to
+// leave it on half its Max HP. Every path that can drop HP to zero calls this, so
+// no source of damage bypasses them.
 //
 // The tail is spent by being removed, the way Maw Bank leaves when it stops
 // paying — and it is healing, so Mark of the Bloom refuses it, exactly as that
 // relic refuses every heal routed through the driver's restoreHP.
 func (r *Combatant) SurviveLethalDamage() {
-	if r.HP > 0 || !r.HasRelic("Lizard Tail") {
+	if r.HP > 0 {
+		return
+	}
+	// The driver gets first refusal, because the save it holds is one core cannot
+	// see: a Fairy in a Bottle on the potion belt. The Fairy goes before the tail
+	// — it is the cheaper of the two, and spending it leaves the tail for next
+	// time.
+	if r.SurviveLethal != nil && r.SurviveLethal() {
+		return
+	}
+	if !r.HasRelic("Lizard Tail") {
 		return
 	}
 	if r.RefusesHealing() {

@@ -569,3 +569,197 @@ func TestPotionPool_ElixirIsTheIroncladsOwn(t *testing.T) {
 		t.Fatal("expected the class filter to withhold the Ironclad's potions from the Silent")
 	}
 }
+
+// ─── The Rare potions ─────────────────────────────────────────────────────────
+
+func TestHeartOfIron_GrantsSixMetallicize(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+
+	drinkPotion(t, g, "Heart of Iron")
+
+	if got := g.player.PowerAmount(core.PowerMetallicize); got != 6 {
+		t.Fatalf("expected 6 Metallicize, got %d", got)
+	}
+}
+
+// The player's Ritual pays out at the end of the turn it was drunk on, and every
+// turn after — unlike the Cultist's, which is given a turn's grace.
+func TestCultistPotion_GrantsStrengthAtEveryTurnEnd(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+
+	drinkPotion(t, g, "Cultist Potion")
+	if got := g.player.PowerAmount(core.PowerRitual); got != 1 {
+		t.Fatalf("expected 1 Ritual, got %d", got)
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.Strength; got != 1 {
+		t.Fatalf("expected 1 Strength at the first turn end, got %d", got)
+	}
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.Strength; got != 2 {
+		t.Fatalf("expected Ritual to keep paying, got %d Strength", got)
+	}
+}
+
+func TestSneckoOil_DrawsFiveAndRandomizesHandCosts(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Hand = nil
+	g.player.DrawPile = nil
+	for range 6 {
+		g.player.DrawPile = append(g.player.DrawPile, mustIroncladCard(t, catalog, "Bash"))
+	}
+
+	drinkPotion(t, g, "Snecko Oil")
+
+	if got := len(g.player.Hand); got != 5 {
+		t.Fatalf("expected 5 cards drawn, got %d", got)
+	}
+	// Bash is printed at 2; a randomized cost is 0-3, and across five cards at
+	// least one has to have moved off the printed price.
+	moved := false
+	for _, c := range g.player.Hand {
+		if c.EffectiveCost() != 2 {
+			moved = true
+		}
+	}
+	if !moved {
+		t.Fatal("expected Snecko Oil to reprice the hand")
+	}
+}
+
+func TestFruitJuice_RaisesMaxHPAndWorksOnTheMap(t *testing.T) {
+	g, _ := newTestGame(t)
+	maxHP := g.player.MAX_HP
+	g.player.Potions = []core.Potion{{Name: "Fruit Juice"}}
+
+	if !g.hasOutOfCombatPotion() {
+		t.Fatal("expected Fruit Juice to be offered on the map")
+	}
+	captureStdout(t, func() {
+		if !g.usePotion(0, false) {
+			t.Fatal("expected Fruit Juice to resolve out of combat")
+		}
+	})
+
+	if got := g.player.MAX_HP; got != maxHP+5 {
+		t.Fatalf("expected Max HP %d, got %d", maxHP+5, got)
+	}
+}
+
+// The brew's own slot is freed by drinking it, so a belt with two gaps comes back
+// with three potions on it.
+func TestEntropicBrew_FillsTheBeltIncludingItsOwnSlot(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{{Name: "Entropic Brew"}}
+
+	if !g.hasOutOfCombatPotion() {
+		t.Fatal("expected the Entropic Brew to be offered on the map")
+	}
+	captureStdout(t, func() {
+		if !g.usePotion(0, false) {
+			t.Fatal("expected the Entropic Brew to resolve out of combat")
+		}
+	})
+
+	if got := len(g.player.Potions); got != g.maxPotionSlots() {
+		t.Fatalf("expected a full belt of %d, got %d", g.maxPotionSlots(), got)
+	}
+	if core.HasPotion(g.player.Potions, "Entropic Brew") && len(g.player.Potions) == 1 {
+		t.Fatal("expected the brew itself to be spent")
+	}
+}
+
+// The Fairy is never drunk: it empties itself the moment the player would die,
+// and it goes before a Lizard Tail.
+func TestFairyInABottle_RevivesInsteadOfDying(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.MAX_HP, g.player.HP = 80, 10
+	g.player.Potions = []core.Potion{{Name: "Fairy in a Bottle"}}
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Lizard Tail",
+		Desc: "When you would die, heal to 50% of your Max HP instead (works once).",
+	})
+
+	out := captureStdout(t, func() { g.LoseHP(50) })
+
+	if got := g.player.HP; got != 24 { // 30% of 80
+		t.Fatalf("expected the Fairy to leave the player on 24 HP, got %d (%s)", got, out)
+	}
+	if len(g.player.Potions) != 0 {
+		t.Fatal("expected the Fairy to be spent")
+	}
+	if !core.HasRelic(g.player.Relics, "Lizard Tail") {
+		t.Fatal("expected the Lizard Tail to still be there — the Fairy goes first")
+	}
+}
+
+func TestFairyInABottle_CannotBeDrunk(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Potions = []core.Potion{{Name: "Fairy in a Bottle"}}
+
+	out := captureStdout(t, func() {
+		if g.usePotion(0, true) {
+			t.Fatal("expected the Fairy to refuse being drunk")
+		}
+	})
+
+	if !strings.Contains(out, "cannot be drunk") {
+		t.Fatalf("expected the refusal to be explained, got:\n%s", out)
+	}
+	if len(g.player.Potions) != 1 {
+		t.Fatal("expected the Fairy to stay on the belt")
+	}
+}
+
+// A Smoke Bomb ends the fight with the enemies still standing: no rewards, and
+// none of the end-of-combat relics that pay out for a victory.
+func TestSmokeBomb_EscapesWithoutRewards(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Burning Blood", Desc: "At the end of combat, heal 6 HP.",
+	})
+	g.player.HP = g.player.MAX_HP - 20
+	gold := g.player.Gold
+
+	drinkPotion(t, g, "Smoke Bomb")
+	if !g.escapedCombat {
+		t.Fatal("expected the Smoke Bomb to end the fight")
+	}
+
+	hp := g.player.HP
+	out := captureStdout(t, func() { g.escapeCombat() })
+
+	if len(g.foes) != 0 || g.escapedCombat {
+		t.Fatal("expected the escape to clear the fight")
+	}
+	if g.player.Gold != gold || strings.Contains(out, "Card reward") {
+		t.Fatalf("expected no rewards, got:\n%s", out)
+	}
+	if g.player.HP != hp {
+		t.Fatalf("expected no end-of-combat healing on an escape, HP %d -> %d", hp, g.player.HP)
+	}
+}
+
+func TestSmokeBomb_RefusedAgainstABoss(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.inBossCombat = true
+	g.player.Potions = []core.Potion{{Name: "Smoke Bomb"}}
+
+	captureStdout(t, func() {
+		if g.usePotion(0, true) {
+			t.Fatal("expected the Smoke Bomb to refuse a boss fight")
+		}
+	})
+
+	if g.escapedCombat || len(g.player.Potions) != 1 {
+		t.Fatal("expected the potion kept and the fight still on")
+	}
+}

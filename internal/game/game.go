@@ -783,6 +783,9 @@ type Game struct {
 	lastNormalEncounter string
 	seenRelicPools      map[string]bool
 	pendingCombatGold   int
+	// escapedCombat is set by a Smoke Bomb: the fight ends at the end of the
+	// player's turn, with the enemies still standing and no rewards to claim.
+	escapedCombat bool
 	// forcedTurnEnd is set by an effect that ends the player's turn from inside a
 	// card play (Time Warp); the turn loop honours it once the card resolves.
 	forcedTurnEnd bool
@@ -898,6 +901,7 @@ func (g *Game) resetPlayerPostCombatState() {
 	g.player.OnLoseHP = nil
 	g.player.OnAttackSequenceLoseHP = nil
 	g.player.OnAttacked = nil
+	g.player.SurviveLethal = nil
 	g.player.PlayedAttackThisTurn = false
 	g.player.PlayedSkillThisTurn = false
 	g.player.PlayedPowerThisTurn = false

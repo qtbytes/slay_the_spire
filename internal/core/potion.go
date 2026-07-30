@@ -208,6 +208,44 @@ func BasicPotionPool() []Potion {
 			Desc:   "Gain 5 Regeneration.",
 			Rarity: PotionUncommon,
 		},
+
+		// ── Rare ──────────────────────────────────────────────────────────────
+		{
+			Name:   "Cultist Potion",
+			Desc:   "Gain 1 Ritual. (At the end of your turn, gain 1 Strength.)",
+			Rarity: PotionRare,
+		},
+		{
+			Name:   "Entropic Brew",
+			Desc:   "Fill all your empty potion slots with random potions.",
+			Rarity: PotionRare,
+		},
+		{
+			Name:   "Fairy in a Bottle",
+			Desc:   "When you would die, heal to 30% of your Max HP instead and discard this potion.",
+			Rarity: PotionRare,
+		},
+		{
+			Name:   "Fruit Juice",
+			Desc:   "Raise your Max HP by 5.",
+			Rarity: PotionRare,
+		},
+		{
+			Name:   "Heart of Iron",
+			Desc:   "Gain 6 Metallicize.",
+			Rarity: PotionRare,
+			Class:  "Ironclad",
+		},
+		{
+			Name:   "Smoke Bomb",
+			Desc:   "Escape from a non-boss combat. Receive no rewards.",
+			Rarity: PotionRare,
+		},
+		{
+			Name:   "Snecko Oil",
+			Desc:   "Draw 5 cards. Randomize the costs of all cards in your hand for the rest of combat.",
+			Rarity: PotionRare,
+		},
 	}
 }
 
