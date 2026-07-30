@@ -40,7 +40,8 @@ func (g *Game) initRelicPools() {
 }
 
 func (g *Game) commonCombatRelicPool() []core.Relic {
-	return []core.Relic{
+	pool := []core.Relic{
+		{Name: "Akabeko", Desc: "Your first Attack each combat deals 8 additional damage."},
 		{Name: "Anchor", Desc: "Start each combat with 10 Block."},
 		{Name: "Ancient Tea Set", Desc: "Whenever you enter a Rest Site, start the next combat with [E] [E]."},
 		{Name: "Art of War", Desc: "If you do not play any Attacks during your turn, gain an additional [E] next turn."},
@@ -59,6 +60,7 @@ func (g *Game) commonCombatRelicPool() []core.Relic {
 		{Name: "Nunchaku", Desc: "Every time you play 10 Attacks, gain [E]."},
 		{Name: "Oddly Smooth Stone", Desc: "Start each combat with 1 Dexterity."},
 		{Name: "Orichalcum", Desc: "If you end your turn without Block, gain 6 Block."},
+		{Name: "Pen Nib", Desc: "Every 10th Attack you play deals double damage."},
 		{Name: "Potion Belt", Desc: "Upon pickup, gain 2 Potion slots."},
 		{Name: "Preserved Insect", Desc: "Enemies in Elite combats have 25% less HP."},
 		{Name: "Regal Pillow", Desc: "Whenever you Rest, heal an additional 15 HP."},
@@ -71,6 +73,15 @@ func (g *Game) commonCombatRelicPool() []core.Relic {
 		{Name: "War Paint", Desc: "Upon pickup, Upgrade 2 random Skills."},
 		{Name: "Whetstone", Desc: "Upon pickup, Upgrade 2 random Attacks."},
 	}
+	// Red Skull is the Ironclad's own, and is offered to nobody else — the same
+	// rule the Boss tier applies to Black Blood and the Shop tier to Brimstone.
+	if g != nil && g.player != nil && g.player.Name == "Ironclad" {
+		pool = append(pool, core.Relic{
+			Name: "Red Skull",
+			Desc: "While your HP is at or below 50%, you have 3 additional Strength.",
+		})
+	}
+	return pool
 }
 
 func (g *Game) uncommonCombatRelicPool() []core.Relic {
@@ -92,6 +103,7 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 		{Name: "Self-Forming Clay", Desc: "Whenever you lose HP, gain 3 Block next turn."},
 		{Name: "Shuriken", Desc: "Every time you play 3 Attacks in a single turn, gain 1 Strength."},
 		{Name: "Singing Bowl", Desc: "When adding cards into your deck, you may raise your Max HP by 2 instead."},
+		{Name: "Strike Dummy", Desc: "Cards containing \"Strike\" deal 3 additional damage."},
 		{Name: "Sundial", Desc: "Every 3 times you shuffle your draw pile, gain [E] [E]."},
 		{Name: "The Courier", Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%."},
 		{Name: "White Beast Statue", Desc: "Potions always appear in combat rewards."},

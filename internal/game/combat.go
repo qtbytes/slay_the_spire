@@ -72,6 +72,12 @@ func (g *Game) initCombat() {
 	g.player.CombatStartEnergy = 0
 	g.player.ExtraDrawNextTurn = 0
 	g.player.CentennialPuzzleFired = false
+	g.player.CardInFlight = nil
+	g.player.CardDamageDoubled = false
+	g.player.AkabekoReady = false
+	// The Skull is re-derived from this combat's opening HP below, once the
+	// combat-start relics have had their say.
+	g.player.RedSkullActive = false
 	g.attackCards = g.attackCards[:0]
 	for _, c := range g.player.Pool.Common {
 		if c.Type == core.TypeAttack {
@@ -132,6 +138,9 @@ func (g *Game) initCombat() {
 			g.player.ApplyBuff(&foe.Combatant, core.BuffVulnerable, g.player.CombatStartVulnerable)
 		}
 	}
+	// After the combat-start Strength has landed, so the Skull's 3 is added on top
+	// of it rather than folded into it.
+	g.reconcileRedSkull()
 
 	g.installCombatHooks()
 
@@ -236,6 +245,11 @@ func (g *Game) installCombatHooks() {
 		if core.HasRelic(g.player.Relics, "Self-Forming Clay") {
 			g.player.NextTurnBlock += selfFormingClayBlock
 			fmt.Printf("  Self-Forming Clay promises %d Block next turn.\n", selfFormingClayBlock)
+		}
+		// In a fight only: an event's HP cost reaches this same closure, and the
+		// Skull has nothing to say about Strength on the map.
+		if g.inCombat {
+			g.reconcileRedSkull()
 		}
 	}
 	g.player.OnLoseHP = onLoseHP
@@ -422,6 +436,11 @@ func (g *Game) restoreHP(amount int) uint {
 	}
 	before := g.player.HP
 	g.player.HP = min(g.player.HP+uint(amount), g.player.MAX_HP)
+	// Healing past half takes the Red Skull's rage with it — in a fight, where
+	// Strength means anything. A combat-start heal is reconciled by initCombat.
+	if g.inCombat {
+		g.reconcileRedSkull()
+	}
 	return g.player.HP - before
 }
 
@@ -860,6 +879,41 @@ func (g *Game) deadBranchRefill() {
 // HP loss.
 const selfFormingClayBlock = 3
 
+// redSkullStrength is what the Skull is worth while the Ironclad is at half
+// health or less.
+const redSkullStrength = 3
+
+// reconcileRedSkull adds or takes back the Skull's Strength as HP crosses half.
+//
+// It moves real Strength rather than quietly padding the damage, because "you
+// have 3 additional Strength" is read by more than the damage math: Heavy Blade
+// multiplies Strength, Limit Break doubles it, and the status line shows it.
+// Every HP change in a fight calls this — the HP-loss closure for damage,
+// restoreHP for healing — so the Skull is applied whenever the condition holds
+// and never twice.
+//
+// Callers are responsible for only asking during a fight: Strength is combat
+// state, and a Rest Site heal must not print a rage line at the campfire.
+// initCombat asks directly, having just reset both Strength and the flag.
+func (g *Game) reconcileRedSkull() {
+	if g == nil || g.player == nil {
+		return
+	}
+	held := core.HasRelic(g.player.Relics, "Red Skull")
+	wounded := held && g.player.MAX_HP > 0 && g.player.HP*2 <= g.player.MAX_HP
+	if wounded == g.player.RedSkullActive {
+		return
+	}
+	g.player.RedSkullActive = wounded
+	if wounded {
+		g.player.Strength += redSkullStrength
+		fmt.Printf("  Red Skull rages: %d Strength.\n", redSkullStrength)
+		return
+	}
+	g.player.Strength -= redSkullStrength
+	fmt.Printf("  Red Skull settles: %d Strength.\n", -redSkullStrength)
+}
+
 // charonsAshesDamage is what the ashes burn every enemy for on each exhaust.
 const charonsAshesDamage = 3
 
@@ -1276,6 +1330,11 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 		g.player.PlayedPowerThisTurn = false
 	}
 
+	// The card is in flight from here until it has resolved, which is what lets
+	// CalcDamage price its hits by the card that threw them (Strike Dummy,
+	// Akabeko, Pen Nib). Cleared below, whatever the effect does.
+	g.player.CardInFlight = card
+
 	resolve := func(target *core.Combatant) {
 		switch {
 		case card.Type == core.TypeAttack && !card.AOE && !card.Random:
@@ -1327,6 +1386,15 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 			resolve(replayTarget)
 		}
 	}
+	// The card has finished, replays included, so its damage modifiers retire
+	// with it: Akabeko is spent by the Attack it boosted, Pen Nib's double by the
+	// Attack it doubled.
+	if card.Type == core.TypeAttack {
+		g.player.AkabekoReady = false
+	}
+	g.player.CardInFlight = nil
+	g.player.CardDamageDoubled = false
+
 	if gained := int(g.player.Block) - int(blockBefore); gained > 0 {
 		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, gained, g.player.Block)
 	}

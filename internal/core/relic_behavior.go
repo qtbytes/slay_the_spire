@@ -296,6 +296,41 @@ func (b *sundialBehavior) OnDrawPileShuffled(ctx RelicContext) {
 	}
 }
 
+// penNibAttacks is how many Attacks the nib drinks before the tenth is doubled.
+const penNibAttacks = 10
+
+// penNibBehavior doubles every 10th Attack. The count carries across combats,
+// like Happy Flower's turns: it is a tally of Attacks played in the run, and
+// wiping it at each combat start would mean a fight that ends at nine Attacks
+// throws the progress away.
+//
+// The doubling is set on the player as the Attack is played — OnCardPlayed fires
+// before the card's effect resolves — and the driver clears it once the card is
+// done, so it lands on that Attack and no other.
+type penNibBehavior struct {
+	BaseRelicBehavior
+	count int
+}
+
+func (b *penNibBehavior) Counter() (int, int) { return b.count, penNibAttacks }
+func (b *penNibBehavior) SetCounter(cur int)  { b.count = cur }
+func (b *penNibBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+	if cardType != TypeAttack {
+		return
+	}
+	b.count++
+	if b.count >= penNibAttacks {
+		b.count = 0
+		fmt.Println("  Pen Nib doubles this Attack.")
+		ctx.Player().CardDamageDoubled = true
+	}
+}
+
+// akabekoBehavior arms the combat's first Attack with 8 extra damage.
+type akabekoBehavior struct{ BaseRelicBehavior }
+
+func (akabekoBehavior) OnCombatStart(ctx RelicContext) { ctx.Player().AkabekoReady = true }
+
 // kunaiBehavior grants 1 Dexterity on every 3rd Attack played in a turn.
 type kunaiBehavior struct {
 	BaseRelicBehavior
@@ -715,6 +750,8 @@ func init() {
 
 	RegisterRelicBehavior("Happy Flower", func() RelicBehavior { return &happyFlowerBehavior{} })
 	RegisterRelicBehavior("Sundial", func() RelicBehavior { return &sundialBehavior{} })
+	RegisterRelicBehavior("Pen Nib", func() RelicBehavior { return &penNibBehavior{} })
+	RegisterRelicBehavior("Akabeko", func() RelicBehavior { return akabekoBehavior{} })
 	RegisterRelicBehavior("Incense Burner", func() RelicBehavior { return &incenseBurnerBehavior{} })
 	RegisterRelicBehavior("Mutagenic Strength", func() RelicBehavior { return &mutagenicStrengthBehavior{} })
 	RegisterRelicBehavior("Enchiridion", func() RelicBehavior { return &enchiridionBehavior{} })

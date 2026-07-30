@@ -42,6 +42,15 @@ func AttackPreview(r *Role, card *Card) (AttackInfo, bool) {
 	if info.Hits < 1 {
 		info.Hits = 1
 	}
+	// The flat relic bonuses ride the card's damage, so the hand shows them:
+	// CalcDamage adds the same figure when the card is in flight, and nothing is
+	// counted twice because no card is in flight while a preview is drawn.
+	//
+	// Pen Nib's doubling is deliberately not previewed. It would have to be
+	// applied to the final damage rather than to PerHit to be right, and PerHit is
+	// all a preview has; the relic screen shows the count instead, and the double
+	// is announced as it lands.
+	info.PerHit += r.CardAttackBonus(card)
 	return info, true
 }
 

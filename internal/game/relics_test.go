@@ -763,10 +763,11 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 	// combat pools offer. Boss and Shop relics are tiers of their own.
 	byTier := map[string][]string{
 		"Common": {
-			"Anchor", "Ancient Tea Set", "Art of War", "Bag of Marbles", "Bag of Preparation",
+			"Akabeko", "Anchor", "Ancient Tea Set", "Art of War", "Bag of Marbles", "Bag of Preparation",
 			"Blood Vial", "Bronze Scales", "Centennial Puzzle", "Ceramic Fish", "Dream Catcher",
 			"Happy Flower", "Juzu Bracelet", "Lantern", "Maw Bank", "Meal Ticket", "Nunchaku",
-			"Oddly Smooth Stone", "Orichalcum", "Potion Belt", "Preserved Insect", "Regal Pillow",
+			"Oddly Smooth Stone", "Orichalcum", "Pen Nib", "Potion Belt", "Preserved Insect",
+			"Red Skull", "Regal Pillow",
 			"Smiling Mask", "Strawberry", "The Boot", "Tiny Chest", "Toy Ornithopter", "Vajra",
 			"War Paint", "Whetstone",
 		},
@@ -774,7 +775,8 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 			"Eternal Feather", "Gremlin Horn", "Horn Cleat", "Ink Bottle", "Kunai", "Letter Opener",
 			"Meat on the Bone", "Mercury Hourglass", "Mummified Hand", "Ornamental Fan",
 			"Pantograph", "Paper Phrog", "Pear", "Question Card", "Self-Forming Clay",
-			"Shuriken", "Singing Bowl", "Sundial", "The Courier", "White Beast Statue",
+			"Shuriken", "Singing Bowl", "Strike Dummy", "Sundial", "The Courier",
+			"White Beast Statue",
 		},
 		"Rare": {
 			"Bird-Faced Urn", "Calipers", "Captain's Wheel", "Champion Belt", "Charon's Ashes",

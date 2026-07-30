@@ -2288,3 +2288,167 @@ func TestUnceasingTop_StaysStillOutsideYourTurn(t *testing.T) {
 		t.Fatalf("expected no draw outside the player's turn, got %d cards", got)
 	}
 }
+
+// ─── Relics that price a card's damage ───────────────────────────────────────
+
+// Strike Dummy adds 3 to anything with "Strike" in its name, per hit, and the
+// hand's preview shows the same number the hit deals.
+func TestStrikeDummy_AddsThreeToStrikeCardsAndShowsIt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Strike Dummy",
+		Desc: "Cards containing \"Strike\" deal 3 additional damage.",
+	})
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+	g.player.Energy = 10
+
+	strike := mustIroncladCard(t, catalog, "Strike")
+	info, ok := core.AttackPreview(g.player, strike)
+	if !ok || info.PerHit != 9 {
+		t.Fatalf("expected the preview to show 6+3=9, got %d (ok=%v)", info.PerHit, ok)
+	}
+
+	g.player.Hand = []*core.Card{strike}
+	captureStdout(t, func() { g.playCard(0) })
+	if got := 200 - foe.HP; got != 9 {
+		t.Fatalf("expected a Strike to deal 9, got %d", got)
+	}
+
+	// A card without "Strike" in its name is untouched.
+	before := foe.HP
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Cleave")}
+	captureStdout(t, func() { g.playCard(0) })
+	if got := before - foe.HP; got != 8 {
+		t.Fatalf("expected Cleave to deal its usual 8, got %d", got)
+	}
+}
+
+// Akabeko boosts the combat's first Attack and nothing after it, and a Skill
+// played first does not spend it.
+func TestAkabeko_BoostsTheFirstAttackOfTheCombatOnly(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Akabeko",
+		Desc: "Your first Attack each combat deals 8 additional damage.",
+	})
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+	g.player.Energy = 20
+
+	// A Skill first: the Attack bonus is still waiting afterwards.
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Defend")}
+	captureStdout(t, func() { g.playCard(0) })
+
+	before := foe.HP
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	captureStdout(t, func() { g.playCard(0) })
+	if got := before - foe.HP; got != 14 {
+		t.Fatalf("expected the first Attack to deal 6+8=14, got %d", got)
+	}
+
+	before = foe.HP
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	captureStdout(t, func() { g.playCard(0) })
+	if got := before - foe.HP; got != 6 {
+		t.Fatalf("expected the second Attack to deal its usual 6, got %d", got)
+	}
+
+	// A new fight rearms it.
+	g.initCombat()
+	before = foe.HP
+	g.player.Energy = 20
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	captureStdout(t, func() { g.playCard(0) })
+	if got := before - foe.HP; got != 14 {
+		t.Fatalf("expected the next combat's first Attack to be boosted again, got %d", got)
+	}
+}
+
+// Pen Nib doubles every 10th Attack — the whole hit, after Strength — and counts
+// across combats.
+func TestPenNib_DoublesEveryTenthAttack(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Pen Nib",
+		Desc: "Every 10th Attack you play deals double damage.",
+	})
+	foe := newDummyEnemy(1000)
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+	g.player.Energy = 100
+	g.player.Strength = 2 // so the doubling is visibly of the whole hit
+
+	strike := func() uint {
+		before := foe.HP
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		captureStdout(t, func() { g.playCard(0) })
+		return before - foe.HP
+	}
+
+	for i := 1; i <= 9; i++ {
+		if got := strike(); got != 8 {
+			t.Fatalf("attack %d dealt %d, want the plain 6+2=8", i, got)
+		}
+	}
+	if got := strike(); got != 16 {
+		t.Fatalf("expected the 10th Attack to deal (6+2)*2=16, got %d", got)
+	}
+	// And the 11th is plain again.
+	if got := strike(); got != 8 {
+		t.Fatalf("expected the 11th Attack to be plain again, got %d", got)
+	}
+}
+
+// Red Skull moves real Strength, so everything that reads Strength sees it —
+// and it comes back off when the Ironclad is healed past half.
+func TestRedSkull_TracksHalfHealthWithRealStrength(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Red Skull",
+		Desc: "While your HP is at or below 50%, you have 3 additional Strength.",
+	})
+	g.player.MAX_HP, g.player.HP = 80, 80
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+
+	captureStdout(t, func() { g.initCombat() })
+	g.inCombat = true // the Skull only speaks during a fight
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected no Strength at full health, got %d", got)
+	}
+
+	captureStdout(t, func() { g.LoseHP(40) }) // down to exactly half
+	if got := g.player.Strength; got != 3 {
+		t.Fatalf("expected 3 Strength at half health, got %d", got)
+	}
+
+	captureStdout(t, func() { g.Heal(20) })
+	if got := g.player.Strength; got != 0 {
+		t.Fatalf("expected the Strength to come back off above half, got %d", got)
+	}
+
+	// It does not stack: repeated hits below the line add nothing further.
+	captureStdout(t, func() { g.LoseHP(30); g.LoseHP(5); g.LoseHP(5) })
+	if got := g.player.Strength; got != 3 {
+		t.Fatalf("expected the Skull to be worth 3 however many hits land, got %d", got)
+	}
+}
+
+// A combat opened at low HP has the Skull applied on top of any combat-start
+// Strength, not folded into it.
+func TestRedSkull_StacksWithCombatStartStrength(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Red Skull", Desc: "While your HP is at or below 50%, you have 3 additional Strength."},
+		core.Relic{Name: "Vajra", Desc: "Start each combat with 1 Strength."},
+	)
+	g.player.MAX_HP, g.player.HP = 80, 20
+
+	captureStdout(t, func() { g.initCombat() })
+
+	if got := g.player.Strength; got != 4 {
+		t.Fatalf("expected Vajra's 1 plus the Skull's 3, got %d", got)
+	}
+}

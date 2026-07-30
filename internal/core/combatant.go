@@ -42,6 +42,18 @@ type Combatant struct {
 	// side being hit, not to whoever is swinging. See HasRelic.
 	Relics []Relic
 
+	// CardInFlight is the card whose effect is resolving and CardDamageDoubled
+	// marks that card's damage as doubled, both set by the driver around the play
+	// and cleared after it. They are what lets CalcDamage price a hit by the card
+	// that threw it: Strike Dummy and Akabeko add to it, Pen Nib doubles it.
+	CardInFlight      *Card
+	CardDamageDoubled bool
+
+	// AkabekoReady marks the combat's first Attack as still unspent, and
+	// RedSkullActive whether the Skull's Strength is currently applied.
+	AkabekoReady   bool
+	RedSkullActive bool
+
 	// Combat hooks fired by the shared methods. Nil unless installed; both the
 	// player and enemies set some of these (e.g. curl-up on OnLoseHP).
 	OnAttacked   func(damage int) // Called when attacked, before block/HP resolution
@@ -377,7 +389,7 @@ func (r Combatant) String() string {
 // base damage value, applying Strength, Weak (attacker), and Vulnerable (target).
 // It does NOT modify any state; use it for intent display or inside DealDemage.
 func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
-	d := max(0, baseDmg+r.Strength)
+	d := max(0, baseDmg+r.Strength+r.CardAttackBonus(r.CardInFlight))
 	// Weak: attacker deals 25% less damage (floor)
 	if r.PowerAmount(PowerWeak) > 0 {
 		d = int(float64(d) * 0.75)
@@ -396,6 +408,11 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	// preview and the hit agree on the halved figure.
 	if target.PowerAmount(PowerFlying) > 0 {
 		d = int(float64(d) * 0.5)
+	}
+	// Pen Nib's tenth Attack, doubled after everything that shaped the hit and
+	// before the Intangible cap, which answers whatever finally arrives.
+	if r.CardDamageDoubled {
+		d *= 2
 	}
 	// Last, like Flying, so the intent preview and the hit agree on the figure.
 	return target.ReduceForIntangible(d)
@@ -474,6 +491,34 @@ func (r *Combatant) refusesDebuff(buff BuffType, stacks int) bool {
 		return r.HasRelic("Turnip")
 	}
 	return false
+}
+
+// What the two flat card-damage relics are worth.
+const (
+	strikeDummyBonus = 3
+	akabekoBonus     = 8
+)
+
+// CardAttackBonus is the flat damage a relic adds to every hit of card: Strike
+// Dummy to anything with "Strike" in its name, Akabeko to the first Attack of
+// the combat. It reads the card rather than a queued number, so the hand's
+// preview and the hit itself cannot disagree — the preview asks about a card it
+// has not played, the hit asks about the card in flight.
+//
+// Both apply per hit, so a card that strikes twice collects them twice, the way
+// the flat bonus rides a card's damage value in the original.
+func (r *Combatant) CardAttackBonus(card *Card) int {
+	if card == nil || card.Type != TypeAttack {
+		return 0
+	}
+	bonus := 0
+	if r.HasRelic("Strike Dummy") && strings.Contains(card.Name, "Strike") {
+		bonus += strikeDummyBonus
+	}
+	if r.AkabekoReady && r.HasRelic("Akabeko") {
+		bonus += akabekoBonus
+	}
+	return bonus
 }
 
 // toriiThreshold is the largest unblocked attack a Torii will shrug off.
