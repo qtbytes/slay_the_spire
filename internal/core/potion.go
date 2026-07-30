@@ -94,6 +94,7 @@ func BasicPotionPool() []Potion {
 			Name:   "Blood Potion",
 			Desc:   "Heal 20% of your Max HP.",
 			Rarity: PotionCommon,
+			Class:  "Ironclad",
 		},
 		{
 			Name:   "Colorless Potion",

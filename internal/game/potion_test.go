@@ -565,23 +565,30 @@ func TestLiquidMemories_ReturnsADiscardedCardFree(t *testing.T) {
 	}
 }
 
-// The Ironclad's own two potions are offered to nobody else.
-func TestPotionPool_ElixirIsTheIroncladsOwn(t *testing.T) {
+// The Ironclad's own potions are offered to nobody else: the Blood Potion is his
+// as much as the Elixir and the Heart of Iron are.
+func TestPotionPool_TheIroncladsOwnPotions(t *testing.T) {
 	pool := core.BasicPotionPool()
-	found := false
+	want := map[string]bool{"Blood Potion": false, "Elixir": false, "Heart of Iron": false}
 	for _, p := range pool {
-		if p.Name == "Elixir" {
-			found = true
-			if p.Class != "Ironclad" {
-				t.Fatalf("expected the Elixir to be the Ironclad's, got %q", p.Class)
-			}
+		if _, mine := want[p.Name]; !mine {
+			continue
+		}
+		want[p.Name] = true
+		if p.Class != "Ironclad" {
+			t.Errorf("expected %s to be the Ironclad's, got %q", p.Name, p.Class)
 		}
 	}
-	if !found {
-		t.Fatal("expected the Elixir in the pool")
+	for name, found := range want {
+		if !found {
+			t.Errorf("expected %s in the pool", name)
+		}
 	}
-	if len(core.PotionsForClass(pool, "Silent")) == len(pool) {
-		t.Fatal("expected the class filter to withhold the Ironclad's potions from the Silent")
+
+	silent := core.PotionsForClass(pool, "Silent")
+	if len(silent) != len(pool)-len(want) {
+		t.Fatalf("expected the Silent's pool to be %d potions short, got %d of %d",
+			len(want), len(silent), len(pool))
 	}
 }
 
