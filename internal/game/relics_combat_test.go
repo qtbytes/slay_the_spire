@@ -1414,3 +1414,174 @@ func TestRelicCounter_PerTurnResetsButCumulativePersists(t *testing.T) {
 		t.Fatalf("expected Nunchaku to fire once on the cumulative 10th attack (energy 91), got %d", got)
 	}
 }
+
+// ─── Relics that bend the combat math ────────────────────────────────────────
+//
+// Each of these is a HasRelic check where the rule is applied, so what they need
+// proving is the boundary of the rule, not any bookkeeping.
+
+// Torii turns any unblocked attack of 5 or less into 1, and leaves a 6 alone.
+func TestTorii_ShrinksSmallUnblockedAttacks(t *testing.T) {
+	torii := core.Relic{Name: "Torii", Desc: "Whenever you would receive 5 or less unblocked attack damage, reduce it to 1."}
+	foe := newDummyEnemy(50)
+
+	for _, tc := range []struct{ damage, want uint }{{5, 1}, {6, 6}, {1, 1}} {
+		g, _ := newTestGame(t)
+		g.player.HP, g.player.MAX_HP = 80, 80
+		g.player.Relics = append(g.player.Relics, torii)
+
+		captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, tc.damage) })
+
+		if got := 80 - g.player.HP; got != tc.want {
+			t.Fatalf("a %d-damage hit through Torii cost %d HP, want %d", tc.damage, got, tc.want)
+		}
+	}
+}
+
+// Block comes first: what Torii sees is the remainder, so a 10 stopped down to 4
+// by Block lands as 1.
+func TestTorii_AppliesToWhatGetsPastBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 80, 80
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Torii", Desc: "Reduce it to 1."})
+	g.player.GainRawBlock(6)
+	foe := newDummyEnemy(50)
+
+	captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 10) })
+
+	if got := 80 - g.player.HP; got != 1 {
+		t.Fatalf("expected the 4 that got past Block to land as 1, cost %d HP", got)
+	}
+}
+
+// Torii is an attack relic: HP lost to a card is not attack damage.
+func TestTorii_LeavesDirectHPLossAlone(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 80, 80
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Torii", Desc: "Reduce it to 1."})
+
+	captureStdout(t, func() { g.LoseHP(3) })
+
+	if got := g.player.HP; got != 77 {
+		t.Fatalf("expected direct HP loss to bypass Torii (80 -> 77), got %d", got)
+	}
+}
+
+// The tail spends itself standing you back up, and only once.
+func TestLizardTail_RevivesAtHalfMaxHPOnce(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 10, 80
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."})
+	foe := newDummyEnemy(50)
+
+	captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 30) })
+
+	if got := g.player.HP; got != 40 {
+		t.Fatalf("expected the Lizard Tail to revive at 40/80, got %d", got)
+	}
+	if core.HasRelic(g.player.Relics, "Lizard Tail") {
+		t.Fatal("expected the tail to be spent by reviving")
+	}
+
+	captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 60) })
+	if got := g.player.HP; got != 0 {
+		t.Fatalf("expected the second lethal hit to kill, got HP %d", got)
+	}
+}
+
+// A death by any other means is a death all the same: HP loss from a card, and
+// reflected damage, both reach the tail.
+func TestLizardTail_CatchesDeathFromCardAndReflectedDamage(t *testing.T) {
+	tail := core.Relic{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."}
+
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 5, 80
+	g.player.Relics = append(g.player.Relics, tail)
+	captureStdout(t, func() { g.LoseHP(9) })
+	if got := g.player.HP; got != 40 {
+		t.Fatalf("expected a fatal Burn to be caught by the tail (40/80), got %d", got)
+	}
+
+	g2, _ := newTestGame(t)
+	g2.player.HP, g2.player.MAX_HP = 5, 80
+	g2.player.Relics = append(g2.player.Relics, tail)
+	captureStdout(t, func() { g2.player.TakeRawDamage(9) })
+	if got := g2.player.HP; got != 40 {
+		t.Fatalf("expected fatal reflected damage to be caught by the tail (40/80), got %d", got)
+	}
+}
+
+// Mark of the Bloom refuses every heal in the run, the tail's included.
+func TestLizardTail_RefusedByMarkOfTheBloom(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 10, 80
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."},
+		markOfTheBloom,
+	)
+	foe := newDummyEnemy(50)
+
+	captureStdout(t, func() { foe.DealDamage(&g.player.Combatant, 30) })
+
+	if got := g.player.HP; got != 0 {
+		t.Fatalf("expected Mark of the Bloom to refuse the revive, got HP %d", got)
+	}
+	if !core.HasRelic(g.player.Relics, "Lizard Tail") {
+		t.Fatal("expected a refused tail not to be spent")
+	}
+}
+
+// Calipers lets the turn boundary take 15 Block and no more; without it the
+// whole shield goes.
+func TestCalipers_KeepsBlockPastFifteen(t *testing.T) {
+	for _, tc := range []struct {
+		relics []core.Relic
+		block  uint
+		want   uint
+	}{
+		{nil, 20, 0},
+		{[]core.Relic{{Name: "Calipers", Desc: "At the start of your turn, lose 15 less Block than normal."}}, 20, 5},
+		{[]core.Relic{{Name: "Calipers", Desc: "At the start of your turn, lose 15 less Block than normal."}}, 12, 0},
+	} {
+		g, _ := newTestGame(t)
+		g.player.Relics = append(g.player.Relics, tc.relics...)
+		g.initCombat()
+		g.player.CombatTurnCount = 1 // the turn about to start is the second
+		g.player.GainRawBlock(tc.block)
+
+		captureStdout(t, func() { g.HandleUserTurn() })
+
+		if got := g.player.Block; got != tc.want {
+			t.Fatalf("with %d Block and relics %v: kept %d, want %d", tc.block, tc.relics, got, tc.want)
+		}
+	}
+}
+
+// Ice Cream carries leftover Energy into the next turn instead of refilling to
+// the maximum.
+func TestIceCream_ConservesEnergyBetweenTurns(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Ice Cream", Desc: "Energy is now conserved between turns."})
+	g.initCombat()
+	g.player.CombatTurnCount = 1
+	g.player.Energy = 2
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+
+	if got := g.player.Energy; got != g.player.MaxEnergy+2 {
+		t.Fatalf("expected the 2 leftover Energy to be kept (%d), got %d", g.player.MaxEnergy+2, got)
+	}
+}
+
+func TestEnergy_ResetsToMaxWithoutIceCream(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.initCombat()
+	g.player.CombatTurnCount = 1
+	g.player.Energy = 2
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+
+	if got := g.player.Energy; got != g.player.MaxEnergy {
+		t.Fatalf("expected the refill to replace leftover Energy (%d), got %d", g.player.MaxEnergy, got)
+	}
+}

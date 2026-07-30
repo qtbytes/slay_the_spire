@@ -362,6 +362,9 @@ func (g *Game) LoseHP(amount int) {
 		}
 		fmt.Printf("  You lose %d HP. (%d/%d)\n", lost, g.player.HP, g.player.MAX_HP)
 	}
+	// Last, so the loss is reported at the HP it actually took the player to
+	// before the tail stands them back up.
+	g.player.SurviveLethalDamage()
 }
 
 // takeCardDamage applies damage a card inflicts on its owner at end of turn
@@ -1319,6 +1322,22 @@ func (g *Game) canPlayClash() bool {
 	return true
 }
 
+// calipersBlockLoss is all the Block Calipers lets the turn boundary take.
+const calipersBlockLoss = 15
+
+// blockKeptThroughTurnStart is the Block that survives the decay at the start of
+// the player's turn: none, or everything past the first 15 with Calipers.
+func (g *Game) blockKeptThroughTurnStart() uint {
+	if g.player.Block == 0 || !core.HasRelic(g.player.Relics, "Calipers") {
+		return 0
+	}
+	kept := uint(max(0, int(g.player.Block)-calipersBlockLoss))
+	if kept > 0 {
+		fmt.Printf("  Calipers keeps %d Block.\n", kept)
+	}
+	return kept
+}
+
 func (g *Game) HandleUserTurn() {
 	g.player.PlayedAttackThisTurn = false
 	g.player.PlayedSkillThisTurn = false
@@ -1329,7 +1348,7 @@ func (g *Game) HandleUserTurn() {
 	// cover the opening turn and the enemy phase after it, so clearing it here
 	// would make the relic do nothing at all.
 	if !g.player.Barricade && g.player.CombatTurnCount > 1 {
-		g.player.Block = 0
+		g.player.Block = g.blockKeptThroughTurnStart()
 	}
 	if g.player.NoBlockFromCardsTurns > 0 {
 		g.player.NoBlockFromCardsTurns--
@@ -1338,7 +1357,14 @@ func (g *Game) HandleUserTurn() {
 	// From here until end-of-turn processing it is the player's turn, which is
 	// what tells ApplyBuff that a self-inflicted debuff has already had it.
 	g.player.TurnActive = true
-	g.player.Energy = g.player.MaxEnergy + g.player.CombatStartEnergy
+	// Ice Cream keeps what the last turn did not spend, so the refill adds to the
+	// leftover rather than replacing it.
+	refill := g.player.MaxEnergy + g.player.CombatStartEnergy
+	if core.HasRelic(g.player.Relics, "Ice Cream") {
+		g.player.Energy += refill
+	} else {
+		g.player.Energy = refill
+	}
 	g.player.CombatStartEnergy = 0
 	// Slaver's Collar pays out only in the fights that matter.
 	if core.HasRelic(g.player.Relics, "Slaver's Collar") && (g.lastCombatWasElite || g.inBossCombat) {

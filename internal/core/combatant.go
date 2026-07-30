@@ -425,6 +425,45 @@ func (r *Combatant) vulnerablePercent() int {
 	return DefaultVulnerablePercent
 }
 
+// toriiThreshold is the largest unblocked attack a Torii will shrug off.
+const toriiThreshold = 5
+
+// reduceForTorii cuts a small unblocked attack down to 1 for a combatant
+// carrying a Torii. It sits in the attack path alone, which is what the relic
+// says: HP lost to a card or to reflected damage is not attack damage and is
+// left as it is.
+func (r *Combatant) reduceForTorii(remaining int) int {
+	if remaining <= 0 || remaining > toriiThreshold || !r.HasRelic("Torii") {
+		return remaining
+	}
+	fmt.Printf("  Torii reduces the blow to 1.\n")
+	return 1
+}
+
+// lizardTailRevivePercent is the share of Max HP a Lizard Tail leaves its owner
+// standing on.
+const lizardTailRevivePercent = 50
+
+// SurviveLethalDamage gives a combatant one way out of the death it has just
+// taken: a Lizard Tail snaps off and leaves it on half its Max HP. Every path
+// that can drop HP to zero calls this, so no source of damage bypasses the tail.
+//
+// The tail is spent by being removed, the way Maw Bank leaves when it stops
+// paying — and it is healing, so Mark of the Bloom refuses it, exactly as that
+// relic refuses every heal routed through the driver's restoreHP.
+func (r *Combatant) SurviveLethalDamage() {
+	if r.HP > 0 || !r.HasRelic("Lizard Tail") {
+		return
+	}
+	if r.HasRelic("Mark of the Bloom") {
+		fmt.Println("  Mark of the Bloom refuses the Lizard Tail's healing.")
+		return
+	}
+	r.Relics = RemoveRelic(r.Relics, "Lizard Tail")
+	r.HP = max(1, r.MAX_HP*lizardTailRevivePercent/100)
+	fmt.Printf("  The Lizard Tail snaps off — %v stands back up at %d/%d HP.\n", r.Name, r.HP, r.MAX_HP)
+}
+
 // ReduceForIntangible caps incoming damage at 1 while the owner is Intangible.
 // Every path that can cost this combatant HP routes through it, so no damage
 // source can slip past the cap.
@@ -477,7 +516,7 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		target.TriggerAttacked(r)
 	}
 	blockBefore := target.Block
-	remaining := target.AbsorbWithBlock(d)
+	remaining := target.reduceForTorii(target.AbsorbWithBlock(d))
 	if blockBefore > 0 && target.Block == 0 && target.HP > 0 && r.OnBrokeBlock != nil {
 		r.OnBrokeBlock(target)
 	}
@@ -487,6 +526,7 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 		target.HP = uint(max(0, int(target.HP)-hpLost))
 		target.HPDamageTakenThisCombat += hpLost
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, hpLost, target.HP, target.MAX_HP)
+		target.SurviveLethalDamage()
 		target.tickPlatedArmor()
 		// OnLoseHPFromAttack fires per hit, so a multi-hit card angers a Mad
 		// Gremlin once for every hit that lands.
@@ -520,6 +560,7 @@ func (r *Combatant) TakeRawDamage(amount int) {
 		r.HP = uint(max(0, int(r.HP)-remaining))
 		r.HPDamageTakenThisCombat += remaining
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", r.Name, remaining, r.HP, r.MAX_HP)
+		r.SurviveLethalDamage()
 		if r.OnLoseHP != nil {
 			r.OnLoseHP(remaining)
 		}
