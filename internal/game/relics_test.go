@@ -1355,7 +1355,104 @@ func TestEggRelics_LeaveAnUpgradedCardAsItIs(t *testing.T) {
 	}
 }
 
-// ─── The campfire relics ──────────────────────────────────────────────────────
+// An egg hatches over the offer, not over the card after the choice: a reward
+// screen has to name, cost and describe the upgraded card, or the choice is made
+// blind to what the egg is about to do to it.
+func TestEggRelics_OfferTheUpgradedCardInARewardScreen(t *testing.T) {
+	g, catalog := newTestGame(t)
+	giveCombatRelic(t, g, "Molten Egg")
+	cleave, ok := catalog.FindCardData("Cleave")
+	if !ok {
+		t.Fatal("catalog has no Cleave")
+	}
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() {
+		g.chooseCardReward([]core.CardData{cleave}, "  Card reward:")
+	})
+
+	if !strings.Contains(out, "1. Cleave+ (Attack)") {
+		t.Fatalf("expected the offer itself to read as Cleave+, got:\n%s", out)
+	}
+	if !strings.Contains(out, cleave.DescPlus) {
+		t.Fatalf("expected the upgraded text %q, got:\n%s", cleave.DescPlus, out)
+	}
+	if strings.Contains(out, "Molten Egg hatches") {
+		t.Fatalf("the offer was already upgraded, so nothing should hatch after it:\n%s", out)
+	}
+	if got := g.player.Deck[len(g.player.Deck)-1]; got.Name != "Cleave" || !got.IsUpgraded() {
+		t.Fatalf("expected an upgraded Cleave in the deck, got %s", got.Name)
+	}
+}
+
+// The merchant's shelf is an offer screen too, and prices the card as printed.
+func TestEggRelics_ShopShelfShowsTheUpgradedCard(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.floor = 1
+	giveCombatRelic(t, g, "Toxic Egg")
+
+	offers := g.shopGenerateCardOffers(g.shopCardPool(), 5, false)
+	skills := 0
+	for _, offer := range offers {
+		if offer.card.Type != core.TypeSkill {
+			continue
+		}
+		skills++
+		if !offer.card.Upgraded {
+			t.Fatalf("expected the shelf to stock %s upgraded", offer.card.Name)
+		}
+		if label := shopCardLabel(offer.card); !strings.Contains(label, offer.card.Name+"+") {
+			t.Fatalf("expected the shelf row to name the upgrade, got %q", label)
+		}
+		// Priced by rarity, so the upgrade is free.
+		if want := g.shopCardBasePrice(offer.card, false); offer.price < want*8/10 || offer.price > want*12/10 {
+			t.Fatalf("expected %s priced around %d, got %d", offer.card.Name, want, offer.price)
+		}
+	}
+	if skills == 0 {
+		t.Fatal("expected the seeded shelf to stock at least one Skill")
+	}
+
+	// And what is bought is the upgraded card.
+	skill := core.CardData{}
+	for _, offer := range offers {
+		if offer.card.Type == core.TypeSkill {
+			skill = offer.card
+			break
+		}
+	}
+	g.player.Gold = 999
+	g.player.Deck = nil
+	captureStdout(t, func() { g.shopBuyCard(skill, 50) })
+	if got := g.player.Deck[0]; !got.IsUpgraded() {
+		t.Fatalf("expected the bought %s to be upgraded", got.Name)
+	}
+}
+
+// Searing Blow cannot be offered upgraded — its upgrade is a level counted on the
+// card, which an offer's CardData cannot carry — so the egg levels it as it lands,
+// exactly once.
+func TestEggRelics_SearingBlowIsOfferedAsPrintedAndLevelledOnce(t *testing.T) {
+	g, catalog := newTestGame(t)
+	giveCombatRelic(t, g, "Molten Egg")
+	searing, ok := catalog.FindCardData("Searing Blow")
+	if !ok {
+		t.Fatal("catalog has no Searing Blow")
+	}
+	g.player.Deck = nil
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() {
+		g.chooseCardReward([]core.CardData{searing}, "  Card reward:")
+	})
+
+	if strings.Contains(out, "Searing Blow+ (Attack)") {
+		t.Fatalf("expected Searing Blow offered as printed, got:\n%s", out)
+	}
+	if got := core.SearingBlowLevel(g.player.Deck[0]); got != 1 {
+		t.Fatalf("expected the egg to level Searing Blow once, got +%d", got)
+	}
+}
 
 // Girya's lifts are permanent Strength: each one is worth 1 at the start of
 // every combat that follows, and the third is the last.

@@ -332,17 +332,30 @@ func cardOfferName(cd core.CardData) string {
 	return cd.Name
 }
 
+// cardOfferCost and cardOfferDesc are the cost and the text an offer carries —
+// the upgraded ones when the offer arrived upgraded, whether the act's upgrade
+// roll or an egg is what upgraded it. Every surface that shows an offer reads it
+// through these, so none of them can name an upgraded card and then describe the
+// printed one.
+func cardOfferCost(cd core.CardData) int {
+	if cd.Upgraded {
+		return cd.CostPlus
+	}
+	return cd.Cost
+}
+
+func cardOfferDesc(cd core.CardData) string {
+	if cd.Upgraded && cd.DescPlus != "" {
+		return cd.DescPlus
+	}
+	return cd.Desc
+}
+
 // cardOfferLabel renders a whole offer row: name, type, cost and text, all of
 // them the upgraded ones when the offer arrived upgraded.
 func cardOfferLabel(cd core.CardData) string {
-	cost, desc := cd.Cost, cd.Desc
-	if cd.Upgraded {
-		cost = cd.CostPlus
-		if cd.DescPlus != "" {
-			desc = cd.DescPlus
-		}
-	}
-	return fmt.Sprintf("%s (%s) [%s] %s", cardOfferName(cd), cd.Type, core.FormatCost(cost), desc)
+	return fmt.Sprintf("%s (%s) [%s] %s",
+		cardOfferName(cd), cd.Type, core.FormatCost(cardOfferCost(cd)), cardOfferDesc(cd))
 }
 
 func cardMenuName(c *core.Card) string {

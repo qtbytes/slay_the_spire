@@ -498,8 +498,10 @@ func (c GainCardByName) Apply(g *Game) {
 	if !ok {
 		return
 	}
-	g.AddCardToDeck(core.NewCard(data, core.ResolveCardEffect(data.Name)))
-	fmt.Printf("  Added %s to your deck.\n", data.Name)
+	card := core.NewCard(data, core.ResolveCardEffect(data.Name))
+	g.AddCardToDeck(card)
+	// Named off the card, so an egg's upgrade shows in the line.
+	fmt.Printf("  Added %s to your deck.\n", cardMenuName(card))
 }
 
 // NewNoteForYourselfEvent (shrine): take a stored card in exchange for removing

@@ -40,23 +40,60 @@ func (g *Game) omamoriNegates(card *core.Card) bool {
 	return true
 }
 
-// eggRelics pairs each card type with the egg that upgrades it on its way into
-// the deck. An already-upgraded card is nothing to an egg — canUpgrade decides,
-// which is also what lets a Searing Blow keep climbing.
+// eggRelics pairs each card type with the egg that upgrades it. An
+// already-upgraded card is nothing to an egg.
 var eggRelics = map[core.CardType]string{
 	core.TypeAttack: "Molten Egg",
 	core.TypeSkill:  "Toxic Egg",
 	core.TypePower:  "Frozen Egg",
 }
 
+// eggUpgradedOffer hands a card over the way the egg holding it will: an offer of
+// the egg's type is upgraded before it is shown, so a card reward, the
+// merchant's shelf and an event's list all name, cost and read as the card the
+// player is actually going to get. Upgrading it after the choice was made left
+// the decision blind.
+//
+// Searing Blow is the exception, and has to be: its upgrade is a level counted
+// on the card, not the flag an offer carries, so there is no upgraded form for
+// CardData to hold. It is offered as printed and hatchEggRelic levels it as it
+// lands.
+func (g *Game) eggUpgradedOffer(card core.CardData) core.CardData {
+	if g == nil || g.player == nil {
+		return card
+	}
+	egg, ok := eggRelics[card.Type]
+	if !ok || card.Upgraded || card.Name == "Searing Blow" {
+		return card
+	}
+	if !core.HasRelic(g.player.Relics, egg) {
+		return card
+	}
+	card.Upgraded = true
+	return card
+}
+
+// eggUpgradedOffers is eggUpgradedOffer over a whole reward screen's worth.
+func (g *Game) eggUpgradedOffers(cards []core.CardData) []core.CardData {
+	for i := range cards {
+		cards[i] = g.eggUpgradedOffer(cards[i])
+	}
+	return cards
+}
+
 // hatchEggRelic upgrades the deck card at idx if the egg for its type is held.
+// It is the rule behind the relic, and what covers every card that reaches the
+// deck with no offer screen to preview it: an event's gift, a duplicated card,
+// the Match and Keep shrine's face-down pairs. A card that arrived upgraded —
+// including one an egg upgraded as an offer — is already what the egg would
+// make of it, so it is left alone.
 func (g *Game) hatchEggRelic(idx int) {
 	if idx < 0 || idx >= len(g.player.Deck) {
 		return
 	}
 	card := g.player.Deck[idx]
 	egg, ok := eggRelics[card.Type]
-	if !ok || !canUpgrade(card) || !core.HasRelic(g.player.Relics, egg) {
+	if !ok || card.Upgraded || !core.HasRelic(g.player.Relics, egg) {
 		return
 	}
 	fmt.Printf("  %s hatches over %s.\n", egg, card.Name)
@@ -150,6 +187,7 @@ func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
 	if len(rewards) == 0 {
 		return false
 	}
+	rewards = g.eggUpgradedOffers(rewards)
 
 	fmt.Println(title)
 	bowl, skip := g.printCardRewardRows(rewards)

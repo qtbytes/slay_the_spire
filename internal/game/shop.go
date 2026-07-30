@@ -153,7 +153,9 @@ func (g *Game) shopGenerateCardOffers(cards []core.CardData, count int, colorles
 			return
 		}
 		used[card.Name] = true
-		offers = append(offers, shopCardOffer{card: card, price: price, colorless: colorless})
+		// An egg hatches over the shelf too: the merchant prices the card as
+		// printed and hands over the upgraded one.
+		offers = append(offers, shopCardOffer{card: g.eggUpgradedOffer(card), price: price, colorless: colorless})
 	}
 
 	if colorless {
@@ -395,7 +397,7 @@ func (g *Game) shopBuyCard(card core.CardData, price int) bool {
 	g.player.Gold -= price
 	g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
 	g.player.Relics = core.RemoveRelic(g.player.Relics, "Maw Bank")
-	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", card.Name, price, g.player.Gold)
+	fmt.Printf("  Bought %s for %d gold. (Gold: %d)\n", cardOfferName(card), price, g.player.Gold)
 	return true
 }
 
@@ -487,7 +489,7 @@ func (g *Game) shopRemoveCard() bool {
 // play, which is as much a part of the buying decision as the price in gold.
 // Colorless cards are shelved apart from the class ones but read the same way.
 func shopCardLabel(card core.CardData) string {
-	return fmt.Sprintf("%s (%s) [%s]", card.Name, card.Type, core.FormatCost(card.Cost))
+	return fmt.Sprintf("%s (%s) [%s]", cardOfferName(card), card.Type, core.FormatCost(cardOfferCost(card)))
 }
 
 // runShop runs a more STS-like merchant with 5 class cards, 2 colorless cards,
@@ -538,14 +540,14 @@ func (g *Game) runShop() {
 
 		fmt.Println("  Cards:")
 		for i, offer := range classOffers {
-			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, classLabels[i], offer.price, offer.card.Desc)
+			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, classLabels[i], offer.price, cardOfferDesc(offer.card))
 			cardOptions[option] = offer
 			option++
 		}
 
 		fmt.Println("  Colorless:")
 		for i, offer := range colorlessOffers {
-			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, colorlessLabels[i], offer.price, offer.card.Desc)
+			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, colorlessLabels[i], offer.price, cardOfferDesc(offer.card))
 			cardOptions[option] = offer
 			option++
 		}

@@ -334,6 +334,31 @@ func TestCardReward_ShowsAnOfferThatArrivedUpgraded(t *testing.T) {
 	}
 }
 
+// The combat reward screen runs the offers past the eggs as well, so every
+// Attack row a Molten Egg is holding reads as the upgraded card.
+func TestCardReward_MoltenEggUpgradesTheCombatOffers(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Molten Egg", Desc: "Whenever you add an Attack into your deck, Upgrade it.",
+	})
+
+	out := captureStdout(t, func() { g.grantCombatRewards() })
+
+	attacks := 0
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "(Attack)") {
+			continue
+		}
+		attacks++
+		if !strings.Contains(line, "+ (Attack)") {
+			t.Fatalf("expected the Molten Egg to upgrade the offer, got: %s", line)
+		}
+	}
+	if attacks == 0 {
+		t.Fatal("expected the seeded combat reward to offer at least one Attack")
+	}
+}
+
 // The chance itself: none in the Exordium, half the offers in the Beyond.
 func TestCardReward_ActUpgradeChance(t *testing.T) {
 	upgraded := func(act int) int {

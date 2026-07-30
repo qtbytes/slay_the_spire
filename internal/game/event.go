@@ -576,9 +576,11 @@ func (c GainSpecificCard) Apply(g *Game) {
 	if g == nil || g.player == nil || c.card.Name == "" {
 		return
 	}
-	// Some events hand over a Curse this way, and Omamori may eat it.
-	if g.addCardToDeck(core.NewCard(c.card, core.ResolveCardEffect(c.card.Name))) {
-		fmt.Printf("  Added %s to your deck.\n", c.card.Name)
+	// Some events hand over a Curse this way, and Omamori may eat it. The name is
+	// read off the card afterwards, so an egg's upgrade shows in the line.
+	card := core.NewCard(c.card, core.ResolveCardEffect(c.card.Name))
+	if g.addCardToDeck(card) {
+		fmt.Printf("  Added %s to your deck.\n", cardMenuName(card))
 	}
 }
 
@@ -605,6 +607,9 @@ func (d DraftCardReward) Apply(g *Game) {
 	if len(rewards) == 0 {
 		return
 	}
+	// An egg hatches over an event's draft as it does over a combat reward: the
+	// row shows the upgraded card the choice will actually hand over.
+	rewards = g.eggUpgradedOffers(rewards)
 
 	prompt := d.prompt
 	if prompt == "" {
@@ -612,12 +617,13 @@ func (d DraftCardReward) Apply(g *Game) {
 	}
 	fmt.Println(prompt)
 	for i, card := range rewards {
-		fmt.Printf("    %d. %s [%s] %s\n", i+1, card.Name, core.FormatCost(card.Cost), card.Desc)
+		fmt.Printf("    %d. %s [%s] %s\n", i+1,
+			cardOfferName(card), core.FormatCost(cardOfferCost(card)), cardOfferDesc(card))
 	}
 	choice := g.Read(uint8(len(rewards)))
 	card := rewards[choice-1]
 	g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
-	fmt.Printf("  Added %s to your deck.\n", card.Name)
+	fmt.Printf("  Added %s to your deck.\n", cardOfferName(card))
 }
 
 // ── Combat events ─────────────────────────────────────────────────────────────

@@ -2145,7 +2145,9 @@ func (g *Game) presentCombatRewards() {
 		} else {
 			rewards = g.player.GenCardReward(g.rng, rewardCount)
 		}
-		return g.applyActUpgradeChance(rewards)
+		// The act's upgrade roll first, then the eggs, so a card the act already
+		// upgraded is not counted twice and the rows show what will be taken.
+		return g.eggUpgradedOffers(g.applyActUpgradeChance(rewards))
 	}
 	if rewards := generateCardReward(); len(rewards) > 0 {
 		cardRewards = append(cardRewards, rewards)
