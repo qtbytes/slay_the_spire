@@ -77,7 +77,7 @@ func NewBigFishEvent() EventDef {
 			{
 				Label:       "Banana",
 				Description: "Heal 1/3 of your Max HP.",
-				Actions:     []EventAction{Heal{percent: 33}},
+				Actions:     []EventAction{Heal{frac: hpFraction{1, 3}}},
 			},
 			{
 				Label:       "Donut",
@@ -135,6 +135,7 @@ func NewLivingWallEvent() EventDef {
 			{
 				Label:       "Grow",
 				Description: "Upgrade a card in your deck.",
+				Prereq:      hasUpgradeableCard,
 				Actions:     []EventAction{UpgradeChosenDeckCard{}},
 			},
 		},
@@ -149,6 +150,7 @@ func NewClericEvent() EventDef {
 			{
 				Label:       "Heal",
 				Description: "Pay 35 gold. Heal 25% of your Max HP.",
+				Prereq:      minGold(35),
 				Actions: []EventAction{
 					LoseGold{amount: 35},
 					Heal{percent: 25},
@@ -157,6 +159,7 @@ func NewClericEvent() EventDef {
 			{
 				Label:       "Purify",
 				Description: "Pay 50 gold. Remove a card from your deck.",
+				Prereq:      minGold(50),
 				Actions: []EventAction{
 					LoseGold{amount: 50},
 					RemoveChosenDeckCard{},
@@ -229,7 +232,9 @@ func NewWingStatueEvent() EventDef {
 			{
 				Label:       "Destroy",
 				Description: "Gain random gold between 50 and 80.",
-				Actions:     []EventAction{GainRandomGold{min: 50, max: 80}},
+				// It takes a real weapon to break a statue.
+				Prereq:  hasPrintedAttack(10),
+				Actions: []EventAction{GainRandomGold{min: 50, max: 80}},
 			},
 			{
 				Label:       "Leave",
@@ -355,12 +360,12 @@ func NewMushroomsEvent() EventDef {
 // search and drops you straight into the fight. You may leave once you have
 // searched at least once, and three successful searches picks the body clean.
 //
-// Killing the ambusher pays out the event's own table — everything the body had
-// left, plus 25–35 gold — and not the elite's usual reward screen. The corpse
-// holds one relic, so a search that already turned it up is the reason no relic
-// follows the fight. The fight still counts as an elite for the relics that
-// watch for one.
-// https://slay-the-spire.fandom.com/wiki/Dead_Adventurer
+// Killing the ambusher is worth what any elite is worth — 25–35 gold, a card
+// reward, a potion roll — plus everything the body still held. The one thing it
+// does not drop is a relic of its own: "any rewards obtained before fighting an
+// Elite are removed from that Elite's normal drops", and the corpse holds
+// exactly one relic, whoever ends up handing it over.
+// https://slaythespire.wiki.gg/wiki/Dead_Adventurer
 type deadAdventurerSearch struct{}
 
 func (deadAdventurerSearch) String() string {
@@ -372,17 +377,20 @@ func (deadAdventurerSearch) Apply(g *Game) {
 		return
 	}
 	type encounter struct {
-		desc    string
-		chances []int
-		spawn   func(*Game) []*en.Enemy
+		desc  string
+		spawn func(*Game) []*en.Enemy
 	}
 	encounters := []encounter{
 		// Awake: the killer is already on its feet, so this Lagavulin opens on
 		// Siphon Soul instead of sleeping behind 8 Block.
-		{"Giant Claws mark the corpse.", []int{35, 60, 85}, func(g *Game) []*en.Enemy { return []*en.Enemy{en.NewLagavulinAwake(g.rng)} }},
-		{"Scorch marks surround the corpse.", []int{25, 50, 75}, func(g *Game) []*en.Enemy { return en.NewThreeSentries(g.rng) }},
-		{"A horned beast's tracks lead away.", []int{25, 50, 75}, func(g *Game) []*en.Enemy { return []*en.Enemy{en.NewGremlinNob(g.rng)} }},
+		{"Giant Claws mark the corpse.", func(g *Game) []*en.Enemy { return []*en.Enemy{en.NewLagavulinAwake(g.rng)} }},
+		{"Scorch marks surround the corpse.", func(g *Game) []*en.Enemy { return en.NewThreeSentries(g.rng) }},
+		{"A horned beast's tracks lead away.", func(g *Game) []*en.Enemy { return []*en.Enemy{en.NewGremlinNob(g.rng)} }},
 	}
+	// 25 %, then 50 %, then 75 %: the same climb whichever elite is waiting. The
+	// 35/60/85 the table also lists is Ascension 15+, which this game has no
+	// concept of, and it was being read as the Lagavulin's own odds.
+	chances := []int{25, 50, 75}
 	enc := encounters[g.rng.Intn(len(encounters))]
 	fmt.Printf("  %s\n", enc.desc)
 
@@ -412,12 +420,12 @@ func (deadAdventurerSearch) Apply(g *Game) {
 				return
 			}
 		}
-		if g.rng.Intn(100) < enc.chances[search] {
+		if g.rng.Intn(100) < chances[search] {
 			// Ambushed: the killer strikes before you grab anything, so this
 			// search yields no loot of its own. You go straight into the fight,
 			// and what the body still held is on the killer.
 			fmt.Println("  The adventurer's killer ambushes you!")
-			g.runEventCombatOwnRewards(enc.spawn(g), true)
+			g.runEventCombatNoRelic(enc.spawn(g))
 			if g.player.HP == 0 {
 				return
 			}
@@ -425,7 +433,6 @@ func (deadAdventurerSearch) Apply(g *Game) {
 			for next < len(rewards) {
 				grantReward()
 			}
-			GainRandomGold{min: 25, max: 35}.Apply(g)
 			return
 		}
 		grantReward()

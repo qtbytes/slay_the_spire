@@ -2051,10 +2051,7 @@ func (g *Game) applyActUpgradeChance(cards []core.CardData) []core.CardData {
 func (g *Game) grantCombatRewards() {
 	final := g.isFinalBossFight()
 	g.finishCombat()
-	// The end-of-combat heals and the teardown above happen either way; only the
-	// reward screen is skipped, by the run's last fight (there is nothing left to
-	// spend it on) and by an event that pays out from its own table.
-	if final || g.eventGrantsOwnRewards {
+	if final {
 		return
 	}
 	g.presentCombatRewards()
@@ -2145,7 +2142,7 @@ func (g *Game) presentCombatRewards() {
 	// reward generation a pure function of the RNG, so a restart from the reward
 	// checkpoint reproduces the same drops.
 	var relicRewards []core.Relic
-	if isElite {
+	if isElite && !g.suppressEliteRelicDrop {
 		drops := 1
 		if core.HasRelic(g.player.Relics, "Black Star") {
 			drops = 2

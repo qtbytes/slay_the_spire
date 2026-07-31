@@ -475,3 +475,15 @@ func TestWomanInBlueLeaveLosesFivePercentHP(t *testing.T) {
 		t.Fatalf("expected The Woman in Blue Leave to reduce HP to 76, got %d", got)
 	}
 }
+
+// The wheel's riches keep pace with the act it is spun in: 100 in the Exordium,
+// 200 in the City, 300 in the Beyond.
+func TestWheelOfChange_GoldScalesWithTheAct(t *testing.T) {
+	g, _ := newTestGame(t)
+	for act, want := range map[int]int{1: 100, 2: 200, 3: 300} {
+		g.act = act
+		if got := wheelOfChangeGold(g); got != want {
+			t.Fatalf("expected %d gold in act %d, got %d", want, act, got)
+		}
+	}
+}

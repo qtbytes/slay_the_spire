@@ -819,11 +819,13 @@ type Game struct {
 	// escapedCombat is set by a Smoke Bomb: the fight ends at the end of the
 	// player's turn, with the enemies still standing and no rewards to claim.
 	escapedCombat bool
-	// eventGrantsOwnRewards suppresses the post-combat reward screen for a fight
-	// an event pays out itself (the Dead Adventurer's ambush). It lives only for
-	// the length of that fight, so it is not saved: a run resumed mid-event
-	// re-enters the event and reaches the fight through the same door.
-	eventGrantsOwnRewards bool
+	// suppressEliteRelicDrop withholds the relic an elite fight would drop,
+	// because the event that started the fight is paying that relic out of its
+	// own table (the Dead Adventurer's corpse holds exactly one). Everything else
+	// the fight is worth — gold, the card reward, the potion roll — is untouched.
+	// It lives only for the length of that fight, so it is not saved: a run
+	// resumed mid-event re-enters the event and reaches the fight the same way.
+	suppressEliteRelicDrop bool
 	// forcedTurnEnd is set by an effect that ends the player's turn from inside a
 	// card play (Time Warp); the turn loop honours it once the card resolves.
 	forcedTurnEnd bool
@@ -1486,18 +1488,18 @@ func (g *Game) applyPreservedInsect() {
 	fmt.Println("  Preserved Insect weakens the elite foes.")
 }
 
-// runEventCombatOwnRewards fights an event's battle and skips the reward screen
-// that normally follows: this event pays out itself, from its own table.
+// runEventCombatNoRelic fights an event's elite and withholds the relic that
+// elite would drop, because the event pays the relic out of its own table:
+// "any rewards obtained before fighting an Elite are removed from that Elite's
+// normal drops". The fight is worth everything else it would normally be worth —
+// 25–35 gold, a card reward, a potion roll.
 //
-// The fight is still whatever it is for the relics that watch elites — Sling of
-// Courage, Slaver's Collar, Preserved Insect — because that is a property of the
-// fight and not of its loot. Black Star, which does nothing but add to an
-// elite's relic drop, has nothing to add to a fight that drops none, which is
-// exactly the exception the Dead Adventurer is documented to make.
-func (g *Game) runEventCombatOwnRewards(foes []*en.Enemy, elite bool) {
-	g.eventGrantsOwnRewards = true
-	defer func() { g.eventGrantsOwnRewards = false }()
-	g.runEventCombat(foes, elite)
+// Black Star needs no special case to be the documented exception here. All it
+// does is add to an elite's relic drop, and this fight has none to add to.
+func (g *Game) runEventCombatNoRelic(foes []*en.Enemy) {
+	g.suppressEliteRelicDrop = true
+	defer func() { g.suppressEliteRelicDrop = false }()
+	g.runEventCombat(foes, true)
 }
 
 // runEventCombat starts a combat spawned by an event (Mushrooms, Dead

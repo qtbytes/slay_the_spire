@@ -16,22 +16,25 @@ import (
 // ─── Falling ─────────────────────────────────────────────────────────────────
 
 // hasCardOfTypePrereq gates a choice on owning a card of the given type that is
-// not one of the starter basics — the ones Falling can actually take from you.
+// the hole can actually take — anything of that type that is not bottled.
 func hasCardOfTypePrereq(cardType core.CardType) EventPrereq {
 	return func(g *Game) bool {
 		return g != nil && g.player != nil && len(deckCardsOfType(g, cardType)) > 0
 	}
 }
 
-// deckCardsOfType returns the indices of the deck cards Falling may claim:
-// cards of the given type, ignoring the basic Strikes and Defends.
+// deckCardsOfType returns the indices of the deck cards Falling may claim: any
+// card of the given type that is not in a bottle. A basic Strike is as losable
+// as anything else — the hole is not fussy, and being rid of one is half the
+// reason to reach for it. What a Bottled Flame, Lightning or Tornado is holding
+// is the one thing it cannot take.
 func deckCardsOfType(g *Game, cardType core.CardType) []int {
 	if g == nil || g.player == nil {
 		return nil
 	}
 	idxs := make([]int, 0, len(g.player.Deck))
 	for i, c := range g.player.Deck {
-		if c != nil && c.Type == cardType && c.Rarity != core.RarityBasic {
+		if c != nil && c.Type == cardType && !c.Bottled {
 			idxs = append(idxs, i)
 		}
 	}
@@ -217,7 +220,7 @@ func NewMoaiHeadEvent() EventDef {
 				Label:       "Jump Inside",
 				Description: "Lose 12.5% of your Max HP. Heal to full HP.",
 				Actions: []EventAction{
-					LoseMaxHP{percent: 12},
+					LoseMaxHP{frac: hpFraction{1, 8}}, // 12.5 %
 					Heal{percent: 100},
 				},
 			},
@@ -442,7 +445,7 @@ func NewWindingHallsEvent() EventDef {
 						DescPlus: "A random card in your hand costs 0 for the rest of combat. Exhaust.",
 						Exhaust:  true,
 					}},
-					LoseHP{percent: 12},
+					LoseHP{frac: hpFraction{1, 8}}, // 12.5 %
 				},
 			},
 			{

@@ -54,6 +54,23 @@ func AttackPreview(r *Role, card *Card) (AttackInfo, bool) {
 	return info, true
 }
 
+// PrintedAttackDamage is a card's damage per hit as printed on it: the preview
+// taken against an empty Role, so nothing a fight would add is counted — no
+// Strength, no relic bonus — and neither is anything the card works out for
+// itself from the run (Perfected Strike's Strikes, Body Slam's Block, Mind
+// Blast's draw pile), all of which read as their printed 0 or their printed
+// base. Hits are not multiplied in: this is one swing.
+//
+// It is what the Wing Statue weighs its [Destroy] against, and it deliberately
+// matches that rule — a Twin Strike is 5 damage twice, not 10.
+func PrintedAttackDamage(card *Card) (int, bool) {
+	info, ok := AttackPreview(&Role{}, card)
+	if !ok {
+		return 0, false
+	}
+	return info.PerHit, true
+}
+
 // hit builds a preview for a fixed-damage attack (base/upgraded, hit count, AOE).
 func hit(base, plus, hits int, aoe bool) attackPreviewFunc {
 	return func(_ *Role, card *Card) AttackInfo {

@@ -251,6 +251,7 @@ func NewOminousForgeEvent() EventDef {
 			{
 				Label:       "Forge",
 				Description: "Upgrade a card in your deck.",
+				Prereq:      hasUpgradeableCard,
 				Actions:     []EventAction{UpgradeChosenDeckCard{}},
 			},
 			{
@@ -436,7 +437,18 @@ func NewBonfireSpiritsEvent() EventDef {
 	}
 }
 
-// wheelOfChangeSpin applies one random outcome of the wheel (X = 100 in Act 1).
+// wheelOfChangeGold is what the wheel's riches are worth in the act it is spun
+// in: 100 in the Exordium, 200 in the City, 300 in the Beyond. The same wheel is
+// in every act's pool, and the prize keeps pace with the act.
+func wheelOfChangeGold(g *Game) int {
+	act := 1
+	if g != nil && g.act > 0 {
+		act = int(g.act)
+	}
+	return 100 * min(act, 3)
+}
+
+// wheelOfChangeSpin applies one random outcome of the wheel.
 type wheelOfChangeSpin struct{}
 
 func (wheelOfChangeSpin) String() string { return "Spin the wheel for a random outcome." }
@@ -448,7 +460,7 @@ func (wheelOfChangeSpin) Apply(g *Game) {
 	switch g.rng.Intn(6) {
 	case 0:
 		fmt.Println("  The wheel lands on riches!")
-		GainGold{amount: 100}.Apply(g)
+		GainGold{amount: wheelOfChangeGold(g)}.Apply(g)
 	case 1:
 		fmt.Println("  The wheel lands on treasure!")
 		GainRandomRelic{}.Apply(g)

@@ -36,8 +36,9 @@ func TestBigFishBananaHealsOneThirdMaxHP(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.player.HP; got != 49 {
-		t.Fatalf("expected Big Fish Banana to heal to 49 HP, got %d", got)
+	// A third of 90 is 30, not the 29 a flat 33% would heal.
+	if got := g.player.HP; got != 50 {
+		t.Fatalf("expected Big Fish Banana to heal to 50 HP, got %d", got)
 	}
 }
 
@@ -521,8 +522,10 @@ func TestScrapOozeLeaveDoesNothing(t *testing.T) {
 
 // The search that gets you ambushed grabs nothing — the killer is faster — but
 // the killer is carrying it. Beating it hands over everything the body still
-// held, which after a first-search ambush is the whole table, plus 25–35 gold.
-// https://slay-the-spire.fandom.com/wiki/Dead_Adventurer
+// held, which after a first-search ambush is the whole table: 30 gold, the
+// relic, and the one that was never anything. (The fight's own 25–35 gold and
+// card reward come from the reward screen, which this headless game skips.)
+// https://slaythespire.wiki.gg/wiki/Dead_Adventurer
 func TestDeadAdventurer_AmbushPaysOutAfterTheFight(t *testing.T) {
 	catalog, err := cards.LoadCatalog()
 	if err != nil {
@@ -553,14 +556,16 @@ func TestDeadAdventurer_AmbushPaysOutAfterTheFight(t *testing.T) {
 			}
 		}
 
-		// Everything the body held is on the killer: all three rewards, one of
-		// which is 30 gold and one of which is nothing, plus 25–35 gold.
+		// Everything the body held is on the killer: the relic, the 30 gold and
+		// the entry that was never anything.
 		after := out[ambush:]
-		if !strings.Contains(after, "You find nothing of use") {
-			t.Fatalf("seed %d: expected the untouched table to pay out in full, got:\n%s", seed, out)
+		for _, want := range []string{"You find nothing of use", "You find "} {
+			if !strings.Contains(after, want) {
+				t.Fatalf("seed %d: expected the untouched table to pay out in full, missing %q:\n%s", seed, want, out)
+			}
 		}
-		if gained := g.player.Gold - beforeGold; gained < 30+25 || gained > 30+35 {
-			t.Fatalf("seed %d: expected the table's 30 gold plus 25–35 more, got %d", seed, gained)
+		if gained := g.player.Gold - beforeGold; gained != 30 {
+			t.Fatalf("seed %d: expected the table's 30 gold, got %d", seed, gained)
 		}
 	}
 
@@ -602,5 +607,67 @@ func TestDeadAdventurer_LagavulinIsAwake(t *testing.T) {
 	if asleep.Block != 8 || asleep.InnateDesc == "" {
 		t.Fatalf("expected the ordinary Lagavulin to still sleep behind 8 Block, got %d / %q",
 			asleep.Block, asleep.InnateDesc)
+	}
+}
+
+// A choice the game locks is locked here too. The Wing Statue only breaks for a
+// real weapon: an Attack whose printed damage is 10 or more in one hit.
+// https://slaythespire.wiki.gg/wiki/Wing_Statue
+func TestWingStatue_DestroyNeedsAHeavyAttack(t *testing.T) {
+	g, catalog := newTestGame(t)
+	statue := NewWingStatueEvent()
+
+	// The starter deck's biggest hit is Bash at 8.
+	if labels := choiceLabels(availableChoices(g, statue)); labels["Destroy"] {
+		t.Fatalf("expected Destroy locked on a starter deck, got %v", labels)
+	}
+
+	// Twin Strike is 5 damage twice: a multi-hit total is not a hit.
+	g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Twin Strike"))
+	if labels := choiceLabels(availableChoices(g, statue)); labels["Destroy"] {
+		t.Fatalf("expected 5×2 not to count as 10, got %v", labels)
+	}
+
+	// Clothesline hits for 12.
+	g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Clothesline"))
+	if labels := choiceLabels(availableChoices(g, statue)); !labels["Destroy"] {
+		t.Fatalf("expected Destroy once a 12-damage Attack is in the deck, got %v", labels)
+	}
+}
+
+// The Cleric charges per service, so each service is gated on its own price:
+// 35 to be healed, 50 to be purified.
+func TestCleric_EachServiceIsGatedOnItsPrice(t *testing.T) {
+	g, _ := newTestGame(t)
+	cleric := NewClericEvent()
+
+	g.player.Gold = 40
+	labels := choiceLabels(availableChoices(g, cleric))
+	if !labels["Heal"] || labels["Purify"] {
+		t.Fatalf("expected only the 35-gold heal at 40 gold, got %v", labels)
+	}
+
+	g.player.Gold = 50
+	if labels := choiceLabels(availableChoices(g, cleric)); !labels["Purify"] {
+		t.Fatalf("expected Purify at 50 gold, got %v", labels)
+	}
+}
+
+// Nothing left to upgrade means nothing to offer: the Living Wall's [Grow] is
+// locked on a fully upgraded deck rather than taking the choice and doing
+// nothing with it.
+func TestLivingWall_GrowNeedsSomethingToUpgrade(t *testing.T) {
+	g, _ := newTestGame(t)
+	wall := NewLivingWallEvent()
+
+	if labels := choiceLabels(availableChoices(g, wall)); !labels["Grow"] {
+		t.Fatalf("expected Grow on a fresh deck, got %v", labels)
+	}
+
+	for _, c := range g.player.Deck {
+		c.Upgrade()
+	}
+	if labels := choiceLabels(availableChoices(g, wall)); labels["Grow"] {
+		t.Fatalf("expected Grow locked with nothing left to upgrade, got %v", labels)
 	}
 }

@@ -567,11 +567,12 @@ func NewOldBeggarEvent() EventDef {
 func NewPleadingVagrantEvent() EventDef {
 	return EventDef{
 		Name:    "Pleading Vagrant",
-		CanShow: alwaysAvailable,
+		CanShow: minGold(75),
 		Choices: []EventChoice{
 			{
 				Label:       "Offer Gold",
 				Description: "Lose 85 gold. Obtain a random relic.",
+				Prereq:      minGold(85),
 				Actions: []EventAction{
 					LoseGold{amount: 85},
 					GainRandomRelic{},
@@ -699,38 +700,57 @@ func NewDesignerInSpireEvent() EventDef {
 
 // ─── Knowing Skull ───────────────────────────────────────────────────────────
 
-// knowingSkullBargain runs the skull's whole conversation. Each answer costs HP
-// and every answer given raises the price of the next by 1, so the event is a
-// loop rather than a single choice — you keep asking until you leave or cannot
-// afford to stay. Leaving always costs a flat 6.
+// knowingSkullBaseHP is what one answer costs before the skull starts charging
+// for repetition: a tenth of your Max HP, and never less than 6. The floor is
+// the game's, and it is there so a Bloody Idol cannot turn "Riches?" into an
+// infinite gold press at low Max HP.
+func knowingSkullBaseHP(g *Game) uint {
+	if g == nil || g.player == nil {
+		return 6
+	}
+	return max(uint(6), g.player.MAX_HP/10)
+}
+
+// knowingSkullBargain runs the skull's whole conversation. Each answer costs HP,
+// and asking the same question again costs 1 more than it did last time — each
+// question keeps its own tally, so working through all three is cheaper than
+// pressing any one of them. The event is a loop rather than a single choice: you
+// keep asking until you leave or cannot afford to stay, and leaving costs the
+// base price too.
 type knowingSkullBargain struct{}
 
 func (knowingSkullBargain) String() string {
-	return "Trade HP for answers. Each answer costs 6 HP, rising by 1 every time; leaving costs 6."
+	return "Trade HP for answers. Each answer costs 10% of your Max HP (at least 6), rising by 1 each time you ask it again."
 }
 
 func (knowingSkullBargain) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	cost := uint(6)
+	base := knowingSkullBaseHP(g)
+	asked := [3]uint{} // how often each question has been put to the skull
 	for {
-		fmt.Printf("  The skull grins. (Each answer costs %d HP; leaving costs 6.)\n", cost)
-		fmt.Printf("    1. Success?      — Lose %d HP. Obtain a random colorless card.\n", cost)
-		fmt.Printf("    2. A Pick Me Up? — Lose %d HP. Obtain a random potion.\n", cost)
-		fmt.Printf("    3. Riches?       — Lose %d HP. Gain 90 gold.\n", cost)
-		fmt.Println("    4. How do I leave? — Lose 6 HP. The skull falls silent.")
+		cost := func(q int) uint { return base + asked[q] }
+
+		fmt.Printf("  The skull grins. (Answers cost %d HP, and more the second time you ask.)\n", base)
+		fmt.Printf("    1. Success?      — Lose %d HP. Obtain a random colorless card.\n", cost(0))
+		fmt.Printf("    2. A Pick Me Up? — Lose %d HP. Obtain a random potion.\n", cost(1))
+		fmt.Printf("    3. Riches?       — Lose %d HP. Gain 90 gold.\n", cost(2))
+		fmt.Printf("    4. How do I leave? — Lose %d HP. The skull falls silent.\n", base)
 
 		choice := g.Read(4)
 		if choice == 4 {
-			LoseHP{amount: 6}.Apply(g)
+			LoseHP{amount: base}.Apply(g)
 			return
 		}
 
-		LoseHP{amount: cost}.Apply(g)
+		q := int(choice) - 1
+		LoseHP{amount: cost(q)}.Apply(g)
 		if g.player.HP <= 0 {
 			return
 		}
+		// Asking again is what makes it dearer, so the tally is per question.
+		asked[q]++
 
 		switch choice {
 		case 1:
@@ -740,9 +760,6 @@ func (knowingSkullBargain) Apply(g *Game) {
 		case 3:
 			GainGold{amount: 90}.Apply(g)
 		}
-
-		// Every answer given makes the next one dearer.
-		cost++
 	}
 }
 

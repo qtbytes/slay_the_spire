@@ -79,33 +79,53 @@ func TestEventsForAct_PicksTheBeyondsPool(t *testing.T) {
 }
 
 // TestFallingOffersOnlyWhatYouCanLose proves each choice is gated on actually
-// owning a non-basic card of that type, with a do-nothing landing as the
-// fallback.
+// owning a card of that type the hole can take, with a do-nothing landing as
+// the fallback.
 func TestFallingOffersOnlyWhatYouCanLose(t *testing.T) {
 	g, catalog := newTestGame(t)
 	falling := NewFallingEvent()
 
-	// A starter deck is all basics, so only the fallback landing is offered.
+	// A starter deck holds Attacks and Skills but no Power, so two of the three
+	// are offered. Basics are fair game — losing a Strike down the hole is half
+	// the reason to reach for it.
+	labels := choiceLabels(availableChoices(g, falling))
+	if !labels["Land"] || !labels["Strike"] || labels["Channel"] {
+		t.Fatalf("expected Land and Strike but no Channel on a starter deck, got %v", labels)
+	}
+
+	// A Power in the deck opens the third.
+	g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Inflame"))
+	if labels := choiceLabels(availableChoices(g, falling)); !labels["Channel"] {
+		t.Fatalf("expected Channel once a Power is in the deck, got %v", labels)
+	}
+
+	// Bottled is the one thing the hole cannot take, so bottling the only Power
+	// closes it again.
+	g.player.Deck[len(g.player.Deck)-1].Bottled = true
+	if labels := choiceLabels(availableChoices(g, falling)); labels["Channel"] {
+		t.Fatalf("expected a bottled Power to be out of reach, got %v", labels)
+	}
+
+	// With nothing at all in the deck, only the empty landing is left.
+	g.player.Deck = nil
 	offered := availableChoices(g, falling)
 	if len(offered) != 1 || offered[0].Description != "Nothing happens." {
-		t.Fatalf("expected only the empty landing on a basic deck, got %d choices", len(offered))
+		t.Fatalf("expected only the empty landing on an empty deck, got %d choices", len(offered))
+	}
+}
+
+// What the hole takes is gone, and it is a card of the type reached for.
+func TestFallingTakesACardOfTheChosenType(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Shrug It Off"),
+		mustIroncladCard(t, catalog, "Strike"),
 	}
 
-	g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Shrug It Off"))
-	offered = availableChoices(g, falling)
-	if len(offered) != 1 || offered[0].Label != "Land" || offered[0].Description == "Nothing happens." {
-		t.Fatalf("expected the Skill landing once a Skill is in the deck, got %+v", offered)
-	}
+	captureStdout(t, func() { LoseRandomCardOfType{cardType: core.TypeSkill}.Apply(g) })
 
-	before := len(g.player.Deck)
-	captureStdout(t, func() { offered[0].Actions[0].Apply(g) })
-	if len(g.player.Deck) != before-1 {
-		t.Fatalf("expected the Skill to be lost, deck went %d → %d", before, len(g.player.Deck))
-	}
-	for _, c := range g.player.Deck {
-		if c.Name == "Shrug It Off" {
-			t.Fatal("expected the added Skill to be the one lost")
-		}
+	if len(g.player.Deck) != 1 || g.player.Deck[0].Name != "Strike" {
+		t.Fatalf("expected the Skill to be the card lost, deck: %v", g.player.Deck)
 	}
 }
 
@@ -442,8 +462,9 @@ func TestWindingHallsEmbraceMadnessAddsTwoMadnessAndLosesHP(t *testing.T) {
 		action.Apply(g)
 	}
 
-	if got := g.player.HP; got != 71 {
-		t.Fatalf("expected Winding Halls Embrace Madness to reduce HP to 71, got %d", got)
+	// 12.5% of 80 Max HP is 10, not the 9 a flat 12% would take.
+	if got := g.player.HP; got != 70 {
+		t.Fatalf("expected Winding Halls Embrace Madness to reduce HP to 70, got %d", got)
 	}
 	// Damage, not a Max HP reduction: the ceiling is untouched.
 	if got := g.player.MAX_HP; got != 80 {

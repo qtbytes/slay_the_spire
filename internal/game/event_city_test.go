@@ -292,21 +292,38 @@ func TestNloth_HiddenWithFewerThanTwoRelics(t *testing.T) {
 
 // ─── Knowing Skull ───────────────────────────────────────────────────────────
 
-// Each answer costs 1 more than the last; leaving is always a flat 6.
-func TestKnowingSkull_AnswersGetDearerAndLeavingCostsSix(t *testing.T) {
-	g, _ := newTestGame(t)
+// An answer costs 10% of Max HP, never less than 6, and asking the same
+// question again costs 1 more than it did. Leaving costs the base price.
+func TestKnowingSkull_EachQuestionKeepsItsOwnPrice(t *testing.T) {
+	g, _ := newTestGame(t) // Ironclad: 80 Max HP, so the base is 8
 	g.player.HP = 80
-	// Riches, Riches, then leave: 6 + 7 + 6 = 19 HP for 180 gold.
 	g.player.Gold = 0
+	// Riches, Riches, then leave: 8 + 9 + 8 = 25 HP for 180 gold.
 	g.queuedInputs = []uint{3, 3, 4}
 
 	captureStdout(t, func() { knowingSkullBargain{}.Apply(g) })
 
-	if got := 80 - int(g.player.HP); got != 19 {
-		t.Fatalf("expected 6+7+6=19 HP spent, spent %d", got)
+	if got := 80 - int(g.player.HP); got != 25 {
+		t.Fatalf("expected 8+9+8=25 HP spent, spent %d", got)
 	}
 	if g.player.Gold != 180 {
 		t.Fatalf("expected 180 gold from two Riches, got %d", g.player.Gold)
+	}
+}
+
+// A question you have not asked before is still at its base price, however many
+// times you have asked the others.
+func TestKnowingSkull_PriceRisesPerQuestionNotPerAnswer(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 60, 60 // base 6: the floor, not a tenth
+	g.player.Gold = 0
+	// Riches, Riches, then Pick Me Up (untouched, so still 6), then leave.
+	g.queuedInputs = []uint{3, 3, 2, 4}
+
+	captureStdout(t, func() { knowingSkullBargain{}.Apply(g) })
+
+	if got := 60 - int(g.player.HP); got != 6+7+6+6 {
+		t.Fatalf("expected 6+7+6+6=25 HP spent, spent %d", got)
 	}
 }
 

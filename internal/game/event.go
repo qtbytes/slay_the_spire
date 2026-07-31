@@ -181,11 +181,15 @@ func (n NeowsBlessing) Apply(g *Game) {
 type Heal struct {
 	amount  uint
 	percent uint
+	frac    hpFraction
 }
 
 func (h Heal) value(player *core.Role) uint {
 	if player == nil {
 		return h.amount
+	}
+	if !h.frac.zero() {
+		return h.frac.of(player.MAX_HP)
 	}
 	if h.percent > 0 {
 		return max(uint(1), player.MAX_HP*h.percent/100)
@@ -194,6 +198,9 @@ func (h Heal) value(player *core.Role) uint {
 }
 
 func (h Heal) String() string {
+	if !h.frac.zero() {
+		return fmt.Sprintf("Heal %v of your Max HP.", h.frac)
+	}
 	if h.percent > 0 {
 		return fmt.Sprintf("Heal %d%% Max HP.", h.percent)
 	}
@@ -239,19 +246,42 @@ func (l LoseGold) Apply(g *Game) {
 	fmt.Printf("  Lost %d gold. (Gold: %d)\n", l.amount, g.player.Gold)
 }
 
+// hpFraction is a share of Max HP that the game states as a ratio rather than as
+// a whole percent: a third of it (the Big Fish's banana), an eighth (the Moai
+// Head's price, the madness in the Winding Halls). Whole percents cannot say
+// either of those — 12 % of 80 is 9 where an eighth is 10, and 33 % of 90 is 29
+// where a third is 30 — so the actions that need them take the ratio itself.
+type hpFraction struct{ num, den uint }
+
+func (f hpFraction) zero() bool { return f.num == 0 || f.den == 0 }
+
+func (f hpFraction) of(total uint) uint {
+	if f.zero() {
+		return 0
+	}
+	return max(uint(1), total*f.num/f.den)
+}
+
+func (f hpFraction) String() string { return fmt.Sprintf("%d/%d", f.num, f.den) }
+
 type LoseHP struct {
 	amount  uint
 	percent uint
+	frac    hpFraction
 }
 
 type LoseMaxHP struct {
 	amount  uint
 	percent uint
+	frac    hpFraction
 }
 
 func (l LoseHP) value(player *core.Role) uint {
 	if player == nil {
 		return l.amount
+	}
+	if !l.frac.zero() {
+		return l.frac.of(player.MAX_HP)
 	}
 	if l.percent > 0 {
 		return max(uint(1), player.MAX_HP*l.percent/100)
@@ -263,6 +293,9 @@ func (l LoseMaxHP) value(player *core.Role) uint {
 	if player == nil {
 		return l.amount
 	}
+	if !l.frac.zero() {
+		return l.frac.of(player.MAX_HP)
+	}
 	if l.percent > 0 {
 		return max(uint(1), player.MAX_HP*l.percent/100)
 	}
@@ -270,6 +303,9 @@ func (l LoseMaxHP) value(player *core.Role) uint {
 }
 
 func (l LoseHP) String() string {
+	if !l.frac.zero() {
+		return fmt.Sprintf("Take %v of your Max HP as damage.", l.frac)
+	}
 	if l.percent > 0 {
 		// Sized by Max HP but taken out of current HP: "Lose 20% Max HP" read as
 		// the Max HP reduction it is not.
@@ -279,6 +315,9 @@ func (l LoseHP) String() string {
 }
 
 func (l LoseMaxHP) String() string {
+	if !l.frac.zero() {
+		return fmt.Sprintf("Lose %v of your Max HP.", l.frac)
+	}
 	if l.percent > 0 {
 		return fmt.Sprintf("Lose %d%% of your Max HP.", l.percent)
 	}
@@ -572,6 +611,43 @@ func alwaysAvailable(*Game) bool {
 func minGold(required int) EventPrereq {
 	return func(g *Game) bool {
 		return g != nil && g.player != nil && g.player.Gold >= required
+	}
+}
+
+// hasUpgradeableCard gates the choices that upgrade a card of your choosing —
+// the Living Wall's [Grow], the Ominous Forge's [Forge]. Both are locked in the
+// game when the deck holds nothing left to upgrade, rather than being offered
+// and then doing nothing.
+func hasUpgradeableCard(g *Game) bool {
+	if g == nil || g.player == nil {
+		return false
+	}
+	for _, c := range g.player.Deck {
+		if canUpgrade(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasPrintedAttack gates the Wing Statue's [Destroy]: it takes a real weapon to
+// break the statue, meaning an Attack whose printed damage is at least n in a
+// single hit. Printed is the whole of the rule — a Twin Strike's 5×2 does not
+// qualify, and neither does a Perfected Strike that would hit for 16 in a fight.
+func hasPrintedAttack(n int) EventPrereq {
+	return func(g *Game) bool {
+		if g == nil || g.player == nil {
+			return false
+		}
+		for _, c := range g.player.Deck {
+			if c == nil || c.Type != core.TypeAttack {
+				continue
+			}
+			if dmg, ok := core.PrintedAttackDamage(c); ok && dmg >= n {
+				return true
+			}
+		}
+		return false
 	}
 }
 
