@@ -19,7 +19,12 @@ const (
 	// Frail, Vulnerable, or a status card shoved into a pile. Distinct from
 	// IntentAttackDefend, which promises Block the enemy actually gains.
 	IntentAttackDebuff IntentType = "Attack/Debuff"
-	IntentBuffDefend   IntentType = "Buff/Defend"
+	// IntentAttackBuff is damage plus something the enemy takes for itself — the
+	// Shelled Parasite drinking the wound back as HP. Distinct from
+	// IntentAttackDefend, whose gain is Block, and from IntentAttackDebuff, whose
+	// second half lands on the player.
+	IntentAttackBuff IntentType = "Attack/Buff"
+	IntentBuffDefend IntentType = "Buff/Defend"
 	// IntentDebuffDefend is Block plus something that sticks to you — the Time
 	// Eater's Ripple. The mirror of IntentBuffDefend, whose buff is the enemy's
 	// own.
@@ -184,16 +189,16 @@ func (e *Enemy) QueueSplit() bool {
 func (e *Enemy) WillSplit() bool { return e.SplitPending && e.OnSplit != nil }
 
 // IntendsToAttack reports whether the enemy's current action deals attack
-// damage this turn (Attack or Attack/Defend intent). Used by cards such as Spot
-// Weakness. A turn spent splitting intends nothing. This reads the declared
-// intent type rather than parsing the display string, so multi-hit attacks are
-// recognised.
+// damage this turn (Attack, Attack/Defend or Attack/Buff intent). Used by cards
+// such as Spot Weakness. A turn spent splitting intends nothing. This reads the
+// declared intent type rather than parsing the display string, so multi-hit
+// attacks are recognised.
 func (e *Enemy) IntendsToAttack() bool {
 	if e.WillSplit() || e.currentIdx < 0 || e.currentIdx >= len(e.actions) {
 		return false
 	}
 	switch e.actions[e.currentIdx].Intent {
-	case IntentAttack, IntentAttackDefend:
+	case IntentAttack, IntentAttackDefend, IntentAttackBuff:
 		return true
 	default:
 		return false

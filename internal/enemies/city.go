@@ -274,6 +274,12 @@ func NewShelledParasite(rng *core.Rng) *Enemy {
 		idxStunned
 	)
 
+	// The shell is already on when the fight opens. Plated Armor only plates its
+	// owner at the end of a turn, so without this the first player turn would
+	// meet a bare parasite and every turn after it a 14-Block one — the one turn
+	// the armour is advertised but not there.
+	const platedArmor = 14
+
 	hp := uint(68 + rng.Intn(4)) // 68–71
 	prevIdx, streak := -1, 0
 	armourBroken := false
@@ -289,6 +295,7 @@ func NewShelledParasite(rng *core.Rng) *Enemy {
 			Name:   "Shelled Parasite",
 			HP:     hp,
 			MAX_HP: hp,
+			Block:  platedArmor,
 		},
 		currentIdx: opening,
 		selectNext: func(rng *core.Rng, current int) int {
@@ -333,7 +340,7 @@ func NewShelledParasite(rng *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Life Suck",
-				Intent: IntentAttackDefend,
+				Intent: IntentAttackBuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					before := target.HP
 					e.DealDamage(&target.Combatant, 10)
@@ -368,7 +375,7 @@ func NewShelledParasite(rng *core.Rng) *Enemy {
 			},
 		},
 	}
-	sp.AddPower(core.PowerPlatedArmor, 14)
+	sp.AddPower(core.PowerPlatedArmor, platedArmor)
 
 	// Cracking the shell costs the parasite its next turn — once per combat.
 	sp.Refresh = func(e *Enemy, _ *core.Role) {

@@ -428,6 +428,68 @@ func TestShelledParasite_OpeningMoveIsAnEvenSplit(t *testing.T) {
 	}
 }
 
+// The shell is up from the opening bell. Plated Armor only plates its owner at
+// the end of a turn, so the parasite has to carry the first 14 Block in with it
+// — otherwise turn 1 is the one turn the advertised armour is not there.
+func TestShelledParasite_OpensBehindItsShell(t *testing.T) {
+	g := newBossTestGame(t)
+	g.player.HP, g.player.MAX_HP = 5000, 5000
+	sp := en.NewShelledParasite(g.rng)
+	g.foes = []*en.Enemy{sp}
+
+	if sp.Block != 14 {
+		t.Fatalf("expected the parasite to open behind 14 Block, got %d", sp.Block)
+	}
+	if got := sp.PowerAmount(core.PowerPlatedArmor); got != 14 {
+		t.Fatalf("expected Plated Armor 14 behind the Block, got %d", got)
+	}
+
+	// Its own turn sheds the opening shell and Plated Armor re-plates it, so the
+	// player meets 14 Block every turn rather than only the first.
+	runEnemyPhase(t, g)
+
+	if sp.Block != 14 {
+		t.Fatalf("expected Plated Armor to re-plate 14 Block after its turn, got %d", sp.Block)
+	}
+}
+
+// Life Suck drinks the wound back as HP. That is a buff the parasite takes for
+// itself, not the Block "Attack/Defend" promises — and it must still read as an
+// attack, or Spot Weakness would refuse a move that hits for 10.
+func TestShelledParasite_LifeSuckIsAnAttackBuff(t *testing.T) {
+	g := newBossTestGame(t)
+	g.player.HP, g.player.MAX_HP = 5000, 5000
+
+	for seed := uint64(0); seed < 20; seed++ {
+		sp := en.NewShelledParasite(core.NewRng(seed))
+		g.foes = []*en.Enemy{sp}
+		intent := strings.TrimSpace(sp.Intent(g.player))
+		if !strings.HasPrefix(intent, "Life Suck") {
+			continue
+		}
+
+		if !strings.Contains(intent, "(Attack/Buff)") {
+			t.Fatalf("expected Life Suck to read Attack/Buff, got %q", intent)
+		}
+		if !sp.IntendsToAttack() {
+			t.Fatal("Life Suck hits for 10 — Spot Weakness must still see an attack coming")
+		}
+
+		sp.HP = sp.MAX_HP - 20
+		block := sp.Block
+		captureStdout(t, func() { sp.TakeTurn(g.player, g.rng) })
+
+		if sp.HP != sp.MAX_HP-10 {
+			t.Fatalf("expected the 10 damage drunk back as HP, got %d/%d", sp.HP, sp.MAX_HP)
+		}
+		if sp.Block != block {
+			t.Fatalf("expected no Block from Life Suck (that is what Attack/Defend means), got %d", sp.Block)
+		}
+		return
+	}
+	t.Fatal("no seed in 0..19 opened with Life Suck")
+}
+
 // Bronze Orb no longer always opens on Stasis: 75% Stasis, 17.5% Support Beam,
 // 7.5% Beam.
 func TestBronzeOrb_OpeningMoveFollowsItsWeights(t *testing.T) {
