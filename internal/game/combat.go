@@ -184,14 +184,6 @@ func (g *Game) initCombat() {
 		}
 	}
 
-	// Facing is settled once those openings have landed, since it is one of them
-	// that decides there is a facing at all. The fight opens with the player
-	// turned towards the head of the line-up — the Shield, of the pair that
-	// brings this on — so it is the Spear that opens at your back.
-	if len(g.foes) > 0 && g.foes[0] != nil {
-		g.faceEnemy(&g.foes[0].Combatant)
-	}
-
 	if g.player.ToolboxPending {
 		g.resolveToolbox()
 	}
@@ -853,7 +845,11 @@ func (g *Game) RandomEnemy() *core.Combatant {
 	if len(living) == 0 {
 		return nil
 	}
-	return living[g.rng.Intn(len(living))]
+	// A random target is still a target, and a target is still where the player
+	// is looking: whatever the roll lands on is what they turn to face.
+	picked := living[g.rng.Intn(len(living))]
+	g.faceEnemy(picked)
+	return picked
 }
 
 func (g *Game) EnemyCount() int {
@@ -1277,6 +1273,34 @@ func (g *Game) faceEnemy(target *core.Combatant) {
 		fmt.Printf("  You turn to face %s. %s is at your back.\n", target.Name, strings.Join(turned, " and "))
 	case freed:
 		fmt.Printf("  You turn to face %s, and nothing is left at your back.\n", target.Name)
+	}
+}
+
+// reorientAfterDeath turns the player towards whatever is left of the fight when
+// the one they were facing dies. Without it the survivor of a pair keeps the
+// Back it was given while it stood behind you and goes on hitting half again as
+// hard at a player who is now looking straight at it.
+//
+// A fight where something is still faced is left alone: killing what was at your
+// back does not turn you away from what is in front of you.
+func (g *Game) reorientAfterDeath() {
+	if g == nil || g.player == nil || !g.player.HasPower(core.PowerSurrounded) {
+		return
+	}
+	var first *en.Enemy
+	for _, foe := range g.foes {
+		if foe == nil || foe.HP == 0 {
+			continue
+		}
+		if !foe.HasPower(core.PowerBack) {
+			return
+		}
+		if first == nil {
+			first = foe
+		}
+	}
+	if first != nil {
+		g.faceEnemy(&first.Combatant)
 	}
 }
 
@@ -2026,6 +2050,7 @@ func (g *Game) removeDead() {
 		}
 	}
 	g.foes = alive
+	g.reorientAfterDeath()
 	g.dismissMinions()
 }
 

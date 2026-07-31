@@ -159,9 +159,9 @@ func TestSpireGuardsOpenWithArtifact(t *testing.T) {
 // ── Surrounded and Back ───────────────────────────────────────────────────────
 
 // The pair takes a side each, so the fight opens with the player Surrounded and
-// one guard already behind them. The Shield is the one you start facing, which
-// leaves the Spear — the half that actually hits — at your back.
-func TestSpireGuards_OpenWithOneOfThemAtYourBack(t *testing.T) {
+// one guard already behind them. You start facing the Spear — the half that
+// actually hits — which puts the Shield at your back.
+func TestSpireGuards_OpenWithTheShieldAtYourBack(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.foes = en.NewSpireGuardiansEncounter(g.rng)
 
@@ -170,11 +170,11 @@ func TestSpireGuards_OpenWithOneOfThemAtYourBack(t *testing.T) {
 	if !g.player.HasPower(core.PowerSurrounded) {
 		t.Fatalf("expected the guards to surround the player, got:\n%s", out)
 	}
-	if g.foes[0].HasPower(core.PowerBack) {
-		t.Fatal("expected the guard you are facing to be in front of you")
+	if !g.foes[0].HasPower(core.PowerBack) {
+		t.Fatal("expected the Shield to open at your back")
 	}
-	if !g.foes[1].HasPower(core.PowerBack) {
-		t.Fatal("expected the other guard to open at your back")
+	if g.foes[1].HasPower(core.PowerBack) {
+		t.Fatal("expected the Spear to be the one you are facing")
 	}
 }
 
@@ -205,18 +205,76 @@ func TestBack_MovesToWhicheverGuardYouTurnFrom(t *testing.T) {
 	g.foes = en.NewSpireGuardiansEncounter(g.rng)
 	captureStdout(t, func() { g.initCombat() })
 
-	// Aim at the guard behind you — the second of the pair.
-	g.queuedKeys = []byte{'2'}
+	// Aim at the guard behind you — the Shield, the first of the pair.
+	g.queuedKeys = []byte{'1'}
 	out := captureStdout(t, func() { g.chooseTarget() })
 
-	if g.foes[1].HasPower(core.PowerBack) {
-		t.Fatalf("expected turning towards the Spear to take it out of your back, got:\n%s", out)
+	if g.foes[0].HasPower(core.PowerBack) {
+		t.Fatalf("expected turning towards the Shield to take it out of your back, got:\n%s", out)
 	}
-	if !g.foes[0].HasPower(core.PowerBack) {
-		t.Fatalf("expected the Shield to end up behind you, got:\n%s", out)
+	if !g.foes[1].HasPower(core.PowerBack) {
+		t.Fatalf("expected the Spear to end up behind you, got:\n%s", out)
 	}
 	if !strings.Contains(out, "at your back") {
 		t.Fatalf("expected the turn to be announced, got:\n%s", out)
+	}
+}
+
+// A rolled target is still a target. A card that picks who it hits for you
+// turns you to whatever it picked, so the roll can never land on your back and
+// leave it there.
+func TestBack_ARandomTargetTurnsThePlayerToo(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewSpireGuardiansEncounter(g.rng)
+	captureStdout(t, func() { g.initCombat() })
+
+	captureStdout(t, func() {
+		for roll := range 20 {
+			picked := g.RandomEnemy()
+			if picked == nil {
+				t.Fatalf("roll %d: expected a living guard", roll)
+			}
+			if picked.HasPower(core.PowerBack) {
+				t.Fatalf("roll %d: expected %s to be faced once it was picked", roll, picked.Name)
+			}
+		}
+	})
+}
+
+// Killing what you are facing turns you to what is left. The survivor was
+// standing behind you; with nothing in front of it any more, it is not.
+func TestBack_AKillTurnsThePlayerToWhatIsLeft(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewSpireGuardiansEncounter(g.rng)
+	captureStdout(t, func() { g.initCombat() })
+
+	// The Spear is the one you open facing: put it down.
+	g.foes[1].HP = 0
+	captureStdout(t, func() { g.removeDead() })
+
+	if len(g.foes) != 1 {
+		t.Fatalf("expected one guard left, got %d", len(g.foes))
+	}
+	if g.foes[0].HasPower(core.PowerBack) {
+		t.Fatal("expected the last guard standing to come round in front of you")
+	}
+}
+
+// Killing what is behind you does not turn you away from what is in front.
+func TestBack_AKillBehindYouLeavesYourFacingAlone(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewSpireGuardiansEncounter(g.rng)
+	captureStdout(t, func() { g.initCombat() })
+
+	// The Shield opens at your back.
+	g.foes[0].HP = 0
+	captureStdout(t, func() { g.removeDead() })
+
+	if len(g.foes) != 1 || g.foes[0].Name != "Spire Spear" {
+		t.Fatalf("expected the Spear alone, got %v", g.foes)
+	}
+	if g.foes[0].HasPower(core.PowerBack) {
+		t.Fatal("expected the Spear to still be the one you are facing")
 	}
 }
 
@@ -253,11 +311,11 @@ func TestBack_ShowsOnTheGuardThatHasIt(t *testing.T) {
 	out := captureStdout(t, func() { g.printEnemyRoster() })
 
 	lines := strings.Split(out, "\n")
-	if len(lines) < 2 || strings.Contains(lines[0], "Back") {
-		t.Fatalf("expected no Back on the guard you face, got:\n%s", out)
-	}
-	if !strings.Contains(lines[1], "Back") {
+	if len(lines) < 2 || !strings.Contains(lines[0], "Back") {
 		t.Fatalf("expected the guard at your back to say so, got:\n%s", out)
+	}
+	if strings.Contains(lines[1], "Back") {
+		t.Fatalf("expected no Back on the guard you face, got:\n%s", out)
 	}
 }
 

@@ -128,7 +128,17 @@ func NewSpireShield(rng *core.Rng) *Enemy {
 	}
 
 	shield.AddPower(core.PowerArtifact, spireGuardArtifact)
-	shield.OnCombatStart = surroundPlayer
+	// The Shield is the one that opens behind you: the fight starts with the
+	// player turned towards the Spear, which is the half that hits. Back is a
+	// trait it gives itself, so it is set here rather than in OnCombatStart —
+	// and it is worth nothing until the pair's opening surrounds the player.
+	shield.AddPower(core.PowerBack, 1)
+	// It names itself as it takes that ground: "whatever is at your back" is a
+	// rule, and the player should not have to work out which guard it is about.
+	shield.OnCombatStart = func(e *Enemy, player *core.Role) {
+		surroundPlayer(e, player)
+		fmt.Printf("  The %s takes the ground behind you.\n", e.Name)
+	}
 	return shield
 }
 
