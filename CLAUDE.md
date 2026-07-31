@@ -12,7 +12,7 @@ Act 4, the Ending, is the one act that is not generated: `GenerateAct` hands act
 
 ```bash
 go build ./...            # build everything
-go run .                  # play (interactive; prints a replayable seed)
+go run .                  # play (interactive; asks for a seed, Enter rolls one, then prints it)
 go test ./...             # run all tests
 go test ./internal/core/  # test one package
 go test ./internal/game/ -run TestName   # run a single test (the game package holds most tests)

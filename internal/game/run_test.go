@@ -1,6 +1,8 @@
 package game
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/cards"
@@ -108,4 +110,58 @@ func TestAllCharactersRegistry(t *testing.T) {
 			t.Fatalf("%s should not yet be Implemented", c.Name)
 		}
 	}
+}
+
+// TestPromptSeedAcceptsTypedSeed pins the replay path: a seed the player types
+// is the seed the run is built from, digits exactly as an earlier run printed
+// them.
+func TestPromptSeedAcceptsTypedSeed(t *testing.T) {
+	for _, want := range []uint64{0, 42, 18446744073709551615} {
+		in := strings.NewReader(fmt.Sprintf("%d\n", want))
+		var got uint64
+		captureStdout(t, func() { got = promptSeed(in) })
+		if got != want {
+			t.Fatalf("expected seed %d, got %d", want, got)
+		}
+	}
+}
+
+// TestPromptSeedRollsOnEmptyLine covers the common case — a bare Enter rolls a
+// seed — and that the roll consumes exactly that line, leaving the input stream
+// where the prompts that follow expect it.
+func TestPromptSeedRollsOnEmptyLine(t *testing.T) {
+	in := strings.NewReader("\n7\n")
+	var rolled, typed uint64
+	captureStdout(t, func() {
+		rolled = promptSeed(in)
+		typed = promptSeed(in)
+	})
+	if typed != 7 {
+		t.Fatalf("expected the empty line to consume only itself, next seed was %d not 7", typed)
+	}
+	// Nothing to assert about the rolled value itself beyond it being produced;
+	// colliding with the next line's 7 is a 2⁻⁶⁴ event.
+	if rolled == 7 {
+		t.Fatalf("rolled seed %d suspiciously equals the next line's seed", rolled)
+	}
+}
+
+// TestPromptSeedRejectsNonSeed proves a mistyped seed is re-asked rather than
+// silently rolled, which would cost the player the replay they wanted.
+func TestPromptSeedRejectsNonSeed(t *testing.T) {
+	in := strings.NewReader("abc\n-1\n99999999999999999999999\n  123  \n")
+	var got uint64
+	out := captureStdout(t, func() { got = promptSeed(in) })
+	if got != 123 {
+		t.Fatalf("expected the first valid seed (123), got %d", got)
+	}
+	if strings.Count(out, "is not a seed") != 3 {
+		t.Fatalf("expected each of the 3 bad lines to be refused, got:\n%s", out)
+	}
+}
+
+// TestPromptSeedRollsAtEndOfInput keeps a closed stdin (piped input, EOF) from
+// hanging or crashing the launch: it behaves like an empty line.
+func TestPromptSeedRollsAtEndOfInput(t *testing.T) {
+	captureStdout(t, func() { promptSeed(strings.NewReader("")) })
 }

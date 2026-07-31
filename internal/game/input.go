@@ -2,7 +2,9 @@ package game
 
 import (
 	"fmt"
+	"io"
 	"os"
+	"strings"
 
 	"golang.org/x/term"
 
@@ -81,6 +83,33 @@ func (g *Game) ReadKey() byte {
 		b[0] += 'a' - 'A'
 	}
 	return b[0]
+}
+
+// readLine reads one line from r and returns it without the trailing newline,
+// or "" at end of input. It is the only typed-text input in the game — every
+// other prompt is a single keypress — and exists for the seed.
+//
+// Bytes are read one at a time rather than through a bufio.Reader on purpose:
+// a buffered reader would happily pull the keypresses that follow the newline
+// out of stdin, where the raw single-byte ReadKey below can no longer see them.
+// The terminal is in cooked mode here (ReadKey restores it after each raw read),
+// so echo and backspace are the terminal's job, not ours.
+func readLine(r io.Reader) string {
+	var line []byte
+	b := make([]byte, 1)
+	for {
+		n, err := r.Read(b)
+		if n > 0 {
+			if b[0] == '\n' {
+				break
+			}
+			line = append(line, b[0])
+		}
+		if err != nil {
+			break
+		}
+	}
+	return strings.TrimSuffix(string(line), "\r")
 }
 
 // quitAndSave exits the game, preserving the last autosave so the run can be

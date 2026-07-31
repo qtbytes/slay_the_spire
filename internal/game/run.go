@@ -2,7 +2,9 @@ package game
 
 import (
 	"fmt"
+	"io"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,9 +30,9 @@ func Run() {
 		return
 	}
 
-	// Generate a random seed so every run differs, but print it so the
-	// player can replay the exact same run by supplying it later.
-	seed := rand.Uint64()
+	// Ask for the seed, rolling a random one if none is given, and print it
+	// either way so the player can replay this exact run later.
+	seed := promptSeed(os.Stdin)
 	fmt.Printf("Seed: %d\n", seed)
 
 	g := &Game{
@@ -48,6 +50,27 @@ func Run() {
 	// The run has ended (death or act complete). Drop the autosave so it cannot
 	// be resumed — no save scumming.
 	DeleteSave()
+}
+
+// promptSeed asks which seed to play. An empty line — the common case, a single
+// Enter — rolls a random one so every run differs; typing the seed an earlier
+// run printed replays that run exactly, since every game system draws from this
+// one Rng. Anything that is not a seed is refused and re-asked rather than
+// silently rolled, so a mistyped digit cannot quietly cost a replay.
+func promptSeed(r io.Reader) uint64 {
+	fmt.Print("Seed (press Enter for a random one): ")
+	for {
+		line := strings.TrimSpace(readLine(r))
+		if line == "" {
+			return rand.Uint64()
+		}
+		seed, err := strconv.ParseUint(line, 10, 64)
+		if err != nil {
+			fmt.Printf("  %q is not a seed — digits only, or Enter for a random one: ", line)
+			continue
+		}
+		return seed
+	}
 }
 
 // offerContinue prompts the player to resume the saved run or abandon it. It
