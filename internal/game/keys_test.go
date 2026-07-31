@@ -84,3 +84,88 @@ func TestSpireGate_TheEndingOpensOnTheFloorAfter(t *testing.T) {
 		t.Fatalf("expected the Ending to open on floor %d, got %d", g.floor+1, got)
 	}
 }
+
+// ── Where the three come from ─────────────────────────────────────────────────
+
+// The Ruby Key is recalled at a campfire, and the campfire is spent on it: no
+// heal, no upgrade. That is the price of the first of the three.
+func TestRubyKey_RecallSpendsTheRestSite(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 20
+	g.queuedInputs = []uint{3} // Rest, Smith, Recall
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if !g.keys.Ruby {
+		t.Fatalf("expected Recall to hand over the Ruby Key, got:\n%s", out)
+	}
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected the recall to cost the rest, HP moved to %d", got)
+	}
+}
+
+// And it is offered only while the run lacks it — a second campfire has nothing
+// left to show.
+func TestRubyKey_RecallIsGoneOnceTaken(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.keys.Ruby = true
+	g.queuedInputs = []uint{3} // Rest, Smith, Leave
+
+	out := captureStdout(t, func() { g.runRestSite() })
+
+	if strings.Contains(out, "Recall") {
+		t.Fatalf("expected no second Ruby Key on offer, got:\n%s", out)
+	}
+	if !strings.Contains(out, "You leave the rest site.") {
+		t.Fatalf("expected Leave back on row 3, got:\n%s", out)
+	}
+}
+
+// The Sapphire Key lies in a chest beside the relic, and taking it costs the
+// relic — but not the gold, which was already in hand.
+func TestSapphireKey_CostsTheChestRelicAndNotTheGold(t *testing.T) {
+	g, _ := newTestGame(t)
+	beforeRelics := len(g.player.Relics)
+	beforeGold := g.player.Gold
+	g.queuedInputs = []uint{1, 2} // open the chest, take the key over the relic
+
+	out := captureStdout(t, func() { g.runTreasure() })
+
+	if !g.keys.Sapphire {
+		t.Fatalf("expected the chest to give up the Sapphire Key, got:\n%s", out)
+	}
+	if got := len(g.player.Relics); got != beforeRelics {
+		t.Fatalf("expected the key to cost the relic, relics went %d -> %d", beforeRelics, got)
+	}
+	if g.player.Gold < beforeGold {
+		t.Fatalf("expected the chest's gold to stay: %d -> %d", beforeGold, g.player.Gold)
+	}
+}
+
+// The Emerald Key comes off the burning elite, handed over with the rest of its
+// rewards — which is also what a quick restart into the reward screen re-enters,
+// so the key survives it.
+func TestEmeraldKey_ComesOffTheBurningElite(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.lastCombatWasElite = true
+	g.currentRoomNode = &actmap.MapNode{Type: actmap.RoomElite, Burning: true}
+
+	out := captureStdout(t, func() { g.grantCombatRewards() })
+
+	if !g.keys.Emerald {
+		t.Fatalf("expected the burning elite to leave the Emerald Key, got:\n%s", out)
+	}
+}
+
+// An elite that is not the burning one leaves nothing but its usual drops.
+func TestEmeraldKey_OnlyTheBurningEliteCarriesIt(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.lastCombatWasElite = true
+	g.currentRoomNode = &actmap.MapNode{Type: actmap.RoomElite}
+
+	captureStdout(t, func() { g.grantCombatRewards() })
+
+	if g.keys.Emerald {
+		t.Fatal("expected a plain elite to carry no key")
+	}
+}

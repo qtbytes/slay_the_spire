@@ -499,3 +499,51 @@ func TestGenerateAct1_EveryMapHasRolledRestsAndElites(t *testing.T) {
 		}
 	}
 }
+
+// Every generated act sets exactly one of its elites alight: the Emerald Key has
+// to be findable, and it must not be findable twice in one act.
+func TestBurningElite_OnePerGeneratedAct(t *testing.T) {
+	for seed := range uint64(100) {
+		for act := 1; act < FinalAct; act++ {
+			m := GenerateAct(core.NewRng(seed), act)
+			burning := 0
+			for _, row := range m.Nodes {
+				for _, n := range row {
+					if n == nil || !n.Burning {
+						continue
+					}
+					burning++
+					if n.Type != RoomElite {
+						t.Fatalf("seed %d act %d: a %s room is burning", seed, act, n.Type)
+					}
+				}
+			}
+			if burning != 1 {
+				t.Fatalf("seed %d act %d: %d burning elites, want 1", seed, act, burning)
+			}
+		}
+	}
+}
+
+// The Ending is past the door the keys open, so it guards none of them.
+func TestBurningElite_NotInTheEnding(t *testing.T) {
+	m := GenerateAct(core.NewRng(9), FinalAct)
+	if m.HasBurningElite() {
+		t.Fatal("expected the Ending to hold no burning elite")
+	}
+}
+
+// It flies its own marker, so a key can be planned for rather than stumbled on.
+func TestBurningElite_ShowsAsKOnTheMap(t *testing.T) {
+	m := GenerateAct(core.NewRng(3), 1)
+	n := m.BurningElite()
+	if n == nil {
+		t.Fatal("expected a burning elite")
+	}
+	if got := n.Icon(); got != "K" {
+		t.Fatalf("expected the burning elite to show as K, got %q", got)
+	}
+	if got := m.NodeAt(n.Floor, n.Col).Icon(); got != "K" {
+		t.Fatalf("expected the map to agree, got %q", got)
+	}
+}

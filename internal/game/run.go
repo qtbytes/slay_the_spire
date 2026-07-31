@@ -147,6 +147,9 @@ func printSaveSummary(g *Game) {
 		}
 		fmt.Printf("    Potions:  %s\n", strings.Join(names, ", "))
 	}
+	if held := g.keys.String(); held != "" {
+		fmt.Printf("    Keys:     %s\n", held)
+	}
 	fmt.Println()
 }
 

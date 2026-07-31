@@ -53,6 +53,23 @@ type MapNode struct {
 	Floor int   // 0-indexed floor (0 = first playable floor)
 	Col   int   // 0-indexed column
 	Next  []int // sorted column indices reachable at floor+1
+	// Burning marks the act's one burning elite, the fight the Emerald Key is
+	// taken from. Absent from saves written before the keys existed, which is
+	// correct: those runs had no key to guard.
+	Burning bool
+}
+
+// Icon is the marker this room flies on the map: its type's, except that a
+// burning elite flies its own. The key it guards is worth a detour, and a detour
+// is a thing to plan rather than to stumble into.
+func (n *MapNode) Icon() string {
+	if n == nil {
+		return " "
+	}
+	if n.Burning {
+		return "K"
+	}
+	return n.Type.Icon()
 }
 
 // ActMap is the fully generated map for one act.
@@ -63,6 +80,27 @@ type ActMap struct {
 	Boss   string // the boss awaiting at the end of the act, chosen at generation
 	Act    int    // which act this map is (1 = the Exordium, 2 = the City, 3 = the Beyond)
 }
+
+// BurningElite returns the act's one burning elite — the fight the Emerald Key
+// is taken from — or nil for a map without one. Every generated act has one; the
+// Ending, which lies past the door the keys open, does not.
+func (m *ActMap) BurningElite() *MapNode {
+	if m == nil {
+		return nil
+	}
+	for _, row := range m.Nodes {
+		for _, n := range row {
+			if n != nil && n.Burning {
+				return n
+			}
+		}
+	}
+	return nil
+}
+
+// HasBurningElite reports whether the act's map holds a burning elite, which is
+// what the legend keys off.
+func (m *ActMap) HasBurningElite() bool { return m.BurningElite() != nil }
 
 type bossEntry struct {
 	Name string
@@ -244,6 +282,11 @@ func GenerateAct(rng *core.Rng, act int) *ActMap {
 	// map lets the boss row reveal which boss awaits and lets runBoss spawn it.
 	pool := bossesForAct(act)
 	boss := pool[rng.Intn(len(pool))].Name
+
+	// One elite burns, and the Emerald Key is what it guards. Chosen after the
+	// boss for the same reason the boss is chosen after the layout: it must not
+	// perturb anything laid out above it.
+	markBurningElite(rng, nodes)
 
 	return &ActMap{Nodes: nodes, Floors: ActFloors, Cols: mapCols, Boss: boss, Act: act}
 }
@@ -714,12 +757,12 @@ func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int
 				row.WriteString(strings.Repeat(" ", cellW))
 			case visitedSet[[2]int{f, col}]:
 				// Already visited.
-				row.WriteString("(" + n.Type.Icon() + ")")
+				row.WriteString("(" + n.Icon() + ")")
 			case f == nextFloor && nextSet[col]:
 				// Reachable next.
-				row.WriteString("{" + n.Type.Icon() + "}")
+				row.WriteString("{" + n.Icon() + "}")
 			default:
-				row.WriteString(" " + n.Type.Icon() + " ")
+				row.WriteString(" " + n.Icon() + " ")
 			}
 		}
 		fmt.Println(row.String())
@@ -743,11 +786,32 @@ func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int
 	// Legend.
 	fmt.Println()
 	fmt.Println("  M=Monster  E=Elite  R=Rest  $=Shop  ?=Event  T=Treasure")
+	if m.HasBurningElite() {
+		fmt.Println("  K=Burning Elite — it guards the Emerald Key")
+	}
 	fmt.Println("  (X)=Visited  {X}=Next choice")
 	if m.Boss != "" {
 		fmt.Printf("  Boss: %s = %s\n", marker, m.Boss)
 	}
 	fmt.Println()
+}
+
+// markBurningElite sets one of the act's elites alight. Every generated act has
+// exactly one, which is the only place its Emerald Key can be taken from — the
+// Ending is not generated and has none, being past the door the keys open.
+func markBurningElite(rng *core.Rng, nodes [][]*MapNode) {
+	elites := make([]*MapNode, 0, 8)
+	for _, row := range nodes {
+		for _, n := range row {
+			if n != nil && n.Type == RoomElite {
+				elites = append(elites, n)
+			}
+		}
+	}
+	if len(elites) == 0 {
+		return
+	}
+	elites[rng.Intn(len(elites))].Burning = true
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

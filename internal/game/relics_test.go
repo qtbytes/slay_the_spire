@@ -522,7 +522,8 @@ func TestAddCardToDeck_CeramicFishGrantsNineGoldWhenAddingCardToDeck(t *testing.
 func TestRunTreasure_ObtainsChestRelic(t *testing.T) {
 	g, _ := newTestGame(t)
 	beforeRelics := len(g.player.Relics)
-	g.queuedInputs = []uint{1, 1} // open the chest, then take the relic
+	// Open the chest, keep the relic rather than the Sapphire Key, take it.
+	g.queuedInputs = []uint{1, 1, 1}
 
 	g.runTreasure()
 
@@ -582,7 +583,8 @@ func TestRunTreasure_DecliningTheRelicKeepsTheGold(t *testing.T) {
 	g, _ := newTestGame(t)
 	beforeRelics := len(g.player.Relics)
 	beforeGold := g.player.Gold
-	g.queuedInputs = []uint{1, 2} // open the chest, then leave the relic
+	// Open the chest, keep the relic on offer rather than the key, then leave it.
+	g.queuedInputs = []uint{1, 1, 2}
 
 	out := captureStdout(t, func() { g.runTreasure() })
 
@@ -1513,6 +1515,9 @@ func TestEggRelics_SearingBlowIsOfferedAsPrintedAndLevelledOnce(t *testing.T) {
 func TestRestSite_GiryaLiftsUpToThreeTimes(t *testing.T) {
 	g, _ := newTestGame(t)
 	giveCombatRelic(t, g, "Girya")
+	// The Ruby Key is already taken, so the campfire offers only what the Girya
+	// changes and the rows stay where this test expects them.
+	g.keys.Ruby = true
 
 	for lift := 1; lift <= 3; lift++ {
 		g.queuedInputs = []uint{3} // Rest, Smith, Lift

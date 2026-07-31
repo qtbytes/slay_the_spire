@@ -2160,6 +2160,16 @@ func (g *Game) presentCombatRewards() {
 		g.rewardsCheckpointActive = true
 	}
 
+	// What the burning elite was guarding. Claimed here rather than at the end of
+	// the fight so a quick restart into this screen — which re-enters here and
+	// not the room — still comes away with it. A boss fight is excluded because
+	// it has no map node of its own: the one still on g.currentRoomNode is the
+	// last room walked, and the boss did not earn what that room was holding.
+	if !g.inBossCombat && g.currentRoomNode != nil && g.currentRoomNode.Burning && !g.keys.Emerald {
+		g.keys.Emerald = true
+		fmt.Println("  The fire the elite was carrying goes out, and the Emerald Key is what is left of it.")
+	}
+
 	// The boss's reward screen is granted from inside runCombat, so inBossCombat
 	// is still set here and is what separates a boss's rewards from a normal
 	// fight's: 95–105 gold, rare cards, and no random relic (the Boss relic chest

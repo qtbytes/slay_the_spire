@@ -539,17 +539,22 @@ func (g *Game) printRelicView() {
 	fmt.Printf("  %s's Relics — %d\n\n", g.player.Name, len(relics))
 	if len(relics) == 0 {
 		fmt.Println("  (none)")
-		return
+	} else {
+		names := make([]string, len(relics))
+		width := 0
+		for i, relic := range relics {
+			names[i] = g.relicDisplayName(relic)
+			width = max(width, len(names[i]))
+		}
+		for i, relic := range relics {
+			fmt.Printf("  %2d. %-*s  %s\n", i+1, width, names[i], relic.Desc)
+		}
 	}
-
-	names := make([]string, len(relics))
-	width := 0
-	for i, relic := range relics {
-		names[i] = g.relicDisplayName(relic)
-		width = max(width, len(names[i]))
-	}
-	for i, relic := range relics {
-		fmt.Printf("  %2d. %-*s  %s\n", i+1, width, names[i], relic.Desc)
+	// The keys are not relics and are listed apart from them, but this is the
+	// screen that answers "what is this run carrying", and on floor 51 the answer
+	// is the only thing that matters.
+	if held := g.keys.String(); held != "" {
+		fmt.Printf("\n  Keys — %s\n", held)
 	}
 }
 

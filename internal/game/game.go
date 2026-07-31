@@ -1863,13 +1863,15 @@ func (g *Game) spawnExordiumWildlife() []*en.Enemy {
 
 // The Rest Site menu's actions. Rest and Smith are always on it (unless a boss
 // relic has closed one), Leave always ends it; the middle three are each bought
-// with a campfire relic and appear only while it is held.
+// with a campfire relic and appear only while it is held, and Recall stands
+// there until the run has taken the Ruby Key it offers.
 const (
 	restActionRest = iota
 	restActionSmith
-	restActionLift // Girya
-	restActionToke // Peace Pipe
-	restActionDig  // Shovel
+	restActionLift   // Girya
+	restActionToke   // Peace Pipe
+	restActionDig    // Shovel
+	restActionRecall // the Ruby Key, once per run
 	restActionLeave
 )
 
@@ -1916,6 +1918,9 @@ func (g *Game) runRestSite() {
 		if core.HasRelic(g.player.Relics, "Shovel") {
 			label(restActionDig, "Dig   — Dig up a relic (Shovel)")
 		}
+		if !g.keys.Ruby {
+			label(restActionRecall, "Recall — Take the Ruby Key (instead of resting)")
+		}
 		label(restActionLeave, "Leave")
 
 		choice := options[g.Read(uint8(len(options)))-1]
@@ -1958,6 +1963,12 @@ func (g *Game) runRestSite() {
 			if !g.runDig() {
 				continue // nothing left to dig up — the site is still unspent
 			}
+			return
+		case restActionRecall:
+			// The site is spent on the key: no heal, no upgrade. That is the
+			// whole price of the first of the three.
+			g.keys.Ruby = true
+			fmt.Println("  You sit with the fire until it shows you what it is. The Ruby Key is yours.")
 			return
 		case restActionLeave:
 			fmt.Println("  You leave the rest site.")
@@ -2074,6 +2085,20 @@ func (g *Game) runTreasure() {
 	if !ok {
 		fmt.Println("  The chest holds no relic.")
 		return
+	}
+	// The Sapphire Key lies in the chest beside the relic, and only one of the
+	// two comes out: the key costs the relic, which is the price the base game
+	// charges for it. The gold is already banked either way, and the Matryoshka
+	// is not opened by a chest that gave up no relic.
+	if !g.keys.Sapphire {
+		fmt.Println("  The Sapphire Key lies beside the relic. Only one of them is leaving with you.")
+		fmt.Printf("    1. Take %s\n", relic.Name)
+		fmt.Println("    2. Take the Sapphire Key")
+		if g.Read(2) == 2 {
+			g.keys.Sapphire = true
+			fmt.Printf("  You take the Sapphire Key and leave %s where it lay.\n", relic.Name)
+			return
+		}
 	}
 	g.claimChestRelics(g.matryoshkaChest(relic, spec))
 }
