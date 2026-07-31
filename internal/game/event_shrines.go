@@ -21,9 +21,7 @@ func (r GainRandomFaceRelic) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	relic := g.randomFaceRelic()
-	g.obtainRelic(relic)
-	fmt.Printf("  You obtain %v.\n", relic)
+	g.offerRelic(g.randomFaceRelic())
 }
 
 type WomanInBlueLeave struct{}
@@ -66,8 +64,7 @@ func (r GainRandomRelicFromMeeting) Apply(g *Game) {
 	if !ok {
 		return
 	}
-	g.obtainRelic(relic)
-	fmt.Printf("  You obtain %v.\n", relic)
+	g.offerRelic(relic)
 }
 
 type LoseRandomMeetingGold struct{}
@@ -406,8 +403,8 @@ func (bonfireOffer) Apply(g *Game) {
 
 	switch {
 	case ctype == core.TypeCurse:
-		g.obtainRelic(core.Relic{Name: "Spirit Poop", Desc: "It's smelly and gross."})
-		fmt.Println("  The flames roar. You obtain Spirit Poop.")
+		fmt.Println("  The flames roar.")
+		g.offerRelic(core.Relic{Name: "Spirit Poop", Desc: "It's smelly and gross."})
 	case rarity == core.RarityBasic:
 		fmt.Println("  The flames flicker weakly. Nothing happens.")
 	case rarity == core.RarityCommon || ctype == core.TypeStatus:

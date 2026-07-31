@@ -91,6 +91,41 @@ func (a AddMaxHP) Apply(g *Game) {
 	fmt.Println(g.player)
 }
 
+// offerRelic hands the player a relic an event has turned up and lets them take
+// it or leave it. Every relic an event grants goes through here, so events match
+// the boss chest (claimChestRelics) and the combat rewards, where nothing is
+// forced into the inventory: a relic the run is better off without — a Mark of
+// the Bloom, a Spirit Poop — can be declined on the spot. It returns whether the
+// relic was taken.
+//
+// Only an explicit "leave" declines. A headless game answers no menu index at
+// all (g.Read returns the quit key), and that reads as taking it, which keeps a
+// scripted run collecting what the events offer.
+//
+// Neow's two relic bargains are deliberately not routed here: the starter is
+// already gone by the time the Boss relic lands, so declining it would be a pure
+// loss rather than a choice.
+func (g *Game) offerRelic(relic core.Relic) bool {
+	if g == nil || g.player == nil || relic.Name == "" {
+		return false
+	}
+
+	// No trailing period: the relic renders as "Name — Description", and the
+	// description brings its own.
+	fmt.Printf("  You find %v\n", relic)
+	fmt.Println("    1. Take it")
+	fmt.Println("    2. Leave it")
+	if g.Read(2) == 2 {
+		fmt.Printf("  You leave %s behind.\n", relic.Name)
+		return false
+	}
+
+	// Name only — the offer above just showed the description.
+	fmt.Printf("  You obtain %s.\n", relic.Name)
+	g.obtainRelic(relic)
+	return true
+}
+
 type AppendRelic struct {
 	relic core.Relic
 }
@@ -103,7 +138,7 @@ func (a AppendRelic) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	g.obtainRelic(a.relic)
+	g.offerRelic(a.relic)
 }
 
 // BossRelicSwap is Neow's gamble: your starter relic for a random Boss relic.
@@ -317,8 +352,7 @@ func (r GainRandomRelic) Apply(g *Game) {
 	if !ok {
 		return
 	}
-	g.obtainRelic(relic)
-	fmt.Printf("  You obtain %v.\n", relic)
+	g.offerRelic(relic)
 }
 
 type GainRandomPotions struct {
@@ -560,8 +594,7 @@ func (r GainSpecificRelic) Apply(g *Game) {
 	if g == nil || g.player == nil || r.relic.Name == "" {
 		return
 	}
-	g.obtainRelic(r.relic)
-	fmt.Printf("  You obtain %v.\n", r.relic)
+	g.offerRelic(r.relic)
 }
 
 type GainSpecificCard struct {
