@@ -266,3 +266,82 @@ func TestInnate_ReadFromTheCatalogText(t *testing.T) {
 		}
 	}
 }
+
+// A multi-hit attack stops at the body. The Heart's Blood Shots read out all
+// twelve swings at a player who died on the second, each one announcing damage
+// against 0 HP.
+func TestMultiHit_StopsWhenTheTargetFalls(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+	g.player.HP = 10
+	g.player.MAX_HP = 57
+
+	out := captureStdout(t, func() {
+		for range 12 {
+			foe.DealDamage(&g.player.Combatant, 6)
+		}
+	})
+
+	if got := g.player.HP; got != 0 {
+		t.Fatalf("expected the player down, got %d HP", got)
+	}
+	// Two swings to kill, and no more.
+	if got := strings.Count(out, "deals 6 damage."); got != 2 {
+		t.Fatalf("expected the attack to stop at the second hit, got %d:\n%s", got, out)
+	}
+}
+
+// The same in the other direction: the swings left over from a killing blow are
+// not spent on the corpse.
+func TestMultiHit_StopsWhenTheEnemyFalls(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(10)
+	g.foes = []*en.Enemy{foe}
+
+	out := captureStdout(t, func() {
+		for range 5 {
+			g.player.DealDamage(&foe.Combatant, 6)
+		}
+	})
+
+	if got := foe.HP; got != 0 {
+		t.Fatalf("expected the enemy down, got %d HP", got)
+	}
+	if got := strings.Count(out, "deals 6 damage."); got != 2 {
+		t.Fatalf("expected the attack to stop at the second hit, got %d:\n%s", got, out)
+	}
+}
+
+// What comes back up is hit again: the save resolves inside the blow that felled
+// it, so the next hit of the same attack finds it standing.
+func TestMultiHit_ContinuesAgainstWhatGetsBackUp(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+	g.player.HP = 4
+	g.player.MAX_HP = 57
+	revives := 0
+	g.player.SurviveLethal = func() bool {
+		if revives > 0 {
+			return false
+		}
+		revives++
+		g.player.HP = 4
+		return true
+	}
+
+	out := captureStdout(t, func() {
+		for range 4 {
+			foe.DealDamage(&g.player.Combatant, 6)
+		}
+	})
+
+	// Down, back up, down again — and then nothing.
+	if got := strings.Count(out, "deals 6 damage."); got != 2 {
+		t.Fatalf("expected the revived player to take a second hit and no third, got %d:\n%s", got, out)
+	}
+	if revives != 1 {
+		t.Fatalf("expected exactly one save, got %d", revives)
+	}
+}

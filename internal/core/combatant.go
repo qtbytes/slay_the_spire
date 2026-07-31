@@ -702,6 +702,20 @@ func (r *Combatant) tickPlatedArmor() {
 // DealDamage applies damage from r to target, accounting for Weak (attacker),
 // Vulnerable (target), and Block absorption.
 func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
+	if target == nil {
+		return
+	}
+	// Nothing swings at a body already on the floor. A multi-hit attack that
+	// kills partway through stops there instead of reading out the rest of its
+	// hits against a target that is down — twelve Blood Shots landing on a player
+	// who died on the second, and the same for the player's own multi-hit cards.
+	//
+	// Whatever gets back up does so within the hit that felled it (a Fairy in a
+	// Bottle, a Lizard Tail, a Buffer that ate the blow), so it is above zero
+	// again by the time the next hit arrives and is struck like anything else.
+	if target.HP == 0 {
+		return
+	}
 	d := r.CalcDamage(target, int(dmg))
 	fmt.Printf("  %v deals %d damage.\n", r.Name, d)
 	// After the swing is announced, so the Invincible line reads as the answer
