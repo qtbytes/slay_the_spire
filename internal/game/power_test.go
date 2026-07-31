@@ -394,6 +394,48 @@ func TestArtifactNegatesNextDebuff(t *testing.T) {
 	}
 }
 
+// Hex shuffles in one Dazed per stack, and the Chosen applies one stack — so a
+// non-Attack costs one Dazed, not the three it used to.
+// https://slay-the-spire.fandom.com/wiki/Chosen
+func TestHexShufflesOneDazedPerStack(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.AddPower(core.PowerHex, 1)
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+
+	captureStdout(t, func() { g.playCard(0) })
+	if got := countDazed(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected one Hex stack to shuffle in 1 Dazed, got %d", got)
+	}
+
+	// An Attack is what Hex leaves alone.
+	captureStdout(t, func() { g.playCard(0) })
+	if got := countDazed(g.player.DrawPile); got != 1 {
+		t.Fatalf("expected an Attack to shuffle in no Dazed, got %d", got)
+	}
+
+	// A second stack is a second Dazed per non-Attack, not a second multiplier.
+	g.player.AddPower(core.PowerHex, 1)
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Defend")}
+	captureStdout(t, func() { g.playCard(0) })
+	if got := countDazed(g.player.DrawPile); got != 3 {
+		t.Fatalf("expected Hex 2 to add 2 more Dazed (3 in total), got %d", got)
+	}
+}
+
+func countDazed(pile []*core.Card) int {
+	n := 0
+	for _, c := range pile {
+		if c != nil && c.Name == "Daze" {
+			n++
+		}
+	}
+	return n
+}
+
 // Hex is a debuff like any other, so an Artifact charge absorbs it. It used to
 // bypass Artifact entirely by calling AddPower directly instead of ApplyBuff.
 func TestArtifactNegatesHex(t *testing.T) {

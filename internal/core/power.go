@@ -663,26 +663,23 @@ func (p *painfulStabsPower) Describe() string {
 	return "Painful Stabs (each hit adds a Wound to your discard)"
 }
 
-// hexDazedPerStack is how many Dazed one stack of Hex shuffles in per non-Attack.
-const hexDazedPerStack = 3
-
-// Hex: every non-Attack card the owner plays shuffles Dazed into their draw
-// pile. The Chosen's signature debuff, and the reason to lead with Attacks.
+// Hex: every non-Attack card the owner plays shuffles one Dazed per stack into
+// their draw pile. The Chosen's signature debuff, and the reason to lead with
+// Attacks. The Chosen applies a single stack, so one non-Attack costs one Dazed.
 type hexPower struct{ BasePower }
 
 func (p *hexPower) Describe() string {
-	return fmt.Sprintf("Hex %d (non-Attacks shuffle %d Dazed in)", p.Stacks, p.Stacks*hexDazedPerStack)
+	return fmt.Sprintf("Hex %d (each non-Attack shuffles %d Dazed in)", p.Stacks, p.Stacks)
 }
 
 func (p *hexPower) OnCardPlayed(_ *Combatant, ctx PowerContext, cardType CardType) {
 	if ctx == nil || p.Stacks <= 0 || cardType == TypeAttack {
 		return
 	}
-	count := p.Stacks * hexDazedPerStack
-	for range count {
+	for range p.Stacks {
 		ctx.ShuffleCardIntoDraw(MakeDaze())
 	}
-	fmt.Printf("  Hex shuffles %d Dazed into your draw pile.\n", count)
+	fmt.Printf("  Hex shuffles %d Dazed into your draw pile.\n", p.Stacks)
 }
 
 // newPower constructs a fresh power of the given ID seeded with amount stacks.
