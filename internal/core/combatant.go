@@ -449,6 +449,14 @@ func (r *Combatant) CalcDamage(target *Combatant, baseDmg int) int {
 	if r.PowerAmount(PowerWeak) > 0 {
 		d = int(float64(d) * 0.75)
 	}
+	// Back: the attacker is standing at a Surrounded target's back, where its
+	// hits land half again as hard. Both halves of the rule are asked for — the
+	// one behind you, and the fact that you have a behind at all — because
+	// either alone means nothing. Attacker-side, like Weak, and so before the
+	// target's own Vulnerable.
+	if r.PowerAmount(PowerBack) > 0 && target.PowerAmount(PowerSurrounded) > 0 {
+		d = int(float64(d) * (1 + float64(BackAttackPercent)/100))
+	}
 	// Vulnerable: target takes 50% more damage (floor), or whatever either side
 	// has bent that to — Odd Mushroom softens it, Paper Phrog sharpens it.
 	if target.PowerAmount(PowerVulnerable) > 0 {

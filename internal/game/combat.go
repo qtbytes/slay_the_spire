@@ -184,6 +184,14 @@ func (g *Game) initCombat() {
 		}
 	}
 
+	// Facing is settled once those openings have landed, since it is one of them
+	// that decides there is a facing at all. The fight opens with the player
+	// turned towards the head of the line-up — the Shield, of the pair that
+	// brings this on — so it is the Spear that opens at your back.
+	if len(g.foes) > 0 && g.foes[0] != nil {
+		g.faceEnemy(&g.foes[0].Combatant)
+	}
+
 	if g.player.ToolboxPending {
 		g.resolveToolbox()
 	}
@@ -1232,6 +1240,44 @@ func (g *Game) playCard(handIdx int) {
 	g.player.Hand = append(g.player.Hand, nil)
 	copy(g.player.Hand[handIdx+1:], g.player.Hand[handIdx:])
 	g.player.Hand[handIdx] = card
+}
+
+// faceEnemy turns the player towards target: it comes out of the player's back
+// and whatever else is still standing goes into it. A player who is not
+// Surrounded has no back to speak of, so this does nothing to them.
+//
+// It is what "use targeting cards or potions to change your orientation" means
+// in a fight with no left and right to speak of: aiming at something is turning
+// to face it, so the one seam every aimed card and potion passes through
+// (chooseTarget) is the one that turns the player.
+func (g *Game) faceEnemy(target *core.Combatant) {
+	if g == nil || g.player == nil || target == nil || !g.player.HasPower(core.PowerSurrounded) {
+		return
+	}
+	freed := false
+	turned := make([]string, 0, len(g.foes))
+	for _, foe := range g.foes {
+		if foe == nil || foe.HP == 0 {
+			continue
+		}
+		if &foe.Combatant == target {
+			if foe.HasPower(core.PowerBack) {
+				foe.RemovePower(core.PowerBack)
+				freed = true
+			}
+			continue
+		}
+		if !foe.HasPower(core.PowerBack) {
+			foe.AddPower(core.PowerBack, 1)
+			turned = append(turned, foe.Name)
+		}
+	}
+	switch {
+	case len(turned) > 0:
+		fmt.Printf("  You turn to face %s. %s is at your back.\n", target.Name, strings.Join(turned, " and "))
+	case freed:
+		fmt.Printf("  You turn to face %s, and nothing is left at your back.\n", target.Name)
+	}
 }
 
 // selectCardTarget resolves which enemy a card is aimed at. ok is false only

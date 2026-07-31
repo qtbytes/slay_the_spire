@@ -156,6 +156,111 @@ func TestSpireGuardsOpenWithArtifact(t *testing.T) {
 	}
 }
 
+// ── Surrounded and Back ───────────────────────────────────────────────────────
+
+// The pair takes a side each, so the fight opens with the player Surrounded and
+// one guard already behind them. The Shield is the one you start facing, which
+// leaves the Spear — the half that actually hits — at your back.
+func TestSpireGuards_OpenWithOneOfThemAtYourBack(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewSpireGuardiansEncounter(g.rng)
+
+	out := captureStdout(t, func() { g.initCombat() })
+
+	if !g.player.HasPower(core.PowerSurrounded) {
+		t.Fatalf("expected the guards to surround the player, got:\n%s", out)
+	}
+	if g.foes[0].HasPower(core.PowerBack) {
+		t.Fatal("expected the guard you are facing to be in front of you")
+	}
+	if !g.foes[1].HasPower(core.PowerBack) {
+		t.Fatal("expected the other guard to open at your back")
+	}
+}
+
+// Surrounded is a buff and not a debuff on purpose: an Artifact charge is no
+// answer to being outnumbered, and neither is a cleanse.
+func TestSurrounded_IsNotADebuffAndDoesNotStack(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewSpireGuardiansEncounter(g.rng)
+	captureStdout(t, func() { g.initCombat() })
+
+	if core.IsDebuffPower(core.PowerSurrounded) {
+		t.Fatal("expected Surrounded to count as a buff, so no cleanse or Artifact touches it")
+	}
+	g.player.ClearDebuffs()
+	if !g.player.HasPower(core.PowerSurrounded) {
+		t.Fatal("expected a cleanse to leave Surrounded where it is")
+	}
+	// Both guards opened with it, and it is one state either way.
+	if got := g.player.PowerAmount(core.PowerSurrounded); got != 1 {
+		t.Fatalf("expected Surrounded not to stack, got %d", got)
+	}
+}
+
+// Aiming is turning: the guard you point at comes out of your back, and the
+// other one goes into it.
+func TestBack_MovesToWhicheverGuardYouTurnFrom(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewSpireGuardiansEncounter(g.rng)
+	captureStdout(t, func() { g.initCombat() })
+
+	// Aim at the guard behind you — the second of the pair.
+	g.queuedKeys = []byte{'2'}
+	out := captureStdout(t, func() { g.chooseTarget() })
+
+	if g.foes[1].HasPower(core.PowerBack) {
+		t.Fatalf("expected turning towards the Spear to take it out of your back, got:\n%s", out)
+	}
+	if !g.foes[0].HasPower(core.PowerBack) {
+		t.Fatalf("expected the Shield to end up behind you, got:\n%s", out)
+	}
+	if !strings.Contains(out, "at your back") {
+		t.Fatalf("expected the turn to be announced, got:\n%s", out)
+	}
+}
+
+// What the two halves are worth: a hit from behind lands half again as hard.
+func TestBack_LandsHalfAgainOnASurroundedPlayer(t *testing.T) {
+	g, _ := newTestGame(t)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+	g.player.AddPower(core.PowerSurrounded, 1)
+	foe.AddPower(core.PowerBack, 1)
+
+	if got := foe.CalcDamage(&g.player.Combatant, 10); got != 15 {
+		t.Fatalf("expected a hit from behind to land 15 of 10, got %d", got)
+	}
+
+	// Neither half means anything alone: face it and the same swing is a swing.
+	captureStdout(t, func() { g.faceEnemy(&foe.Combatant) })
+	if got := foe.CalcDamage(&g.player.Combatant, 10); got != 10 {
+		t.Fatalf("expected the guard in front of you to hit for 10, got %d", got)
+	}
+	foe.AddPower(core.PowerBack, 1)
+	g.player.RemovePower(core.PowerSurrounded)
+	if got := foe.CalcDamage(&g.player.Combatant, 10); got != 10 {
+		t.Fatalf("expected Back to mean nothing to a player with no back, got %d", got)
+	}
+}
+
+// And the roster says which one it is, so the intent can be read for what it is.
+func TestBack_ShowsOnTheGuardThatHasIt(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewSpireGuardiansEncounter(g.rng)
+	captureStdout(t, func() { g.initCombat() })
+
+	out := captureStdout(t, func() { g.printEnemyRoster() })
+
+	lines := strings.Split(out, "\n")
+	if len(lines) < 2 || strings.Contains(lines[0], "Back") {
+		t.Fatalf("expected no Back on the guard you face, got:\n%s", out)
+	}
+	if !strings.Contains(lines[1], "Back") {
+		t.Fatalf("expected the guard at your back to say so, got:\n%s", out)
+	}
+}
+
 // Fortify and Piercer are "Team" moves: each reaches both guards, not just the
 // one that used it.
 func TestSpireGuardsBuffEachOther(t *testing.T) {

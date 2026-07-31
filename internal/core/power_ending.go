@@ -79,3 +79,45 @@ type beatOfDeathPower struct{ BasePower }
 func (p *beatOfDeathPower) Describe() string {
 	return fmt.Sprintf("Beat of Death %d (every card you play costs %d HP)", p.Stacks, p.Stacks)
 }
+
+// ── Surrounded and Back ───────────────────────────────────────────────────────
+//
+// The Spire's two guards take a side each, so one of them is always behind you.
+// The rule is written twice, once from each side, because each half is visible
+// to a different party:
+//
+//   - Surrounded sits on the player and says there is a behind to be hit from.
+//   - Back sits on whichever guard is currently in it.
+//
+// Neither does anything alone, and CalcDamage asks for both. Which guard wears
+// the Back is the driver's business — the player turns to face whatever they aim
+// at, and it moves to the other (see Game.faceEnemy).
+
+// BackAttackPercent is the extra damage a hit from behind lands for.
+const BackAttackPercent = 50
+
+// Surrounded: there is a side of you that is not facing the fight, and what
+// comes from it hits half again as hard. It is a buff and not a debuff on
+// purpose — an Artifact charge is no answer to being outnumbered, and neither is
+// a cleanse. Nothing stacks it: you are surrounded or you are not.
+type surroundedPower struct{ BasePower }
+
+func (p *surroundedPower) Describe() string {
+	return fmt.Sprintf("Surrounded (attacks from behind land %d%% harder)", BackAttackPercent)
+}
+
+// AddAmount is a no-op: a second guard does not surround you twice.
+func (p *surroundedPower) AddAmount(int) {}
+
+// Back: the owner is the one standing behind a Surrounded player. It is a
+// marker rather than a counter — it either has your back or it does not — and it
+// moves from guard to guard as the player turns, so it is added and removed
+// rather than stacked.
+type backAttackPower struct{ BasePower }
+
+func (p *backAttackPower) Describe() string {
+	return fmt.Sprintf("Back (behind you: hits %d%% harder)", BackAttackPercent)
+}
+
+// AddAmount is a no-op: standing behind you twice is standing behind you.
+func (p *backAttackPower) AddAmount(int) {}

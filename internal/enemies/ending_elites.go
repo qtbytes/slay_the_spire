@@ -19,6 +19,22 @@ import (
 // spireGuardArtifact is the Artifact each guard opens the fight with.
 const spireGuardArtifact = 1
 
+// surroundPlayer is the opening the two guards share. They take a side each, so
+// one of them is always behind the player, and Surrounded is the player's half
+// of that: whatever is at your back hits half again as hard. Either guard alone
+// is enough to keep it — the survivor simply walks round you — so it is applied
+// once and never taken back.
+//
+// Which guard is actually in your back is not decided here: the player turns to
+// face whatever they aim at, which is the driver's business (Game.faceEnemy).
+func surroundPlayer(_ *Enemy, player *core.Role) {
+	if player == nil || player.HasPower(core.PowerSurrounded) {
+		return
+	}
+	player.AddPower(core.PowerSurrounded, 1)
+	fmt.Println("  The guards take a side each. You are Surrounded: whatever is at your back strikes half again as hard.")
+}
+
 // NewSpireShield creates the Spire Shield (110 HP). It is the defensive half:
 // Bash takes a point of Strength off you, Fortify shields the pair, and every
 // third turn Smash lands a heavy hit and turns it into Block for itself.
@@ -112,6 +128,7 @@ func NewSpireShield(rng *core.Rng) *Enemy {
 	}
 
 	shield.AddPower(core.PowerArtifact, spireGuardArtifact)
+	shield.OnCombatStart = surroundPlayer
 	return shield
 }
 
@@ -213,6 +230,7 @@ func NewSpireSpear(_ *core.Rng) *Enemy {
 	}
 
 	spear.AddPower(core.PowerArtifact, spireGuardArtifact)
+	spear.OnCombatStart = surroundPlayer
 	return spear
 }
 

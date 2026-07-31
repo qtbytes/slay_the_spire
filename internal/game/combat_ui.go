@@ -311,7 +311,11 @@ func (g *Game) chooseTarget() *core.Combatant {
 	case 0:
 		return nil
 	case 1:
-		return &g.foes[targetable[0]].Combatant
+		// Still an aimed shot, even with nothing to choose between: the player
+		// turns to whatever they are pointing at (see Game.faceEnemy).
+		only := &g.foes[targetable[0]].Combatant
+		g.faceEnemy(only)
+		return only
 	}
 
 	fmt.Println("  Choose target:")
@@ -334,7 +338,9 @@ func (g *Game) chooseTarget() *core.Combatant {
 			fmt.Fprintf(os.Stderr, "(press %s, or ESC to cancel)\n", strings.Join(keys, "/"))
 			continue
 		}
-		return &g.foes[idx].Combatant
+		chosen := &g.foes[idx].Combatant
+		g.faceEnemy(chosen)
+		return chosen
 	}
 }
 
