@@ -266,7 +266,7 @@ func TestEnterRoom_EternalFeatherHealsBasedOnDeckSizeAtRestSite(t *testing.T) {
 	g.player.HP = 50
 	g.player.Deck = nil
 	for range 10 {
-		g.AddCardToDeck(mustIroncladCard(t, catalog, "Strike"))
+		g.addCardToDeck(mustIroncladCard(t, catalog, "Strike"), "")
 	}
 	g.queuedInputs = []uint{3}
 

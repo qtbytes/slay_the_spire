@@ -374,9 +374,7 @@ func (a AddCurse) Apply(g *Game) {
 		return
 	}
 	card := core.NewCard(g.curseCardData(a.name), core.ResolveCardEffect(a.name))
-	if g.addCardToDeck(card) {
-		fmt.Printf("  Added curse card: %s\n", cardNameAndDesc(card.CardData))
-	}
+	g.addCardToDeck(card, fmt.Sprintf("  Added curse card: %s", cardNameAndDesc(card.CardData)))
 }
 
 func (a AddCurse) grantedCards(g *Game) []core.CardData {
@@ -738,9 +736,7 @@ func (c GainSpecificCard) Apply(g *Game) {
 	// Some events hand over a Curse this way, and Omamori may eat it. The name is
 	// read off the card afterwards, so an egg's upgrade shows in the line.
 	card := core.NewCard(c.card, core.ResolveCardEffect(c.card.Name))
-	if g.addCardToDeck(card) {
-		fmt.Printf("  Added to your deck: %s\n", cardNameAndDesc(card.CardData))
-	}
+	g.addCardToDeck(card, fmt.Sprintf("  Added to your deck: %s", cardNameAndDesc(card.CardData)))
 }
 
 func (c GainSpecificCard) grantedCards(*Game) []core.CardData {
@@ -788,8 +784,8 @@ func (d DraftCardReward) Apply(g *Game) {
 	}
 	choice := g.Read(uint8(len(rewards)))
 	card := rewards[choice-1]
-	g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
-	fmt.Printf("  Added %s to your deck.\n", cardOfferName(card))
+	g.addCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)),
+		fmt.Sprintf("  Added %s to your deck.", cardOfferName(card)))
 }
 
 // ── Combat events ─────────────────────────────────────────────────────────────

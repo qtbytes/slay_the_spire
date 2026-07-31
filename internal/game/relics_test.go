@@ -509,7 +509,7 @@ func TestAddCardToDeck_CeramicFishGrantsNineGoldWhenAddingCardToDeck(t *testing.
 	card := mustIroncladCard(t, catalog, "Strike")
 	beforeDeck := len(g.player.Deck)
 
-	g.AddCardToDeck(card)
+	g.addCardToDeck(card, "")
 
 	if got := len(g.player.Deck); got != beforeDeck+1 {
 		t.Fatalf("expected Ceramic Fish test card to be added to deck, got deck size %d -> %d", beforeDeck, got)
@@ -1300,7 +1300,7 @@ func TestOmamori_NegatesTwoCursesThenLetsTheThirdThrough(t *testing.T) {
 
 	for i := range 3 {
 		out := captureStdout(t, func() {
-			g.AddCardToDeck(mustCurseCard(t, catalog, "Regret"))
+			g.addCardToDeck(mustCurseCard(t, catalog, "Regret"), "")
 		})
 		negated := strings.Contains(out, "Omamori negates Regret.")
 		if want := i < 2; negated != want {
@@ -1328,7 +1328,7 @@ func TestOmamori_NegatesAnUnremovableCurseToo(t *testing.T) {
 	if !curse.Unremovable {
 		t.Fatal("expected the Necronomicurse to be unremovable")
 	}
-	out := captureStdout(t, func() { g.AddCardToDeck(curse) })
+	out := captureStdout(t, func() { g.addCardToDeck(curse, "") })
 
 	if len(g.player.Deck) != 0 {
 		t.Fatalf("expected the Necronomicurse negated, deck holds %d cards", len(g.player.Deck))
@@ -1346,7 +1346,7 @@ func TestDarkstonePeriapt_TurnsEachCurseIntoMaxHP(t *testing.T) {
 	giveCombatRelic(t, g, "Darkstone Periapt")
 	maxHP, hp := g.player.MAX_HP, g.player.HP
 
-	captureStdout(t, func() { g.AddCardToDeck(mustCurseCard(t, catalog, "Regret")) })
+	captureStdout(t, func() { g.addCardToDeck(mustCurseCard(t, catalog, "Regret"), "") })
 
 	if got := g.player.MAX_HP; got != maxHP+6 {
 		t.Fatalf("expected Max HP %d, got %d", maxHP+6, got)
@@ -1357,7 +1357,7 @@ func TestDarkstonePeriapt_TurnsEachCurseIntoMaxHP(t *testing.T) {
 	}
 
 	// Only Curses pay out.
-	captureStdout(t, func() { g.AddCardToDeck(mustIroncladCard(t, catalog, "Bash")) })
+	captureStdout(t, func() { g.addCardToDeck(mustIroncladCard(t, catalog, "Bash"), "") })
 	if got := g.player.MAX_HP; got != maxHP+6 {
 		t.Fatalf("expected a non-Curse to change nothing, Max HP %d", got)
 	}
@@ -1380,8 +1380,8 @@ func TestEggRelics_UpgradeOnlyTheirOwnCardType(t *testing.T) {
 			giveCombatRelic(t, g, tc.relic)
 
 			captureStdout(t, func() {
-				g.AddCardToDeck(mustIroncladCard(t, catalog, tc.upgrades))
-				g.AddCardToDeck(mustIroncladCard(t, catalog, tc.ignores))
+				g.addCardToDeck(mustIroncladCard(t, catalog, tc.upgrades), "")
+				g.addCardToDeck(mustIroncladCard(t, catalog, tc.ignores), "")
 			})
 
 			if !g.player.Deck[0].Upgraded {
@@ -1402,7 +1402,7 @@ func TestEggRelics_LeaveAnUpgradedCardAsItIs(t *testing.T) {
 
 	cleave := mustIroncladCard(t, catalog, "Cleave")
 	cleave.Upgrade()
-	out := captureStdout(t, func() { g.AddCardToDeck(cleave) })
+	out := captureStdout(t, func() { g.addCardToDeck(cleave, "") })
 
 	if strings.Contains(out, "Molten Egg") {
 		t.Fatalf("expected no egg line for an upgraded card, got:\n%s", out)
@@ -1696,4 +1696,74 @@ func wingBootsTestFloor(t *testing.T, g *Game) (floor int, cols []int) {
 	}
 	t.Fatal("no map floor holds more than one room")
 	return 0, nil
+}
+
+// A card is announced as it lands: after Omamori's chance to refuse it, and
+// before the relics that answer a card arriving. The Ceramic Fish's gold used to
+// print above the card that earned it.
+func TestAddCardToDeck_AnnouncesTheCardBeforeTheRelicsAnswer(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Ceramic Fish", Desc: "Whenever you add a card to your deck, gain 9 Gold."},
+		core.Relic{Name: "Molten Egg", Desc: "Whenever you add an Attack card to your deck, it is Upgraded."},
+	)
+
+	out := captureStdout(t, func() {
+		AddCurse{name: "Pain"}.Apply(g)
+	})
+
+	curse := strings.Index(out, "Added curse card: Pain")
+	fish := strings.Index(out, "Ceramic Fish")
+	if curse < 0 || fish < 0 {
+		t.Fatalf("expected both the curse and the Fish, got:\n%s", out)
+	}
+	if curse > fish {
+		t.Fatalf("expected the card to be announced first, got:\n%s", out)
+	}
+}
+
+// Nothing is announced that never arrived: an Omamori charge eats the curse, and
+// the line that would have said the deck holds it is not printed.
+func TestAddCardToDeck_SaysNothingForACardOmamoriRefused(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Omamori", Desc: "Negate the next 2 Curses you obtain.",
+	})
+	before := len(g.player.Deck)
+
+	out := captureStdout(t, func() {
+		g.addCardToDeck(mustCurseCard(t, catalog, "Regret"), "  Added curse card: Regret")
+	})
+
+	if strings.Contains(out, "Added curse card") {
+		t.Fatalf("expected no announcement for a curse Omamori ate, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Omamori negates") {
+		t.Fatalf("expected the Omamori to say so, got:\n%s", out)
+	}
+	if len(g.player.Deck) != before {
+		t.Fatal("expected the curse kept out of the deck")
+	}
+}
+
+// An egg hatching over the card reads under the line that named it, which is the
+// order the two happen in.
+func TestAddCardToDeck_TheEggHatchesUnderTheCardItUpgrades(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Molten Egg", Desc: "Whenever you add an Attack card to your deck, it is Upgraded.",
+	})
+
+	out := captureStdout(t, func() {
+		g.addCardToDeck(mustIroncladCard(t, catalog, "Cleave"), "  Added Cleave to your deck.")
+	})
+
+	added := strings.Index(out, "Added Cleave to your deck.")
+	egg := strings.Index(out, "Molten Egg hatches")
+	if added < 0 || egg < 0 {
+		t.Fatalf("expected both the card and the egg, got:\n%s", out)
+	}
+	if added > egg {
+		t.Fatalf("expected the card first and the egg under it, got:\n%s", out)
+	}
 }

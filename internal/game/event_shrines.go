@@ -508,9 +508,7 @@ func (c GainCardByName) Apply(g *Game) {
 		return
 	}
 	card := core.NewCard(data, core.ResolveCardEffect(data.Name))
-	g.AddCardToDeck(card)
-	// Named off the card, so an egg's upgrade shows in the line.
-	fmt.Printf("  Added %s to your deck.\n", cardMenuName(card))
+	g.addCardToDeck(card, fmt.Sprintf("  Added %s to your deck.", cardMenuName(card)))
 }
 
 // NewNoteForYourselfEvent (shrine): take a stored card in exchange for removing
@@ -649,7 +647,8 @@ func (matchAndKeepGame) Apply(g *Game) {
 		taken[first], taken[second] = true, true
 		remaining -= 2
 		for range 2 {
-			g.AddCardToDeck(core.NewCard(board[first], core.ResolveCardEffect(board[first].Name)))
+			// The match above already named them.
+			g.addCardToDeck(core.NewCard(board[first], core.ResolveCardEffect(board[first].Name)), "")
 		}
 	}
 

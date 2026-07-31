@@ -2225,8 +2225,8 @@ func (g *Game) presentCombatRewards() {
 		switch {
 		case choice >= 1 && choice <= len(rewards):
 			card := rewards[choice-1]
-			g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
-			fmt.Printf("  Added %s to your deck.\n", cardOfferName(card))
+			g.addCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)),
+				fmt.Sprintf("  Added %s to your deck.", cardOfferName(card)))
 			return
 		case bowl > 0 && choice == bowl:
 			g.takeSingingBowl()

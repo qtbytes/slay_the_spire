@@ -162,7 +162,7 @@ func (c GainNamedCards) Apply(g *Game) {
 
 	added := 0
 	for range c.count {
-		if g.addCardToDeck(core.NewCard(data, core.ResolveCardEffect(data.Name))) {
+		if g.addCardToDeck(core.NewCard(data, core.ResolveCardEffect(data.Name)), "") {
 			added++
 		}
 	}
@@ -791,8 +791,8 @@ func (GainRandomColorlessCard) Apply(g *Game) {
 		return
 	}
 	data := pool[g.rng.Intn(len(pool))]
-	g.AddCardToDeck(core.NewCard(data, core.ResolveCardEffect(data.Name)))
-	fmt.Printf("  Added %s to your deck.\n", data.Name)
+	g.addCardToDeck(core.NewCard(data, core.ResolveCardEffect(data.Name)),
+		fmt.Sprintf("  Added %s to your deck.", data.Name))
 }
 
 // NewKnowingSkullEvent — only worth approaching with the HP to pay for answers.
@@ -907,9 +907,7 @@ func (d DuplicateChosenDeckCard) Apply(g *Game) {
 		return
 	}
 	copyCard := duplicateDeckCard(g.player.Deck[idx])
-	if g.addCardToDeck(copyCard) {
-		fmt.Printf("  Duplicated %s.\n", copyCard.Name)
-	}
+	g.addCardToDeck(copyCard, fmt.Sprintf("  Duplicated %s.", copyCard.Name))
 }
 
 func NewJoustEvent() EventDef {

@@ -888,18 +888,21 @@ func (g *Game) GainGold(amount int) {
 	fmt.Printf("  Gained %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
-// AddCardToDeck is every card the run puts into the deck — a reward taken, a
-// card bought, a curse inflicted. The relics that answer that moment get their
-// say around the append; they are collected in relics.go.
-func (g *Game) AddCardToDeck(card *core.Card) {
-	g.addCardToDeck(card)
-}
-
-// addCardToDeck is AddCardToDeck plus the answer core's GameState signature
-// cannot carry: whether the card actually landed. Omamori is the only thing that
-// turns one away, and the callers that announce a curse need to know it was
-// eaten before they say the deck now holds it.
-func (g *Game) addCardToDeck(card *core.Card) bool {
+// addCardToDeck is every card the run puts into the deck — a reward taken, a
+// card bought, a curse inflicted. announce is the line that says where it came
+// from ("  Added Bash to your deck.", "  Dolly's Mirror duplicates Bash."), and
+// it is printed as the card lands: after Omamori has had its chance to refuse
+// the card, so nothing is announced that never arrived, and before the relics
+// that answer a card arriving get their say, so a Ceramic Fish's gold reads
+// underneath the card that earned it rather than above it. An egg hatching
+// announces itself on the line below, which is the order those happen in.
+//
+// Pass "" for the callers that speak for themselves: a matched pair, five
+// Apparitions summarised in one line.
+//
+// It reports whether the card landed, which is the answer core's GameState
+// signature cannot carry — Omamori is the only thing that turns one away.
+func (g *Game) addCardToDeck(card *core.Card, announce string) bool {
 	if g == nil || g.player == nil || card == nil {
 		return false
 	}
@@ -907,6 +910,9 @@ func (g *Game) addCardToDeck(card *core.Card) bool {
 		return false
 	}
 	g.player.Deck = append(g.player.Deck, card)
+	if announce != "" {
+		fmt.Println(announce)
+	}
 	g.hatchEggRelic(len(g.player.Deck) - 1)
 	g.payForObtainedCard(card)
 	return true

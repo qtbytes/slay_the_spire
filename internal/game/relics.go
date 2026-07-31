@@ -16,7 +16,7 @@ var markOfTheBloom = core.Relic{Name: "Mark of the Bloom", Desc: "You can no lon
 // ── Relics that answer a card entering the deck ───────────────────────────────
 //
 // Five relics share that one moment, so they live together here rather than
-// inline in AddCardToDeck, which calls them in the order below: Omamori refuses
+// inline in addCardToDeck, which calls them in the order below: Omamori refuses
 // the card outright, an egg upgrades it on the way in, and Darkstone Periapt and
 // Ceramic Fish pay out for it once it has landed.
 
@@ -196,8 +196,8 @@ func (g *Game) chooseCardReward(rewards []core.CardData, title string) bool {
 	switch {
 	case choice >= 1 && choice <= len(rewards):
 		card := rewards[choice-1]
-		g.AddCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)))
-		fmt.Printf("  Added %s to your deck.\n", cardOfferName(card))
+		g.addCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)),
+			fmt.Sprintf("  Added %s to your deck.", cardOfferName(card)))
 		return true
 	case bowl > 0 && choice == bowl:
 		g.takeSingingBowl()
@@ -317,9 +317,7 @@ func (g *Game) resolveAstrolabe() {
 // see, and one more roll of the shop's or reward's dice has happened by then.
 func (g *Game) resolveCallingBell() {
 	curse := core.MakeWrithe() // the Bell's signature curse
-	if g.addCardToDeck(curse) {
-		fmt.Printf("  Calling Bell curses your deck with %s.\n", curse.Name)
-	}
+	g.addCardToDeck(curse, fmt.Sprintf("  Calling Bell curses your deck with %s.", curse.Name))
 
 	var offers []core.Relic
 	for _, tier := range []struct {
@@ -509,9 +507,7 @@ func (g *Game) resolveDollysMirror() {
 	}
 	choice := g.Read(uint8(len(g.player.Deck)))
 	copyCard := duplicateDeckCard(g.player.Deck[choice-1])
-	if g.addCardToDeck(copyCard) {
-		fmt.Printf("  Dolly's Mirror duplicates %s.\n", copyCard.Name)
-	}
+	g.addCardToDeck(copyCard, fmt.Sprintf("  Dolly's Mirror duplicates %s.", copyCard.Name))
 }
 
 // duplicateDeckCard copies a card for a duplication effect. The copy is not
