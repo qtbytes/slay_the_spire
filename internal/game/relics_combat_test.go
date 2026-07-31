@@ -2807,3 +2807,114 @@ func TestOrichalcum_StaysQuietWhenACardBlocked(t *testing.T) {
 		t.Fatalf("expected the 5 Block plus Metallicize's 4 and nothing from Orichalcum, got %d", got)
 	}
 }
+
+// The hand shows the doubled number when the Pen Nib is one Attack away from
+// its tenth: 9/10 on the relic line means the next swing lands for double, and
+// the preview has to say so before it is thrown.
+func TestPenNib_PreviewsTheDoubledHit(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Pen Nib",
+		Desc: "Every 10th Attack you play deals double damage.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(1000)}
+	g.initCombat()
+	g.player.Energy = 100
+
+	playStrike := func() {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		captureStdout(t, func() { g.playCard(0) })
+	}
+	handTag := func() string {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		return g.attackDamageTag(g.player.Hand[0])
+	}
+
+	if got := handTag(); got != "  → 6 dmg" {
+		t.Fatalf("expected a plain Strike to preview 6, got %q", got)
+	}
+
+	for range 9 {
+		playStrike()
+	}
+	if got := handTag(); got != "  → 12 dmg" {
+		t.Fatalf("expected the tenth Attack to preview its doubled 12, got %q", got)
+	}
+
+	// Spent: the count resets and the preview goes back to the plain hit.
+	playStrike()
+	if got := handTag(); got != "  → 6 dmg" {
+		t.Fatalf("expected the preview to be plain again once the double is spent, got %q", got)
+	}
+}
+
+// Shuriken pays out after the Attack that earned it, so the third Attack swings
+// without the Strength it just won. It used to be granted first, which made the
+// third Attack of every turn hit a point harder than the game's does.
+func TestShuriken_StrengthLandsAfterTheThirdAttack(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Shuriken",
+		Desc: "Every time you play 3 Attacks in a single turn, gain 1 Strength.",
+	})
+	foe := newDummyEnemy(1000)
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+	g.player.Energy = 100
+
+	strike := func() uint {
+		before := foe.HP
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		captureStdout(t, func() { g.playCard(0) })
+		return before - foe.HP
+	}
+
+	if got := strike(); got != 6 {
+		t.Fatalf("first Strike dealt %d, want 6", got)
+	}
+	if got := strike(); got != 6 {
+		t.Fatalf("second Strike dealt %d, want 6", got)
+	}
+	if got := strike(); got != 6 {
+		t.Fatalf("the third Strike must swing before the Strength lands, dealt %d, want 6", got)
+	}
+	if got := g.player.Strength; got != 1 {
+		t.Fatalf("expected Shuriken's 1 Strength once the third Attack is done, got %d", got)
+	}
+	// The fourth is the first to carry it.
+	if got := strike(); got != 7 {
+		t.Fatalf("fourth Strike dealt %d, want 7 with the Strength", got)
+	}
+}
+
+// The same rule, seen from the other side: the Ornamental Fan's Block arrives
+// after the Attack that earned it, so a Body Slam thrown as the third Attack is
+// thrown for the Block it had, not the Block the Fan is about to add.
+func TestOrnamentalFan_BlockLandsAfterTheThirdAttack(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Ornamental Fan",
+		Desc: "Every time you play 3 Attacks in a single turn, gain 4 Block.",
+	})
+	foe := newDummyEnemy(1000)
+	g.foes = []*en.Enemy{foe}
+	g.initCombat()
+	g.player.Energy = 100
+	g.player.GainRawBlock(5)
+
+	for range 2 {
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		captureStdout(t, func() { g.playCard(0) })
+	}
+
+	before := foe.HP
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Body Slam")}
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := before - foe.HP; got != 5 {
+		t.Fatalf("expected Body Slam to be thrown for the 5 Block it had, dealt %d", got)
+	}
+	if got := g.player.Block; got != 9 {
+		t.Fatalf("expected the Fan's 4 Block to land after the card, Block %d", got)
+	}
+}

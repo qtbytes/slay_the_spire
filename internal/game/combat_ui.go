@@ -121,6 +121,13 @@ func (g *Game) attackDamageTag(c *core.Card) string {
 		return ""
 	}
 	perHit := g.player.CalcDamage(&core.Combatant{}, info.PerHit)
+	// The Pen Nib doubles the hit rather than the card, which is why it is
+	// applied to the finished figure here rather than to the preview's PerHit:
+	// the relic's own double lands after Strength and Weak have had their say,
+	// and the hand has to show the number the swing will actually land for.
+	if g.penNibPrimed(c) {
+		perHit *= 2
+	}
 	tag := fmt.Sprintf("  → %d", perHit)
 	if info.Hits > 1 {
 		tag += fmt.Sprintf("×%d", info.Hits)
@@ -130,6 +137,18 @@ func (g *Game) attackDamageTag(c *core.Card) string {
 		tag += " to all"
 	}
 	return tag
+}
+
+// penNibPrimed reports whether this card is the Attack the Pen Nib has been
+// counting towards — the tenth, the one it doubles. The relic itself fires as
+// the card is played, so the counter still reads one short while the card sits
+// in hand: 9/10 is the warning that the next Attack is the one.
+func (g *Game) penNibPrimed(c *core.Card) bool {
+	if c == nil || c.Type != core.TypeAttack || g.player == nil {
+		return false
+	}
+	cur, threshold, ok := g.player.RelicCounter("Pen Nib")
+	return ok && threshold > 0 && cur+1 >= threshold
 }
 
 // blockGainTag renders a block card's live Block, after the player's Dexterity

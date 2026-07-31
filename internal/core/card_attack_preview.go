@@ -46,10 +46,10 @@ func AttackPreview(r *Role, card *Card) (AttackInfo, bool) {
 	// CalcDamage adds the same figure when the card is in flight, and nothing is
 	// counted twice because no card is in flight while a preview is drawn.
 	//
-	// Pen Nib's doubling is deliberately not previewed. It would have to be
-	// applied to the final damage rather than to PerHit to be right, and PerHit is
-	// all a preview has; the relic screen shows the count instead, and the double
-	// is announced as it lands.
+	// Pen Nib's doubling is not applied here: it doubles the finished hit, after
+	// Strength and Weak, and PerHit is all a preview has. The hand display
+	// doubles the figure it computes instead (see Game.penNibPrimed), which is
+	// the same number the swing lands for.
 	info.PerHit += r.CardAttackBonus(card)
 	return info, true
 }
