@@ -547,3 +547,22 @@ func TestBurningElite_ShowsAsKOnTheMap(t *testing.T) {
 		t.Fatalf("expected the map to agree, got %q", got)
 	}
 }
+
+// Every marker has to be one plain ASCII column wide. The map is a grid of
+// three-column cells built by concatenation, so a multi-byte glyph — and above
+// all one a terminal renders double-width, as it did the Heart's — pushes the
+// row it sits on out of line with every other row.
+func TestBossIcons_AreOneASCIIColumn(t *testing.T) {
+	for _, pool := range actBossPools {
+		for _, boss := range pool {
+			if len(boss.Icon) != 1 || boss.Icon[0] < 0x21 || boss.Icon[0] > 0x7e {
+				t.Errorf("%s is marked %q, which is not a single printable ASCII column", boss.Name, boss.Icon)
+			}
+		}
+	}
+	for _, room := range []RoomType{RoomMonster, RoomElite, RoomRest, RoomShop, RoomEvent, RoomTreasure, RoomBoss} {
+		if icon := room.Icon(); len(icon) != 1 {
+			t.Errorf("%s is marked %q, which is not a single ASCII column", room, icon)
+		}
+	}
+}

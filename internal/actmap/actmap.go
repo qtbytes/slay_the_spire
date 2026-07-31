@@ -127,8 +127,13 @@ var actBossPools = [][]bossEntry{
 		{Name: "Time Eater", Icon: "T"},
 	},
 	{
-		// The Ending has one boss and no pool to draw it from.
-		{Name: "Corrupt Heart", Icon: "♥"},
+		// The Ending has one boss and no pool to draw it from. It is marked with
+		// the one glyph that is not a letter, since it is the one boss that is not
+		// drawn from a pool — and every letter that would suit it is spoken for,
+		// by Hexaghost or by a room type. It has to be plain ASCII either way: the
+		// map is a grid of three-column cells, and a glyph a terminal may render
+		// double-width pushes its row out of line with the others.
+		{Name: "Corrupt Heart", Icon: "*"},
 	},
 }
 
