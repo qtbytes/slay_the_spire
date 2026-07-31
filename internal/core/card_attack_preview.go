@@ -99,6 +99,8 @@ func init() {
 		"Carnage":         hit(20, 28, 1, false),
 		"Hemokinesis":     hit(15, 20, 1, false),
 		"Sever Soul":      hit(16, 22, 1, false),
+		// The Vampires' replacement for every Strike they take.
+		"Bite": hit(7, 8, 1, false),
 
 		// ── Hits all enemies ──
 		"Cleave":      hit(8, 11, 1, true),

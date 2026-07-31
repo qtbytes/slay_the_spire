@@ -94,6 +94,27 @@ func init() {
 			fmt.Printf("  %s flickers out of phase. (Intangible %d)\n",
 				r.Name, r.PowerAmount(PowerIntangible))
 		},
+		// Bite is what the Vampires leave you with in place of your Strikes: the
+		// same swing, and a sip of it back. The heal is a flat 2 whatever the
+		// blow actually did, so a Bite into a full Block still feeds you.
+		"Bite": func(g GameState, r *Role, target *Combatant, card *Card) {
+			r.DealDamage(target, uint(upgradedValue(card, 7, 8)))
+			if g != nil {
+				g.Heal(upgradedValue(card, 2, 3))
+			}
+		},
+		// J.A.X. is the Augmenter's sample: 3 HP for Strength, free to play and
+		// gone as soon as it is. The HP is lost to a card, so Rupture and the
+		// rest of that family count it.
+		"J.A.X.": func(g GameState, r *Role, _ *Combatant, card *Card) {
+			if g != nil {
+				g.LoseHP(3)
+				g.RecordLoseHPFromCard(3)
+			}
+			if r != nil {
+				r.ApplyBuff(&r.Combatant, BuffStrength, upgradedValue(card, 2, 3))
+			}
+		},
 		"Madness": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil || len(g.CurrentHand()) == 0 {
 				return

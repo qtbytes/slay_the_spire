@@ -1104,3 +1104,94 @@ func TestApparition_LastsOneTurn(t *testing.T) {
 			g.player.PowerAmount(core.PowerIntangible))
 	}
 }
+
+// Bite is what the Vampires trade every Strike for, and it was a no-op — the
+// event took the deck apart and gave nothing back. It deals its damage and
+// feeds on a flat 2, whatever the blow landed on.
+func TestBite_DealsDamageAndHeals(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 40, 80
+	foe := newDummyEnemy(30)
+	g.foes = []*en.Enemy{foe}
+	g.player.Hand = []*core.Card{mustCatalogCard(t, catalog, "Bite")}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := foe.HP; got != 23 {
+		t.Fatalf("expected Bite to deal 7 damage (30 → 23), got %d", got)
+	}
+	if got := g.player.HP; got != 42 {
+		t.Fatalf("expected Bite to heal 2 HP (40 → 42), got %d", got)
+	}
+}
+
+// Upgraded it bites deeper and drinks more.
+func TestBitePlus_DealsEightAndHealsThree(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 40, 80
+	foe := newDummyEnemy(30)
+	g.foes = []*en.Enemy{foe}
+	bite := mustCatalogCard(t, catalog, "Bite")
+	bite.Upgrade()
+	g.player.Hand = []*core.Card{bite}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := foe.HP; got != 22 {
+		t.Fatalf("expected Bite+ to deal 8 damage (30 → 22), got %d", got)
+	}
+	if got := g.player.HP; got != 43 {
+		t.Fatalf("expected Bite+ to heal 3 HP (40 → 43), got %d", got)
+	}
+}
+
+// The hand has to price the bite it is about to take, like any other Attack.
+func TestBite_PreviewsItsDamage(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.Hand = []*core.Card{mustCatalogCard(t, catalog, "Bite")}
+
+	out := captureStdout(t, func() { g.printCombatState() })
+
+	if !strings.Contains(out, "→ 7 dmg") {
+		t.Fatalf("expected the hand to preview Bite's 7 damage, got:\n%s", out)
+	}
+}
+
+// J.A.X. is the Augmenter's free sample: 3 HP for 2 Strength, and the HP is
+// lost to a card, so Rupture and its family count it.
+func TestJAX_TradesHPForStrength(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 40, 80
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	g.player.AddPower(core.PowerRupture, 1)
+	g.player.Hand = []*core.Card{mustCatalogCard(t, catalog, "J.A.X.")}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.HP; got != 37 {
+		t.Fatalf("expected J.A.X. to cost 3 HP (40 → 37), got %d", got)
+	}
+	// 2 from the card, 1 more from the Rupture that watched it happen.
+	if got := g.player.Strength; got != 3 {
+		t.Fatalf("expected 2 Strength from J.A.X. and 1 from Rupture, got %d", got)
+	}
+}
+
+func TestJAXPlus_GivesThreeStrength(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 40, 80
+	g.foes = []*en.Enemy{newDummyEnemy(30)}
+	jax := mustCatalogCard(t, catalog, "J.A.X.")
+	jax.Upgrade()
+	g.player.Hand = []*core.Card{jax}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.Strength; got != 3 {
+		t.Fatalf("expected J.A.X.+ to give 3 Strength, got %d", got)
+	}
+	if got := g.player.HP; got != 37 {
+		t.Fatalf("expected the upgrade to still cost 3 HP, got %d", got)
+	}
+}
