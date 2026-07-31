@@ -88,9 +88,11 @@ func offerContinue(catalog *cards.Catalog) bool {
 	printSaveSummary(loaded)
 	fmt.Println("  1. Continue")
 	fmt.Println("  2. Abandon and start a new run")
+	fmt.Println("  [L] relics")
 
-	// Read directly rather than via g.Read: at this menu there is no player yet,
-	// so the pile/deck global shortcuts (which dereference g.player) must not run.
+	// Read directly rather than via g.Read: this menu belongs to no live run, so
+	// the global shortcuts (which dereference g.player, and whose 'r' would
+	// restart into this very save) must not run wholesale.
 	g := &Game{catalog: catalog}
 	var choice byte
 	for {
@@ -98,6 +100,13 @@ func offerContinue(catalog *cards.Catalog) bool {
 		if key == '1' || key == '2' {
 			choice = key
 			break
+		}
+		// The one shortcut that does belong here: the summary lists the saved
+		// run's relics by name, and this is what they do. It reads off the
+		// loaded run, which has the player the throwaway above lacks.
+		if key == keyRelics {
+			loaded.showOverlay("Relics", loaded.printRelicView)
+			continue
 		}
 		if key == keyQuit {
 			g.quitAndSave() // the save on disk is preserved; just exit

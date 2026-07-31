@@ -1666,27 +1666,11 @@ func (g *Game) HandleUserTurn() {
 
 		key := g.ReadKey()
 		switch {
-		case key == keyRestart:
-			g.quickRestart()
-		case key == keyMap && g.actMap != nil:
-			g.showOverlay("Map", func() {
-				g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
-			})
-
-		case key == keyDeck:
-			g.showOverlay("Deck", g.printDeckView)
-		case key == keyDrawPile:
-			g.showOverlay("Draw Pile", func() {
-				g.printPileView("Draw Pile", g.player.DrawPile, core.HasRelic(g.player.Relics, "Frozen Eye"))
-			})
-		case key == keyDiscardPile:
-			g.showOverlay("Discard Pile", func() {
-				g.printPileView("Discard Pile", g.player.DiscardPile, true)
-			})
-		case key == keyExhaustPile:
-			g.showOverlay("Exhaust Pile", func() {
-				g.printPileView("Exhaust Pile", g.player.ExhaustPile, true)
-			})
+		// The overlay shortcuts — restart, map, deck, the three piles, relics —
+		// are defined once in handleGlobalKey, which every other prompt in the
+		// game already routes through. Re-listing them here is how 'l' came to
+		// work everywhere except the one screen that advertises it.
+		case g.handleGlobalKey(key):
 
 		case key == keyEndTurn:
 			g.endPlayerTurn()

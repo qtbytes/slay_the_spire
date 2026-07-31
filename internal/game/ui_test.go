@@ -499,6 +499,53 @@ func TestRelicKey_OpensTheRelicView(t *testing.T) {
 	}
 }
 
+// ...including inside combat, the one prompt that advertises the key and the
+// one that used to swallow it: the turn loop kept its own copy of the shortcut
+// list, and 'l' was never added to the copy.
+func TestRelicKey_OpensTheRelicViewInCombat(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = []core.Relic{
+		{Name: "Burning Blood", Desc: "At the end of combat, heal 6 HP."},
+	}
+	g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	g.queuedKeys = []byte{keyRelics, keyEndTurn}
+
+	out := captureStdout(t, func() { g.HandleUserTurn() })
+
+	if !strings.Contains(out, "At the end of combat, heal 6 HP.") {
+		t.Fatalf("expected 'l' to open the relic view mid-combat, got:\n%s", out)
+	}
+	// The overlay is a look, not a move: the turn ran on to the 'e' that follows.
+	if len(g.queuedKeys) != 0 {
+		t.Fatalf("expected the turn to consume both keys, %q left", g.queuedKeys)
+	}
+}
+
+// Every other overlay key reaches the combat loop through the same door, so a
+// future one cannot go missing there the way the relic key did.
+func TestCombatLoop_RoutesEveryOverlayKeyThroughTheGlobalHandler(t *testing.T) {
+	for _, tc := range []struct {
+		key  byte
+		want string
+	}{
+		{keyDeck, "Deck"},
+		{keyDrawPile, "Draw Pile"},
+		{keyDiscardPile, "Discard Pile"},
+		{keyExhaustPile, "Exhaust Pile"},
+		{keyRelics, "Relics"},
+	} {
+		g, _ := newTestGame(t)
+		g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+		g.queuedKeys = []byte{tc.key, keyEndTurn}
+
+		out := captureStdout(t, func() { g.HandleUserTurn() })
+
+		if !strings.Contains(out, tc.want) {
+			t.Fatalf("expected %q in combat to show the %s view, got:\n%s", tc.key, tc.want, out)
+		}
+	}
+}
+
 // The key must not collide with the ones already bound.
 func TestRelicKey_DoesNotCollide(t *testing.T) {
 	bound := map[byte]string{
