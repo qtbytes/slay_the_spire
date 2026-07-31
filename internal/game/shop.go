@@ -75,23 +75,39 @@ func (g *Game) shopPotionBasePrice(potion core.Potion) int {
 	}
 }
 
+// shopPriceWithVariance is the list price: the tier's base jittered by ±percent,
+// before any discount. It is rolled once, when the stock is generated, and what
+// is stored against an offer is this number — never a discounted one, or the
+// shelf would be frozen at the discount that happened to be in force when the
+// merchant laid it out.
 func (g *Game) shopPriceWithVariance(base int, percent int) int {
 	if base <= 0 {
 		return 0
-	}
-	if core.HasRelic(g.player.Relics, "Membership Card") {
-		base /= 2
-	}
-	// Stacks with the Card, and after it: the Courier's cut is 20% of whatever
-	// the shelf is asking by then.
-	if core.HasRelic(g.player.Relics, "The Courier") {
-		base = base * (100 - courierDiscountPercent) / 100
 	}
 	span := base * percent / 100
 	if span <= 0 {
 		return base
 	}
 	return base - span + g.rng.Intn(span*2+1)
+}
+
+// shopAskingPrice is what the merchant wants for a listed price right now. The
+// discounts are read here, at the moment the price is shown or paid, so a
+// Membership Card bought at this counter takes half off everything still on the
+// shelf — which is the whole reason to buy it first.
+func (g *Game) shopAskingPrice(list int) int {
+	if list <= 0 || g.player == nil {
+		return max(list, 0)
+	}
+	if core.HasRelic(g.player.Relics, "Membership Card") {
+		list /= 2
+	}
+	// Stacks with the Card, and after it: the Courier's cut is 20% of whatever
+	// the shelf is asking by then.
+	if core.HasRelic(g.player.Relics, "The Courier") {
+		list = list * (100 - courierDiscountPercent) / 100
+	}
+	return list
 }
 
 func (g *Game) shopCardPrice(card core.CardData, colorless bool) int {
@@ -106,14 +122,18 @@ func (g *Game) shopPotionPrice(potion core.Potion) int {
 	return g.shopPriceWithVariance(g.shopPotionBasePrice(potion), 5)
 }
 
+// shopRemovalCost is what the merchant charges to purge a card. The escalating
+// figure it climbs (and the Smiling Mask's flat 50) is the list price, so the
+// discounts apply to it like they do to anything else on the shelf: a Mask and a
+// Membership Card together purge for 25.
 func (g *Game) shopRemovalCost() int {
 	if core.HasRelic(g.player.Relics, "Smiling Mask") {
-		return 50
+		return g.shopAskingPrice(50)
 	}
 	if g.player.ShopRemoveCost <= 0 {
 		g.player.ShopRemoveCost = 75
 	}
-	return g.player.ShopRemoveCost
+	return g.shopAskingPrice(g.player.ShopRemoveCost)
 }
 
 func (g *Game) shopCardPool() []core.CardData {
@@ -557,21 +577,21 @@ func (g *Game) runShop() {
 
 		fmt.Println("  Cards:")
 		for i, offer := range classOffers {
-			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, classLabels[i], offer.price, cardOfferDesc(offer.card))
+			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, classLabels[i], g.shopAskingPrice(offer.price), cardOfferDesc(offer.card))
 			cardOptions[option] = offer
 			option++
 		}
 
 		fmt.Println("  Colorless:")
 		for i, offer := range colorlessOffers {
-			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, colorlessLabels[i], offer.price, cardOfferDesc(offer.card))
+			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, colorlessLabels[i], g.shopAskingPrice(offer.price), cardOfferDesc(offer.card))
 			cardOptions[option] = offer
 			option++
 		}
 
 		fmt.Println("  Potions:")
 		for _, offer := range potionOffers {
-			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, offer.potion.Name, offer.price, core.NormalizeEnergy(offer.potion.Desc))
+			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, offer.potion.Name, g.shopAskingPrice(offer.price), core.NormalizeEnergy(offer.potion.Desc))
 			potionOptions[option] = offer
 			option++
 		}
@@ -579,7 +599,7 @@ func (g *Game) runShop() {
 		if len(relicOffers) > 0 {
 			fmt.Println("  Relics:")
 			for _, offer := range relicOffers {
-				fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, offer.relic.Name, offer.price, core.NormalizeEnergy(offer.relic.Desc))
+				fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, offer.relic.Name, g.shopAskingPrice(offer.price), core.NormalizeEnergy(offer.relic.Desc))
 				relicOptions[option] = offer
 				option++
 			}
@@ -605,7 +625,7 @@ func (g *Game) runShop() {
 		}
 
 		if offer, ok := cardOptions[choice]; ok {
-			if g.shopBuyCard(offer.card, offer.price) {
+			if g.shopBuyCard(offer.card, g.shopAskingPrice(offer.price)) {
 				next := classOffers[:0]
 				for _, existing := range classOffers {
 					if existing.card.Name != offer.card.Name {
@@ -640,7 +660,7 @@ func (g *Game) runShop() {
 		}
 
 		if offer, ok := potionOptions[choice]; ok {
-			if g.shopBuyPotion(offer.potion, offer.price) {
+			if g.shopBuyPotion(offer.potion, g.shopAskingPrice(offer.price)) {
 				next := potionOffers[:0]
 				for _, existing := range potionOffers {
 					if existing.potion.Name != offer.potion.Name {
@@ -659,7 +679,7 @@ func (g *Game) runShop() {
 		}
 
 		if offer, ok := relicOptions[choice]; ok {
-			if g.shopBuyRelic(offer.relic, offer.price) {
+			if g.shopBuyRelic(offer.relic, g.shopAskingPrice(offer.price)) {
 				next := relicOffers[:0]
 				for _, existing := range relicOffers {
 					if existing.relic.Name != offer.relic.Name {

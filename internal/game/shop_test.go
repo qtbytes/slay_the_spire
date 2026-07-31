@@ -2,6 +2,7 @@ package game
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -436,11 +437,11 @@ func TestShopRelicPrice_ScalesWithTier(t *testing.T) {
 	}
 }
 
-func TestShopPriceWithVariance_MembershipCardHalvesBasePrice(t *testing.T) {
+func TestShopAskingPrice_MembershipCardHalvesBasePrice(t *testing.T) {
 	g, _ := newTestGame(t)
 
 	base := 150
-	withoutMembership := g.shopPriceWithVariance(base, 0)
+	withoutMembership := g.shopAskingPrice(base)
 	if withoutMembership != 150 {
 		t.Fatalf("expected base price without Membership Card to stay 150, got %d", withoutMembership)
 	}
@@ -450,7 +451,7 @@ func TestShopPriceWithVariance_MembershipCardHalvesBasePrice(t *testing.T) {
 		Desc: "50% discount on all products!",
 	})
 
-	withMembership := g.shopPriceWithVariance(base, 0)
+	withMembership := g.shopAskingPrice(base)
 	if withMembership != 75 {
 		t.Fatalf("expected Membership Card to halve base price to 75, got %d", withMembership)
 	}
@@ -474,16 +475,16 @@ func TestMembershipCard_AppliesToCardRelicAndPotionPrices(t *testing.T) {
 	relicBase := g.shopRelicBasePrice(relicTierCommon)
 	potionBase := g.shopPotionBasePrice(core.Potion{Name: "Fire Potion"})
 
-	if got := g.shopPriceWithVariance(classBase, 0); got != classBase {
+	if got := g.shopAskingPrice(classBase); got != classBase {
 		t.Fatalf("expected deterministic class card price %d, got %d", classBase, got)
 	}
-	if got := g.shopPriceWithVariance(colorlessBase, 0); got != colorlessBase {
+	if got := g.shopAskingPrice(colorlessBase); got != colorlessBase {
 		t.Fatalf("expected deterministic colorless card price %d, got %d", colorlessBase, got)
 	}
-	if got := g.shopPriceWithVariance(relicBase, 0); got != relicBase {
+	if got := g.shopAskingPrice(relicBase); got != relicBase {
 		t.Fatalf("expected deterministic relic price %d, got %d", relicBase, got)
 	}
-	if got := g.shopPriceWithVariance(potionBase, 0); got != potionBase {
+	if got := g.shopAskingPrice(potionBase); got != potionBase {
 		t.Fatalf("expected deterministic potion price %d, got %d", potionBase, got)
 	}
 
@@ -492,16 +493,16 @@ func TestMembershipCard_AppliesToCardRelicAndPotionPrices(t *testing.T) {
 		Desc: "50% discount on all products!",
 	})
 
-	if got := g.shopPriceWithVariance(classBase, 0); got != classBase/2 {
+	if got := g.shopAskingPrice(classBase); got != classBase/2 {
 		t.Fatalf("expected Membership Card to halve class card price from %d to %d, got %d", classBase, classBase/2, got)
 	}
-	if got := g.shopPriceWithVariance(colorlessBase, 0); got != colorlessBase/2 {
+	if got := g.shopAskingPrice(colorlessBase); got != colorlessBase/2 {
 		t.Fatalf("expected Membership Card to halve colorless card price from %d to %d, got %d", colorlessBase, colorlessBase/2, got)
 	}
-	if got := g.shopPriceWithVariance(relicBase, 0); got != relicBase/2 {
+	if got := g.shopAskingPrice(relicBase); got != relicBase/2 {
 		t.Fatalf("expected Membership Card to halve relic price from %d to %d, got %d", relicBase, relicBase/2, got)
 	}
-	if got := g.shopPriceWithVariance(potionBase, 0); got != potionBase/2 {
+	if got := g.shopAskingPrice(potionBase); got != potionBase/2 {
 		t.Fatalf("expected Membership Card to halve potion price from %d to %d, got %d", potionBase, potionBase/2, got)
 	}
 }
@@ -540,7 +541,7 @@ func TestTheCourier_DiscountsAndStacksWithMembershipCard(t *testing.T) {
 	base := 50
 
 	g, _ := newTestGame(t)
-	if got := g.shopPriceWithVariance(base, 0); got != 50 {
+	if got := g.shopAskingPrice(base); got != 50 {
 		t.Fatalf("expected the undiscounted price to be 50, got %d", got)
 	}
 
@@ -548,12 +549,12 @@ func TestTheCourier_DiscountsAndStacksWithMembershipCard(t *testing.T) {
 		Name: "The Courier",
 		Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%.",
 	})
-	if got := g.shopPriceWithVariance(base, 0); got != 40 {
+	if got := g.shopAskingPrice(base); got != 40 {
 		t.Fatalf("expected the Courier to charge 40 of 50, got %d", got)
 	}
 
 	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Membership Card", Desc: "50% discount on all products!"})
-	if got := g.shopPriceWithVariance(base, 0); got != 20 {
+	if got := g.shopAskingPrice(base); got != 20 {
 		t.Fatalf("expected the Card and the Courier to stack to 20 of 50, got %d", got)
 	}
 }
@@ -597,4 +598,81 @@ func TestShop_SoldSlotStaysEmptyWithoutTheCourier(t *testing.T) {
 	if !strings.Contains(out, "14. Leave") || !strings.Contains(out, "You leave the shop.") {
 		t.Fatalf("expected the sold slot to leave the shelf a row shorter, got:\n%s", out)
 	}
+}
+
+// The bug this pair guards: prices were discounted once, when the merchant laid
+// the stock out, so a Membership Card bought at the counter left every price on
+// the shelf exactly where it was and only ever paid off in the *next* shop.
+//
+// Stock is listed at full price and discounted as it is read, so the Card takes
+// half off what is already on the shelf — the purge row included.
+func TestMembershipCard_DiscountsStockAlreadyOnTheShelf(t *testing.T) {
+	g, _ := newTestGame(t)
+	offers := g.shopGenerateRelicOffers()
+	if len(offers) == 0 {
+		t.Fatal("expected the merchant to stock relics")
+	}
+	list := offers[0].price
+	if got := g.shopAskingPrice(list); got != list {
+		t.Fatalf("expected no discount before the Card, got %d of %d", got, list)
+	}
+	if got := g.shopRemovalCost(); got != 75 {
+		t.Fatalf("expected the undiscounted purge to cost 75, got %d", got)
+	}
+
+	// Bought at this counter, after everything above was priced.
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Membership Card",
+		Desc: "50% discount on all products!",
+	})
+
+	if got := g.shopAskingPrice(list); got != list/2 {
+		t.Fatalf("expected the Card to halve the shelf's %d to %d, got %d", list, list/2, got)
+	}
+	if got := g.shopRemovalCost(); got != 37 {
+		t.Fatalf("expected the Card to halve the purge to 37, got %d", got)
+	}
+}
+
+// And it reaches every row: same seed, same stock, every price halved.
+func TestMembershipCard_HalvesEveryPriceOnTheShelf(t *testing.T) {
+	plain, _ := newTestGame(t)
+	member, _ := newTestGame(t)
+	member.player.Relics = append(member.player.Relics, core.Relic{
+		Name: "Membership Card",
+		Desc: "50% discount on all products!",
+	})
+
+	plainOut := captureStdout(t, func() { plain.runShop() })
+	memberOut := captureStdout(t, func() { member.runShop() })
+
+	plainPrices := shopListedPrices(plainOut)
+	memberPrices := shopListedPrices(memberOut)
+	if len(plainPrices) == 0 {
+		t.Fatalf("expected priced rows, got:\n%s", plainOut)
+	}
+	if len(plainPrices) != len(memberPrices) {
+		t.Fatalf("expected the Card to change prices and not the stock: %d rows vs %d\n%s\n%s",
+			len(plainPrices), len(memberPrices), plainOut, memberOut)
+	}
+	for i, full := range plainPrices {
+		if got := memberPrices[i]; got != full/2 {
+			t.Fatalf("row %d: expected %d halved to %d, got %d", i+1, full, full/2, got)
+		}
+	}
+}
+
+// shopListedPrices pulls the gold figures off a shop listing, in the order the
+// rows were printed. The header's "Gold N" carries no "gold" suffix, so only
+// priced rows match.
+func shopListedPrices(out string) []int {
+	var prices []int
+	for _, m := range regexp.MustCompile(`(\d+) gold`).FindAllStringSubmatch(out, -1) {
+		n, err := strconv.Atoi(m[1])
+		if err != nil {
+			continue
+		}
+		prices = append(prices, n)
+	}
+	return prices
 }
