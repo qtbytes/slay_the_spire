@@ -1779,10 +1779,11 @@ func (g *Game) HandleUserTurn() {
 			}
 			card := g.player.Hand[idx]
 			cost := g.playCost(card)
-			if cost == core.CostX && g.player.Energy <= 0 {
-				fmt.Println("  Need at least 1 energy for X-cost.")
-				continue
-			}
+			// An X card is never refused for want of energy: it spends whatever
+			// the pool holds, and an empty pool is a legal X of 0. That is not
+			// always a wasted card — Chemical X pays 2 points into an X of its
+			// own, and a card played is a card played to Shuriken, Sundial and
+			// the rest, whatever it drained.
 			if cost >= 0 && cost > g.player.Energy {
 				fmt.Printf("  Need %d energy, have %d.\n", cost, g.player.Energy)
 				continue

@@ -998,6 +998,88 @@ func TestSetCost_LeavesSentinelCostsAlone(t *testing.T) {
 	}
 }
 
+// An empty energy pool is a legal X of 0, not a reason to refuse the card. The
+// turn loop used to demand at least 1 energy, which locked away the play
+// Chemical X exists for: two points of X that cost nothing at all.
+func TestWhirlwind_PlaysOnAnEmptyEnergyPool(t *testing.T) {
+	g, catalog := newTestGame(t)
+	enemy := en.NewJawWorm(core.NewRng(1))
+	before := enemy.HP
+	g.foes = []*en.Enemy{enemy}
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Chemical X",
+		Desc: "The effects of your cost X cards are increased by 2.",
+	})
+	// A pool the turn's refill leaves empty, and nothing to draw on top of the
+	// one card the hand is meant to hold.
+	g.player.MaxEnergy = 0
+	g.player.DrawPile = nil
+	g.player.DiscardPile = nil
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Whirlwind")}
+	g.queuedKeys = []byte{'1', keyEndTurn}
+
+	out := captureStdout(t, func() { g.HandleUserTurn() })
+
+	if strings.Contains(out, "Need at least 1 energy") {
+		t.Fatalf("expected an empty pool to allow the play, got:\n%s", out)
+	}
+	// Chemical X's two points, 5 damage each.
+	if got := before - enemy.HP; got != 10 {
+		t.Fatalf("expected two free hits for 10 damage, got %d", got)
+	}
+}
+
+// Without the relic the same play lands nothing — and is still a play: the card
+// is spent, which is all Shuriken, Sundial and the rest are counting.
+func TestWhirlwind_EmptyPoolWithoutChemicalXSpendsTheCardForNothing(t *testing.T) {
+	g, catalog := newTestGame(t)
+	enemy := en.NewJawWorm(core.NewRng(1))
+	before := enemy.HP
+	g.foes = []*en.Enemy{enemy}
+	g.player.MaxEnergy = 0
+	g.player.DrawPile = nil
+	g.player.DiscardPile = nil
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Whirlwind")}
+	g.queuedKeys = []byte{'1', keyEndTurn}
+
+	captureStdout(t, func() { g.HandleUserTurn() })
+
+	if got := enemy.HP; got != before {
+		t.Fatalf("expected an X of 0 to land nothing, got enemy HP %d of %d", got, before)
+	}
+	if got := g.player.CardsPlayedThisTurn; got != 1 {
+		t.Fatalf("expected the card to count as played, got %d", got)
+	}
+}
+
+// And the hand says as much before the card is thrown: no unaffordable mark on
+// a card that can be played, and ×0 rather than a bare figure that reads as one
+// hint of damage the swing will not land.
+func TestWhirlwind_HandReadsAnEmptyPoolAsZeroHits(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.Energy = 0
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Whirlwind")}
+
+	out := captureStdout(t, func() { g.printCombatState() })
+
+	line := ""
+	for _, l := range strings.Split(out, "\n") {
+		if strings.Contains(l, "Whirlwind") {
+			line = l
+		}
+	}
+	if line == "" {
+		t.Fatalf("expected Whirlwind in the hand, got:\n%s", out)
+	}
+	if strings.Contains(line, "!") {
+		t.Fatalf("expected no unaffordable mark on a playable X card, got %q", line)
+	}
+	if !strings.Contains(line, "×0") {
+		t.Fatalf("expected the tag to show no hits, got %q", line)
+	}
+}
+
 // Chemical X adds 2 to the X of any X card, not just Whirlwind — the driver
 // banks it, so every X card gets it without knowing the relic exists.
 func TestChemicalX_AppliesToEveryXCard(t *testing.T) {

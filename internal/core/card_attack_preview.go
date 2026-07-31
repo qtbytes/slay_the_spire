@@ -39,8 +39,10 @@ func AttackPreview(r *Role, card *Card) (AttackInfo, bool) {
 		return AttackInfo{}, false
 	}
 	info := f(r, card)
-	if info.Hits < 1 {
-		info.Hits = 1
+	// Zero hits is a real answer, not a broken one: a Whirlwind thrown at an
+	// empty energy pool swings no times. Only a negative count is nonsense.
+	if info.Hits < 0 {
+		info.Hits = 0
 	}
 	// The flat relic bonuses ride the card's damage, so the hand shows them:
 	// CalcDamage adds the same figure when the card is in flight, and nothing is
@@ -149,7 +151,7 @@ func init() {
 			if HasRelic(r.Relics, "Chemical X") {
 				hits += 2
 			}
-			return AttackInfo{PerHit: upgradedValue(card, 5, 8), Hits: max(1, hits), AOE: true}
+			return AttackInfo{PerHit: upgradedValue(card, 5, 8), Hits: max(0, hits), AOE: true}
 		},
 		"Fiend Fire": func(r *Role, card *Card) AttackInfo {
 			return AttackInfo{PerHit: upgradedValue(card, 7, 10), Hits: max(1, len(r.Hand))}

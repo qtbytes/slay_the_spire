@@ -64,13 +64,10 @@ func (g *Game) printCombatState() {
 		if blocked {
 			costLabel = "U"
 		}
-		// An X card is affordable whenever the pool holds anything at all; every
-		// other card needs its printed cost. This mirrors the play-time check,
-		// so a card marked playable always is.
+		// A sentinel cost is negative, so an X card is affordable whatever the
+		// pool holds — including nothing, which buys an X of 0. This mirrors the
+		// play-time check, so a card marked playable always is.
 		unaffordable := cost > g.player.Energy
-		if cost == core.CostX {
-			unaffordable = g.player.Energy <= 0
-		}
 		affordable := " "
 		if blocked || c.Type == core.TypeCurse || unaffordable {
 			affordable = "!"
@@ -129,7 +126,10 @@ func (g *Game) attackDamageTag(c *core.Card) string {
 		perHit *= 2
 	}
 	tag := fmt.Sprintf("  → %d", perHit)
-	if info.Hits > 1 {
+	// Any count but one is worth spelling out, ×0 above all: a Whirlwind with no
+	// energy behind it is playable, and the hand has to say that it will land
+	// nothing rather than imply the single hit the bare figure reads as.
+	if info.Hits != 1 {
 		tag += fmt.Sprintf("×%d", info.Hits)
 	}
 	tag += " dmg"
