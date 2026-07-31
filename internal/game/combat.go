@@ -1448,6 +1448,12 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 
 	card.ClearTempCost()
 
+	// What the play earns the player, now that the play is over: Shuriken's
+	// Strength, Kunai's Dexterity, the Fan's Block, Nunchaku's energy. Paid here
+	// rather than at OnCardPlayed so none of it can reach back and change the
+	// card that earned it — the third Attack swings before the Strength lands.
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardResolved(g, card.Type) })
+
 	// The card is filed away, so the hand this reads is the one the curse is
 	// actually left sitting in.
 	g.payPainForPlaying()

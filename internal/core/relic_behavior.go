@@ -43,7 +43,17 @@ type RelicBehavior interface {
 	OnCombatStart(ctx RelicContext)
 	OnPlayerTurnStart(ctx RelicContext)
 	OnPlayerTurnEnd(ctx RelicContext)
+	// OnCardPlayed fires as the play is committed, before the card resolves. It
+	// is for the relics that shape the swing about to be thrown — the Pen Nib
+	// doubling its tenth Attack — and nothing else belongs here: a relic that
+	// pays the player for the play must not pay them in time to change it.
 	OnCardPlayed(ctx RelicContext, cardType CardType)
+	// OnCardResolved fires once the card has finished, replays included. This is
+	// where a play is paid for: Shuriken's Strength, Kunai's Dexterity, the
+	// Ornamental Fan's Block, Nunchaku's energy. The card that earned them is
+	// already spent, so the third Attack does not swing with the Strength it just
+	// won, and Body Slam is not thrown for the Fan's Block.
+	OnCardResolved(ctx RelicContext, cardType CardType)
 	// OnDrawPileShuffled fires each time the discard pile is shuffled back into
 	// the draw pile — The Abacus and the Sundial both count those.
 	OnDrawPileShuffled(ctx RelicContext)
@@ -64,15 +74,16 @@ type RelicBehavior interface {
 // behavior and override only the hooks that matter.
 type BaseRelicBehavior struct{}
 
-func (BaseRelicBehavior) OnCombatStart(RelicContext)          {}
-func (BaseRelicBehavior) OnPlayerTurnStart(RelicContext)      {}
-func (BaseRelicBehavior) OnPlayerTurnEnd(RelicContext)        {}
-func (BaseRelicBehavior) OnCardPlayed(RelicContext, CardType) {}
-func (BaseRelicBehavior) OnDrawPileShuffled(RelicContext)     {}
-func (BaseRelicBehavior) OnCardExhausted(RelicContext)        {}
-func (BaseRelicBehavior) OnPlayerLoseHP(RelicContext, int)    {}
-func (BaseRelicBehavior) OnEnemyKilled(RelicContext)          {}
-func (BaseRelicBehavior) OnCombatEnd(RelicContext)            {}
+func (BaseRelicBehavior) OnCombatStart(RelicContext)            {}
+func (BaseRelicBehavior) OnPlayerTurnStart(RelicContext)        {}
+func (BaseRelicBehavior) OnPlayerTurnEnd(RelicContext)          {}
+func (BaseRelicBehavior) OnCardPlayed(RelicContext, CardType)   {}
+func (BaseRelicBehavior) OnCardResolved(RelicContext, CardType) {}
+func (BaseRelicBehavior) OnDrawPileShuffled(RelicContext)       {}
+func (BaseRelicBehavior) OnCardExhausted(RelicContext)          {}
+func (BaseRelicBehavior) OnPlayerLoseHP(RelicContext, int)      {}
+func (BaseRelicBehavior) OnEnemyKilled(RelicContext)            {}
+func (BaseRelicBehavior) OnCombatEnd(RelicContext)              {}
 
 // relicBehaviorCtors maps a relic name to a constructor for its behavior.
 // Behaviors self-register from init(); see RegisterRelicBehavior.
@@ -92,7 +103,7 @@ func RegisterRelicBehavior(name string, ctor func() RelicBehavior) {
 //
 // This bus owns the combat lifecycle, where relics react to events and where
 // new-class relics will attach: OnCombatStart, OnPlayerTurnStart/End,
-// OnCardPlayed, OnDrawPileShuffled, OnCardExhausted, OnPlayerLoseHP,
+// OnCardPlayed, OnCardResolved, OnDrawPileShuffled, OnCardExhausted, OnPlayerLoseHP,
 // OnEnemyKilled, OnCombatEnd. Adding such a relic is one behavior struct plus one
 // RegisterRelicBehavior call.
 //
@@ -325,7 +336,7 @@ type nunchakuBehavior struct {
 
 func (b *nunchakuBehavior) Counter() (int, int)        { return b.count, 10 }
 func (b *nunchakuBehavior) OnCombatStart(RelicContext) { b.count = 0 }
-func (b *nunchakuBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+func (b *nunchakuBehavior) OnCardResolved(ctx RelicContext, cardType CardType) {
 	if cardType != TypeAttack {
 		return
 	}
@@ -467,7 +478,7 @@ type kunaiBehavior struct {
 func (b *kunaiBehavior) Counter() (int, int)            { return b.count, 3 }
 func (b *kunaiBehavior) OnCombatStart(RelicContext)     { b.count = 0 }
 func (b *kunaiBehavior) OnPlayerTurnStart(RelicContext) { b.count = 0 }
-func (b *kunaiBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+func (b *kunaiBehavior) OnCardResolved(ctx RelicContext, cardType CardType) {
 	if cardType != TypeAttack {
 		return
 	}
@@ -489,7 +500,7 @@ type shurikenBehavior struct {
 func (b *shurikenBehavior) Counter() (int, int)            { return b.count, 3 }
 func (b *shurikenBehavior) OnCombatStart(RelicContext)     { b.count = 0 }
 func (b *shurikenBehavior) OnPlayerTurnStart(RelicContext) { b.count = 0 }
-func (b *shurikenBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+func (b *shurikenBehavior) OnCardResolved(ctx RelicContext, cardType CardType) {
 	if cardType != TypeAttack {
 		return
 	}
@@ -511,7 +522,7 @@ type ornamentalFanBehavior struct {
 func (b *ornamentalFanBehavior) Counter() (int, int)            { return b.count, 3 }
 func (b *ornamentalFanBehavior) OnCombatStart(RelicContext)     { b.count = 0 }
 func (b *ornamentalFanBehavior) OnPlayerTurnStart(RelicContext) { b.count = 0 }
-func (b *ornamentalFanBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+func (b *ornamentalFanBehavior) OnCardResolved(ctx RelicContext, cardType CardType) {
 	if cardType != TypeAttack {
 		return
 	}
@@ -532,7 +543,7 @@ type letterOpenerBehavior struct {
 func (b *letterOpenerBehavior) Counter() (int, int)            { return b.count, 3 }
 func (b *letterOpenerBehavior) OnCombatStart(RelicContext)     { b.count = 0 }
 func (b *letterOpenerBehavior) OnPlayerTurnStart(RelicContext) { b.count = 0 }
-func (b *letterOpenerBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+func (b *letterOpenerBehavior) OnCardResolved(ctx RelicContext, cardType CardType) {
 	if cardType != TypeSkill {
 		return
 	}
@@ -552,7 +563,7 @@ type inkBottleBehavior struct {
 
 func (b *inkBottleBehavior) Counter() (int, int)        { return b.count, 10 }
 func (b *inkBottleBehavior) OnCombatStart(RelicContext) { b.count = 0 }
-func (b *inkBottleBehavior) OnCardPlayed(ctx RelicContext, _ CardType) {
+func (b *inkBottleBehavior) OnCardResolved(ctx RelicContext, _ CardType) {
 	b.count++
 	if b.count >= 10 {
 		b.count = 0
@@ -577,7 +588,7 @@ func (clockworkSouvenirBehavior) OnCombatStart(ctx RelicContext) {
 // birdFacedUrnBehavior heals 2 HP on every Power played.
 type birdFacedUrnBehavior struct{ BaseRelicBehavior }
 
-func (birdFacedUrnBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+func (birdFacedUrnBehavior) OnCardResolved(ctx RelicContext, cardType CardType) {
 	if cardType != TypePower {
 		return
 	}
@@ -589,7 +600,7 @@ func (birdFacedUrnBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
 // every Power played.
 type mummifiedHandBehavior struct{ BaseRelicBehavior }
 
-func (mummifiedHandBehavior) OnCardPlayed(ctx RelicContext, cardType CardType) {
+func (mummifiedHandBehavior) OnCardResolved(ctx RelicContext, cardType CardType) {
 	if cardType != TypePower {
 		return
 	}
