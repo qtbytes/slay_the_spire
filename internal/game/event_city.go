@@ -54,7 +54,7 @@ func (t TradeRelic) Apply(g *Game) {
 	}
 	g.player.Relics = core.RemoveRelic(g.player.Relics, t.give)
 	fmt.Printf("  You place %s on the altar.\n", t.give)
-	g.offerRelic(t.take)
+	g.grantRelic(t.take)
 }
 
 // hasRelicPrereq gates a choice on holding a particular relic.
@@ -528,7 +528,7 @@ func (r GainRandomRelicOfTier) Apply(g *Game) {
 	if !ok {
 		return
 	}
-	g.offerRelic(relic)
+	g.grantRelic(relic)
 }
 
 type ConditionalCurse struct {

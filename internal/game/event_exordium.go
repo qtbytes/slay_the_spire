@@ -406,7 +406,7 @@ func (deadAdventurerSearch) Apply(g *Game) {
 		case "gold":
 			GainGold{amount: 30}.Apply(g)
 		case "relic":
-			GainRandomRelic{}.Apply(g)
+			FindRandomRelic{}.Apply(g)
 		default:
 			fmt.Println("  You find nothing of use.")
 		}

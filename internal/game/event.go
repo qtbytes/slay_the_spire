@@ -91,20 +91,28 @@ func (a AddMaxHP) Apply(g *Game) {
 	fmt.Println(g.player)
 }
 
-// offerRelic hands the player a relic an event has turned up and lets them take
-// it or leave it. Every relic an event grants goes through here, so events match
-// the boss chest (claimChestRelics) and the combat rewards, where nothing is
-// forced into the inventory: a relic the run is better off without — a Mark of
-// the Bloom, a Spirit Poop — can be declined on the spot. It returns whether the
-// relic was taken.
+// grantRelic hands over a relic the player has already agreed to and says what
+// it turned out to be. This is the usual way an event pays a relic out: taking
+// the choice was the decision — "Obtain Warped Tongs", "Obtain a random face
+// relic" — and asking again underneath it is asking twice.
+func (g *Game) grantRelic(relic core.Relic) {
+	if g == nil || g.player == nil || relic.Name == "" {
+		return
+	}
+	// No trailing period: the relic renders as "Name — Description", and the
+	// description brings its own.
+	fmt.Printf("  You obtain %v\n", relic)
+	g.obtainRelic(relic)
+}
+
+// offerRelic is for the relic no choice promised: the one a Dead Adventurer's
+// corpse happens to be holding, the one a Wheel of Change happens to stop on. A
+// find is news, and news is worth a decision — a Mark of the Bloom that turns up
+// unasked can be left where it lies. It returns whether the relic was taken.
 //
 // Only an explicit "leave" declines. A headless game answers no menu index at
 // all (g.Read returns the quit key), and that reads as taking it, which keeps a
 // scripted run collecting what the events offer.
-//
-// Neow's two relic bargains are deliberately not routed here: the starter is
-// already gone by the time the Boss relic lands, so declining it would be a pure
-// loss rather than a choice.
 func (g *Game) offerRelic(relic core.Relic) bool {
 	if g == nil || g.player == nil || relic.Name == "" {
 		return false
@@ -138,7 +146,7 @@ func (a AppendRelic) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	g.offerRelic(a.relic)
+	g.grantRelic(a.relic)
 }
 
 // BossRelicSwap is Neow's gamble: your starter relic for a random Boss relic.
@@ -406,6 +414,26 @@ func (r GainRandomRelic) String() string {
 }
 
 func (r GainRandomRelic) Apply(g *Game) {
+	if g == nil {
+		return
+	}
+	relic, ok := g.randomCombatRelic()
+	if !ok {
+		return
+	}
+	g.grantRelic(relic)
+}
+
+// FindRandomRelic is a relic nobody promised: what a corpse happened to be
+// holding, where a wheel happened to stop. Offered rather than handed over,
+// because the player agreed to search or to spin, not to carry this.
+type FindRandomRelic struct{}
+
+func (FindRandomRelic) String() string {
+	return "Find a random relic, to take or to leave."
+}
+
+func (FindRandomRelic) Apply(g *Game) {
 	if g == nil {
 		return
 	}
@@ -692,7 +720,7 @@ func (r GainSpecificRelic) Apply(g *Game) {
 	if g == nil || g.player == nil || r.relic.Name == "" {
 		return
 	}
-	g.offerRelic(r.relic)
+	g.grantRelic(r.relic)
 }
 
 type GainSpecificCard struct {

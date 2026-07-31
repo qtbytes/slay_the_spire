@@ -311,38 +311,13 @@ func TestAppendRelic_OldCoinAppliesPickupEffect(t *testing.T) {
 	}
 }
 
-// An event relic is an offer, not a delivery: the boss chest and the combat
-// rewards both let a relic be left behind, and events now do too. Leaving one
-// must cost nothing — no relic, and none of its pickup effect either.
-func TestEventRelic_CanBeLeftBehind(t *testing.T) {
+// A relic the choice named is a relic the player has already said yes to:
+// "Obtain a random face relic" is the decision, and asking again underneath it
+// is asking twice. It arrives outright, pickup effect and all.
+func TestEventRelic_NamedByTheChoiceIsGrantedOutright(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.MAX_HP, g.player.HP = 80, 60
-	before := len(g.player.Relics)
-	g.queuedInputs = []uint{2} // Leave it
-
-	out := captureStdout(t, func() {
-		GainSpecificRelic{relic: core.Relic{
-			Name: "Strawberry",
-			Desc: "Upon pickup, raise your Max HP by 7.",
-		}}.Apply(g)
-	})
-
-	if core.HasRelic(g.player.Relics, "Strawberry") || len(g.player.Relics) != before {
-		t.Fatalf("expected the Strawberry left behind, relics: %v", g.player.Relics)
-	}
-	if g.player.MAX_HP != 80 {
-		t.Fatalf("expected no pickup effect from a relic never picked up, Max HP %d", g.player.MAX_HP)
-	}
-	if !strings.Contains(out, "You leave Strawberry behind.") {
-		t.Fatalf("expected the offer to say what was left, got:\n%s", out)
-	}
-}
-
-// Taking it is still the whole of the old behavior, pickup effect and all.
-func TestEventRelic_TakenOnRequest(t *testing.T) {
-	g, _ := newTestGame(t)
-	g.player.MAX_HP, g.player.HP = 80, 60
-	g.queuedInputs = []uint{1} // Take it
+	g.queuedInputs = []uint{2} // would decline, if anything asked
 
 	out := captureStdout(t, func() {
 		GainSpecificRelic{relic: core.Relic{
@@ -352,29 +327,41 @@ func TestEventRelic_TakenOnRequest(t *testing.T) {
 	})
 
 	if !core.HasRelic(g.player.Relics, "Strawberry") {
-		t.Fatalf("expected the Strawberry taken, relics: %v", g.player.Relics)
+		t.Fatalf("expected the Strawberry granted outright, relics: %v", g.player.Relics)
 	}
 	if g.player.MAX_HP != 87 || g.player.HP != 67 {
 		t.Fatalf("expected the pickup effect to land, HP %d/%d", g.player.HP, g.player.MAX_HP)
 	}
-	for _, want := range []string{"1. Take it", "2. Leave it", "You obtain Strawberry."} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("expected the offer to show %q, got:\n%s", want, out)
-		}
+	if strings.Contains(out, "Take it") {
+		t.Fatalf("expected no second prompt for a relic the choice named, got:\n%s", out)
+	}
+	if len(g.queuedInputs) != 1 {
+		t.Fatal("expected the grant to consume no input")
 	}
 }
 
-// The relic an event rolls at random is offered on the same terms as the one it
-// names — every route into the inventory asks first.
-func TestEventRandomRelic_CanBeLeftBehind(t *testing.T) {
+// A relic nobody promised is a find, and a find is a decision: what the corpse
+// was holding or where the wheel stopped can be left where it lies, and leaving
+// it costs nothing — no relic, and none of its pickup effect either.
+func TestEventRelic_AFindCanBeLeftBehind(t *testing.T) {
 	g, _ := newTestGame(t)
 	before := len(g.player.Relics)
-	g.queuedInputs = []uint{2} // Leave it
+	g.queuedInputs = []uint{2} // leave it
 
-	captureStdout(t, func() { GainRandomRelic{}.Apply(g) })
+	out := captureStdout(t, func() { FindRandomRelic{}.Apply(g) })
 
 	if got := len(g.player.Relics); got != before {
-		t.Fatalf("expected the rolled relic left behind, relic count %d -> %d", before, got)
+		t.Fatalf("expected the find left behind, relic count %d -> %d", before, got)
+	}
+	if !strings.Contains(out, "You leave") {
+		t.Fatalf("expected the offer to say what was left, got:\n%s", out)
+	}
+
+	// Taking it is the other half.
+	g.queuedInputs = []uint{1}
+	captureStdout(t, func() { FindRandomRelic{}.Apply(g) })
+	if got := len(g.player.Relics); got != before+1 {
+		t.Fatalf("expected the find taken on request, relic count %d -> %d", before, got)
 	}
 }
 

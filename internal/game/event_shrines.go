@@ -21,7 +21,7 @@ func (r GainRandomFaceRelic) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	g.offerRelic(g.randomFaceRelic())
+	g.grantRelic(g.randomFaceRelic())
 }
 
 type WomanInBlueLeave struct{}
@@ -64,7 +64,7 @@ func (r GainRandomRelicFromMeeting) Apply(g *Game) {
 	if !ok {
 		return
 	}
-	g.offerRelic(relic)
+	g.grantRelic(relic)
 }
 
 type LoseRandomMeetingGold struct{}
@@ -405,7 +405,7 @@ func (bonfireOffer) Apply(g *Game) {
 	switch {
 	case ctype == core.TypeCurse:
 		fmt.Println("  The flames roar.")
-		g.offerRelic(core.Relic{Name: "Spirit Poop", Desc: "It's smelly and gross."})
+		g.grantRelic(core.Relic{Name: "Spirit Poop", Desc: "It's smelly and gross."})
 	case rarity == core.RarityBasic:
 		fmt.Println("  The flames flicker weakly. Nothing happens.")
 	case rarity == core.RarityCommon || ctype == core.TypeStatus:
@@ -463,7 +463,7 @@ func (wheelOfChangeSpin) Apply(g *Game) {
 		GainGold{amount: wheelOfChangeGold(g)}.Apply(g)
 	case 1:
 		fmt.Println("  The wheel lands on treasure!")
-		GainRandomRelic{}.Apply(g)
+		FindRandomRelic{}.Apply(g)
 	case 2:
 		fmt.Println("  The wheel lands on renewal!")
 		Heal{percent: 100}.Apply(g)
