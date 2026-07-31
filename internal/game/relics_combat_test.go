@@ -2978,3 +2978,29 @@ func TestOrnamentalFan_BlockLandsAfterTheThirdAttack(t *testing.T) {
 		t.Fatalf("expected the Fan's 4 Block to land after the card, Block %d", got)
 	}
 }
+
+// The tongs name the card they took, not the one they made: you had a Bash and
+// now you have a Bash+, so "upgrades Bash+ for combat" names the wrong card.
+func TestWarpedTongs_NamesTheCardItUpgraded(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Warped Tongs",
+		Desc: "At the start of your turn, Upgrade a random card in your hand for the rest of combat.",
+	})
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.queuedKeys = []byte{keyEndTurn}
+
+	out := captureStdout(t, func() { g.HandleUserTurn() })
+
+	if !strings.Contains(out, "Warped Tongs upgrades Bash for combat.") {
+		t.Fatalf("expected the tongs to name the card they took, got:\n%s", out)
+	}
+	if strings.Contains(out, "upgrades Bash+ for combat") {
+		t.Fatalf("expected no upgrade marker on the card named, got:\n%s", out)
+	}
+	// It did upgrade it, all the same — the hand is in the discard by now.
+	if len(g.player.DiscardPile) != 1 || !g.player.DiscardPile[0].IsUpgraded() {
+		t.Fatalf("expected the card to be upgraded for combat, discard: %v", g.player.DiscardPile)
+	}
+}

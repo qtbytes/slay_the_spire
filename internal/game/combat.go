@@ -1671,8 +1671,11 @@ func (g *Game) HandleUserTurn() {
 		}
 		if len(upgradeable) > 0 {
 			card := upgradeable[g.rng.Intn(len(upgradeable))]
+			// Named before the upgrade: the tongs take a Bash and give you a
+			// Bash+, so "upgrades Bash+" names the card that came out.
+			name := cardMenuName(card)
 			card.UpgradeForCombat()
-			fmt.Printf("  Warped Tongs upgrades %s for combat.\n", cardMenuName(card))
+			fmt.Printf("  Warped Tongs upgrades %s for combat.\n", name)
 		}
 	}
 	if g.player.MagnetismCount > 0 {
