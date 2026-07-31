@@ -102,18 +102,36 @@ func TestEndingEncounters(t *testing.T) {
 	}
 }
 
-// Nothing is handed out for putting the Heart down: the climb is over and
-// there is no floor left to spend a reward on.
-func TestHeartGrantsNoRewards(t *testing.T) {
+// Nothing is handed out for putting the Heart down, and nothing for the
+// Beyond's boss either: past that one lies a door rather than another act, so
+// the Spire pays for the two bosses that open a way it has already shown you
+// and for no others.
+func TestBossesPastTheClimbGrantNoRewards(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.act = actmap.FinalAct
 	g.inBossCombat = true
-	if !g.isFinalBossFight() {
-		t.Fatal("expected the Heart to count as the run's last fight")
+
+	for _, act := range []int{3, actmap.FinalAct} {
+		g.act = act
+		if !g.isUnrewardedBossFight() {
+			t.Fatalf("expected the Act %d boss to hand out nothing", act)
+		}
 	}
-	g.act = 3
-	if g.isFinalBossFight() {
-		t.Fatal("expected the Beyond's boss to still hand out rewards")
+	for _, act := range []int{1, 2} {
+		g.act = act
+		if g.isUnrewardedBossFight() {
+			t.Fatalf("expected the Act %d boss to still pay out", act)
+		}
+	}
+}
+
+// The boss chest follows only the two bosses that open the next act. The
+// Beyond's boss is followed by the door on floor 51 instead, which is where the
+// run's card reward, gold and boss relic used to be handed out.
+func TestBeyondBossHasNoBossChest(t *testing.T) {
+	for act, want := range map[int]bool{1: true, 2: true, 3: false, 4: false} {
+		if got := !actmap.BossEndsTheClimb(act); got != want {
+			t.Errorf("act %d: boss chest = %v, want %v", act, got, want)
+		}
 	}
 }
 

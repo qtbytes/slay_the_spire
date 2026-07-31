@@ -2091,11 +2091,12 @@ func (g *Game) applyActUpgradeChance(cards []core.CardData) []core.CardData {
 }
 
 // grantCombatRewards gives post-combat healing, then lets the player claim
-// rewards in any order — unless the fight just won was the last one. The
-// Heart ends the climb, and there is no floor left to spend gold, a potion or a
-// card on, so the Spire offers nothing for it.
+// rewards in any order — unless the fight just won was one of the two the Spire
+// pays nothing for. The Heart ends the climb outright, and the Beyond's boss
+// ends it too unless the three keys open the door past it; neither leaves a
+// floor to spend gold, a potion or a card on that the run is owed anything for.
 func (g *Game) grantCombatRewards() {
-	final := g.isFinalBossFight()
+	final := g.isUnrewardedBossFight()
 	g.finishCombat()
 	if final {
 		return
@@ -2103,10 +2104,11 @@ func (g *Game) grantCombatRewards() {
 	g.presentCombatRewards()
 }
 
-// isFinalBossFight reports whether the fight in progress is the run's last: the
-// boss of the final act.
-func (g *Game) isFinalBossFight() bool {
-	return g.inBossCombat && g.act >= actmap.FinalAct
+// isUnrewardedBossFight reports whether the fight in progress is a boss the
+// Spire pays nothing for: the Beyond's, which is followed by a locked door
+// rather than by another act, and the Heart, which is followed by nothing.
+func (g *Game) isUnrewardedBossFight() bool {
+	return g.inBossCombat && actmap.BossEndsTheClimb(g.act)
 }
 
 // finishCombat applies end-of-combat HP effects and tears down combat-only

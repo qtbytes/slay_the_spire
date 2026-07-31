@@ -799,8 +799,9 @@ type Game struct {
 	testNoInput          bool
 
 	// act map state
-	act          int  // 1 = the Exordium, 2 = the City
-	actCompleted bool // the current act's boss has fallen; runRun may move on
+	act          int       // 1 = the Exordium, 2 = the City
+	keys         spireKeys // the three that open the door past the Beyond
+	actCompleted bool      // the current act's boss has fallen; runRun may move on
 	actMap       *actmap.ActMap
 	mapVisited   map[[2]int]bool
 	mapNextFloor int
@@ -1024,6 +1025,11 @@ func (g *Game) runRun() {
 	// Each act sets actCompleted when its boss falls; anything else (death,
 	// quitting at a prompt) ends the run here.
 	for g.actCompleted && g.player.HP > 0 && g.act < actmap.FinalAct {
+		// The Beyond does not open into the Ending on its own: what follows its
+		// boss is a door, and a run without the three keys stops at it.
+		if actmap.BossEndsTheClimb(g.act) && !g.runSpireGate() {
+			return
+		}
 		g.act++
 		g.healBetweenActs()
 		g.beginAct()
@@ -2221,10 +2227,12 @@ func (g *Game) runBoss() {
 // Exordium, 34 in the City, one past the boss it follows — rather than as a
 // postscript to the boss fight on the boss's own floor.
 //
-// The Ending has no such floor: the Heart is the end of the climb, and the
-// Spire hands out nothing for putting it down (see grantCombatRewards).
+// Only the two bosses that open the way into another act are followed by one.
+// The Beyond's boss is followed by the door instead (floor 51, see
+// runSpireGate), and the Heart by nothing at all: neither pays out (see
+// grantCombatRewards).
 func (g *Game) runBossChestRoom() {
-	if g.act >= actmap.FinalAct {
+	if actmap.BossEndsTheClimb(g.act) {
 		return
 	}
 	g.floor = uint8(actmap.FirstFloor(g.act) + actmap.ActFloors + 1)

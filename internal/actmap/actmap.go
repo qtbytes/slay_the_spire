@@ -100,6 +100,13 @@ var actNames = []string{"The Exordium", "The City", "The Beyond", "The Ending"}
 // FinalAct is the last act implemented. Beating its boss ends the run.
 const FinalAct = 4
 
+// BossEndsTheClimb reports whether an act's boss is the last fight of the Spire
+// as the run knows it: the Beyond's, past which the way on is a locked door and
+// not another act, and the Ending's, past which there is nothing. Neither is
+// followed by a boss chest and neither hands out rewards — the Spire pays for
+// the two bosses that open a way it has already shown you, and not for these.
+func BossEndsTheClimb(act int) bool { return act >= FinalAct-1 }
+
 // ActName returns the act's title, or a bare "Act N" for one with no name yet.
 func ActName(act int) string {
 	if act >= 1 && act <= len(actNames) {

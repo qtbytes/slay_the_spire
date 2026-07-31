@@ -47,6 +47,9 @@ func midRunGame(t *testing.T, catalog *cards.Catalog) *Game {
 	g.lastNormalEncounter = "Cultist"
 	g.lastCombatWasElite = true
 	g.seenRelicPools = map[string]bool{"combat-common:Anchor": true}
+	// Two of the three keys: what the door on floor 51 will ask after, and the
+	// kind of state a run loses outright if the save forgets it.
+	g.keys = spireKeys{Ruby: true, Sapphire: true}
 
 	g.player.HP = 55
 	g.player.Gold = 150
@@ -130,6 +133,9 @@ func TestSaveLoad_RoundTrip(t *testing.T) {
 	}
 	if loaded.combatCount != 3 || loaded.floor != 2 || !loaded.lastCombatWasElite {
 		t.Fatalf("bookkeeping not restored")
+	}
+	if loaded.keys != (spireKeys{Ruby: true, Sapphire: true}) {
+		t.Fatalf("keys not restored: %+v", loaded.keys)
 	}
 	if snapshotEventRamp(loaded.eventRamp) != snapshotEventRamp(g.eventRamp) {
 		t.Fatalf("event ramp not restored")

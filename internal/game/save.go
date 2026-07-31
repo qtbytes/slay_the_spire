@@ -144,7 +144,11 @@ type SaveState struct {
 	StrangeSpoonSet     bool
 	StrangeSpoonValue   bool
 
-	Act          int // which act the run is in; 0 in saves written before Act 2
+	Act int // which act the run is in; 0 in saves written before Act 2
+	// Keys is which of the three the run has found. Absent from saves written
+	// before the door on floor 51 existed, which come back with none — correct,
+	// since no such run was ever offered one.
+	Keys         spireKeys
 	ActMap       *actmap.ActMap
 	MapVisited   []nodeRef
 	MapNextFloor int
@@ -230,6 +234,7 @@ func (g *Game) snapshot(phase string, current *actmap.MapNode) (*SaveState, erro
 		PendingCombatGold:   g.pendingCombatGold,
 		SeenRelicPools:      g.seenRelicPools,
 		Act:                 g.act,
+		Keys:                g.keys,
 		ActMap:              g.actMap,
 		MapVisited:          visited,
 		MapNextFloor:        g.mapNextFloor,
@@ -412,6 +417,7 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 		pendingCombatGold:   st.PendingCombatGold,
 		seenRelicPools:      st.SeenRelicPools,
 		act:                 max(st.Act, 1),
+		keys:                st.Keys,
 		actMap:              st.ActMap,
 		mapVisited:          visited,
 		mapNextFloor:        st.MapNextFloor,
