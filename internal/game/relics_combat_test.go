@@ -3004,3 +3004,83 @@ func TestWarpedTongs_NamesTheCardItUpgraded(t *testing.T) {
 		t.Fatalf("expected the card to be upgraded for combat, discard: %v", g.player.DiscardPile)
 	}
 }
+
+// Mummified Hand never spends its discount on a card that cannot use it: one
+// that is already free, and one that can never be played at all. It used to
+// pick out of the whole hand, so a Power played with a Void in hand announced
+// that the Void was free this turn.
+func TestMummifiedHand_SkipsCardsWithNoPriceToTake(t *testing.T) {
+	g, catalog := newTestGame(t)
+	alreadyFree := mustIroncladCard(t, catalog, "Defend")
+	alreadyFree.SetTempCost(0)
+	g.player.Hand = []*core.Card{
+		mustStatusCard(t, catalog, "Void"),        // unplayable
+		mustCurseCard(t, catalog, "Regret"),       // unplayable
+		mustIroncladCard(t, catalog, "Whirlwind"), // X: a sentinel, not a price
+		alreadyFree,
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Bash"),
+	}
+
+	// The two that cost something, one per Power played, and then nothing.
+	freed := map[string]bool{}
+	for range 2 {
+		card := g.MakeRandomCardInHandFree()
+		if card == nil {
+			t.Fatalf("expected a card with a price on it, got none (freed %v)", freed)
+		}
+		if card.Name != "Strike" && card.Name != "Bash" {
+			t.Fatalf("expected the discount to go to a card that can use it, got %s", card.Name)
+		}
+		if freed[card.Name] {
+			t.Fatalf("expected the discount not to land twice on %s", card.Name)
+		}
+		freed[card.Name] = true
+	}
+	if card := g.MakeRandomCardInHandFree(); card != nil {
+		t.Fatalf("expected nothing left worth discounting, got %s", card.Name)
+	}
+}
+
+// Corruption is the case the wiki calls out: it frees every Skill before the
+// relic looks, so the relic looks past them.
+func TestMummifiedHand_SkipsSkillsFreedByCorruption(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Corruption = true
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Shrug It Off"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+
+	card := g.MakeRandomCardInHandFree()
+
+	if card == nil || card.Name != "Strike" {
+		t.Fatalf("expected the one card Corruption does not free, got %v", card)
+	}
+}
+
+// The wiki's headline case: the discount holds even when the Power that earned
+// it is Corruption, because Corruption has already freed the Skills by the time
+// the relic looks. The relic answers a resolved card, not one still in flight.
+func TestMummifiedHand_CorruptionFreesTheSkillsBeforeTheHandLooks(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(50)}
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Mummified Hand",
+		Desc: "Whenever you play a Power card, a random card in your hand costs 0 that turn.",
+	})
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Corruption"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Shrug It Off"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "Mummified Hand makes Strike free this turn.") {
+		t.Fatalf("expected the one card Corruption left a price on, got:\n%s", out)
+	}
+}

@@ -721,15 +721,29 @@ func (g *Game) ShuffleDraw() {
 }
 
 // MakeRandomCardInHandFree prices one random card in hand at 0 for the rest of
-// the turn and returns it, or nil when the hand is empty. Mummified Hand's.
+// the turn and returns it, or nil when the hand holds nothing worth discounting.
+// Mummified Hand's.
+//
+// Only a card with a price on it is eligible, so the discount is never spent on
+// one that cannot use it: a Skill already free under Corruption, one this relic
+// freed earlier in the turn, or a card that can never be played at all — a
+// Status, a Curse, and the X cards, whose cost is a sentinel rather than a
+// price. playCost is what decides, so it reads the same figure the hand is
+// showing the player.
 func (g *Game) MakeRandomCardInHandFree() *core.Card {
-	if g == nil || g.player == nil || len(g.player.Hand) == 0 {
+	if g == nil || g.player == nil {
 		return nil
 	}
-	card := g.player.Hand[g.rng.Intn(len(g.player.Hand))]
-	if card == nil {
+	candidates := make([]*core.Card, 0, len(g.player.Hand))
+	for _, card := range g.player.Hand {
+		if card != nil && g.playCost(card) > 0 {
+			candidates = append(candidates, card)
+		}
+	}
+	if len(candidates) == 0 {
 		return nil
 	}
+	card := candidates[g.rng.Intn(len(candidates))]
 	card.SetTempCost(0)
 	return card
 }
