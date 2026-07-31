@@ -352,9 +352,15 @@ func NewMushroomsEvent() EventDef {
 // deadAdventurerSearch runs the escalating search-or-flee loop: each search has
 // a growing chance the lurking elite ambushes you. A successful search grants a
 // random remaining reward (30 gold / nothing / a relic); an ambush ends the
-// search with NO loot for that attempt — the killer strikes before you can grab
-// anything — and drops you straight into the fight. You may leave once you have
+// search and drops you straight into the fight. You may leave once you have
 // searched at least once, and three successful searches picks the body clean.
+//
+// Killing the ambusher pays out the event's own table — everything the body had
+// left, plus 25–35 gold — and not the elite's usual reward screen. The corpse
+// holds one relic, so a search that already turned it up is the reason no relic
+// follows the fight. The fight still counts as an elite for the relics that
+// watch for one.
+// https://slay-the-spire.fandom.com/wiki/Dead_Adventurer
 type deadAdventurerSearch struct{}
 
 func (deadAdventurerSearch) String() string {
@@ -371,7 +377,9 @@ func (deadAdventurerSearch) Apply(g *Game) {
 		spawn   func(*Game) []*en.Enemy
 	}
 	encounters := []encounter{
-		{"Giant Claws mark the corpse.", []int{35, 60, 85}, func(g *Game) []*en.Enemy { return []*en.Enemy{en.NewLagavulin(g.rng)} }},
+		// Awake: the killer is already on its feet, so this Lagavulin opens on
+		// Siphon Soul instead of sleeping behind 8 Block.
+		{"Giant Claws mark the corpse.", []int{35, 60, 85}, func(g *Game) []*en.Enemy { return []*en.Enemy{en.NewLagavulinAwake(g.rng)} }},
 		{"Scorch marks surround the corpse.", []int{25, 50, 75}, func(g *Game) []*en.Enemy { return en.NewThreeSentries(g.rng) }},
 		{"A horned beast's tracks lead away.", []int{25, 50, 75}, func(g *Game) []*en.Enemy { return []*en.Enemy{en.NewGremlinNob(g.rng)} }},
 	}
@@ -406,10 +414,18 @@ func (deadAdventurerSearch) Apply(g *Game) {
 		}
 		if g.rng.Intn(100) < enc.chances[search] {
 			// Ambushed: the killer strikes before you grab anything, so this
-			// search yields no loot. Rewards already taken from earlier searches
-			// are kept; you go straight into the fight.
+			// search yields no loot of its own. You go straight into the fight,
+			// and what the body still held is on the killer.
 			fmt.Println("  The adventurer's killer ambushes you!")
-			g.runEventCombat(enc.spawn(g), true)
+			g.runEventCombatOwnRewards(enc.spawn(g), true)
+			if g.player.HP == 0 {
+				return
+			}
+			fmt.Println("  You search the killer, and the body it left behind.")
+			for next < len(rewards) {
+				grantReward()
+			}
+			GainRandomGold{min: 25, max: 35}.Apply(g)
 			return
 		}
 		grantReward()

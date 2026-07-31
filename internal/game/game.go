@@ -819,6 +819,11 @@ type Game struct {
 	// escapedCombat is set by a Smoke Bomb: the fight ends at the end of the
 	// player's turn, with the enemies still standing and no rewards to claim.
 	escapedCombat bool
+	// eventGrantsOwnRewards suppresses the post-combat reward screen for a fight
+	// an event pays out itself (the Dead Adventurer's ambush). It lives only for
+	// the length of that fight, so it is not saved: a run resumed mid-event
+	// re-enters the event and reaches the fight through the same door.
+	eventGrantsOwnRewards bool
 	// forcedTurnEnd is set by an effect that ends the player's turn from inside a
 	// card play (Time Warp); the turn loop honours it once the card resolves.
 	forcedTurnEnd bool
@@ -1411,22 +1416,7 @@ func (g *Game) runMonsterRoom(elite bool) {
 	if elite {
 		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
 		g.foes = g.spawnEliteEncounter()
-		if core.HasRelic(g.player.Relics, "Preserved Insect") {
-			for _, foe := range g.foes {
-				if foe == nil || foe.MAX_HP == 0 {
-					continue
-				}
-				reduced := foe.MAX_HP * 75 / 100
-				if reduced == 0 {
-					reduced = 1
-				}
-				foe.MAX_HP = reduced
-				if foe.HP > foe.MAX_HP {
-					foe.HP = foe.MAX_HP
-				}
-			}
-			fmt.Println("  Preserved Insect weakens the elite foes.")
-		}
+		g.applyPreservedInsect()
 	} else if g.shouldUseFirstThreeEncounterPool(elite) {
 		g.foes = g.spawnFirstThreeEncounter()
 		g.lastNormalEncounter = g.encounterSignature(g.foes)
@@ -1472,6 +1462,44 @@ func (g *Game) runMonsterRoom(elite bool) {
 	g.runCombat()
 }
 
+// applyPreservedInsect takes a quarter off the HP of every foe in an elite
+// fight. It reads the relic at the point the elites are spawned, so it covers
+// the elites an event spawns as well as the ones a map room does — the relic
+// says "Elite combats", and an event's elite is one.
+func (g *Game) applyPreservedInsect() {
+	if !core.HasRelic(g.player.Relics, "Preserved Insect") {
+		return
+	}
+	for _, foe := range g.foes {
+		if foe == nil || foe.MAX_HP == 0 {
+			continue
+		}
+		reduced := foe.MAX_HP * 75 / 100
+		if reduced == 0 {
+			reduced = 1
+		}
+		foe.MAX_HP = reduced
+		if foe.HP > foe.MAX_HP {
+			foe.HP = foe.MAX_HP
+		}
+	}
+	fmt.Println("  Preserved Insect weakens the elite foes.")
+}
+
+// runEventCombatOwnRewards fights an event's battle and skips the reward screen
+// that normally follows: this event pays out itself, from its own table.
+//
+// The fight is still whatever it is for the relics that watch elites — Sling of
+// Courage, Slaver's Collar, Preserved Insect — because that is a property of the
+// fight and not of its loot. Black Star, which does nothing but add to an
+// elite's relic drop, has nothing to add to a fight that drops none, which is
+// exactly the exception the Dead Adventurer is documented to make.
+func (g *Game) runEventCombatOwnRewards(foes []*en.Enemy, elite bool) {
+	g.eventGrantsOwnRewards = true
+	defer func() { g.eventGrantsOwnRewards = false }()
+	g.runEventCombat(foes, elite)
+}
+
 // runEventCombat starts a combat spawned by an event (Mushrooms, Dead
 // Adventurer), then returns control to the map. runCombat grants rewards on
 // victory. elite selects elite reward scaling.
@@ -1489,6 +1517,9 @@ func (g *Game) runEventCombat(foes []*en.Enemy, elite bool) {
 		for _, foe := range g.foes {
 			foe.Allies = &g.foes
 		}
+	}
+	if elite {
+		g.applyPreservedInsect()
 	}
 	g.combatCount++
 	g.initCombat()

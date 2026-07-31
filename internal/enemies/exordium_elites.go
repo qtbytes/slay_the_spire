@@ -102,23 +102,39 @@ func NewGremlinNob(rng *core.Rng) *Enemy {
 // Stunned, and the Attack/Attack/Siphon Soul cycle only starts the turn after.
 // Left alone it wakes on its own and opens turn 4 attacking, so breaking the
 // sleep is a real tempo gain rather than just an earlier beating.
-func NewLagavulin(rng *core.Rng) *Enemy {
+func NewLagavulin(rng *core.Rng) *Enemy { return newLagavulin(rng, true) }
+
+// NewLagavulinAwake is the Lagavulin that the Dead Adventurer's killer turns out
+// to be: no sleep to hide behind and no 8 Block to crack, and it opens on Siphon
+// Soul rather than three quiet turns. The same beast, met at the worst moment —
+// which is why that event's fight is the one to be careful of.
+// https://slay-the-spire.fandom.com/wiki/Dead_Adventurer
+func NewLagavulinAwake(rng *core.Rng) *Enemy { return newLagavulin(rng, false) }
+
+func newLagavulin(rng *core.Rng, asleep bool) *Enemy {
 	hp := uint(109 + rng.Intn(3)) // 109–111
 
-	awake := false
+	awake := !asleep
 	sleepTurns := 0
 	wakeSeq := []int{1, 1, 2} // Attack, Attack, Siphon Soul
 	wakePos := 0
+
+	// Awake, it starts on Siphon Soul and the cycle carries on from there: the
+	// Metallicize and the Block it plates are the sleep's, and it is not asleep.
+	block, innate, opening := uint(8), "Metallicize 8 (while asleep)", 0
+	if awake {
+		block, innate, opening = 0, "", 2
+	}
 
 	e := &Enemy{
 		Combatant: core.Combatant{
 			Name:   "Lagavulin",
 			HP:     hp,
 			MAX_HP: hp,
-			Block:  8, // Innate Block 8
+			Block:  block, // Innate Block 8, while it sleeps
 		},
-		InnateDesc: "Metallicize 8 (while asleep)",
-		currentIdx: 0, // always opens with Sleep
+		InnateDesc: innate,
+		currentIdx: opening,
 		actions: []EnemyAction{
 			{
 				// index 0: Sleep

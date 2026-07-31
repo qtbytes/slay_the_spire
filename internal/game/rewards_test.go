@@ -517,3 +517,34 @@ func TestGenBossCardReward_OffersOnlyDistinctRares(t *testing.T) {
 		}
 	}
 }
+
+// A fight an event pays out for itself opens no reward screen: the Dead
+// Adventurer's ambusher drops what the corpse still held, not an elite's relic
+// on top of it. Only the screen is skipped — the end-of-combat heals and the
+// teardown happen either way.
+func TestEventOwnRewards_SkipTheRewardScreenButNotTheHeals(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP, g.player.Gold = 50, 0
+	g.lastCombatWasElite = true
+	g.eventGrantsOwnRewards = true
+
+	captureStdout(t, func() { g.grantCombatRewards() })
+
+	if g.player.Gold != 0 {
+		t.Fatalf("expected no reward gold when the event pays out itself, got %d", g.player.Gold)
+	}
+	if len(g.player.Relics) != 1 {
+		t.Fatalf("expected no elite relic drop, relics: %v", g.player.Relics)
+	}
+	if g.player.HP != 56 {
+		t.Fatalf("expected Burning Blood's end-of-combat heal to still land, HP %d", g.player.HP)
+	}
+
+	// The same call without the flag pays out as it always did.
+	other, _ := newTestGame(t)
+	other.player.Gold = 0
+	captureStdout(t, func() { other.grantCombatRewards() })
+	if other.player.Gold == 0 {
+		t.Fatal("expected an ordinary fight to still grant its reward gold")
+	}
+}

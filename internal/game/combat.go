@@ -2051,7 +2051,10 @@ func (g *Game) applyActUpgradeChance(cards []core.CardData) []core.CardData {
 func (g *Game) grantCombatRewards() {
 	final := g.isFinalBossFight()
 	g.finishCombat()
-	if final {
+	// The end-of-combat heals and the teardown above happen either way; only the
+	// reward screen is skipped, by the run's last fight (there is nothing left to
+	// spend it on) and by an event that pays out from its own table.
+	if final || g.eventGrantsOwnRewards {
 		return
 	}
 	g.presentCombatRewards()

@@ -6,6 +6,7 @@ import (
 
 	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
 
 // The Exordium's own events (event_exordium.go).
@@ -518,11 +519,11 @@ func TestScrapOozeLeaveDoesNothing(t *testing.T) {
 	}
 }
 
-// TestDeadAdventurer_AmbushOnFirstSearchGrantsNoLoot verifies the wiki behavior:
-// being ambushed ends the search with no loot for that attempt. We find a seed
-// that ambushes on the very first search (so no reward could have been granted
-// beforehand), then assert none of the loot messages appear.
-func TestDeadAdventurer_AmbushOnFirstSearchGrantsNoLoot(t *testing.T) {
+// The search that gets you ambushed grabs nothing — the killer is faster — but
+// the killer is carrying it. Beating it hands over everything the body still
+// held, which after a first-search ambush is the whole table, plus 25–35 gold.
+// https://slay-the-spire.fandom.com/wiki/Dead_Adventurer
+func TestDeadAdventurer_AmbushPaysOutAfterTheFight(t *testing.T) {
 	catalog, err := cards.LoadCatalog()
 	if err != nil {
 		t.Fatalf("cards.LoadCatalog: %v", err)
@@ -533,24 +534,73 @@ func TestDeadAdventurer_AmbushOnFirstSearchGrantsNoLoot(t *testing.T) {
 	found := false
 	for seed := uint64(0); seed < 5000 && !found; seed++ {
 		g := deadAdventurerGame(t, catalog, seed)
+		beforeGold := g.player.Gold
 		out := captureStdout(t, func() { deadAdventurerSearch{}.Apply(g) })
 
 		// A first-search ambush shows the ambush line and never reaches the
 		// "Keep searching" prompt (which only appears from the 2nd search on).
-		if !strings.Contains(out, "ambushes you!") || strings.Contains(out, "Keep searching") {
+		ambush := strings.Index(out, "ambushes you!")
+		if ambush < 0 || strings.Contains(out, "Keep searching") {
 			continue
 		}
 		found = true
 
+		// Nothing was grabbed before the killer struck.
 		for _, marker := range lootMarkers {
-			if strings.Contains(out, marker) {
-				t.Fatalf("seed %d: first-search ambush should grant no loot, but output has %q:\n%s",
+			if strings.Contains(out[:ambush], marker) {
+				t.Fatalf("seed %d: the ambushed search itself grants no loot, but %q appeared before it:\n%s",
 					seed, marker, out)
 			}
+		}
+
+		// Everything the body held is on the killer: all three rewards, one of
+		// which is 30 gold and one of which is nothing, plus 25–35 gold.
+		after := out[ambush:]
+		if !strings.Contains(after, "You find nothing of use") {
+			t.Fatalf("seed %d: expected the untouched table to pay out in full, got:\n%s", seed, out)
+		}
+		if gained := g.player.Gold - beforeGold; gained < 30+25 || gained > 30+35 {
+			t.Fatalf("seed %d: expected the table's 30 gold plus 25–35 more, got %d", seed, gained)
 		}
 	}
 
 	if !found {
 		t.Fatal("no seed produced a first-search ambush within the search budget")
+	}
+}
+
+// The killer that is a Lagavulin is awake: no Metallicized sleep to hide behind,
+// and Siphon Soul on the opening turn.
+func TestDeadAdventurer_LagavulinIsAwake(t *testing.T) {
+	g, _ := newTestGame(t)
+	lagavulin := en.NewLagavulinAwake(g.rng)
+
+	if lagavulin.Block != 0 {
+		t.Fatalf("expected no sleeping Block on an awake Lagavulin, got %d", lagavulin.Block)
+	}
+	if lagavulin.InnateDesc != "" {
+		t.Fatalf("expected no Metallicize blurb on an awake Lagavulin, got %q", lagavulin.InnateDesc)
+	}
+	if intent := lagavulin.Intent(g.player); !strings.Contains(intent, "Siphon Soul") {
+		t.Fatalf("expected it to open on Siphon Soul, got %q", intent)
+	}
+
+	// And then the ordinary cycle: Attack, Attack, Siphon Soul.
+	g.foes = []*en.Enemy{lagavulin}
+	want := []string{"Attack", "Attack", "Siphon Soul"}
+	captureStdout(t, func() {
+		for _, move := range want {
+			lagavulin.TakeTurn(g.player, g.rng)
+			if intent := lagavulin.Intent(g.player); !strings.Contains(intent, move) {
+				t.Fatalf("expected %s next, got %q", move, intent)
+			}
+		}
+	})
+
+	// The sleeping one is untouched.
+	asleep := en.NewLagavulin(g.rng)
+	if asleep.Block != 8 || asleep.InnateDesc == "" {
+		t.Fatalf("expected the ordinary Lagavulin to still sleep behind 8 Block, got %d / %q",
+			asleep.Block, asleep.InnateDesc)
 	}
 }
