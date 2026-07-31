@@ -36,19 +36,25 @@ func TestGenerateAct3_UsesTheBeyondsBossPool(t *testing.T) {
 
 // Every boss marker must be distinct, or the map cannot tell you which one is
 // waiting.
-func TestBossIcons_AreDistinct(t *testing.T) {
-	seen := map[string]string{}
-	for _, name := range []string{
-		"Slime Boss", "Hexaghost", "The Guardian",
-		"The Champ", "Bronze Automaton", "The Collector",
-		"The Awakened One", "Donu and Deca", "Time Eater",
-		"Corrupt Heart",
+func TestBossIcons_AreDistinctWithinAnAct(t *testing.T) {
+	// Markers only have to tell apart the bosses that could turn up on the same
+	// map, which is the act's own pool. Across acts they may repeat: the Ending
+	// draws from no pool at all, so its H is the Heart and nothing else, whatever
+	// H means back in the Exordium.
+	for act, names := range map[int][]string{
+		1: {"Slime Boss", "Hexaghost", "The Guardian"},
+		2: {"The Champ", "Bronze Automaton", "The Collector"},
+		3: {"The Awakened One", "Donu and Deca", "Time Eater"},
+		4: {"Corrupt Heart"},
 	} {
-		icon := actmap.BossIcon(name)
-		if other, clash := seen[icon]; clash {
-			t.Fatalf("%q and %q share the marker %q", other, name, icon)
+		seen := map[string]string{}
+		for _, name := range names {
+			icon := actmap.BossIcon(name)
+			if other, clash := seen[icon]; clash {
+				t.Fatalf("act %d: %q and %q share the marker %q", act, other, name, icon)
+			}
+			seen[icon] = name
 		}
-		seen[icon] = name
 	}
 }
 
