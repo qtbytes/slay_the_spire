@@ -1,6 +1,7 @@
 package game
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -891,5 +892,64 @@ func TestSmokeBomb_RefusedAgainstABoss(t *testing.T) {
 
 	if g.escapedCombat || len(g.player.Potions) != 1 {
 		t.Fatal("expected the potion kept and the fight still on")
+	}
+}
+
+// A menu that lists the same card twice is a choice with an option missing. The
+// conjuring potions rolled three times and took whatever came back, so a
+// Colorless Potion could offer Magnetism, Magnetism and one real alternative.
+func TestCardPotions_OfferThreeDifferentCards(t *testing.T) {
+	for _, name := range []string{"Attack Potion", "Skill Potion", "Power Potion", "Colorless Potion"} {
+		t.Run(name, func(t *testing.T) {
+			// Several runs each: one roll of one seed proves nothing about a
+			// collision that only some seeds produce.
+			for attempt := range 25 {
+				g, _ := newTestGame(t)
+				g.rng = core.NewRng(uint64(attempt))
+				g.foes = []*en.Enemy{newDummyEnemy(30)}
+				g.player.Hand = nil
+				g.player.Potions = []core.Potion{{Name: name}}
+				g.queuedInputs = []uint{1}
+
+				out := captureStdout(t, func() { g.usePotion(0, true) })
+
+				seen := map[string]bool{}
+				for _, line := range strings.Split(out, "\n") {
+					row := regexp.MustCompile(`^\s+\d+\. \[.\] (\S+)`).FindStringSubmatch(line)
+					if row == nil {
+						continue
+					}
+					if seen[row[1]] {
+						t.Fatalf("seed %d offered %s twice:\n%s", attempt, row[1], out)
+					}
+					seen[row[1]] = true
+				}
+				if len(seen) != 3 {
+					t.Fatalf("seed %d: expected three offers, got %d:\n%s", attempt, len(seen), out)
+				}
+			}
+		})
+	}
+}
+
+// The roller is asked again on a repeat, and gives up rather than spinning when
+// the pool cannot fill the menu.
+func TestDistinctCardOffers_StopsWhenThePoolIsTooSmall(t *testing.T) {
+	_, catalog := newTestGame(t)
+	data, ok := core.FindCard(catalog.Colorless, "Panacea")
+	if !ok {
+		t.Fatal("missing the card this test rolls")
+	}
+	rolls := 0
+	offers := distinctCardOffers(3, func() *core.Card {
+		rolls++
+		return core.NewCard(data, core.ResolveCardEffect(data.Name))
+	})
+
+	if len(offers) != 1 {
+		t.Fatalf("expected a one-card pool to fill one row, got %d", len(offers))
+	}
+	if rolls > 24 {
+		t.Fatalf("expected the retries to be bounded, rolled %d times", rolls)
 	}
 }

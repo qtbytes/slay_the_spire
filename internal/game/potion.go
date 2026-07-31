@@ -630,33 +630,18 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		var offers []*core.Card
 		switch potion.Name {
 		case "Attack Potion":
-			for range 3 {
-				if c := g.RandomAttackCard(); c != nil {
-					c.SetTempCost(0)
-					offers = append(offers, c)
-				}
-			}
+			offers = distinctCardOffers(cardPotionOffers, g.RandomAttackCard)
 		case "Colorless Potion":
-			for range 3 {
-				if c := g.RandomColorlessCard(); c != nil {
-					c.SetTempCost(0)
-					offers = append(offers, c)
-				}
-			}
+			offers = distinctCardOffers(cardPotionOffers, g.RandomColorlessCard)
 		case "Power Potion":
-			for range 3 {
-				if c := g.RandomPowerCard(); c != nil {
-					c.SetTempCost(0)
-					offers = append(offers, c)
-				}
-			}
+			offers = distinctCardOffers(cardPotionOffers, g.RandomPowerCard)
 		case "Skill Potion":
-			for range 3 {
-				if c := g.RandomSkillCard(); c != nil {
-					c.SetTempCost(0)
-					offers = append(offers, c)
-				}
-			}
+			offers = distinctCardOffers(cardPotionOffers, g.RandomSkillCard)
+		}
+		// Free for the turn, and priced that way on the menu below: what the
+		// potion is promising is visible before the pick, not after it.
+		for _, c := range offers {
+			c.SetTempCost(0)
 		}
 		if len(offers) == 0 {
 			fmt.Println("  No valid cards were generated.")
@@ -716,4 +701,41 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 
 	g.RemovePotionAt(idx)
 	return true
+}
+
+// cardPotionOffers is how many cards the conjuring potions lay out to choose
+// between.
+const cardPotionOffers = 3
+
+// distinctCardOffers rolls up to n cards with roll and refuses repeats. Three
+// rolls of the same pool used to be taken as three offers, so a menu could list
+// one card twice and ask the player to choose between it and itself.
+//
+// The pool has no memory, so a repeat is answered by rolling again rather than
+// by taking the pool apart. The budget bounds that; a pool too small to fill the
+// menu simply fills less of it, which every caller already handles by printing
+// however many offers it was given.
+func distinctCardOffers(n int, roll func() *core.Card) []*core.Card {
+	if n <= 0 || roll == nil {
+		return nil
+	}
+	offers := make([]*core.Card, 0, n)
+	seen := make(map[string]bool, n)
+	for tries := 0; len(offers) < n && tries < n*8; tries++ {
+		card := roll()
+		if card == nil {
+			// An empty pool: rolling again will not fill it.
+			break
+		}
+		key := card.Name
+		if card.IsUpgraded() {
+			key += "+"
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		offers = append(offers, card)
+	}
+	return offers
 }
