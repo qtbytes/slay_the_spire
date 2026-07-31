@@ -43,7 +43,10 @@ const (
 	// The boss has no map node, so its two post-fight screens carry their own
 	// phases rather than riding on phaseRewards/phaseRoom with a Current node.
 	phaseBossRewards = "boss-rewards" // boss beaten; about to open its reward screen
-	phaseBossChest   = "boss-chest"   // about to enter the boss chest room
+	// phaseBossChest is no longer written: the chest keeps the boss's reward
+	// checkpoint so a restart at an unopened chest reopens the rewards. It is
+	// still understood, for a save left behind by an older build.
+	phaseBossChest = "boss-chest" // about to enter the boss chest room
 )
 
 // nodeRef is a serializable (floor, col) map coordinate — JSON cannot key a map

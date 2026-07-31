@@ -515,7 +515,7 @@ func callingBellOffers(t *testing.T, out string) []string {
 func TestRunBossChest_OffersThreeBossRelicsAndCanBeDeclined(t *testing.T) {
 	g, _ := newTestGame(t)
 	before := len(g.player.Relics)
-	g.queuedInputs = []uint{4} // Leave
+	g.queuedInputs = []uint{1, 4} // open it, then take none of the three
 
 	out := captureStdout(t, func() { g.runBossChest() })
 
@@ -524,6 +524,26 @@ func TestRunBossChest_OffersThreeBossRelicsAndCanBeDeclined(t *testing.T) {
 	}
 	if got := len(g.player.Relics); got != before {
 		t.Fatalf("expected declining to grant nothing, got %d -> %d", before, got)
+	}
+}
+
+// A chest left unopened shows nothing and gives nothing — the state a quick
+// restart drops back out of, into the boss's rewards.
+func TestRunBossChest_LeftUnopenedShowsNothing(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Relics)
+	g.queuedInputs = []uint{2} // leave it
+
+	out := captureStdout(t, func() { g.runBossChest() })
+
+	if !strings.Contains(out, "You leave the boss chest unopened.") {
+		t.Fatalf("expected the chest to be left unopened, got:\n%s", out)
+	}
+	if strings.Contains(out, "It holds:") {
+		t.Fatalf("expected an unopened chest to show nothing, got:\n%s", out)
+	}
+	if got := len(g.player.Relics); got != before {
+		t.Fatalf("expected nothing taken, got %d -> %d", before, got)
 	}
 }
 

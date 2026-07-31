@@ -438,7 +438,12 @@ func TestSaveLoad_BossRewardsPhaseReopensTheRewards(t *testing.T) {
 	}
 }
 
-func TestSaveLoad_BossChestPhaseReentersTheChest(t *testing.T) {
+// The boss chest writes no checkpoint of its own. The reward checkpoint from
+// the fight stands until the act is over, so a quick restart at a chest still
+// unopened goes back to the boss's rewards and walks forward from there — the
+// rule a won combat already follows, where the reward checkpoint survives the
+// map choice that comes after it.
+func TestSaveLoad_BossChestKeepsTheRewardCheckpoint(t *testing.T) {
 	catalog, err := cards.LoadCatalog()
 	if err != nil {
 		t.Fatalf("cards.LoadCatalog: %v", err)
@@ -447,18 +452,18 @@ func TestSaveLoad_BossChestPhaseReentersTheChest(t *testing.T) {
 
 	g := midRunGame(t, catalog)
 	g.act = 1
-	g.queuedInputs = []uint{4} // leave the chest untouched
+	g.autosave(phaseBossRewards, nil) // what the boss's reward screen leaves behind
+
+	g.queuedInputs = []uint{2} // leave the chest unopened
 	captureStdout(t, func() { g.runBossChestRoom() })
 
 	loaded, err := LoadGame(catalog)
 	if err != nil {
 		t.Fatalf("LoadGame: %v", err)
 	}
-	if loaded.resumePhase != phaseBossChest {
-		t.Fatalf("resumePhase = %q, want %q", loaded.resumePhase, phaseBossChest)
-	}
-	if got := saveDisplayFloor(loaded); got != 17 {
-		t.Fatalf("expected the save to report the chest's floor 17, got %d", got)
+	if loaded.resumePhase != phaseBossRewards {
+		t.Fatalf("resumePhase = %q, want %q — the chest must not take the checkpoint",
+			loaded.resumePhase, phaseBossRewards)
 	}
 }
 

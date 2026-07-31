@@ -2222,10 +2222,14 @@ func (g *Game) runBossChestRoom() {
 		return
 	}
 	g.floor = uint8(actmap.FirstFloor(g.act) + actmap.ActFloors + 1)
-	// Committed to the room, so a restart from here re-enters it rather than
-	// dropping back to the boss's reward screen — the same rule every other room
-	// follows.
-	g.autosave(phaseBossChest, nil)
+	// No checkpoint of its own: the boss's reward checkpoint stands until the act
+	// is over, so a restart at an unopened chest goes back to the rewards and
+	// walks forward again. It is the same rule a won combat follows, where the
+	// reward checkpoint survives the map choice that follows it — the chest is
+	// what follows a boss, and nothing is committed until it is opened.
+	//
+	// The rewards, the three relics and everything between are rolled from the
+	// restored RNG position, so what comes back is what was there.
 	fmt.Printf("\n  ── Floor %d: Boss Chest ──\n", g.floor)
 	g.runBossChest()
 }
@@ -2234,12 +2238,23 @@ func (g *Game) runBossChestRoom() {
 // of large upsides paired with real drawbacks. Taking none is allowed — several
 // of them are a trap for the wrong deck.
 func (g *Game) runBossChest() {
+	// Opened like any other chest, and left the same way. Until it is opened
+	// nothing here has happened, which is the state a quick restart drops back
+	// out of and into the boss's rewards.
+	fmt.Println("  The boss guarded a chest.")
+	fmt.Println("    1. Open the chest")
+	fmt.Println("    2. Leave it")
+	if g.Read(2) != 1 {
+		fmt.Println("  You leave the boss chest unopened.")
+		return
+	}
+
 	offers := g.randomBossRelics(3)
 	if len(offers) == 0 {
 		return
 	}
 
-	fmt.Println("  The boss guarded a chest. It holds:")
+	fmt.Println("  It holds:")
 	for i, relic := range offers {
 		fmt.Printf("    %d. %s — %s\n", i+1, relic.Name, core.NormalizeEnergy(relic.Desc))
 	}
