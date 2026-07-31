@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
@@ -1027,5 +1028,79 @@ func TestMadnessSetsOneRandomOtherHandCardCostToZero(t *testing.T) {
 	}
 	if madness.EffectiveCost() == 0 {
 		t.Fatal("expected Madness not to target itself")
+	}
+}
+
+// mustCatalogCard builds any card in the catalog by name, for the special ones
+// no class pool holds — Apparition is handed out by an event, not drafted.
+func mustCatalogCard(t *testing.T, catalog *cards.Catalog, name string) *core.Card {
+	t.Helper()
+	data, ok := catalog.FindCardData(name)
+	if !ok {
+		t.Fatalf("missing card %q in the catalog", name)
+	}
+	return core.NewCard(data, core.ResolveCardEffect(name))
+}
+
+// Apparition was registered as a no-op, so the Council of Ghosts' whole payout
+// did nothing: five cards that exhausted themselves for free. It grants the
+// Intangible turn it advertises, which caps every hit of the enemy phase at 1.
+func TestApparition_GrantsAnIntangibleTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP, g.player.MAX_HP = 40, 40
+	chosen := en.NewChosen(core.NewRng(1)) // opens on Poke, 5 damage twice
+	g.foes = []*en.Enemy{chosen}
+	g.player.Hand = []*core.Card{mustCatalogCard(t, catalog, "Apparition")}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.PowerAmount(core.PowerIntangible); got != 1 {
+		t.Fatalf("expected Intangible 1, got %d", got)
+	}
+	// The intent has to say so too, or the player cannot see the turn is safe.
+	if intent := chosen.Intent(g.player); !strings.Contains(intent, "1 * 2") {
+		t.Fatalf("expected the 5×2 Poke to preview as 1×2 while Intangible, got %q", intent)
+	}
+
+	captureStdout(t, func() { g.runEnemyTurns() })
+
+	if got := g.player.HP; got != 38 {
+		t.Fatalf("expected two hits capped at 1 HP each, HP %d", got)
+	}
+}
+
+// It is a buff, and it belongs on the buff line rather than among the debuffs.
+func TestApparition_IntangibleReadsAsABuff(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Hand = []*core.Card{mustCatalogCard(t, catalog, "Apparition")}
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if buffs := g.activeBuffSummary(); !strings.Contains(buffs, "Intangible 1") {
+		t.Fatalf("expected Intangible on the buff line, got %q", buffs)
+	}
+	if debuffs := g.activeDebuffSummary(); strings.Contains(debuffs, "Intangible") {
+		t.Fatalf("expected Intangible not to read as a debuff, got %q", debuffs)
+	}
+}
+
+// One turn means one: it covers the enemy phase it was played into and is gone
+// by the next one.
+func TestApparition_LastsOneTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Hand = []*core.Card{mustCatalogCard(t, catalog, "Apparition")}
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	captureStdout(t, func() {
+		g.playCard(0)
+		g.endPlayerTurn()
+		g.runEnemyTurns()
+		g.player.TickDebuffDurationsPlayer()
+	})
+
+	if g.player.HasPower(core.PowerIntangible) {
+		t.Fatalf("expected the Intangible turn to have expired, got %d",
+			g.player.PowerAmount(core.PowerIntangible))
 	}
 }

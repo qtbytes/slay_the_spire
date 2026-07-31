@@ -1,5 +1,7 @@
 package core
 
+import "fmt"
+
 func chooseOneOfThreeRandomColorlessToHand(g interface {
 	PileMutationAndRandomCardSource
 }, chooser interface {
@@ -79,6 +81,19 @@ func shuffleRandomCardsIntoDraw(g PileMutationState, cards []*Card, combatCost *
 
 func init() {
 	RegisterCardEffects(map[string]CardEffect{
+		// The Intangible is the whole of Apparition: Ethereal and Exhaust are
+		// flags the card data carries, and the turn it covers is this. Granted
+		// through GainIntangible, so it arrives armed — it covers the enemy phase
+		// that follows and expires at the next tick, which is what one turn of
+		// Intangible means.
+		"Apparition": func(_ GameState, r *Role, _ *Combatant, _ *Card) {
+			if r == nil {
+				return
+			}
+			r.GainIntangible(1)
+			fmt.Printf("  %s flickers out of phase. (Intangible %d)\n",
+				r.Name, r.PowerAmount(PowerIntangible))
+		},
 		"Madness": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil || len(g.CurrentHand()) == 0 {
 				return
