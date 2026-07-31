@@ -13,11 +13,16 @@ import (
 // printCombatState renders the enemies (with intents), then the hand.
 // Cards that cost more than the current energy are marked with '!'.
 func (g *Game) printCombatState() {
+	// Vitals, not the full line: the statuses it would carry are printed below,
+	// sorted into what is working for the player and what is working against.
 	fmt.Printf("\n═══ Turn %d │ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
-		g.player.CombatTurnCount, g.player, g.player.Energy, g.player.MaxEnergy, g.player.Gold, len(g.player.DrawPile), len(g.player.DiscardPile), len(g.player.ExhaustPile))
+		g.player.CombatTurnCount, g.player.Vitals(), g.player.Energy, g.player.MaxEnergy, g.player.Gold, len(g.player.DrawPile), len(g.player.DiscardPile), len(g.player.ExhaustPile))
 
-	if powers := g.activePowerSummary(); powers != "" {
-		fmt.Printf("  Powers: %s\n", powers)
+	if buffs := g.activeBuffSummary(); buffs != "" {
+		fmt.Printf("  Buffs:   %s\n", buffs)
+	}
+	if debuffs := g.activeDebuffSummary(); debuffs != "" {
+		fmt.Printf("  Debuffs: %s\n", debuffs)
 	}
 	fmt.Printf("  Potions: %s\n", g.PotionSummary())
 	if len(g.player.Relics) > 0 {
@@ -138,10 +143,15 @@ func (g *Game) blockGainTag(c *core.Card) string {
 	return fmt.Sprintf("  → %d block", g.player.CalcBlock(info.Amount))
 }
 
-func (g *Game) activePowerSummary() string {
-	var parts []string
-	// Migrated powers render themselves via Describe().
-	parts = append(parts, g.player.PowerSummaries()...)
+// activeBuffSummary is what is working for the player and activeDebuffSummary
+// what is working against, as two lists rather than the one mixed line they used
+// to share — a Hex reads as an emergency, and it was being filed between a Demon
+// Form and a Metallicize as though it were one more thing going right.
+//
+// Barricade and Corruption are Role fields rather than powers (both are
+// permanent for the fight and nothing stacks them), so they join the buffs here.
+func (g *Game) activeBuffSummary() string {
+	parts := g.player.BuffSummaries()
 	if g.player.Barricade {
 		parts = append(parts, "Barricade")
 	}
@@ -149,6 +159,10 @@ func (g *Game) activePowerSummary() string {
 		parts = append(parts, "Corruption")
 	}
 	return strings.Join(parts, " │ ")
+}
+
+func (g *Game) activeDebuffSummary() string {
+	return strings.Join(g.player.DebuffSummaries(), " │ ")
 }
 
 // printDeckView renders the deck for the overlay, collapsing identical cards

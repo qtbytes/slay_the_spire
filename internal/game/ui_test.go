@@ -14,7 +14,7 @@ import (
 // Everything the player reads and types: the combat screen, the overlays over
 // it, the enemy roster, the previews on the hand, and the prompts between rooms.
 
-func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
+func TestActiveBuffSummary_IncludesUsedPowerCards(t *testing.T) {
 	g, _ := newTestGame(t)
 
 	g.player.AddPower(core.PowerCombust, 5)
@@ -24,7 +24,7 @@ func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
 	g.player.Barricade = true
 	g.player.Corruption = true
 
-	got := g.activePowerSummary()
+	got := g.activeBuffSummary()
 
 	for _, want := range []string{
 		"Combust 5",
@@ -35,8 +35,52 @@ func TestActivePowerSummary_IncludesUsedPowerCards(t *testing.T) {
 		"Corruption",
 	} {
 		if !strings.Contains(got, want) {
-			t.Fatalf("expected active power summary %q to contain %q", got, want)
+			t.Fatalf("expected buff summary %q to contain %q", got, want)
 		}
+	}
+	if debuffs := g.activeDebuffSummary(); debuffs != "" {
+		t.Fatalf("expected nothing working against a player carrying only buffs, got %q", debuffs)
+	}
+}
+
+// The two lists are two lists: what is working for the player and what is
+// working against it, each in its own place. They used to share one "Powers:"
+// line, where a Hex read as one more thing going right.
+func TestCombatPanel_SplitsBuffsFromDebuffs(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.AddPower(core.PowerDemonForm, 2)
+	g.player.AddPower(core.PowerHex, 1)
+	g.player.AddPower(core.PowerWeak, 3)
+
+	out := captureStdout(t, func() { g.printCombatState() })
+
+	buffs, debuffs := "", ""
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(strings.TrimSpace(line), "Buffs:"):
+			buffs = line
+		case strings.HasPrefix(strings.TrimSpace(line), "Debuffs:"):
+			debuffs = line
+		}
+	}
+	if !strings.Contains(buffs, "Demon Form 2") {
+		t.Fatalf("expected Demon Form on the buff line, got %q", buffs)
+	}
+	if !strings.Contains(debuffs, "Hex 1") || !strings.Contains(debuffs, "Weak 3") {
+		t.Fatalf("expected Hex and Weak on the debuff line, got %q", debuffs)
+	}
+	if strings.Contains(buffs, "Hex") || strings.Contains(buffs, "Weak") {
+		t.Fatalf("expected no debuff on the buff line, got %q", buffs)
+	}
+
+	// The header carries the vitals only, or the statuses would be printed twice.
+	header := strings.SplitN(out, "\n", 3)[1]
+	if strings.Contains(header, "Weak") || strings.Contains(header, "Hex") {
+		t.Fatalf("expected the statuses to have left the header, got %q", header)
+	}
+	if !strings.Contains(header, "Ironclad HP:") {
+		t.Fatalf("expected the header to keep the vitals, got %q", header)
 	}
 }
 

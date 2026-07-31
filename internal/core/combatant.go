@@ -372,10 +372,31 @@ func (r *Combatant) PowerSummaries() []string {
 	return out
 }
 
-// String returns a compact status line: Name HP: x/max, then any non-zero
-// stats separated by " │ " so it composes cleanly into the combat header.
-// This is the shared combatant render, used for enemies and by Role.String.
-func (r Combatant) String() string {
+// BuffSummaries and DebuffSummaries are every live status the combatant carries,
+// split by whose side it is on and rendered by the power itself. Between them
+// they cover the whole power list — the six String() renders inline included,
+// which is why a caller printing these two lists prints Vitals rather than the
+// full line. The split is the same one a cleanse reads (IsDebuffPower), so a
+// status cannot be a debuff for Orange Pellets and a buff on screen.
+func (r *Combatant) BuffSummaries() []string { return r.statusSummaries(false) }
+
+func (r *Combatant) DebuffSummaries() []string { return r.statusSummaries(true) }
+
+func (r *Combatant) statusSummaries(debuffs bool) []string {
+	out := make([]string, 0, len(r.Powers))
+	for _, p := range r.Powers {
+		if IsDebuffPower(p.ID()) == debuffs {
+			out = append(out, p.Describe())
+		}
+	}
+	return out
+}
+
+// Vitals is String without the statuses: the name, HP, Block and the stat
+// modifiers. The combat panel renders the player this way because it lists the
+// statuses itself, as separate buff and debuff lines; every other screen wants
+// the whole line and calls String.
+func (r Combatant) Vitals() string {
 	parts := []string{fmt.Sprintf("%s HP: %d/%d", r.Name, r.HP, r.MAX_HP)}
 	if r.Block > 0 {
 		parts = append(parts, fmt.Sprintf("Block %d", r.Block))
@@ -390,6 +411,14 @@ func (r Combatant) String() string {
 	if r.Focus != 0 {
 		parts = append(parts, fmt.Sprintf("Focus %d", r.Focus))
 	}
+	return strings.Join(parts, " │ ")
+}
+
+// String returns a compact status line: Name HP: x/max, then any non-zero
+// stats separated by " │ " so it composes cleanly into the combat header.
+// This is the shared combatant render, used for enemies and by Role.String.
+func (r Combatant) String() string {
+	parts := []string{r.Vitals()}
 	if v := r.PowerAmount(PowerVulnerable); v > 0 {
 		parts = append(parts, fmt.Sprintf("Vulnerable %d", v))
 	}
