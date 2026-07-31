@@ -121,6 +121,9 @@ func init() {
 		"Body Slam": func(r *Role, _ *Card) AttackInfo {
 			return AttackInfo{PerHit: int(r.Block), Hits: 1}
 		},
+		"Mind Blast": func(r *Role, _ *Card) AttackInfo {
+			return AttackInfo{PerHit: len(r.DrawPile), Hits: 1}
+		},
 		"Heavy Blade": func(r *Role, card *Card) AttackInfo {
 			mult := upgradedValue(card, 3, 5)
 			return AttackInfo{PerHit: max(0, 14+r.Strength*(mult-1)), Hits: 1}

@@ -115,6 +115,15 @@ func init() {
 				r.ApplyBuff(&r.Combatant, BuffStrength, upgradedValue(card, 2, 3))
 			}
 		},
+		// Mind Blast throws the draw pile at them: however many cards are left in
+		// it is the hit, and an empty pile is a wasted card. The upgrade buys the
+		// cost down rather than the damage up, so both sides read the pile.
+		"Mind Blast": func(_ GameState, r *Role, target *Combatant, _ *Card) {
+			if r == nil {
+				return
+			}
+			r.DealDamage(target, uint(len(r.DrawPile)))
+		},
 		"Madness": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil || len(g.CurrentHand()) == 0 {
 				return

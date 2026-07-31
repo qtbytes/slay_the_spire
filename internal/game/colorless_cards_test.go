@@ -1195,3 +1195,71 @@ func TestJAXPlus_GivesThreeStrength(t *testing.T) {
 		t.Fatalf("expected the upgrade to still cost 3 HP, got %d", got)
 	}
 }
+
+// Mind Blast throws the draw pile: the hit is however many cards are left in it,
+// and it was resolving to the no-op fallback — an Uncommon colorless card any
+// Discovery or Toolbox could hand you, doing nothing at all.
+func TestMindBlast_DealsTheDrawPileSize(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(60)
+	g.foes = []*en.Enemy{foe}
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.Hand = []*core.Card{mustCatalogCard(t, catalog, "Mind Blast")}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := foe.HP; got != 57 {
+		t.Fatalf("expected 3 damage for a 3-card draw pile (60 → 57), got %d", got)
+	}
+}
+
+// An empty pile is a wasted card, and the hand says so before it is played.
+func TestMindBlast_PreviewsAndDealsZeroOnAnEmptyPile(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(60)
+	g.foes = []*en.Enemy{foe}
+	g.player.DrawPile = nil
+	g.player.Hand = []*core.Card{mustCatalogCard(t, catalog, "Mind Blast")}
+
+	if got := g.attackDamageTag(g.player.Hand[0]); got != "  → 0 dmg" {
+		t.Fatalf("expected the hand to preview 0 for an empty pile, got %q", got)
+	}
+
+	captureStdout(t, func() { g.playCard(0) })
+	if got := foe.HP; got != 60 {
+		t.Fatalf("expected no damage from an empty pile, got %d", got)
+	}
+}
+
+// The hand prices it off the live pile, the way Body Slam is priced off Block.
+func TestMindBlast_PreviewsTheLivePile(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.DrawPile = make([]*core.Card, 7)
+	for i := range g.player.DrawPile {
+		g.player.DrawPile[i] = mustIroncladCard(t, catalog, "Strike")
+	}
+	g.player.Hand = []*core.Card{mustCatalogCard(t, catalog, "Mind Blast")}
+
+	out := captureStdout(t, func() { g.printCombatState() })
+
+	if !strings.Contains(out, "→ 7 dmg") {
+		t.Fatalf("expected the hand to preview the 7-card pile, got:\n%s", out)
+	}
+}
+
+// Its printed damage is nothing, so it is no weapon to a Wing Statue however
+// full the draw pile happens to be.
+func TestMindBlast_IsNotAHeavyAttack(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustCatalogCard(t, catalog, "Mind Blast")}
+	g.player.DrawPile = make([]*core.Card, 30)
+
+	if labels := choiceLabels(availableChoices(g, NewWingStatueEvent())); labels["Destroy"] {
+		t.Fatalf("expected Mind Blast not to count as a 10-damage Attack, got %v", labels)
+	}
+}
