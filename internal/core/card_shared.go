@@ -345,7 +345,12 @@ type CardData struct {
 	// Ahead all shed Exhaust when upgraded. Read it through ExhaustsOnPlay.
 	ExhaustPlus bool
 	Ethereal    bool
-	Unplayable  bool
+	// Innate means the card opens the combat in hand. InnatePlus is the upgraded
+	// card's, which is not always the base one: Brutality is only innate once it
+	// is upgraded. Read them through IsInnate.
+	Innate     bool
+	InnatePlus bool
+	Unplayable bool
 	// Targeted marks a non-attack card that must be played on a chosen enemy
 	// (e.g. Spot Weakness). Attacks are already targeted via their type; this
 	// flag lets Skills/Powers request a target too.
@@ -444,6 +449,19 @@ func (c *Card) ExhaustsOnPlay() bool {
 		return c.ExhaustPlus
 	}
 	return c.Exhaust
+}
+
+// IsInnate reports whether this card opens the combat in hand, reading the
+// upgraded flag for an upgraded card the way ExhaustsOnPlay does — a Brutality+
+// is innate where the printed Brutality is not.
+func (c *Card) IsInnate() bool {
+	if c == nil {
+		return false
+	}
+	if c.IsUpgraded() {
+		return c.InnatePlus
+	}
+	return c.Innate
 }
 
 // ForceExhaust makes the card exhaust however it is upgraded, for effects that

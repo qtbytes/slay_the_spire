@@ -175,3 +175,94 @@ func TestShouldUseFirstThreeEncounterPool_EventBeforeCombatKeepsFirstThreeEligib
 		t.Fatalf("expected non-combat progression not to increment combat count, got %d", got)
 	}
 }
+
+// openingHand plays a turn and returns what the combat screen dealt, so a test
+// can read the hand the way the player does.
+func openingHand(t *testing.T, g *Game) string {
+	t.Helper()
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.initCombat()
+	g.queuedKeys = []byte{keyEndTurn}
+	return captureStdout(t, func() { g.HandleUserTurn() })
+}
+
+// "Innate" was text with nothing behind it: the card was shuffled and drawn like
+// any other. It now opens in hand, however deep in the deck it starts.
+func TestInnate_OpensInHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{core.MakeWrithe()}
+	for range 20 {
+		g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Strike"))
+	}
+
+	out := openingHand(t, g)
+
+	if !strings.Contains(out, "Writhe") {
+		t.Fatalf("expected the innate Writhe in the opening hand, got:\n%s", out)
+	}
+}
+
+// Brutality is the card that is only innate once upgraded, so the flag is read
+// off the card's current state rather than its printed text.
+func TestInnate_BrutalityOnlyOnceUpgraded(t *testing.T) {
+	g, catalog := newTestGame(t)
+	plain := mustIroncladCard(t, catalog, "Brutality")
+	if plain.IsInnate() {
+		t.Fatal("expected a printed Brutality not to be innate")
+	}
+
+	upgraded := mustIroncladCard(t, catalog, "Brutality")
+	upgraded.Upgrade()
+	if !upgraded.IsInnate() {
+		t.Fatal("expected Brutality+ to be innate")
+	}
+
+	g.player.Deck = []*core.Card{upgraded}
+	for range 20 {
+		g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Strike"))
+	}
+	if out := openingHand(t, g); !strings.Contains(out, "Brutality") {
+		t.Fatalf("expected the upgraded Brutality to open in hand, got:\n%s", out)
+	}
+}
+
+// The promise is that they are all in the first hand, so more innate cards than
+// a hand holds buy the extra draws they need.
+func TestInnate_MoreThanAHandBuysExtraDraws(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = nil
+	for range 7 {
+		g.player.Deck = append(g.player.Deck, core.MakeWrithe())
+	}
+	for range 10 {
+		g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Strike"))
+	}
+
+	out := openingHand(t, g)
+
+	if got := strings.Count(out, "Writhe"); got != 7 {
+		t.Fatalf("expected all 7 innate cards dealt, saw %d in:\n%s", got, out)
+	}
+}
+
+// Mind Blast says Innate on the card, and the catalog is where that is read.
+func TestInnate_ReadFromTheCatalogText(t *testing.T) {
+	_, catalog := newTestGame(t)
+	for _, tc := range []struct {
+		name string
+		want bool
+	}{
+		{"Mind Blast", true},
+		{"Writhe", true},
+		{"Pride", true},
+		{"Strike", false},
+	} {
+		data, ok := catalog.FindCardData(tc.name)
+		if !ok {
+			t.Fatalf("missing %s in the catalog", tc.name)
+		}
+		if data.Innate != tc.want {
+			t.Fatalf("expected %s innate=%v, got %v", tc.name, tc.want, data.Innate)
+		}
+	}
+}

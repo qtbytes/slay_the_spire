@@ -173,6 +173,10 @@ func (g *Game) initCombat() {
 		fmt.Println("  Snecko Eye confuses you: card costs are randomized.")
 	}
 
+	// Innate last of all, so nothing shuffled in above them — a Mark of Pain's
+	// Wounds — can push them out of the opening deal.
+	g.dealInnateCards()
+
 	// Enemies with an opening of their own get it last, once every relic and
 	// potion opener has resolved — the Giant Head's Slow lands on a player who
 	// is otherwise ready to take their first turn.
@@ -184,6 +188,41 @@ func (g *Game) initCombat() {
 
 	if g.player.ToolboxPending {
 		g.resolveToolbox()
+	}
+}
+
+// openingHandSize is how many cards the first turn deals before anything adds
+// to it. It is the size an Innate card is promising to fit inside.
+const openingHandSize = 5
+
+// dealInnateCards makes good on "Innate": every such card is lifted to the top
+// of the draw pile, so the opening deal picks them all up. A hand's worth is the
+// most that fits, so more innate cards than that buy the extra draws they need —
+// the promise is that they are in the first hand, not that they are the hand.
+//
+// Lifted rather than handed straight to the hand, for the reason the bottles are
+// (see placeBottledCardsOnTop): a card put there behind the deal's back is never
+// drawn, and everything that answers a draw would miss it.
+func (g *Game) dealInnateCards() {
+	if g == nil || g.player == nil {
+		return
+	}
+	kept := g.player.DrawPile[:0]
+	var innate []*core.Card
+	for _, c := range g.player.DrawPile {
+		if c != nil && c.IsInnate() {
+			innate = append(innate, c)
+			continue
+		}
+		kept = append(kept, c)
+	}
+	if len(innate) == 0 {
+		return
+	}
+	// The draw takes from the end of the pile, so the end is the top.
+	g.player.DrawPile = append(kept, innate...)
+	if extra := len(innate) - openingHandSize; extra > 0 {
+		g.player.ExtraDrawNextTurn += extra
 	}
 }
 
@@ -1632,7 +1671,7 @@ func (g *Game) HandleUserTurn() {
 	}
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnStart(g) })
 	g.player.TickPowersStartOfTurn(g)
-	draw := 5
+	draw := openingHandSize
 	if core.HasRelic(g.player.Relics, "Snecko Eye") {
 		draw += 2
 	}

@@ -129,6 +129,7 @@ func parseDesc(desc, descPlus string) (base, plus, merged string) {
 //   - Exhaust  – card exhausts itself after play; description ends with "Exhaust."
 //   - Random   – card targets a random enemy; description mentions "random enem"
 //   - Ethereal – card is auto-exhausted at end of turn; description contains "Ethereal."
+//   - Innate   – card opens the combat in hand; description contains "Innate."
 func inferFlags(cd *core.CardData) {
 	desc := strings.TrimSpace(cd.Desc)
 
@@ -147,6 +148,11 @@ func inferFlags(cd *core.CardData) {
 
 	// Ethereal: automatically exhausted if still in hand at end of turn.
 	cd.Ethereal = strings.Contains(desc, "Ethereal.")
+
+	// Innate: dealt into the opening hand. Read from both texts because
+	// Brutality is only innate upgraded, and Mind Blast is innate either way.
+	cd.Innate = strings.Contains(desc, "Innate.")
+	cd.InnatePlus = strings.Contains(strings.TrimSpace(cd.DescPlus), "Innate.")
 
 	// Targeted: non-attack cards that must be aimed at a chosen enemy. Attacks
 	// are targeted via their type, so this only marks Skills/Powers.

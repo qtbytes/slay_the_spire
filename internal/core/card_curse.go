@@ -65,6 +65,8 @@ func MakeWrithe() *Card {
 			Desc:       "Innate. Unplayable.",
 			DescPlus:   "Innate. Unplayable.",
 			Unplayable: true,
+			Innate:     true,
+			InnatePlus: true,
 		},
 		Effect: ResolveCardEffect("Writhe"),
 	}
@@ -171,14 +173,16 @@ func MakeNecronomicurse() *Card {
 func MakePride() *Card {
 	return &Card{
 		CardData: CardData{
-			Name:     "Pride",
-			Type:     TypeCurse,
-			Rarity:   RarityBasic,
-			Cost:     1,
-			CostPlus: 1,
-			Desc:     "Innate. At the end of your turn, put a copy of this card on top of your draw pile. Exhaust.",
-			DescPlus: "Innate. At the end of your turn, put a copy of this card on top of your draw pile. Exhaust.",
-			Exhaust:  true,
+			Name:       "Pride",
+			Type:       TypeCurse,
+			Rarity:     RarityBasic,
+			Cost:       1,
+			CostPlus:   1,
+			Desc:       "Innate. At the end of your turn, put a copy of this card on top of your draw pile. Exhaust.",
+			DescPlus:   "Innate. At the end of your turn, put a copy of this card on top of your draw pile. Exhaust.",
+			Exhaust:    true,
+			Innate:     true,
+			InnatePlus: true,
 		},
 		Effect: ResolveCardEffect("Pride"),
 	}
