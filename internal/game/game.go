@@ -657,6 +657,36 @@ func (g *Game) chooseDeckCardWhere(prompt string, backOut string, eligible func(
 // eventChoiceText is the line a choice offers itself with: its own Description
 // when it has one, otherwise whatever its actions describe themselves as — a
 // fight or a card draft would read as "Nothing happens." without that fallback.
+// cardGrantingAction is an event action that puts named cards into the deck.
+// The menu asks it what they are, so each action answers with the same data it
+// would build the card from.
+type cardGrantingAction interface {
+	grantedCards(g *Game) []core.CardData
+}
+
+// grantedCardLines describes the cards a choice would add, one line per distinct
+// card. The choice text names them and stops there — "Become Cursed: Pain",
+// "Obtain 5 Apparitions" — which is no basis for a decision when the whole of a
+// curse is its text. Choices that add no cards add no lines.
+func (g *Game) grantedCardLines(choice EventChoice) []string {
+	var lines []string
+	seen := map[string]bool{}
+	for _, action := range choice.Actions {
+		granter, ok := action.(cardGrantingAction)
+		if !ok {
+			continue
+		}
+		for _, data := range granter.grantedCards(g) {
+			if data.Name == "" || data.Desc == "" || seen[data.Name] {
+				continue
+			}
+			seen[data.Name] = true
+			lines = append(lines, cardNameAndDesc(data))
+		}
+	}
+	return lines
+}
+
 func eventChoiceText(choice EventChoice) string {
 	if choice.Description != "" {
 		return choice.Description
@@ -724,6 +754,9 @@ func (g *Game) runEvent() {
 	// print them again here.
 	for i, choice := range choices {
 		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, eventChoiceText(choice))
+		for _, line := range g.grantedCardLines(choice) {
+			fmt.Printf("       %s\n", line)
+		}
 	}
 
 	choiceIdx := int(g.Read(uint8(len(choices)))) - 1

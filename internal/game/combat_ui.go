@@ -358,6 +358,17 @@ func cardOfferLabel(cd core.CardData) string {
 		cardOfferName(cd), cd.Type, core.FormatCost(cardOfferCost(cd)), cardOfferDesc(cd))
 }
 
+// cardNameAndDesc is the sentence form of cardOfferLabel: "Name — what it does".
+// It is for the cards that arrive without a menu to read them from — an event's
+// curse, the copies a shrine deals out — where the name alone says nothing. A
+// card with no text of its own renders as just its name.
+func cardNameAndDesc(cd core.CardData) string {
+	if desc := cardOfferDesc(cd); desc != "" {
+		return fmt.Sprintf("%s — %s", cardOfferName(cd), desc)
+	}
+	return cardOfferName(cd)
+}
+
 func cardMenuName(c *core.Card) string {
 	if c == nil {
 		return ""

@@ -338,3 +338,35 @@ func TestCurseRegret_LosesHPThroughBlock(t *testing.T) {
 		t.Fatalf("expected Regret to drain 2 HP through Block, got HP %d", got)
 	}
 }
+
+// An event's curse arrives with the catalog's text and flags. Built from the
+// name alone, a Pain sat in hand as a bare line saying nothing about what it was
+// doing, and a Clumsy was not even Ethereal.
+func TestAddCurse_CarriesTheCatalogCard(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	out := captureStdout(t, func() {
+		AddCurse{name: "Pain"}.Apply(g)
+		AddCurse{name: "Clumsy"}.Apply(g)
+	})
+
+	added := map[string]*core.Card{}
+	for _, c := range g.player.Deck {
+		if c != nil && c.Type == core.TypeCurse {
+			added[c.Name] = c
+		}
+	}
+	pain, clumsy := added["Pain"], added["Clumsy"]
+	if pain == nil || clumsy == nil {
+		t.Fatalf("expected both curses in the deck, got %v", added)
+	}
+	if pain.Desc == "" || !strings.Contains(out, pain.Desc) {
+		t.Fatalf("expected Pain to arrive with its text and announce it, desc %q, out:\n%s", pain.Desc, out)
+	}
+	if !pain.Unplayable {
+		t.Fatal("expected the curse to still be unplayable")
+	}
+	if !clumsy.Ethereal {
+		t.Fatal("expected Clumsy to arrive Ethereal, the flag its text carries")
+	}
+}

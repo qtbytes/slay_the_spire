@@ -733,6 +733,44 @@ func TestReadHandSelection_SmallHandRejectsOutOfRange(t *testing.T) {
 	})
 }
 
+// A choice that hands over cards says what they do underneath it. "Become
+// Cursed: Pain" and "Obtain 5 Apparitions" name a card and stop there, which is
+// no basis for a decision when the whole of a curse is its text.
+func TestEventMenu_DescribesTheCardsAChoiceGrants(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	rummage := EventChoice{
+		Label:       "Rummage",
+		Description: "Become Cursed: Pain. Obtain Warped Tongs.",
+		Actions: []EventAction{
+			AddCurse{name: "Pain"},
+			AppendRelic{relic: core.Relic{Name: "Warped Tongs", Desc: "Upgrade a random card each turn."}},
+		},
+	}
+	lines := g.grantedCardLines(rummage)
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], "Pain — ") {
+		t.Fatalf("expected one line describing Pain, got %v", lines)
+	}
+
+	// Five copies are one card to explain, not five.
+	ghosts := EventChoice{
+		Label:   "Accept",
+		Actions: []EventAction{GainNamedCards{name: "Apparition", count: 5}},
+	}
+	lines = g.grantedCardLines(ghosts)
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], "Apparition — ") {
+		t.Fatalf("expected one line describing Apparition, got %v", lines)
+	}
+
+	// A choice that adds no cards adds no lines.
+	if lines := g.grantedCardLines(EventChoice{
+		Label:   "Forge",
+		Actions: []EventAction{UpgradeChosenDeckCard{}},
+	}); len(lines) != 0 {
+		t.Fatalf("expected no card lines under a choice that grants none, got %v", lines)
+	}
+}
+
 // The event menu describes a choice with its Description when it has one, and
 // falls back to what its actions say they do — a fight or a card draft would
 // otherwise be offered as "Nothing happens.". Never both: a choice carrying a

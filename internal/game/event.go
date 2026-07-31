@@ -326,15 +326,37 @@ func (a AddCurse) Apply(g *Game) {
 	if g == nil || g.player == nil || a.name == "" {
 		return
 	}
-	card := core.NewCard(core.CardData{
-		Name:       a.name,
+	card := core.NewCard(g.curseCardData(a.name), core.ResolveCardEffect(a.name))
+	if g.addCardToDeck(card) {
+		fmt.Printf("  Added curse card: %s\n", cardNameAndDesc(card.CardData))
+	}
+}
+
+func (a AddCurse) grantedCards(g *Game) []core.CardData {
+	if a.name == "" {
+		return nil
+	}
+	return []core.CardData{g.curseCardData(a.name)}
+}
+
+// curseCardData is the catalog's entry for a curse — the one thing that carries
+// its description, and with it the Ethereal and Innate flags the loader reads
+// out of that text. Events used to build curses from the name alone, so a Pain
+// sat in hand as a bare line with nothing to say what it costs you, and a Clumsy
+// arrived without its Ethereal. The nameless unplayable card stays as the
+// fallback for a game running without a catalog.
+func (g *Game) curseCardData(name string) core.CardData {
+	if g != nil && g.catalog != nil {
+		if data, ok := g.catalog.FindCardData(name); ok {
+			return data
+		}
+	}
+	return core.CardData{
+		Name:       name,
 		Type:       core.TypeCurse,
 		Cost:       core.CostUnplayable,
 		CostPlus:   core.CostUnplayable,
 		Unplayable: true,
-	}, core.ResolveCardEffect(a.name))
-	if g.addCardToDeck(card) {
-		fmt.Printf("  Added curse card: %s.\n", card.Name)
 	}
 }
 
@@ -613,8 +635,15 @@ func (c GainSpecificCard) Apply(g *Game) {
 	// read off the card afterwards, so an egg's upgrade shows in the line.
 	card := core.NewCard(c.card, core.ResolveCardEffect(c.card.Name))
 	if g.addCardToDeck(card) {
-		fmt.Printf("  Added %s to your deck.\n", cardMenuName(card))
+		fmt.Printf("  Added to your deck: %s\n", cardNameAndDesc(card.CardData))
 	}
+}
+
+func (c GainSpecificCard) grantedCards(*Game) []core.CardData {
+	if c.card.Name == "" {
+		return nil
+	}
+	return []core.CardData{c.card}
 }
 
 type DraftCardReward struct {

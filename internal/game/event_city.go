@@ -163,8 +163,19 @@ func (c GainNamedCards) Apply(g *Game) {
 	}
 	// Fewer than asked for when the card is a Curse and Omamori is holding.
 	if added > 0 {
-		fmt.Printf("  Added %d × %s to your deck.\n", added, data.Name)
+		fmt.Printf("  Added %d × %s\n", added, cardNameAndDesc(data))
 	}
+}
+
+func (c GainNamedCards) grantedCards(g *Game) []core.CardData {
+	if g == nil || g.catalog == nil || c.count <= 0 {
+		return nil
+	}
+	data, ok := g.catalog.FindCardData(c.name)
+	if !ok {
+		return nil
+	}
+	return []core.CardData{data}
 }
 
 // RemoveAllCardsNamed strips every copy of a card from the deck, upgraded ones
