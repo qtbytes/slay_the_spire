@@ -285,6 +285,28 @@ func (g *Game) normalityBlocksPlay() bool {
 	return false
 }
 
+// payPainForPlaying charges the Pain curses in hand for the card just played:
+// 1 HP each, so two copies cost 2 HP a card. Like Normality's cap it is read off
+// the hand at the moment it matters rather than being tracked as a power — the
+// curse can be drawn away or exhausted mid-turn, and then it stops charging.
+//
+// The card that was played left the hand before it resolved, so a Pain played
+// through a Blue Candle never charges for itself. The loss goes through LoseHP,
+// which is what lets Intangible and a Tungsten Rod blunt it.
+func (g *Game) payPainForPlaying() {
+	pain := 0
+	for _, c := range g.player.Hand {
+		if c != nil && c.Name == "Pain" {
+			pain++
+		}
+	}
+	if pain == 0 {
+		return
+	}
+	fmt.Printf("  Pain costs you %d HP.\n", pain)
+	g.LoseHP(pain)
+}
+
 // maxHandSize caps the hand at 10 cards, matching Slay the Spire. Drawing stops
 // once the hand is full (undrawn cards stay in the draw pile); cards generated
 // into a full hand go to the discard pile instead (see AddCardToHand).
@@ -1425,6 +1447,10 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	}
 
 	card.ClearTempCost()
+
+	// The card is filed away, so the hand this reads is the one the curse is
+	// actually left sitting in.
+	g.payPainForPlaying()
 
 	g.queueSplits()
 	g.removeDead()

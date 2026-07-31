@@ -339,6 +339,72 @@ func TestCurseRegret_LosesHPThroughBlock(t *testing.T) {
 	}
 }
 
+// Pain is the curse that charges for playing anything else: 1 HP for every card
+// played while it sits in hand. It was registered as a no-op, so it sat there
+// costing nothing.
+func TestCursePain_ChargesOneHPPerCardPlayed(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP = 20
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustCurseCard(t, catalog, "Pain"),
+	}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+	if got := g.player.HP; got != 19 {
+		t.Fatalf("expected the first card played to cost 1 HP, got %d", got)
+	}
+	if !strings.Contains(out, "Pain costs you 1 HP.") {
+		t.Fatalf("expected the charge to be announced, got:\n%s", out)
+	}
+
+	captureStdout(t, func() { g.playCard(0) })
+	if got := g.player.HP; got != 18 {
+		t.Fatalf("expected every card played to cost 1 HP, got %d", got)
+	}
+}
+
+// Two copies charge twice, because each one is charging for the same card.
+func TestCursePain_ChargesOncePerCopyInHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP = 20
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustCurseCard(t, catalog, "Pain"),
+		mustCurseCard(t, catalog, "Pain"),
+	}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.HP; got != 18 {
+		t.Fatalf("expected two Pains to cost 2 HP for the one card, got %d", got)
+	}
+}
+
+// "While in hand" is the whole of it: a Pain in the draw pile charges nothing,
+// and a hand holding one costs nothing until something is played.
+func TestCursePain_OnlyChargesFromHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.HP = 20
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.DrawPile = []*core.Card{mustCurseCard(t, catalog, "Pain")}
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+
+	captureStdout(t, func() { g.playCard(0) })
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected a Pain outside the hand to charge nothing, got %d", got)
+	}
+
+	g.player.Hand = []*core.Card{mustCurseCard(t, catalog, "Pain")}
+	g.endPlayerTurn()
+	if got := g.player.HP; got != 20 {
+		t.Fatalf("expected an idle Pain to charge nothing at end of turn, got %d", got)
+	}
+}
+
 // An event's curse arrives with the catalog's text and flags. Built from the
 // name alone, a Pain sat in hand as a bare line saying nothing about what it was
 // doing, and a Clumsy was not even Ethereal.
