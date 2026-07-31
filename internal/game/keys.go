@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/internal/actmap"
+	"github.com/qtbytes/slay_the_spire/internal/core"
 )
 
 // The three keys and the door they open.
@@ -92,4 +93,66 @@ func (g *Game) runSpireGate() bool {
 	fmt.Println("\n  Victory?")
 	fmt.Printf("  You climbed the Spire and put down what waited at the top, on floor %d, and the door is still shut.\n", g.floor)
 	return false
+}
+
+// ── The burning elite ─────────────────────────────────────────────────────────
+
+// The elite that guards the Emerald Key does not guard it for nothing. As the
+// fight opens the Spire hands the encounter one of four gifts, rolled here and
+// landing on every enemy in it — a burning trio of Sentries burns together.
+//
+// Each figure scales with the act, so the Beyond's burning elite is a harder
+// proposition than the Exordium's, which is the point: the key is worth what it
+// costs to take.
+const (
+	burningEliteStrength    = iota // act+1 Strength
+	burningEliteMaxHP              // a quarter more HP
+	burningEliteMetallicize        // act*2+2 Metallicize
+	burningEliteRegenerate         // act*2+1 Regenerate
+	burningEliteBuffs              // how many there are to roll between
+)
+
+// applyBurningEliteBuff arms the fight if the room the player walked into is the
+// burning one. Rolled as the fight opens, like the encounter itself, and before
+// a Preserved Insect takes its quarter off — the Insect answers whatever the
+// elite turned out to be, rather than deciding what it was.
+func (g *Game) applyBurningEliteBuff() {
+	if g == nil || g.currentRoomNode == nil || !g.currentRoomNode.Burning || len(g.foes) == 0 {
+		return
+	}
+	fmt.Println("  This one is burning: it carries the Emerald Key.")
+	g.giveBurningEliteBuff(g.rng.Intn(burningEliteBuffs))
+}
+
+// giveBurningEliteBuff hands the encounter one named gift. Split from the roll so
+// each of the four can be asked for directly.
+func (g *Game) giveBurningEliteBuff(buff int) {
+	act := max(g.act, 1)
+	switch buff {
+	case burningEliteStrength:
+		strength := act + 1
+		for _, foe := range g.foes {
+			foe.ApplyBuff(&foe.Combatant, core.BuffStrength, strength)
+		}
+		fmt.Printf("  The fire has made it stronger. (Strength +%d)\n", strength)
+	case burningEliteMaxHP:
+		for _, foe := range g.foes {
+			extra := foe.MAX_HP / 4
+			foe.MAX_HP += extra
+			foe.HP += extra
+		}
+		fmt.Println("  The fire has made it larger. (Max HP +25%)")
+	case burningEliteMetallicize:
+		block := act*2 + 2
+		for _, foe := range g.foes {
+			foe.AddPower(core.PowerMetallicize, block)
+		}
+		fmt.Printf("  The fire has plated it. (Metallicize %d)\n", block)
+	case burningEliteRegenerate:
+		regen := act*2 + 1
+		for _, foe := range g.foes {
+			foe.AddPower(core.PowerRegenerate, regen)
+		}
+		fmt.Printf("  The fire knits it back together. (Regenerate %d)\n", regen)
+	}
 }

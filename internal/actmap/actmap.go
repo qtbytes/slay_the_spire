@@ -102,6 +102,15 @@ func (m *ActMap) BurningElite() *MapNode {
 // what the legend keys off.
 func (m *ActMap) HasBurningElite() bool { return m.BurningElite() != nil }
 
+// ClearBurningElite puts the fire out: the act's elites are all ordinary ones.
+// A run that already holds the Emerald Key has nothing left to take off a
+// burning elite, so the acts ahead of it lay out none.
+func (m *ActMap) ClearBurningElite() {
+	if n := m.BurningElite(); n != nil {
+		n.Burning = false
+	}
+}
+
 type bossEntry struct {
 	Name string
 	Icon string

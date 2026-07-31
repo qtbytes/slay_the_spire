@@ -1065,7 +1065,15 @@ func (g *Game) healBetweenActs() {
 // beginAct generates the current act's map and walks it from the first room.
 func (g *Game) beginAct() {
 	fmt.Printf("\n═══ Act %d: %s ═══\n", g.act, actmap.ActName(g.act))
-	g.startActState(actmap.GenerateAct(g.rng, g.act))
+	m := actmap.GenerateAct(g.rng, g.act)
+	// An elite burns only while there is a key to guard. Once the Emerald is
+	// taken, the acts still to come lay out their elites like any other — the map
+	// is generated either way, so a seed's layout does not depend on what the run
+	// happens to be carrying.
+	if g.keys.Emerald {
+		m.ClearBurningElite()
+	}
+	g.startActState(m)
 
 	// Show initial map with starting columns highlighted as {X}.
 	startCols := g.actMap.StartingCols()
@@ -1430,6 +1438,7 @@ func (g *Game) runMonsterRoom(elite bool) {
 	if elite {
 		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
 		g.foes = g.spawnEliteEncounter()
+		g.applyBurningEliteBuff()
 		g.applyPreservedInsect()
 	} else if g.shouldUseFirstThreeEncounterPool(elite) {
 		g.foes = g.spawnFirstThreeEncounter()

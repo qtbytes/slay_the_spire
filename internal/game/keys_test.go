@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/actmap"
+	"github.com/qtbytes/slay_the_spire/internal/core"
+	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
 
 // The door past the Beyond's boss is floor 51, and it is the run's last floor
@@ -174,5 +176,114 @@ func TestEmeraldKey_OnlyTheBurningEliteCarriesIt(t *testing.T) {
 
 	if g.keys.Emerald {
 		t.Fatal("expected a plain elite to carry no key")
+	}
+}
+
+// ── The burning elite ─────────────────────────────────────────────────────────
+
+// The elite guarding the key is worth what it costs to take: one of four gifts,
+// scaled to the act, landing on every enemy in the encounter.
+func TestBurningElite_EachBuffScalesWithTheActAndReachesEveryFoe(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		buff  int
+		check func(t *testing.T, act int, foe *en.Enemy)
+	}{
+		{"strength", burningEliteStrength, func(t *testing.T, act int, foe *en.Enemy) {
+			if got := foe.Strength; got != act+1 {
+				t.Fatalf("act %d: expected %d Strength, got %d", act, act+1, got)
+			}
+		}},
+		{"max hp", burningEliteMaxHP, func(t *testing.T, act int, foe *en.Enemy) {
+			// 40 HP dummies, a quarter more.
+			if foe.MAX_HP != 50 || foe.HP != 50 {
+				t.Fatalf("act %d: expected 50/50 HP, got %d/%d", act, foe.HP, foe.MAX_HP)
+			}
+		}},
+		{"metallicize", burningEliteMetallicize, func(t *testing.T, act int, foe *en.Enemy) {
+			if got := foe.PowerAmount(core.PowerMetallicize); got != act*2+2 {
+				t.Fatalf("act %d: expected Metallicize %d, got %d", act, act*2+2, got)
+			}
+		}},
+		{"regenerate", burningEliteRegenerate, func(t *testing.T, act int, foe *en.Enemy) {
+			if got := foe.PowerAmount(core.PowerRegenerate); got != act*2+1 {
+				t.Fatalf("act %d: expected Regenerate %d, got %d", act, act*2+1, got)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for act := 1; act <= 3; act++ {
+				g, _ := newTestGame(t)
+				g.act = act
+				g.foes = []*en.Enemy{newDummyEnemy(40), newDummyEnemy(40)}
+
+				captureStdout(t, func() { g.giveBurningEliteBuff(tc.buff) })
+
+				for _, foe := range g.foes {
+					tc.check(t, act, foe)
+				}
+			}
+		})
+	}
+}
+
+// Only the burning room arms its fight; every other elite is an elite.
+func TestBurningElite_OnlyTheMarkedRoomIsArmed(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 2
+	g.foes = []*en.Enemy{newDummyEnemy(40)}
+	g.currentRoomNode = &actmap.MapNode{Type: actmap.RoomElite}
+
+	out := captureStdout(t, func() { g.applyBurningEliteBuff() })
+
+	if strings.Contains(out, "burning") {
+		t.Fatalf("expected a plain elite to be left alone, got:\n%s", out)
+	}
+	foe := g.foes[0]
+	if foe.Strength != 0 || foe.MAX_HP != 40 ||
+		foe.HasPower(core.PowerMetallicize) || foe.HasPower(core.PowerRegenerate) {
+		t.Fatalf("expected an untouched elite, got %v", foe)
+	}
+}
+
+// And the marked one announces itself, so the fight that is about to be harder
+// says why before it starts.
+func TestBurningElite_SaysWhatItIsCarrying(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 1
+	g.foes = []*en.Enemy{newDummyEnemy(40)}
+	g.currentRoomNode = &actmap.MapNode{Type: actmap.RoomElite, Burning: true}
+
+	out := captureStdout(t, func() { g.applyBurningEliteBuff() })
+
+	if !strings.Contains(out, "Emerald Key") {
+		t.Fatalf("expected the burning elite to name what it guards, got:\n%s", out)
+	}
+}
+
+// An elite burns only while there is a key to guard: the acts after the Emerald
+// is taken lay out ordinary ones.
+func TestBurningElite_NoneOnceTheEmeraldIsTaken(t *testing.T) {
+	m := actmap.GenerateAct(core.NewRng(5), 2)
+	if !m.HasBurningElite() {
+		t.Fatal("precondition: the act should generate one")
+	}
+
+	m.ClearBurningElite()
+
+	if m.HasBurningElite() {
+		t.Fatal("expected the fire to be out")
+	}
+	// The room is still there, and still an elite.
+	found := false
+	for _, row := range m.Nodes {
+		for _, n := range row {
+			if n != nil && n.Type == actmap.RoomElite {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("expected the act to keep its elites")
 	}
 }
