@@ -835,7 +835,10 @@ func (g *Game) ForEachEnemy(fn func(*core.Combatant)) {
 	}
 }
 
-func (g *Game) RandomEnemy() *core.Combatant {
+// randomLivingEnemy rolls one living enemy and does nothing else. It is the pick
+// on its own, for the effects that reach out and hit something without the
+// player having aimed at it — Juggernaut throwing the Block it just gained.
+func (g *Game) randomLivingEnemy() *core.Combatant {
 	living := make([]*core.Combatant, 0, len(g.foes))
 	for _, foe := range g.foes {
 		if foe.HP > 0 {
@@ -845,10 +848,21 @@ func (g *Game) RandomEnemy() *core.Combatant {
 	if len(living) == 0 {
 		return nil
 	}
-	// A random target is still a target, and a target is still where the player
-	// is looking: whatever the roll lands on is what they turn to face.
-	picked := living[g.rng.Intn(len(living))]
-	g.faceEnemy(picked)
+	return living[g.rng.Intn(len(living))]
+}
+
+// RandomEnemy is the pick a card makes when it rolls for its own target, which
+// is an aimed shot with the aiming done for you: a random target is still a
+// target, and a target is still where the player is looking, so they turn to
+// face whatever the roll landed on.
+//
+// It is the card engine's method (core.GameState). An effect that reaches for an
+// enemy without the player pointing at one wants randomLivingEnemy instead.
+func (g *Game) RandomEnemy() *core.Combatant {
+	picked := g.randomLivingEnemy()
+	if picked != nil {
+		g.faceEnemy(picked)
+	}
 	return picked
 }
 
@@ -1198,11 +1212,15 @@ func (g *Game) DealRawDamageToAllEnemies(amount int) {
 // DealRawDamageToRandomEnemy applies raw (block-absorbed) damage to one random
 // living enemy, then resolves splits/deaths. Satisfies core.PowerContext for
 // powers like Juggernaut.
+//
+// The pick is the plain one: Juggernaut is the player's Block going off on its
+// own account, not the player choosing where to look, so it leaves their facing
+// where it was.
 func (g *Game) DealRawDamageToRandomEnemy(amount int) {
 	if amount <= 0 {
 		return
 	}
-	target := g.RandomEnemy()
+	target := g.randomLivingEnemy()
 	if target == nil {
 		return
 	}

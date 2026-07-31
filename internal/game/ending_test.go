@@ -241,6 +241,32 @@ func TestBack_ARandomTargetTurnsThePlayerToo(t *testing.T) {
 	})
 }
 
+// Juggernaut is not the player aiming: it is the Block they just gained going
+// off on its own account. Whatever it lands on, they are still looking where
+// they were looking.
+func TestBack_JuggernautDoesNotTurnThePlayer(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = en.NewSpireGuardiansEncounter(g.rng)
+	captureStdout(t, func() { g.initCombat() })
+
+	// The Shield opens at your back; it must still be there afterwards.
+	captureStdout(t, func() {
+		for range 20 {
+			g.DealRawDamageToRandomEnemy(1)
+		}
+	})
+
+	if len(g.foes) != 2 {
+		t.Fatalf("expected both guards to survive 20 points, got %d", len(g.foes))
+	}
+	if !g.foes[0].HasPower(core.PowerBack) {
+		t.Fatal("expected the Shield to still be at your back")
+	}
+	if g.foes[1].HasPower(core.PowerBack) {
+		t.Fatal("expected the Spear to still be the one you are facing")
+	}
+}
+
 // Killing what you are facing turns you to what is left. The survivor was
 // standing behind you; with nothing in front of it any more, it is not.
 func TestBack_AKillTurnsThePlayerToWhatIsLeft(t *testing.T) {
