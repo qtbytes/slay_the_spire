@@ -938,3 +938,27 @@ func TestForgottenAltar_SacrificeTradesHPForMaxHP(t *testing.T) {
 		t.Fatal("expected Sacrifice not to hand over the Bloody Idol")
 	}
 }
+
+// What a choice gives you is announced before the relics that answer it: a
+// Ceramic Fish pays out for every card added, and five Apparitions used to
+// arrive underneath ten lines of its gold.
+func TestGainNamedCards_AnnouncesTheCardsBeforeTheRelicsAnswer(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Ceramic Fish", Desc: "Whenever you add a card to your deck, gain 9 Gold.",
+	})
+
+	out := captureStdout(t, func() { GainNamedCards{name: "Apparition", count: 5}.Apply(g) })
+
+	added := strings.Index(out, "Added 5 × Apparition")
+	fish := strings.Index(out, "Ceramic Fish")
+	if added < 0 || fish < 0 {
+		t.Fatalf("expected both the cards and the Fish, got:\n%s", out)
+	}
+	if added > fish {
+		t.Fatalf("expected the cards to be announced first, got:\n%s", out)
+	}
+	if got := strings.Count(out, "Added 5 × Apparition"); got != 1 {
+		t.Fatalf("expected one line for the five cards, got %d:\n%s", got, out)
+	}
+}

@@ -155,15 +155,21 @@ func (c GainNamedCards) Apply(g *Game) {
 	if !ok {
 		return
 	}
+	// Announced before the cards go in, so what the choice gave you reads above
+	// what answers it. Adding a card pays out per card — a Ceramic Fish nine gold
+	// each time — and five Apparitions used to arrive underneath ten lines of it.
+	fmt.Printf("  Added %d × %s\n", c.count, cardNameAndDesc(data))
+
 	added := 0
 	for range c.count {
 		if g.addCardToDeck(core.NewCard(data, core.ResolveCardEffect(data.Name))) {
 			added++
 		}
 	}
-	// Fewer than asked for when the card is a Curse and Omamori is holding.
-	if added > 0 {
-		fmt.Printf("  Added %d × %s\n", added, cardNameAndDesc(data))
+	// Fewer than asked for when the card is a Curse and Omamori is holding, which
+	// the line above cannot know in advance.
+	if added < c.count {
+		fmt.Printf("  %d of them made it into your deck.\n", added)
 	}
 }
 
