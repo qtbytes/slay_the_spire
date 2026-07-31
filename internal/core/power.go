@@ -122,7 +122,7 @@ type PowerContext interface {
 	DealRawDamageToRole(target *Combatant, amount int)
 	// ShuffleCardIntoDraw serves Hex, the Chosen's debuff, which answers every
 	// non-Attack the player casts with a handful of Dazed.
-	ShuffleCardIntoDraw(card *Card)
+	ShuffleCardIntoDraw(source string, card *Card)
 	// EndPlayerTurn cuts the player's turn short after the card in flight has
 	// resolved. Time Warp is what needs it.
 	EndPlayerTurn()
@@ -669,17 +669,18 @@ func (p *painfulStabsPower) Describe() string {
 type hexPower struct{ BasePower }
 
 func (p *hexPower) Describe() string {
-	return fmt.Sprintf("Hex %d (each non-Attack shuffles %d Dazed in)", p.Stacks, p.Stacks)
+	return fmt.Sprintf("Hex %d (each non-Attack shuffles %d Daze into your draw pile)", p.Stacks, p.Stacks)
 }
 
 func (p *hexPower) OnCardPlayed(_ *Combatant, ctx PowerContext, cardType CardType) {
 	if ctx == nil || p.Stacks <= 0 || cardType == TypeAttack {
 		return
 	}
+	// Each Daze announces itself as the Hex's doing, so there is no summary line
+	// on top of the ones the cards arrive on.
 	for range p.Stacks {
-		ctx.ShuffleCardIntoDraw(MakeDaze())
+		ctx.ShuffleCardIntoDraw("Hex", MakeDaze())
 	}
-	fmt.Printf("  Hex shuffles %d Dazed into your draw pile.\n", p.Stacks)
 }
 
 // newPower constructs a fresh power of the given ID seeded with amount stacks.

@@ -155,9 +155,8 @@ func (g *Game) initCombat() {
 	// so they read here rather than as behaviors on the relic bus.
 	if core.HasRelic(g.player.Relics, "Mark of Pain") {
 		for range 2 {
-			g.ShuffleCardIntoDraw(core.MakeWound())
+			g.ShuffleCardIntoDraw("Mark of Pain", core.MakeWound())
 		}
-		fmt.Println("  Mark of Pain shuffles 2 Wounds into your draw pile.")
 	}
 	if core.HasRelic(g.player.Relics, "Philosopher's Stone") {
 		for _, foe := range g.foes {
@@ -541,22 +540,29 @@ func (g *Game) AddCardToDrawBottom(card *core.Card) {
 	fmt.Printf("  %s placed on bottom of your draw pile.\n", cardMenuName(card))
 }
 
-func (g *Game) ShuffleCardToDraw(card *core.Card) {
+// ShuffleCardIntoDraw slips a card into the draw pile at a random position,
+// which is what "shuffle into your draw pile" means. The pile itself is not
+// shuffled: everything already in it keeps its order, so a card planted on top
+// (Headbutt, Pride) stays on top and a Frozen Eye's reading survives a Wound
+// arriving. Nor is it the discard pile coming back, which is the shuffle The
+// Abacus and the Sundial count — one card arriving is not a reshuffle, and it
+// used to fire both relics.
+//
+// source names what put the card there when there is something to name, so a
+// Hex or a Mark of Pain says so on the line the card arrives on instead of
+// repeating itself underneath.
+func (g *Game) ShuffleCardIntoDraw(source string, card *core.Card) {
 	if card == nil {
 		return
 	}
-	i := g.rng.Intn(len(g.player.DrawPile) + 1)
-	g.player.DrawPile = slices.Insert(g.player.DrawPile, i, card)
-	fmt.Printf("  %s shuffled into your draw pile.\n", cardMenuName(card))
-}
-
-func (g *Game) ShuffleCardIntoDraw(card *core.Card) {
-	if card == nil {
+	// len+1 positions: the bottom, anywhere between, or on top.
+	at := g.rng.Intn(len(g.player.DrawPile) + 1)
+	g.player.DrawPile = slices.Insert(g.player.DrawPile, at, card)
+	if source != "" {
+		fmt.Printf("  %s shuffles %s into your draw pile.\n", source, cardMenuName(card))
 		return
 	}
-	g.player.DrawPile = append(g.player.DrawPile, card)
-	g.ShuffleDraw()
-	fmt.Printf("  %s shuffled into your draw pile.\n", cardMenuName(card))
+	fmt.Printf("  %s is shuffled into your draw pile.\n", cardMenuName(card))
 }
 
 // conjurableClassCards is every card of the player's own colour a random-card
@@ -621,7 +627,7 @@ func (g *Game) OfferCardToShuffleIntoDraw(prompt string, count int) {
 		return
 	}
 	cd := offers[choice-1]
-	g.ShuffleCardIntoDraw(core.NewCard(cd, core.ResolveCardEffect(cd.Name)))
+	g.ShuffleCardIntoDraw("", core.NewCard(cd, core.ResolveCardEffect(cd.Name)))
 }
 
 func (g *Game) recordExhaust(card *core.Card) {

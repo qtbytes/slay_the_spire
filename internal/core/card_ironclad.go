@@ -170,7 +170,7 @@ func init() {
 			}
 			r.DealDamage(target, uint(dmg))
 			if g != nil {
-				g.ShuffleCardIntoDraw(MakeWound())
+				g.ShuffleCardIntoDraw("", MakeWound())
 			}
 		},
 		"Battle Trance": func(g GameState, r *Role, _ *Combatant, card *Card) {
@@ -338,7 +338,7 @@ func init() {
 			}
 			r.DealDamage(target, uint(dmg))
 			if g != nil {
-				g.ShuffleCardIntoDraw(MakeDaze())
+				g.ShuffleCardIntoDraw("", MakeDaze())
 			}
 		},
 		"Rupture": func(g GameState, r *Role, _ *Combatant, card *Card) {

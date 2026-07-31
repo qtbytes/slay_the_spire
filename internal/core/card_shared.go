@@ -42,7 +42,7 @@ type CardSelectionState interface {
 type PileMutationState interface {
 	AddCardToHand(card *Card)
 	AddCardToDiscard(card *Card)
-	ShuffleCardIntoDraw(card *Card)
+	ShuffleCardIntoDraw(source string, card *Card)
 	MoveDiscardToDraw()
 	ShuffleDraw()
 
@@ -310,7 +310,7 @@ func shuffleRandomCardsIntoDrawAtCombatCost(g PileMutationState, cards []*Card, 
 		if combatCost != nil {
 			c.SetCombatCost(*combatCost)
 		}
-		g.ShuffleCardIntoDraw(c)
+		g.ShuffleCardIntoDraw("", c)
 	}
 }
 

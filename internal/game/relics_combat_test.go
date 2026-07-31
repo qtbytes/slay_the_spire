@@ -938,24 +938,84 @@ func TestDrawCards_TheAbacusGrantsBlockOnShuffle(t *testing.T) {
 	}
 }
 
-func TestDrawCards_TheAbacusGrantsBlockOnShuffleCardIntoDraw(t *testing.T) {
+// One card shuffled in is not a shuffle of the draw pile. The Abacus and the
+// Sundial count the discard pile coming back, so a Wound or a Daze arriving
+// mid-turn must not pay out — and must not disturb the order of what is already
+// in the pile.
+func TestShuffleCardIntoDraw_IsNotAShuffle(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "The Abacus",
 		Desc: "Whenever you shuffle your draw pile, gain 6 Block.",
 	})
-
-	card := mustIroncladCard(t, catalog, "Strike")
 	g.player.Block = 0
-	g.player.DrawPile = nil
+	// A known order, top of the pile last.
+	bottom := mustIroncladCard(t, catalog, "Bash")
+	top := mustIroncladCard(t, catalog, "Anger")
+	g.player.DrawPile = []*core.Card{bottom, top}
 
-	g.ShuffleCardIntoDraw(card)
+	captureStdout(t, func() { g.ShuffleCardIntoDraw("Hex", core.MakeDaze()) })
 
-	if got := g.player.Block; got != 6 {
-		t.Fatalf("expected The Abacus to grant 6 Block when shuffling a card into draw pile, got %d", got)
+	if got := g.player.Block; got != 0 {
+		t.Fatalf("expected The Abacus not to fire for one card arriving, got %d Block", got)
 	}
-	if got := len(g.player.DrawPile); got != 1 {
-		t.Fatalf("expected shuffled card to be added to draw pile, got %d cards", got)
+	if got := len(g.player.DrawPile); got != 3 {
+		t.Fatalf("expected the card in the pile, got %d cards", got)
+	}
+	// Bash is still under Anger: only the Daze moved.
+	var order []string
+	for _, c := range g.player.DrawPile {
+		if c.Name != "Daze" {
+			order = append(order, c.Name)
+		}
+	}
+	if len(order) != 2 || order[0] != "Bash" || order[1] != "Anger" {
+		t.Fatalf("expected the pile's own order untouched, got %v", order)
+	}
+}
+
+// It lands anywhere in the pile, top and bottom included — that is the whole of
+// "shuffle into your draw pile".
+func TestShuffleCardIntoDraw_LandsAtARandomDepth(t *testing.T) {
+	seen := map[int]bool{}
+	for seed := uint64(0); seed < 60; seed++ {
+		g, catalog := newTestGame(t)
+		g.rng = core.NewRng(seed)
+		g.player.DrawPile = []*core.Card{
+			mustIroncladCard(t, catalog, "Bash"),
+			mustIroncladCard(t, catalog, "Anger"),
+		}
+
+		captureStdout(t, func() { g.ShuffleCardIntoDraw("", core.MakeDaze()) })
+
+		for i, c := range g.player.DrawPile {
+			if c.Name == "Daze" {
+				seen[i] = true
+			}
+		}
+	}
+	for _, depth := range []int{0, 1, 2} {
+		if !seen[depth] {
+			t.Fatalf("expected a card to be able to land at depth %d, saw %v", depth, seen)
+		}
+	}
+}
+
+// The line says who put it there, once.
+func TestShuffleCardIntoDraw_NamesItsSource(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	out := captureStdout(t, func() { g.ShuffleCardIntoDraw("Hex", core.MakeDaze()) })
+	if got := strings.Count(out, "draw pile"); got != 1 {
+		t.Fatalf("expected one line, got %d:\n%s", got, out)
+	}
+	if !strings.Contains(out, "Hex shuffles Daze into your draw pile.") {
+		t.Fatalf("expected the Hex to be named, got:\n%s", out)
+	}
+
+	out = captureStdout(t, func() { g.ShuffleCardIntoDraw("", core.MakeWound()) })
+	if !strings.Contains(out, "Wound is shuffled into your draw pile.") {
+		t.Fatalf("expected an unattributed line without a source, got:\n%s", out)
 	}
 }
 
