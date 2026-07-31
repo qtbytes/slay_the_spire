@@ -280,7 +280,7 @@ func NewDeca(_ *core.Rng) *Enemy {
 						e.DealDamage(&target.Combatant, 10)
 					}
 					e.EndAttackSequence()
-					target.DiscardPile = append(target.DiscardPile, core.MakeDaze(), core.MakeDaze())
+					target.DiscardPile = append(target.DiscardPile, core.MakeDazed(), core.MakeDazed())
 					fmt.Printf("  %v leaves 2 Dazed in your discard pile.\n", e.Name)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {

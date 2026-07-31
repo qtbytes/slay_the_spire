@@ -1,7 +1,7 @@
 package core
 
 func init() {
-	registerNoOpCards("Slimed", "Daze", "Wound", "Burn", "Void")
+	registerNoOpCards("Slimed", "Dazed", "Wound", "Burn", "Void")
 }
 
 func MakeSlimed() *Card {
@@ -21,10 +21,10 @@ func MakeSlimed() *Card {
 	}
 }
 
-func MakeDaze() *Card {
+func MakeDazed() *Card {
 	return &Card{
 		CardData: CardData{
-			Name:       "Daze",
+			Name:       "Dazed",
 			Type:       TypeStatus,
 			Rarity:     RarityBasic,
 			Cost:       0,
@@ -34,7 +34,7 @@ func MakeDaze() *Card {
 			Unplayable: true,
 			Ethereal:   true,
 		},
-		Effect: ResolveCardEffect("Daze"),
+		Effect: ResolveCardEffect("Dazed"),
 	}
 }
 

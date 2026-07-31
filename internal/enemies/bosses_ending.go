@@ -105,7 +105,7 @@ func NewCorruptHeart(rng *core.Rng) *Enemy {
 						core.MakeSlimed(),
 						core.MakeWound(),
 						core.MakeBurn(),
-						core.MakeDaze(),
+						core.MakeDazed(),
 						core.MakeVoid(),
 					)
 					fmt.Printf("  %v shuffles one of every status card into your draw pile.\n", e.Name)

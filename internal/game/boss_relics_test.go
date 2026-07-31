@@ -300,15 +300,15 @@ func TestRunicPyramid_StillExhaustsEtherealCards(t *testing.T) {
 	g, catalog := newTestGame(t)
 	captureStdout(t, func() { giveRelic(g, "Runic Pyramid") })
 	strike := mustIroncladCard(t, catalog, "Strike")
-	g.player.Hand = []*core.Card{strike, core.MakeDaze()}
+	g.player.Hand = []*core.Card{strike, core.MakeDazed()}
 
 	captureStdout(t, func() { g.endPlayerTurn() })
 
 	if got := len(g.player.Hand); got != 1 || g.player.Hand[0].Name != "Strike" {
-		t.Fatalf("expected only the Ethereal Daze to leave the hand, got %v", g.player.Hand)
+		t.Fatalf("expected only the Ethereal Dazed to leave the hand, got %v", g.player.Hand)
 	}
 	if got := len(g.player.ExhaustPile); got != 1 {
-		t.Fatalf("expected the Daze to be exhausted, got %d exhausted", got)
+		t.Fatalf("expected the Dazed to be exhausted, got %d exhausted", got)
 	}
 }
 

@@ -939,7 +939,7 @@ func TestDrawCards_TheAbacusGrantsBlockOnShuffle(t *testing.T) {
 }
 
 // One card shuffled in is not a shuffle of the draw pile. The Abacus and the
-// Sundial count the discard pile coming back, so a Wound or a Daze arriving
+// Sundial count the discard pile coming back, so a Wound or a Dazed arriving
 // mid-turn must not pay out — and must not disturb the order of what is already
 // in the pile.
 func TestShuffleCardIntoDraw_IsNotAShuffle(t *testing.T) {
@@ -954,7 +954,7 @@ func TestShuffleCardIntoDraw_IsNotAShuffle(t *testing.T) {
 	top := mustIroncladCard(t, catalog, "Anger")
 	g.player.DrawPile = []*core.Card{bottom, top}
 
-	captureStdout(t, func() { g.ShuffleCardIntoDraw("Hex", core.MakeDaze()) })
+	captureStdout(t, func() { g.ShuffleCardIntoDraw("Hex", core.MakeDazed()) })
 
 	if got := g.player.Block; got != 0 {
 		t.Fatalf("expected The Abacus not to fire for one card arriving, got %d Block", got)
@@ -962,10 +962,10 @@ func TestShuffleCardIntoDraw_IsNotAShuffle(t *testing.T) {
 	if got := len(g.player.DrawPile); got != 3 {
 		t.Fatalf("expected the card in the pile, got %d cards", got)
 	}
-	// Bash is still under Anger: only the Daze moved.
+	// Bash is still under Anger: only the Dazed moved.
 	var order []string
 	for _, c := range g.player.DrawPile {
-		if c.Name != "Daze" {
+		if c.Name != "Dazed" {
 			order = append(order, c.Name)
 		}
 	}
@@ -986,10 +986,10 @@ func TestShuffleCardIntoDraw_LandsAtARandomDepth(t *testing.T) {
 			mustIroncladCard(t, catalog, "Anger"),
 		}
 
-		captureStdout(t, func() { g.ShuffleCardIntoDraw("", core.MakeDaze()) })
+		captureStdout(t, func() { g.ShuffleCardIntoDraw("", core.MakeDazed()) })
 
 		for i, c := range g.player.DrawPile {
-			if c.Name == "Daze" {
+			if c.Name == "Dazed" {
 				seen[i] = true
 			}
 		}
@@ -1005,11 +1005,11 @@ func TestShuffleCardIntoDraw_LandsAtARandomDepth(t *testing.T) {
 func TestShuffleCardIntoDraw_NamesItsSource(t *testing.T) {
 	g, _ := newTestGame(t)
 
-	out := captureStdout(t, func() { g.ShuffleCardIntoDraw("Hex", core.MakeDaze()) })
+	out := captureStdout(t, func() { g.ShuffleCardIntoDraw("Hex", core.MakeDazed()) })
 	if got := strings.Count(out, "draw pile"); got != 1 {
 		t.Fatalf("expected one line, got %d:\n%s", got, out)
 	}
-	if !strings.Contains(out, "Hex shuffles Daze into your draw pile.") {
+	if !strings.Contains(out, "Hex shuffles Dazed into your draw pile.") {
 		t.Fatalf("expected the Hex to be named, got:\n%s", out)
 	}
 

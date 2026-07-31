@@ -299,7 +299,7 @@ func NewRepulsor(rng *core.Rng) *Enemy {
 				Name:   "Repulse",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					shuffleIntoDraw(rng, target, core.MakeDaze(), core.MakeDaze())
+					shuffleIntoDraw(rng, target, core.MakeDazed(), core.MakeDazed())
 					fmt.Printf("  %v shoves 2 Dazed into your draw pile.\n", e.Name)
 				},
 			},

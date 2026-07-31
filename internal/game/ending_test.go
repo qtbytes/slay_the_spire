@@ -307,7 +307,7 @@ func TestHeartOpensWithDebilitate(t *testing.T) {
 	if got := len(g.player.DrawPile) - before; got != 5 {
 		t.Fatalf("expected 5 status cards in the draw pile, got %d", got)
 	}
-	for _, name := range []string{"Slimed", "Wound", "Burn", "Daze", "Void"} {
+	for _, name := range []string{"Slimed", "Wound", "Burn", "Dazed", "Void"} {
 		if countCardsNamed(g.player.DrawPile, name) == 0 {
 			t.Fatalf("expected a %s in the draw pile", name)
 		}

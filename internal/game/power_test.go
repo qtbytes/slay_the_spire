@@ -429,7 +429,7 @@ func TestHexShufflesOneDazedPerStack(t *testing.T) {
 func countDazed(pile []*core.Card) int {
 	n := 0
 	for _, c := range pile {
-		if c != nil && c.Name == "Daze" {
+		if c != nil && c.Name == "Dazed" {
 			n++
 		}
 	}

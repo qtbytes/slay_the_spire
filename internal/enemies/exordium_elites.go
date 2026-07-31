@@ -223,7 +223,7 @@ func newLagavulin(rng *core.Rng, asleep bool) *Enemy {
 //
 // Action pattern:
 //   - Beam (idx 0): deals 9 damage
-//   - Bolt (idx 1): fires a Bolt (Daze — not yet implemented)
+//   - Bolt (idx 1): fires a Bolt (2 Dazed into your discard)
 //
 // The two actions strictly alternate each turn.
 // startWithBolt controls which action is used first.
@@ -264,8 +264,8 @@ func NewSentry(rng *core.Rng, startWithBolt bool) *Enemy {
 				Name:   "Bolt",
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
-					target.DiscardPile = append(target.DiscardPile, core.MakeDaze(), core.MakeDaze())
-					fmt.Printf("  %v fires a Bolt! (2 Daze added to your discard)\n", e.Name)
+					target.DiscardPile = append(target.DiscardPile, core.MakeDazed(), core.MakeDazed())
+					fmt.Printf("  %v fires a Bolt! (2 Dazed added to your discard)\n", e.Name)
 				},
 			},
 		},

@@ -669,17 +669,17 @@ func (p *painfulStabsPower) Describe() string {
 type hexPower struct{ BasePower }
 
 func (p *hexPower) Describe() string {
-	return fmt.Sprintf("Hex %d (each non-Attack shuffles %d Daze into your draw pile)", p.Stacks, p.Stacks)
+	return fmt.Sprintf("Hex %d (each non-Attack shuffles %d Dazed into your draw pile)", p.Stacks, p.Stacks)
 }
 
 func (p *hexPower) OnCardPlayed(_ *Combatant, ctx PowerContext, cardType CardType) {
 	if ctx == nil || p.Stacks <= 0 || cardType == TypeAttack {
 		return
 	}
-	// Each Daze announces itself as the Hex's doing, so there is no summary line
+	// Each Dazed announces itself as the Hex's doing, so there is no summary line
 	// on top of the ones the cards arrive on.
 	for range p.Stacks {
-		ctx.ShuffleCardIntoDraw("Hex", MakeDaze())
+		ctx.ShuffleCardIntoDraw("Hex", MakeDazed())
 	}
 }
 
