@@ -1548,3 +1548,73 @@ func TestSpotWeakness_LogsSuccessAndFailure(t *testing.T) {
 		}
 	})
 }
+
+// Sever Soul had a damage preview and no effect, so it exhausted nothing and
+// hit nobody: everything that is not an Attack burns, and then it lands.
+func TestSeverSoul_ExhaustsNonAttacksThenDeals16(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+	sever := mustIroncladCard(t, catalog, "Sever Soul")
+	g.player.Hand = []*core.Card{
+		sever,
+		mustIroncladCard(t, catalog, "Defend"),  // Skill — burns
+		mustIroncladCard(t, catalog, "Strike"),  // Attack — stays
+		mustIroncladCard(t, catalog, "Inflame"), // Power — burns
+		core.MakeBurn(),                         // Status — burns
+	}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := foe.HP; got != 34 {
+		t.Fatalf("expected 16 damage (50 → 34), got %d", got)
+	}
+	if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Strike" {
+		t.Fatalf("expected only the Attack left in hand, got %v", g.player.Hand)
+	}
+	if got := len(g.player.ExhaustPile); got != 3 {
+		t.Fatalf("expected the three non-Attacks exhausted, exhaust pile: %v", g.player.ExhaustPile)
+	}
+}
+
+func TestSeverSoulPlus_Deals22(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+	sever := mustIroncladCard(t, catalog, "Sever Soul")
+	sever.Upgrade()
+	g.player.Hand = []*core.Card{sever}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := foe.HP; got != 28 {
+		t.Fatalf("expected 22 damage (50 → 28), got %d", got)
+	}
+}
+
+// The exhaust comes first, so what a Dark Embrace draws for it is in hand before
+// the blow lands rather than after.
+func TestSeverSoul_ExhaustsBeforeItStrikes(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(50)}
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Sever Soul"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	draw := strings.Index(out, "Dark Embrace draws")
+	hit := strings.Index(out, "deals 16 damage")
+	if draw < 0 || hit < 0 {
+		t.Fatalf("expected the Dark Embrace draw and the hit, got:\n%s", out)
+	}
+	if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Bash" {
+		t.Fatalf("expected the drawn Bash in hand, got %v", g.player.Hand)
+	}
+	if draw > hit {
+		t.Fatalf("expected the exhaust (and its draw) before the damage, got:\n%s", out)
+	}
+}

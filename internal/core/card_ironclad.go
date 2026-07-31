@@ -477,6 +477,21 @@ func init() {
 				g.Heal(int(amt))
 			}
 		},
+		// Everything that is not an Attack burns, and then the blow lands. In that
+		// order: the exhaust is what a Dark Embrace or a Feel No Pain answers, and
+		// what it draws is in hand before the damage is dealt.
+		"Sever Soul": func(g GameState, r *Role, target *Combatant, card *Card) {
+			if g != nil {
+				// Back to front, so each removal only shifts cards already passed.
+				hand := g.CurrentHand()
+				for i := len(hand) - 1; i >= 0; i-- {
+					if c := hand[i]; c != nil && c.Type != TypeAttack {
+						g.ExhaustHandCard(i)
+					}
+				}
+			}
+			r.DealDamage(target, uint(upgradedValue(card, 16, 22)))
+		},
 		"Fiend Fire": func(g GameState, r *Role, target *Combatant, card *Card) {
 			if g == nil {
 				return
