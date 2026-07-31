@@ -26,6 +26,11 @@ const keyRelics = 'l'
 const keyRestart = 'r'
 const keyEsc = 27
 
+// Backspace arrives as either byte depending on the terminal; both clear a
+// half-typed choice, as Esc does.
+const keyBackspace = 8
+const keyDelete = 127
+
 // restartSignal is panicked by quickRestart and recovered at the top-level run
 // driver (see runWithRestart), which then reloads the last checkpoint. Panic is
 // used deliberately: a quick restart must unwind an arbitrarily deep call stack
@@ -172,6 +177,7 @@ func (g *Game) handleGlobalKey(key byte) bool {
 // For menus with 10+ options, input is unambiguous:
 //   - choices that cannot start a valid multi-digit option are accepted immediately
 //   - otherwise, press Enter to confirm the current number, or continue typing digits
+//   - a digit still waiting to be extended is echoed back, and Esc clears it
 //
 // Global keys are handled inline while waiting:
 //   - 'm' shows the act map (if available)
@@ -273,14 +279,39 @@ func (g *Game) readSingleDigit(limit uint8) uint {
 	}
 }
 
+// pendingDigitPrompt is the line a half-typed choice waits behind. Raw mode
+// echoes nothing, so at a twelve-option menu a '1' used to produce no output
+// whatsoever — indistinguishable from a keypress the game had missed, and the
+// natural answer to that is to press it again, which quietly chooses option 11.
+// The digit is shown back, along with every way out of the wait.
+func pendingDigitPrompt(choice uint, limit uint8) string {
+	low := choice * 10
+	high := low + 9
+	if high > uint(limit) {
+		high = uint(limit)
+	}
+	span := fmt.Sprintf("%d–%d", low, high)
+	if low == high {
+		span = fmt.Sprintf("%d", low)
+	}
+	return fmt.Sprintf("  Typed %d_ — Enter chooses %d, a second digit chooses %s, Esc clears.",
+		choice, choice, span)
+}
+
 // resolveMultiDigit completes a possibly two-digit choice that begins with the
 // tens digit `choice`, given `limit` options. Enter (or an overlay key) confirms
-// the current single-digit choice; another digit extends it. It returns
-// (value, true) on a confirmed selection, or (0, false) when the typed
-// extension is out of range so the caller can re-prompt from the first digit.
-// It is shared by Read and the combat hand selector so both wait identically.
+// the current single-digit choice; another digit extends it; Esc or Backspace
+// abandons it. It returns (value, true) on a confirmed selection, or (0, false)
+// when the choice is cleared or the typed extension is out of range, so the
+// caller can re-prompt from the first digit. It is shared by Read and the combat
+// hand selector so both wait identically.
+//
+// The pending digit is re-announced on every pass, so it survives an overlay
+// (the map, the deck) opened mid-choice and answers a stray key with the state
+// the prompt is actually in.
 func (g *Game) resolveMultiDigit(choice uint, limit uint8) (uint, bool) {
 	for {
+		fmt.Println(pendingDigitPrompt(choice, limit))
 		next := g.ReadKey()
 		switch {
 		case g.handleGlobalKey(next):
@@ -290,6 +321,9 @@ func (g *Game) resolveMultiDigit(choice uint, limit uint8) (uint, bool) {
 			return 0, false
 		case next == '\r' || next == '\n':
 			return choice, true
+		case next == keyEsc || next == keyBackspace || next == keyDelete:
+			fmt.Printf("  Cleared. Press 1–%d.\n", limit)
+			return 0, false
 		case next >= '0' && next <= '9':
 			candidate := choice*10 + uint(next-'0')
 			if candidate >= 1 && candidate <= uint(limit) {
@@ -297,8 +331,6 @@ func (g *Game) resolveMultiDigit(choice uint, limit uint8) (uint, bool) {
 			}
 			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 			return 0, false
-		default:
-			fmt.Fprintf(os.Stderr, "(press Enter to confirm %d, or continue typing)\n", choice)
 		}
 	}
 }

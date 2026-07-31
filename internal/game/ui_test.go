@@ -759,6 +759,48 @@ func TestReadHandSelection_NonPrefixDigitResolvesImmediately(t *testing.T) {
 	}
 }
 
+// A digit that has to wait says so. Raw mode echoes nothing, so the wait used
+// to be silent and unsigned — pressing '1' at a twelve-option menu looked like
+// a missed keypress, and pressing it again to make sure chose option 11.
+func TestRead_EchoesADigitThatIsStillWaiting(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.testNoInput = false
+	g.queuedKeys = []byte{'1', '\r'}
+
+	var choice uint
+	out := captureStdout(t, func() { choice = g.Read(12) })
+
+	if choice != 1 {
+		t.Fatalf("expected '1' + Enter to choose 1, got %d", choice)
+	}
+	if !strings.Contains(out, "Typed 1_") {
+		t.Fatalf("expected the pending digit to be echoed, got:\n%s", out)
+	}
+	// And what it can still become: 10, 11 or 12, not 10–19.
+	if !strings.Contains(out, "10–12") {
+		t.Fatalf("expected the reachable options to be named, got:\n%s", out)
+	}
+}
+
+// A digit typed by mistake can be taken back. Every other key either confirms
+// it, extends it, or is ignored, so without this the only way out of a wrong
+// first digit is to choose something.
+func TestRead_EscClearsAPendingDigit(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.testNoInput = false
+	g.queuedKeys = []byte{'1', keyEsc, '3'}
+
+	var choice uint
+	out := captureStdout(t, func() { choice = g.Read(12) })
+
+	if choice != 3 {
+		t.Fatalf("expected Esc to clear the 1 and '3' to choose 3, got %d", choice)
+	}
+	if !strings.Contains(out, "Cleared.") {
+		t.Fatalf("expected the clear to be announced, got:\n%s", out)
+	}
+}
+
 // A small hand never waits and rejects out-of-range digits.
 func TestReadHandSelection_SmallHandRejectsOutOfRange(t *testing.T) {
 	g, catalog := newTestGame(t)
