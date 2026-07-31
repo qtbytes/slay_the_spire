@@ -122,13 +122,18 @@ func (g *Game) shopPotionPrice(potion core.Potion) int {
 	return g.shopPriceWithVariance(g.shopPotionBasePrice(potion), 5)
 }
 
+// smilingMaskRemovalCost is what the Smiling Mask fixes the purge at. It is a
+// flat price rather than a discount, so it is the last word on what the service
+// costs: the shop's own reductions do not compound with it.
+const smilingMaskRemovalCost = 50
+
 // shopRemovalCost is what the merchant charges to purge a card. The escalating
-// figure it climbs (and the Smiling Mask's flat 50) is the list price, so the
-// discounts apply to it like they do to anything else on the shelf: a Mask and a
-// Membership Card together purge for 25.
+// figure it climbs is a list price like any other, so the shop discounts apply
+// to it — but the Smiling Mask's 50 is a price, not a reduction: it is what the
+// service costs from then on, and nothing else in the shop moves it.
 func (g *Game) shopRemovalCost() int {
 	if core.HasRelic(g.player.Relics, "Smiling Mask") {
-		return g.shopAskingPrice(50)
+		return smilingMaskRemovalCost
 	}
 	if g.player.ShopRemoveCost <= 0 {
 		g.player.ShopRemoveCost = 75
@@ -511,7 +516,7 @@ func (g *Game) shopRemoveCard() bool {
 	g.player.Gold -= cost
 	g.player.Relics = core.RemoveRelic(g.player.Relics, "Maw Bank")
 	if core.HasRelic(g.player.Relics, "Smiling Mask") {
-		g.player.ShopRemoveCost = 50
+		g.player.ShopRemoveCost = smilingMaskRemovalCost
 	} else {
 		if g.player.ShopRemoveCost <= 0 {
 			g.player.ShopRemoveCost = 75

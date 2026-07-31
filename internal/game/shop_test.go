@@ -634,6 +634,34 @@ func TestMembershipCard_DiscountsStockAlreadyOnTheShelf(t *testing.T) {
 	}
 }
 
+// The Smiling Mask names a price rather than taking something off one: the
+// service costs 50 from then on, and no other relic in the shop moves it —
+// not the Membership Card, not the Courier, and not the ramp the purge climbs.
+func TestSmilingMask_FixesTheRemovalCostAtFifty(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Smiling Mask", Desc: "Card removal service now always costs 50 Gold."},
+	)
+	if got := g.shopRemovalCost(); got != 50 {
+		t.Fatalf("expected the Mask to fix the purge at 50, got %d", got)
+	}
+
+	g.player.Relics = append(g.player.Relics,
+		core.Relic{Name: "Membership Card", Desc: "50% discount on all products!"},
+		core.Relic{Name: "The Courier", Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%."},
+	)
+	if got := g.shopRemovalCost(); got != 50 {
+		t.Fatalf("expected the shop's discounts to leave the Mask's 50 alone, got %d", got)
+	}
+
+	// And the ramp underneath it is just as irrelevant: purges raise the price
+	// for a run without the Mask, not for one with it.
+	g.player.ShopRemoveCost = 175
+	if got := g.shopRemovalCost(); got != 50 {
+		t.Fatalf("expected the Mask to ignore the ramp, got %d", got)
+	}
+}
+
 // And it reaches every row: same seed, same stock, every price halved.
 func TestMembershipCard_HalvesEveryPriceOnTheShelf(t *testing.T) {
 	plain, _ := newTestGame(t)
