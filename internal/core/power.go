@@ -52,6 +52,7 @@ const (
 	PowerBarricade    PowerID = "Barricade"
 	PowerPainfulStabs PowerID = "Painful Stabs"
 	PowerHex          PowerID = "Hex"
+	PowerPanache      PowerID = "Panache"
 
 	// The Beyond (Act 3): three more player debuffs and the traits its residents
 	// carry (see power_beyond.go).
@@ -593,6 +594,41 @@ func (p *platedArmorPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 	fmt.Printf("  Plated Armor grants %s %d Block.\n", owner.Name, p.Stacks)
 }
 
+// panacheCardsPerBlast is how many cards a turn Panache waits for.
+const panacheCardsPerBlast = 5
+
+// Panache: every fifth card played in a turn detonates for its damage. The tally
+// belongs to the power, so it starts when Panache is played rather than counting
+// the cards that came before it, and it resets with each turn. The card that
+// lands Panache is not one of its five — the count stands at five to go the
+// moment it resolves — and the driver gives that for free: the card-played
+// broadcast fires before the card's own effect, so the power never sees the card
+// that created it. A second Panache does count, like any other card played.
+type panachePower struct {
+	BasePower
+	played int
+}
+
+func (p *panachePower) Describe() string {
+	return fmt.Sprintf("Panache %d (%d/%d cards; the fifth deals %d to all)",
+		p.Stacks, p.played, panacheCardsPerBlast, p.Stacks)
+}
+
+func (p *panachePower) OnStartOfTurn(_ *Combatant, _ PowerContext) { p.played = 0 }
+
+func (p *panachePower) OnCardPlayed(_ *Combatant, ctx PowerContext, _ CardType) {
+	if ctx == nil || p.Stacks <= 0 {
+		return
+	}
+	p.played++
+	if p.played < panacheCardsPerBlast {
+		return
+	}
+	p.played = 0
+	fmt.Printf("  Panache deals %d damage to all enemies.\n", p.Stacks)
+	ctx.DealRawDamageToAllEnemies(p.Stacks)
+}
+
 // Confused: every card is priced at random as it is drawn, for the rest of the
 // combat. Snecko's Perplexing Glare inflicts it and Snecko Eye brings it on
 // yourself; either way it lasts the fight, so it carries no stack count and the
@@ -744,6 +780,8 @@ func newPower(id PowerID, amount int) Power {
 		return &painfulStabsPower{base}
 	case PowerHex:
 		return &hexPower{base}
+	case PowerPanache:
+		return &panachePower{BasePower: base}
 	case PowerIntangible:
 		return &intangiblePower{durationDebuffPower{BasePower: base}}
 	case PowerConfused:

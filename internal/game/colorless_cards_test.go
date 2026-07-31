@@ -651,26 +651,22 @@ func TestMetamorphosis_ShufflesZeroCostAttacksIntoDrawPile(t *testing.T) {
 	}
 }
 
-func TestPanache_TriggersAfterEveryFiveCardsPlayed(t *testing.T) {
+// Panache counts the five cards that follow it, not the card that lands it: the
+// count stands at five to go the moment it resolves. It used to read a tally the
+// turn had been keeping all along, so cards played before it counted too.
+func TestPanache_CountsTheFiveThatFollowIt(t *testing.T) {
 	g, catalog := newTestGame(t)
-	card := mustColorlessCard(t, g.catalog, "Panache")
 	target := newDummyEnemy(60)
 	g.foes = []*en.Enemy{target}
-
-	card.Effect(g, g.player, nil, card)
-
-	if got := g.player.PanacheDamage; got != 10 {
-		t.Fatalf("expected Panache to set damage to 10, got %d", got)
-	}
-
-	g.player.Hand = []*core.Card{
-		mustIroncladCard(t, catalog, "Strike"),
-		mustIroncladCard(t, catalog, "Strike"),
-		mustIroncladCard(t, catalog, "Strike"),
-		mustIroncladCard(t, catalog, "Strike"),
-		mustIroncladCard(t, catalog, "Strike"),
-	}
 	g.player.Energy = 10
+	g.player.Hand = []*core.Card{
+		mustColorlessCard(t, catalog, "Panache"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
 
 	out := captureStdout(t, func() {
 		for len(g.player.Hand) > 0 {
@@ -678,14 +674,123 @@ func TestPanache_TriggersAfterEveryFiveCardsPlayed(t *testing.T) {
 		}
 	})
 
-	if !strings.Contains(out, "Panache deals 10 damage to all enemies.") {
-		t.Fatalf("expected Panache trigger log, got %q", out)
+	// Once, on the fifth Strike — not a card early on the fourth.
+	if got := strings.Count(out, "Panache deals 10 damage to all enemies."); got != 1 {
+		t.Fatalf("expected exactly one blast, got %d:\n%s", got, out)
 	}
+	// Five Strikes at 6, and the blast: 60 - 30 - 10.
 	if got := target.HP; got != 20 {
-		t.Fatalf("expected 5 Strikes plus Panache to leave target at 20 HP, got %d", got)
+		t.Fatalf("expected 5 Strikes and one blast (60 → 20), got %d", got)
 	}
-	if got := g.player.PanacheCardsPlayed; got != 0 {
-		t.Fatalf("expected Panache counter reset after trigger, got %d", got)
+}
+
+// Cards played before Panache existed are not part of its five.
+func TestPanache_IgnoresWhatCameBeforeIt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.player.Energy = 20
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustColorlessCard(t, catalog, "Panache"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+
+	out := captureStdout(t, func() {
+		for len(g.player.Hand) > 0 {
+			g.playCard(0)
+		}
+	})
+
+	// The three Strikes after it, and no credit for the three before.
+	if strings.Contains(out, "Panache deals") {
+		t.Fatalf("expected no blast three cards in, got:\n%s", out)
+	}
+	if buffs := g.activeBuffSummary(); !strings.Contains(buffs, "3/5") {
+		t.Fatalf("expected the count to stand at 3 of 5, got %q", buffs)
+	}
+}
+
+// The five are a turn's worth: the count starts over with each turn.
+func TestPanache_CountResetsEachTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{
+		mustColorlessCard(t, catalog, "Panache"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+
+	captureStdout(t, func() {
+		for len(g.player.Hand) > 0 {
+			g.playCard(0)
+		}
+	})
+	if buffs := g.activeBuffSummary(); !strings.Contains(buffs, "2/5") {
+		t.Fatalf("expected 2 of 5 after two Strikes, got %q", buffs)
+	}
+
+	captureStdout(t, func() { g.player.TickPowersStartOfTurn(g) })
+
+	if buffs := g.activeBuffSummary(); !strings.Contains(buffs, "0/5") {
+		t.Fatalf("expected the new turn to start the count over, got %q", buffs)
+	}
+}
+
+// And it says so on the buff line, like every other power.
+func TestPanache_ShowsAmongTheBuffs(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(60)}
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{mustColorlessCard(t, catalog, "Panache")}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	buffs := g.activeBuffSummary()
+	if !strings.Contains(buffs, "Panache 10") {
+		t.Fatalf("expected Panache on the buff line, got %q", buffs)
+	}
+	if !strings.Contains(buffs, "0/5") {
+		t.Fatalf("expected the card that landed it not to count, got %q", buffs)
+	}
+}
+
+// A second Panache adds its damage to the first and is otherwise just another
+// card played: it does not start a second count, and it does not reset the one
+// running — but, unlike the Panache that created the power, it does count.
+func TestPanache_StacksDamageAndCountsAsACardPlayed(t *testing.T) {
+	g, catalog := newTestGame(t)
+	target := newDummyEnemy(200)
+	g.foes = []*en.Enemy{target}
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{
+		mustColorlessCard(t, catalog, "Panache"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustColorlessCard(t, catalog, "Panache"), // third of the five
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+
+	out := captureStdout(t, func() {
+		for len(g.player.Hand) > 0 {
+			g.playCard(0)
+		}
+	})
+
+	if got := strings.Count(out, "Panache deals 20 damage to all enemies."); got != 1 {
+		t.Fatalf("expected one blast of the two Panaches' damage, got %d:\n%s", got, out)
+	}
+	// Four Strikes at 6, and the doubled blast: 200 - 24 - 20.
+	if got := target.HP; got != 156 {
+		t.Fatalf("expected 4 Strikes and one 20-damage blast (200 → 156), got %d", got)
+	}
+	if buffs := g.activeBuffSummary(); !strings.Contains(buffs, "Panache 20") {
+		t.Fatalf("expected the two to stack to 20 damage, got %q", buffs)
 	}
 }
 

@@ -60,13 +60,11 @@ type Role struct {
 	// Dark Embrace, Feel No Pain, Fire Breathing, Evolve, Juggernaut, Rupture,
 	// Rage, Thorns, Flame Barrier, Double Tap.
 
-	MagnetismCount     int  // Start of turn add this many random Colorless cards to hand
-	PanacheDamage      int  // Every 5 cards played, deal this much damage to all enemies
-	PanacheCardsPlayed int  // Cards played since last Panache trigger
-	SadisticNature     int  // Deal this much damage when applying a debuff
-	MayhemActive       bool // Start of turn play the top card of your draw pile
-	TheBombTurns       int  // Countdown until The Bomb triggers
-	TheBombDamage      int  // Damage dealt by The Bomb
+	MagnetismCount int  // Start of turn add this many random Colorless cards to hand
+	SadisticNature int  // Deal this much damage when applying a debuff
+	MayhemActive   bool // Start of turn play the top card of your draw pile
+	TheBombTurns   int  // Countdown until The Bomb triggers
+	TheBombDamage  int  // Damage dealt by The Bomb
 
 	CombatTurnCount int  // Current player turn number within this combat
 	ArtOfWarReady   bool // Gain 1 extra Energy next turn if no Attacks were played this turn

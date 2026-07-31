@@ -351,14 +351,8 @@ func init() {
 		"Purity": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			exhaustChosenHandCards(g, "Choose cards to Exhaust.", upgradedValue(card, 3, 5))
 		},
-		"Panache": func(g GameState, r *Role, _ *Combatant, card *Card) {
-			r.PanacheDamage = 10
-			if card != nil && card.IsUpgraded() {
-				r.PanacheDamage = 14
-			}
-			if r.PanacheDamage == 0 {
-				r.PanacheCardsPlayed = 0
-			}
+		"Panache": func(_ GameState, r *Role, _ *Combatant, card *Card) {
+			r.AddPower(PowerPanache, upgradedValue(card, 10, 14))
 		},
 		"Sadistic Nature": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.SadisticNature = 5

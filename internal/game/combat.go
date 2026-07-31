@@ -63,8 +63,6 @@ func (g *Game) initCombat() {
 	g.currentEnemyAttacker = nil
 	g.player.Energy = 0
 	g.player.MagnetismCount = 0
-	g.player.PanacheDamage = 0
-	g.player.PanacheCardsPlayed = 0
 	g.player.SadisticNature = 0
 	g.player.MayhemActive = false
 	g.player.TheBombTurns = 0
@@ -1353,19 +1351,12 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 
 	g.player.CardsPlayedThisTurn++
 	g.RecordCardPlayed(card)
-	g.player.PanacheCardsPlayed++
-	if g.player.PanacheDamage > 0 && g.player.PanacheCardsPlayed >= 5 {
-		g.player.PanacheCardsPlayed = 0
-		fmt.Printf("  Panache deals %d damage to all enemies.\n", g.player.PanacheDamage)
-		for _, foe := range g.foes {
-			g.dealRawDamageToEnemy(&foe.Combatant, g.player.PanacheDamage)
-		}
-		g.queueSplits()
-		g.removeDead()
-	}
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardPlayed(g, card.Type) })
 
+	// Panache counts here, through the power like every other status.
 	g.player.TriggerCardPlayed(g, card.Type)
+	g.queueSplits()
+	g.removeDead()
 
 	switch card.Type {
 	case core.TypeAttack:
