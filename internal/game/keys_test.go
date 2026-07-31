@@ -140,6 +140,13 @@ func TestSapphireKey_CostsTheChestRelicAndNotTheGold(t *testing.T) {
 	if g.player.Gold < beforeGold {
 		t.Fatalf("expected the chest's gold to stay: %d -> %d", beforeGold, g.player.Gold)
 	}
+	// The relic is offered the way every other menu offers one: its name and
+	// what it does. A trade cannot be weighed against a name on its own.
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "1. Take ") && !strings.Contains(line, " — ") {
+			t.Fatalf("expected the relic's description beside its name, got %q", line)
+		}
+	}
 }
 
 // The Emerald Key comes off the burning elite, handed over with the rest of its

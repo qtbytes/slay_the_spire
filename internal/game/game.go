@@ -2092,8 +2092,11 @@ func (g *Game) runTreasure() {
 	// is not opened by a chest that gave up no relic.
 	if !g.keys.Sapphire {
 		fmt.Println("  The Sapphire Key lies beside the relic. Only one of them is leaving with you.")
-		fmt.Printf("    1. Take %s\n", relic.Name)
-		fmt.Println("    2. Take the Sapphire Key")
+		// Both rows say what they are: the relic through its own String, the way
+		// every other menu shows one, since a trade cannot be weighed against a
+		// name alone.
+		fmt.Printf("    1. Take %v\n", relic)
+		fmt.Println("    2. Take the Sapphire Key — one of the three that open the way past the Spire")
 		if g.Read(2) == 2 {
 			g.keys.Sapphire = true
 			fmt.Printf("  You take the Sapphire Key and leave %s where it lay.\n", relic.Name)
