@@ -306,7 +306,9 @@ func (r Role) Vitals() string { return r.withDrawLock(r.Combatant.Vitals()) }
 // that cannot draw. It belongs on both renders, so neither loses the warning.
 func (r Role) withDrawLock(line string) string {
 	if r.CannotDrawThisTurn {
-		return line + " │ No Draw"
+		// Being unable to draw is something done to you, and reads as the
+		// debuffs beside it do.
+		return line + " │ " + Paint(DebuffColor, "No Draw")
 	}
 	return line
 }

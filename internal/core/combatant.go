@@ -397,19 +397,24 @@ func (r *Combatant) statusSummaries(debuffs bool) []string {
 // statuses itself, as separate buff and debuff lines; every other screen wants
 // the whole line and calls String.
 func (r Combatant) Vitals() string {
-	parts := []string{fmt.Sprintf("%s HP: %d/%d", r.Name, r.HP, r.MAX_HP)}
+	// The name and the labels stay plain; what is painted is the reading — the
+	// HP that is running out, the Block that is standing, the stat that has been
+	// bent one way or the other. Nothing measures this line, so it is painted
+	// where it is built.
+	hp := Paint(HPColor(r.HP, r.MAX_HP), fmt.Sprintf("%d/%d", r.HP, r.MAX_HP))
+	parts := []string{fmt.Sprintf("%s HP: %s", r.Name, hp)}
 	if r.Block > 0 {
-		parts = append(parts, fmt.Sprintf("Block %d", r.Block))
+		parts = append(parts, Paint(BlockColor, fmt.Sprintf("Block %d", r.Block)))
 
 	}
 	if r.Strength != 0 {
-		parts = append(parts, fmt.Sprintf("Str %d", r.Strength))
+		parts = append(parts, Paint(StatColor(r.Strength), fmt.Sprintf("Str %d", r.Strength)))
 	}
 	if r.Dexterity != 0 {
-		parts = append(parts, fmt.Sprintf("Dex %d", r.Dexterity))
+		parts = append(parts, Paint(StatColor(r.Dexterity), fmt.Sprintf("Dex %d", r.Dexterity)))
 	}
 	if r.Focus != 0 {
-		parts = append(parts, fmt.Sprintf("Focus %d", r.Focus))
+		parts = append(parts, Paint(StatColor(r.Focus), fmt.Sprintf("Focus %d", r.Focus)))
 	}
 	return strings.Join(parts, " │ ")
 }
@@ -418,24 +423,27 @@ func (r Combatant) Vitals() string {
 // stats separated by " │ " so it composes cleanly into the combat header.
 // This is the shared combatant render, used for enemies and by Role.String.
 func (r Combatant) String() string {
+	// The statuses that ride on the vitals line are painted by which way they
+	// cut, not by what they are called: red for what is being done to this
+	// combatant, green for what it is carrying in its favour.
 	parts := []string{r.Vitals()}
 	if v := r.PowerAmount(PowerVulnerable); v > 0 {
-		parts = append(parts, fmt.Sprintf("Vulnerable %d", v))
+		parts = append(parts, Paint(DebuffColor, fmt.Sprintf("Vulnerable %d", v)))
 	}
 	if w := r.PowerAmount(PowerWeak); w > 0 {
-		parts = append(parts, fmt.Sprintf("Weak %d", w))
+		parts = append(parts, Paint(DebuffColor, fmt.Sprintf("Weak %d", w)))
 	}
 	if f := r.PowerAmount(PowerFrail); f > 0 {
-		parts = append(parts, fmt.Sprintf("Frail %d", f))
+		parts = append(parts, Paint(DebuffColor, fmt.Sprintf("Frail %d", f)))
 	}
 	if rit := r.PowerAmount(PowerRitual); rit > 0 {
-		parts = append(parts, fmt.Sprintf("Ritual %d", rit))
+		parts = append(parts, Paint(BuffColor, fmt.Sprintf("Ritual %d", rit)))
 	}
 	if r.PowerAmount(PowerEntangle) > 0 {
-		parts = append(parts, "Entangled")
+		parts = append(parts, Paint(DebuffColor, "Entangled"))
 	}
 	if art := r.PowerAmount(PowerArtifact); art > 0 {
-		parts = append(parts, fmt.Sprintf("Artifact %d", art))
+		parts = append(parts, Paint(BuffColor, fmt.Sprintf("Artifact %d", art)))
 	}
 	return strings.Join(parts, " │ ")
 }

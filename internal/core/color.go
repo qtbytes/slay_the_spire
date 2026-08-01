@@ -104,3 +104,41 @@ func (r PotionRarity) Color() Color {
 	}
 	return ColorNone
 }
+
+// ── Vitals ────────────────────────────────────────────────────────────────────
+
+// What a fight is read off: Block in the shield's own colour, and a buff green
+// against a debuff red wherever either is listed — the status line, the powers
+// under it, and both sides of the fight.
+const (
+	BlockColor  = ColorBrightCyan
+	BuffColor   = ColorGreen
+	DebuffColor = ColorRed
+)
+
+// HPColor paints HP only once it is worth painting: plain while a body is
+// holding up, yellow from half down, red from a quarter.
+//
+// Both sides of the fight follow the one rule. The colour says "this one is
+// nearly out", which is the same fact whoever is carrying it — whether that is
+// bad news or the reason to swing again is for the reader to know.
+func HPColor(hp, max uint) Color {
+	switch {
+	case max == 0:
+		return ColorNone
+	case hp*4 <= max:
+		return ColorRed
+	case hp*2 <= max:
+		return ColorYellow
+	}
+	return ColorNone
+}
+
+// StatColor paints a stat modifier by which way it points: Strength up is a
+// buff, Strength down is a debuff, and the number carries its own sign.
+func StatColor(amount int) Color {
+	if amount < 0 {
+		return DebuffColor
+	}
+	return BuffColor
+}

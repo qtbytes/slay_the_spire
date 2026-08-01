@@ -1,9 +1,14 @@
 package core
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
+
+// ansiPattern matches what Paint wraps text in, for the tests that check colour
+// changed nothing but the colour.
+var ansiPattern = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
 // Colour is off unless something turns it on, so nothing that captures output
 // has to know it exists.
@@ -29,6 +34,58 @@ func TestPaint_IsANoOpUntilColourIsEnabled(t *testing.T) {
 	}
 	if !strings.HasSuffix(got, "\x1b[0m") {
 		t.Fatalf("expected the colour to be closed again, got %q", got)
+	}
+}
+
+// HP is painted only once it is worth painting: plain while a body is holding
+// up, yellow from half down, red from a quarter — and the same reading whoever
+// is carrying it.
+func TestHPColor_PaintsFromHalfDown(t *testing.T) {
+	for _, tc := range []struct {
+		hp, max uint
+		want    Color
+	}{
+		{80, 80, ColorNone},
+		{41, 80, ColorNone},
+		{40, 80, ColorYellow}, // half
+		{21, 80, ColorYellow},
+		{20, 80, ColorRed}, // a quarter
+		{1, 80, ColorRed},
+		{0, 80, ColorRed},
+		{0, 0, ColorNone}, // nothing to read
+	} {
+		if got := HPColor(tc.hp, tc.max); got != tc.want {
+			t.Errorf("HPColor(%d, %d) = %q, want %q", tc.hp, tc.max, got, tc.want)
+		}
+	}
+}
+
+// The vitals line paints the readings and leaves the labels alone, so the line
+// still reads as itself with the colour stripped back out.
+func TestVitals_PaintsTheReadingAndNotTheLabels(t *testing.T) {
+	c := Combatant{Name: "Ironclad", HP: 12, MAX_HP: 80, Block: 9, Strength: 2, Dexterity: -1}
+	plain := c.Vitals()
+
+	EnableColor(true)
+	defer EnableColor(false)
+	painted := c.Vitals()
+
+	if painted == plain {
+		t.Fatal("expected the vitals to be painted once colour is on")
+	}
+	if got := ansiPattern.ReplaceAllString(painted, ""); got != plain {
+		t.Fatalf("colour changed the line: %q -> %q", plain, got)
+	}
+	// The name and its label are not a reading and are not painted.
+	if !strings.HasPrefix(painted, "Ironclad HP: \x1b[") {
+		t.Fatalf("expected the name and label plain and the HP painted, got %q", painted)
+	}
+	// A stat bent downwards reads as a debuff, upwards as a buff.
+	if !strings.Contains(painted, "\x1b["+string(BuffColor)+"mStr 2") {
+		t.Fatalf("expected Strength painted as a buff, got %q", painted)
+	}
+	if !strings.Contains(painted, "\x1b["+string(DebuffColor)+"mDex -1") {
+		t.Fatalf("expected negative Dexterity painted as a debuff, got %q", painted)
 	}
 }
 

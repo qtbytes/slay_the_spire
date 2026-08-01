@@ -15,14 +15,23 @@ import (
 func (g *Game) printCombatState() {
 	// Vitals, not the full line: the statuses it would carry are printed below,
 	// sorted into what is working for the player and what is working against.
-	fmt.Printf("\n═══ Turn %d │ %v │ Energy %d/%d │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
-		g.player.CombatTurnCount, g.player.Vitals(), g.player.Energy, g.player.MaxEnergy, g.player.Gold, len(g.player.DrawPile), len(g.player.DiscardPile), len(g.player.ExhaustPile))
+	// Energy is painted only when there is none left, which is the reading the
+	// header is asked for most: not "how much do I have" but "why can I not play
+	// this". Anything above zero is left alone.
+	energy := fmt.Sprintf("%d/%d", g.player.Energy, g.player.MaxEnergy)
+	if g.player.Energy == 0 {
+		energy = core.Paint(core.DebuffColor, energy)
+	}
+	fmt.Printf("\n═══ Turn %d │ %v │ Energy %s │ Gold %d │ Draw %d │ Discard %d │ Exhaust %d ═══\n",
+		g.player.CombatTurnCount, g.player.Vitals(), energy, g.player.Gold, len(g.player.DrawPile), len(g.player.DiscardPile), len(g.player.ExhaustPile))
 
+	// The two lines are already sorted into what is working for the player and
+	// what is working against, so each is painted as a whole.
 	if buffs := g.activeBuffSummary(); buffs != "" {
-		fmt.Printf("  Buffs:   %s\n", buffs)
+		fmt.Printf("  Buffs:   %s\n", core.Paint(core.BuffColor, buffs))
 	}
 	if debuffs := g.activeDebuffSummary(); debuffs != "" {
-		fmt.Printf("  Debuffs: %s\n", debuffs)
+		fmt.Printf("  Debuffs: %s\n", core.Paint(core.DebuffColor, debuffs))
 	}
 	fmt.Printf("  Potions: %s\n", g.PotionSummary())
 	if len(g.player.Relics) > 0 {

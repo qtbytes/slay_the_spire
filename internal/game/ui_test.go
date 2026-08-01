@@ -84,6 +84,51 @@ func TestCombatPanel_SplitsBuffsFromDebuffs(t *testing.T) {
 	}
 }
 
+// The combat screen is where colour is densest, so it is where the layout is
+// most worth proving untouched: paint it, strip the escapes, and it has to be
+// the plain screen character for character. The two sorted lines are painted the
+// way they are sorted — green for what is working for the player, red for what
+// is working against.
+func TestPrintCombatState_ColourSaysWhichWayEachStatusCuts(t *testing.T) {
+	screen := func(t *testing.T) string {
+		t.Helper()
+		g, _ := newTestGame(t)
+		g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+		g.player.HP = 12 // low enough to be painted
+		g.player.Block = 9
+		g.player.AddPower(core.PowerDemonForm, 2)
+		g.player.AddPower(core.PowerWeak, 3)
+		return captureStdout(t, func() { g.printCombatState() })
+	}
+
+	plain := screen(t)
+
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+	painted := screen(t)
+
+	if painted == plain {
+		t.Fatal("expected the combat screen to be painted once colour is on")
+	}
+	if got := stripANSI(painted); got != plain {
+		t.Fatalf("colour changed more than the colour:\n--- plain ---\n%s\n--- painted, stripped ---\n%s", plain, got)
+	}
+
+	for _, tc := range []struct {
+		line  string
+		color core.Color
+	}{{"Buffs:", core.BuffColor}, {"Debuffs:", core.DebuffColor}} {
+		for _, line := range strings.Split(painted, "\n") {
+			if !strings.HasPrefix(strings.TrimSpace(line), tc.line) {
+				continue
+			}
+			if !strings.Contains(line, "\x1b["+string(tc.color)+"m") {
+				t.Fatalf("expected the %s line in its own colour, got %q", tc.line, line)
+			}
+		}
+	}
+}
+
 func TestPrintPileView_DrawPileHiddenWithoutFrozenEye(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.DrawPile = []*core.Card{
