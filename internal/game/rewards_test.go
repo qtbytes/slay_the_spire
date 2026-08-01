@@ -122,6 +122,52 @@ func TestShop_ReadsTheRarityOffsetWithoutMovingIt(t *testing.T) {
 	}
 }
 
+// A potion the player will not make room for stays on the reward screen. The
+// claim used to be spent whether or not the potion was taken, so backing out of
+// the full-belt prompt threw the reward away.
+func TestGrantCombatRewards_ADeclinedPotionStaysClaimable(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{{Name: "Block Potion"}, {Name: "Energy Potion"}, {Name: "Swift Potion"}}
+
+	// A full belt, and the swap declined: the reward is not spent.
+	g.queuedInputs = []uint{4} // Cancel
+	if spent := g.claimPotionReward(core.Potion{Name: "Fire Potion"}); spent {
+		t.Fatal("expected a declined swap to leave the reward unclaimed")
+	}
+	if len(g.player.Potions) != 3 || g.player.Potions[0].Name != "Block Potion" {
+		t.Fatalf("expected the belt untouched, got %v", g.player.Potions)
+	}
+
+	// Room made, and the same reward can still be taken.
+	g.player.Potions = g.player.Potions[:2]
+	if spent := g.claimPotionReward(core.Potion{Name: "Fire Potion"}); !spent {
+		t.Fatal("expected the reward to be claimable once there is room")
+	}
+	if got := len(g.player.Potions); got != 3 {
+		t.Fatalf("expected the potion taken, holding %d", got)
+	}
+}
+
+// A Sozu draining it is not the player declining it: there is nothing to come
+// back for, so the reward is spent.
+func TestGrantCombatRewards_SozuSpendsThePotionReward(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{Name: "Sozu", Desc: "You can no longer obtain potions."})
+
+	var spent bool
+	out := captureStdout(t, func() { spent = g.claimPotionReward(core.Potion{Name: "Fire Potion"}) })
+
+	if !spent {
+		t.Fatal("expected the Sozu's refusal to spend the reward")
+	}
+	if !strings.Contains(out, "Sozu") {
+		t.Fatalf("expected the relic to say what it did, got:\n%s", out)
+	}
+	if len(g.player.Potions) != 0 {
+		t.Fatalf("expected no potion held, got %v", g.player.Potions)
+	}
+}
+
 func TestGrantCombatRewards_GoldenIdolAddsBonusToRewardGoldOnly(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = nil

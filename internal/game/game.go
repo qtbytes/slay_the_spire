@@ -780,13 +780,17 @@ func (g *Game) chooseDeckCardWhere(prompt string, backOut string, eligible func(
 	}
 
 	limit := len(options)
+	read := g.Read
 	if backOut != "" {
 		limit++
 		fmt.Printf("    %2d. %s\n", limit, backOut)
+		// Esc is that row. A prompt with no row has no Esc either: the choice is
+		// the price of whatever opened it.
+		read = g.ReadCancellable
 	}
 
-	choice := int(g.Read(uint8(limit))) - 1
-	if backOut != "" && choice == len(options) {
+	choice := int(read(uint8(limit))) - 1
+	if backOut != "" && (choice == len(options) || choice < 0) {
 		return -1
 	}
 	return options[choice]

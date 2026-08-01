@@ -2463,8 +2463,7 @@ func (g *Game) presentCombatRewards() {
 			if forcePotionReward {
 				fmt.Println("  White Beast Statue adds a potion reward.")
 			}
-			g.AddPotion(potionReward)
-			hasPotionReward = false
+			hasPotionReward = !g.claimPotionReward(potionReward)
 		}
 		for _, relic := range relicRewards {
 			fmt.Printf("  You obtain %v.\n", relic)
@@ -2569,8 +2568,7 @@ func (g *Game) presentCombatRewards() {
 				if forcePotionReward {
 					fmt.Println("  White Beast Statue adds a potion reward.")
 				}
-				g.AddPotion(potionReward)
-				hasPotionReward = false
+				hasPotionReward = !g.claimPotionReward(potionReward)
 			}
 			for _, relic := range relicRewards {
 				fmt.Printf("  You obtain %v.\n", relic)
@@ -2600,8 +2598,7 @@ func (g *Game) presentCombatRewards() {
 			if forcePotionReward {
 				fmt.Println("  White Beast Statue adds a potion reward.")
 			}
-			g.AddPotion(potionReward)
-			hasPotionReward = false
+			hasPotionReward = !g.claimPotionReward(potionReward)
 			continue
 		}
 		if relicIdx, ok := relicOptions[choice]; ok {

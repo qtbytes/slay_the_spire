@@ -552,8 +552,14 @@ func (g *Game) ChooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 		limit++
 		fmt.Printf("    %d. Skip\n", limit)
 	}
-	choice := int(g.Read(uint8(limit))) - 1
-	if allowSkip && choice == len(cards) {
+	// Esc answers the Skip row where there is one. Where there is not — an
+	// Armaments that has to upgrade something — it is not an answer at all.
+	read := g.Read
+	if allowSkip {
+		read = g.ReadCancellable
+	}
+	choice := int(read(uint8(limit))) - 1
+	if allowSkip && (choice == len(cards) || choice < 0) {
 		return -1
 	}
 	return choice

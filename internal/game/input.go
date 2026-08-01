@@ -257,7 +257,14 @@ func (g *Game) read(limit uint8, cancellable bool) uint {
 // digit be swallowed into the shop's pending number.
 //
 // limit must be 9 or less, which every such menu is.
-func (g *Game) readSingleDigit(limit uint8) uint {
+func (g *Game) readSingleDigit(limit uint8) uint { return g.readDigit(limit, false) }
+
+// readSingleDigitCancellable is readSingleDigit with Esc wired to the prompt's
+// own way out, returning 0. Same rule as ReadCancellable: only for a prompt that
+// has that row already.
+func (g *Game) readSingleDigitCancellable(limit uint8) uint { return g.readDigit(limit, true) }
+
+func (g *Game) readDigit(limit uint8, cancellable bool) uint {
 	if len(g.queuedInputs) > 0 {
 		choice := g.queuedInputs[0]
 		g.queuedInputs = g.queuedInputs[1:]
@@ -279,6 +286,8 @@ func (g *Game) readSingleDigit(limit uint8) uint {
 			continue
 		case key == keyQuit:
 			g.quitAndSave()
+		case cancellable && key == keyEsc:
+			return 0
 		case key < '0' || key > '9':
 			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 			continue

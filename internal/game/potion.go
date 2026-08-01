@@ -70,6 +70,25 @@ func (g *Game) AddPotion(potion core.Potion) bool {
 	return true
 }
 
+// claimPotionReward hands a reward potion over and reports whether the reward is
+// spent by it.
+//
+// A full belt the player will not make room in leaves the potion where it was:
+// the reward screen still holds it, so it can be claimed after something else on
+// the screen has freed a slot, or left behind with everything else unclaimed. It
+// is not the same answer as a Sozu draining it — the relic takes the potion
+// whatever the player wanted, and there is nothing left to come back to.
+func (g *Game) claimPotionReward(potion core.Potion) (spent bool) {
+	if g == nil || g.player == nil {
+		return true
+	}
+	if core.HasRelic(g.player.Relics, "Sozu") {
+		g.AddPotion(potion) // says what the relic did
+		return true
+	}
+	return g.AddPotion(potion)
+}
+
 // offerPotionSwap prompts the player to discard a held potion to make room for
 // incoming, or keep their current belt (skipping incoming). Returns whether
 // incoming was taken.
@@ -198,12 +217,14 @@ func (g *Game) choosePotionOffer(prompt string, offers []core.Potion, allowSkip 
 		fmt.Printf("    %d. %s\n", i+1, potion)
 	}
 	limit := len(offers)
+	read := g.Read
 	if allowSkip {
 		limit++
 		fmt.Printf("    %d. Skip\n", limit)
+		read = g.ReadCancellable
 	}
-	choice := int(g.Read(uint8(limit))) - 1
-	if allowSkip && choice == len(offers) {
+	choice := int(read(uint8(limit))) - 1
+	if allowSkip && (choice == len(offers) || choice < 0) {
 		return -1
 	}
 	return choice
@@ -218,12 +239,14 @@ func (g *Game) choosePotionFromInventory(prompt string, allowSkip bool) int {
 		fmt.Printf("    %d. %s\n", i+1, potion)
 	}
 	limit := len(g.player.Potions)
+	read := g.Read
 	if allowSkip {
 		limit++
 		fmt.Printf("    %d. Skip\n", limit)
+		read = g.ReadCancellable
 	}
-	choice := int(g.Read(uint8(limit))) - 1
-	if allowSkip && choice == len(g.player.Potions) {
+	choice := int(read(uint8(limit))) - 1
+	if allowSkip && (choice == len(g.player.Potions) || choice < 0) {
 		return -1
 	}
 	return choice
@@ -281,8 +304,9 @@ func (g *Game) useOutOfCombatPotion() {
 	}
 	fmt.Printf("    %d. Cancel\n", len(g.player.Potions)+1)
 	// One digit only: this menu is reached with 'v' from whatever prompt is
-	// waiting, and must not feed a digit into that prompt's own numbering.
-	choice := int(g.readSingleDigit(uint8(len(g.player.Potions) + 1)))
+	// waiting, and must not feed a digit into that prompt's own numbering. Esc
+	// answers the Cancel row.
+	choice := int(g.readSingleDigitCancellable(uint8(len(g.player.Potions) + 1)))
 	if choice < 1 || choice > len(g.player.Potions) {
 		return
 	}
