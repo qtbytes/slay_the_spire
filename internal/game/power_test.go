@@ -1570,25 +1570,63 @@ func TestConfused_OrangePelletsRemovesIt(t *testing.T) {
 	}
 }
 
-// Upgrading a card mid-combat re-prices it at its printed cost, which is how
-// Armaments rescues a card Confusion priced at 3.
-func TestConfused_UpgradingClearsTheRandomisedCost(t *testing.T) {
+// A Confusion roll is an offset from what the card is printed at, and an upgrade
+// carries it across rather than throwing it away. Throwing it away turned a
+// Bludgeon rolled at 1 into a Bludgeon+ at 3 — an Armaments that took the card
+// away instead of improving it.
+func TestConfused_UpgradingCarriesTheRandomisedCostAcross(t *testing.T) {
 	_, catalog := newTestGame(t)
-	cd, ok := catalog.FindCardData("Strike")
-	if !ok {
-		t.Fatal("catalog has no Strike")
+	rolled := func(t *testing.T, name string, roll int) (*core.Card, core.CardData) {
+		t.Helper()
+		cd, ok := catalog.FindCardData(name)
+		if !ok {
+			t.Fatalf("catalog has no %s", name)
+		}
+		card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
+		card.RandomizeCostForCombat(roll)
+		if got := card.EffectiveCost(); got != roll {
+			t.Fatalf("expected the roll to price %s at %d, got %d", name, roll, got)
+		}
+		return card, cd
 	}
-	card := core.NewCard(cd, core.ResolveCardEffect(cd.Name))
 
-	card.RandomizeCostForCombat(3)
-	if got := card.EffectiveCost(); got != 3 {
-		t.Fatalf("expected the Confused roll to price it at 3, got %d", got)
-	}
+	t.Run("an upgrade that does not change the cost keeps the roll", func(t *testing.T) {
+		card, cd := rolled(t, "Bludgeon", 1)
+		if cd.Cost != cd.CostPlus {
+			t.Fatalf("precondition: Bludgeon's cost is meant to be the same upgraded, got %d -> %d", cd.Cost, cd.CostPlus)
+		}
 
-	card.UpgradeForCombat()
-	if got := card.EffectiveCost(); got != cd.CostPlus {
-		t.Fatalf("expected the upgrade to restore the printed cost %d, got %d", cd.CostPlus, got)
-	}
+		card.UpgradeForCombat()
+
+		if got := card.EffectiveCost(); got != 1 {
+			t.Fatalf("expected the 1-energy Bludgeon to stay 1, got %d", got)
+		}
+	})
+
+	t.Run("an upgrade that changes the cost moves the roll with it", func(t *testing.T) {
+		card, cd := rolled(t, "Corruption", 2)
+		if cd.CostPlus >= cd.Cost {
+			t.Fatalf("precondition: Corruption is meant to get cheaper upgraded, got %d -> %d", cd.Cost, cd.CostPlus)
+		}
+
+		card.UpgradeForCombat()
+
+		// The roll sat one under the printed cost, and still does.
+		want := cd.CostPlus - (cd.Cost - 2)
+		if got := card.EffectiveCost(); got != want {
+			t.Fatalf("expected the roll to keep its offset (%d), got %d", want, got)
+		}
+	})
+
+	t.Run("a roll of nothing stays nothing", func(t *testing.T) {
+		card, _ := rolled(t, "Corruption", 0)
+
+		card.UpgradeForCombat()
+
+		if got := card.EffectiveCost(); got != 0 {
+			t.Fatalf("expected a card the Snecko made free to stay free, got %d", got)
+		}
+	})
 }
 
 // A cost a card effect set is not a Confusion roll, so an upgrade must leave it

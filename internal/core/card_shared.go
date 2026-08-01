@@ -434,10 +434,7 @@ func (c *Card) EffectiveCost() int {
 	if c.CostForCombat != nil {
 		return *c.CostForCombat
 	}
-	if c.IsUpgraded() {
-		return c.CostPlus
-	}
-	return c.Cost
+	return c.printedCost()
 }
 
 // ExhaustsOnPlay reports whether playing this card exhausts it, reading the
@@ -519,10 +516,10 @@ func (c *Card) SetCombatCost(cost int) {
 // RandomizeCostForCombat prices the card at random for the rest of the combat,
 // which is what Confusion does on every draw.
 //
-// It is kept apart from SetCombatCost because an upgrade undoes a Confusion
-// roll — the point of holding Armaments with Snecko Eye — but must not undo a
-// cost a card deliberately set (Madness pricing something at 0, Blood for Blood
-// growing cheaper as you bleed).
+// It is kept apart from SetCombatCost because an upgrade moves a Confusion roll
+// with it (see repriceRandomizedCost) but must leave alone a cost a card
+// deliberately set — Madness pricing something at 0, Blood for Blood growing
+// cheaper as you bleed.
 func (c *Card) RandomizeCostForCombat(cost int) {
 	if c.hasSentinelCost() {
 		return
@@ -531,13 +528,37 @@ func (c *Card) RandomizeCostForCombat(cost int) {
 	c.costRandomized = true
 }
 
-// clearRandomizedCost drops a Confusion roll so the card falls back to its
-// printed cost, upgraded or not. A cost set by a card effect is left alone.
-func (c *Card) clearRandomizedCost() {
-	if c.costRandomized {
-		c.CostForCombat = nil
-		c.costRandomized = false
+// repriceRandomizedCost carries a Confusion roll across an upgrade. The roll is
+// an offset from what the card was printed at, and it stays that far from
+// whatever the card is printed at now: a Bludgeon rolled at 1 stays 1, since
+// upgrading it does not change what it costs, and a Corruption rolled at 2 —
+// one under its printed 3 — becomes 1 when the upgrade drops that 3 to 2.
+//
+// A roll of 0 is left where it is. A card the Snecko made free stays free
+// through any upgrade, which is the one exception the wiki spells out.
+//
+// The old rule here was to throw the roll away and fall back to the printed
+// cost, which turned a Bludgeon rolled at 1 into a Bludgeon+ at 3 — an upgrade
+// that took a card away.
+func (c *Card) repriceRandomizedCost(oldPrinted, newPrinted int) {
+	if !c.costRandomized || c.CostForCombat == nil {
+		return
 	}
+	rolled := *c.CostForCombat
+	if rolled == 0 || oldPrinted == newPrinted {
+		return
+	}
+	next := max(0, newPrinted+(rolled-oldPrinted))
+	c.CostForCombat = &next
+}
+
+// printedCost is what the card asks before anything prices it differently: the
+// upgraded figure once it is upgraded, the plain one until then.
+func (c *Card) printedCost() int {
+	if c.IsUpgraded() {
+		return c.CostPlus
+	}
+	return c.Cost
 }
 
 func (c *Card) ClearTempCost() {
@@ -545,13 +566,15 @@ func (c *Card) ClearTempCost() {
 }
 
 func (c *Card) Upgrade() {
+	before := c.printedCost()
 	c.Upgraded = true
-	c.clearRandomizedCost()
+	c.repriceRandomizedCost(before, c.printedCost())
 }
 
 func (c *Card) UpgradeForCombat() {
+	before := c.printedCost()
 	c.CombatUpgrade = true
-	c.clearRandomizedCost()
+	c.repriceRandomizedCost(before, c.printedCost())
 }
 
 // CanUpgradeForCombat reports whether a rest-of-combat upgrade would do
