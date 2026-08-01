@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -134,6 +135,60 @@ func TestGrantCombatRewards_GoldenIdolAddsBonusToRewardGoldOnly(t *testing.T) {
 
 	if got := g.player.Gold; got != 113 {
 		t.Fatalf("expected Golden Idol to raise gold to 113 from a seeded 11-gold reward plus 2 bonus, got %d", got)
+	}
+}
+
+// ─── How many cards a reward shows ───────────────────────────────────────────
+
+var (
+	questionCard = core.Relic{Name: "Question Card", Desc: "Future card rewards have 1 additional card to choose from."}
+	bustedCrown  = core.Relic{Name: "Busted Crown", Desc: "Gain [E] at the start of your turn. Future card rewards have 2 less cards to choose from."}
+	dreamCatcher = core.Relic{Name: "Dream Catcher", Desc: "Whenever you Rest, you may add a card into your deck."}
+	orrery       = core.Relic{Name: "Orrery", Desc: "Upon pickup, choose and add 5 cards to your deck."}
+)
+
+// cardRewardRow matches an offered card — the rows that name a card's type and
+// cost, as against the Skip and Singing Bowl rows underneath them.
+var cardRewardRow = regexp.MustCompile(`(?m)^\s+\d+\. .*\((Attack|Skill|Power|Status|Curse)\) \[`)
+
+func countCardRewardRows(out string) int { return len(cardRewardRow.FindAllString(out, -1)) }
+
+// Question Card and Busted Crown answer at every card reward, not just at the
+// combat screen. The Dream Catcher used to work its own count out and got it
+// half right — a Question Card was honoured and a Busted Crown was not — and the
+// Orrery asked for neither.
+func TestRewardCardCount_HoldsAtEveryCardReward(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		relics []core.Relic
+		want   int
+	}{
+		{"plain", nil, 3},
+		{"question card", []core.Relic{questionCard}, 4},
+		{"busted crown", []core.Relic{bustedCrown}, 1},
+		{"both", []core.Relic{questionCard, bustedCrown}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// The Dream Catcher's, after a rest. One reward, one screen.
+			g, _ := newTestGame(t)
+			g.player.HP = 10
+			g.player.Relics = append(append(g.player.Relics, dreamCatcher), tc.relics...)
+			g.queuedInputs = []uint{1} // Rest; the reward below it is then skipped
+
+			out := captureStdout(t, func() { g.runRestSite() })
+			if got := countCardRewardRows(out); got != tc.want {
+				t.Errorf("Dream Catcher offered %d cards, want %d:\n%s", got, tc.want, out)
+			}
+
+			// The Orrery's five, which are five card rewards in a row.
+			g2, _ := newTestGame(t)
+			g2.player.Relics = append(g2.player.Relics, tc.relics...)
+
+			out = captureStdout(t, func() { g2.obtainRelic(orrery) })
+			if got, want := countCardRewardRows(out), tc.want*5; got != want {
+				t.Errorf("the Orrery offered %d cards over its five picks, want %d:\n%s", got, want, out)
+			}
+		})
 	}
 }
 

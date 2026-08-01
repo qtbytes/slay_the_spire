@@ -2086,11 +2086,7 @@ func (g *Game) runRestSite() {
 			g.restoreHP(int(heal))
 			fmt.Printf("  You rest and recover. %v\n", g.player)
 			if core.HasRelic(g.player.Relics, "Dream Catcher") && g.player.Pool != nil {
-				rewardCount := 3
-				if core.HasRelic(g.player.Relics, "Question Card") {
-					rewardCount++
-				}
-				rewards := g.rollCardReward(rewardCount, false)
+				rewards := g.rollCardReward(3, false)
 				if len(rewards) > 0 {
 					g.chooseCardReward(rewards, "\n  Dream Catcher offers a card reward:")
 				}

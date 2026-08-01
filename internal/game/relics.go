@@ -114,6 +114,14 @@ func (g *Game) payForObtainedCard(card *core.Card) {
 	}
 }
 
+// relicRewardCardCount is how many cards a card reward shows: the base it was
+// asked for, one more for a Question Card, two fewer for a Busted Crown, and
+// never fewer than one — a reward with nothing on it is not a reward.
+//
+// Every card reward answers to these two, the boss's rares included. What does
+// not is anything that is not a card reward: the merchant's shelf, the Library's
+// twenty, and cards conjured mid-fight. The roll sites in this file are what
+// keep that line — see rollCardReward.
 func (g *Game) relicRewardCardCount(base int) int {
 	if g == nil || g.player == nil {
 		return base
@@ -233,10 +241,16 @@ func (g *Game) prismaticRewardPool() *core.CardPool {
 // are card rewards that name no colour, so the Shard colours them too. The
 // Sensory Stone and the merchant's colorless shelf ask for colorless cards by
 // name and do not come through here; the Library's twenty is not a reward.
-func (g *Game) rollCardReward(n int, elite bool) []core.CardData {
+// base is how many cards the reward would show on its own; how many it actually
+// shows is relicRewardCardCount's answer, applied here rather than by the
+// caller. A card reward that worked its own count out was how the Dream Catcher
+// came to honour a Question Card and ignore a Busted Crown, and how the Orrery
+// came to ignore both.
+func (g *Game) rollCardReward(base int, elite bool) []core.CardData {
 	if g.player == nil {
 		return nil
 	}
+	n := g.relicRewardCardCount(base)
 	odds := g.cardRewardOdds(elite)
 	if pool := g.prismaticRewardPool(); pool != nil {
 		return g.noteCardReward(g.player.GenRewardFromPool(g.rng, pool, n, odds))
@@ -247,20 +261,26 @@ func (g *Game) rollCardReward(n int, elite bool) []core.CardData {
 // rollBossCardReward is the act boss's: rare all through, so it asks the offset
 // nothing — but the Rares it hands over reset it like any others, and the Shard
 // widens which class's Rares they may be.
-func (g *Game) rollBossCardReward(n int) []core.CardData {
+func (g *Game) rollBossCardReward(base int) []core.CardData {
 	if g.player == nil {
 		return nil
 	}
+	n := g.relicRewardCardCount(base)
 	if pool := g.prismaticRewardPool(); pool != nil {
 		return g.noteCardReward(pool.RollRareCards(g.rng, n))
 	}
 	return g.noteCardReward(g.player.GenBossCardReward(g.rng, n))
 }
 
-// colorlessCardReward deals one card reward's worth of colorless cards: n
-// different cards — a reward never lists the same card twice — rolled on the
-// same rarity table a class card reward uses, which is what puts a colorless
-// reward within reach of N'loth's Gift and of the offset alike.
+// colorlessCardReward deals n different colorless cards — a reward never lists
+// the same card twice — rolled on the same rarity table a class card reward
+// uses, which is what puts a colorless reward within reach of N'loth's Gift and
+// of the offset alike.
+//
+// n is the caller's, not relicRewardCardCount's, because the two callers are not
+// the same kind of thing: the Sensory Stone is a card reward and asks for the
+// relics itself, while the Toolbox conjures cards into a hand mid-fight, which
+// no reward relic has any business widening.
 func (g *Game) colorlessCardReward(n int) []core.CardData {
 	if g.player == nil {
 		return nil
@@ -521,7 +541,7 @@ func (g *Game) resolveTinyHouse() {
 	g.raiseMaxHP(5)
 	fmt.Printf("  Tiny House raises your Max HP to %d.\n", g.player.MAX_HP)
 
-	if rewards := g.rollCardReward(g.relicRewardCardCount(3), false); len(rewards) > 0 {
+	if rewards := g.rollCardReward(3, false); len(rewards) > 0 {
 		g.chooseCardReward(rewards, "  Tiny House offers a card:")
 	}
 

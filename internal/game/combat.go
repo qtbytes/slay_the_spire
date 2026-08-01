@@ -2317,7 +2317,9 @@ func (g *Game) presentCombatRewards() {
 		}
 	}
 
-	rewardCount := g.relicRewardCardCount(3)
+	// What a card reward is worth before the relics that reshape it — the roll
+	// applies those, so both paths below ask for the same plain three.
+	const rewardCards = 3
 	cardRewards := make([][]core.CardData, 0, 2)
 	generateCardReward := func() []core.CardData {
 		// Which pool a reward is drawn from — the class's own or every colour at
@@ -2325,9 +2327,9 @@ func (g *Game) presentCombatRewards() {
 		// screen's. All this decides is whether a boss is being paid.
 		var rewards []core.CardData
 		if isBoss {
-			rewards = g.rollBossCardReward(rewardCount)
+			rewards = g.rollBossCardReward(rewardCards)
 		} else {
-			rewards = g.rollCardReward(rewardCount, isElite)
+			rewards = g.rollCardReward(rewardCards, isElite)
 		}
 		// The act's upgrade roll first, then the eggs, so a card the act already
 		// upgraded is not counted twice and the rows show what will be taken.
