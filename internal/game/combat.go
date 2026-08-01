@@ -2442,13 +2442,13 @@ func (g *Game) presentCombatRewards() {
 		}
 		if hasPotionReward {
 			potionOption = idx
-			fmt.Printf("    %d. Claim potion (%s) — %s\n", idx, potionReward.Name, core.NormalizeEnergy(potionReward.Desc))
+			fmt.Printf("    %d. Claim potion (%s) — %s\n", idx, core.Paint(potionReward.Rarity.Color(), potionReward.Name), core.NormalizeEnergy(potionReward.Desc))
 			idx++
 			options = append(options, "potion")
 		}
 		for i, relic := range relicRewards {
 			relicOptions[idx] = i
-			fmt.Printf("    %d. Claim relic (%s) — %s\n", idx, relic.Name, core.NormalizeEnergy(relic.Desc))
+			fmt.Printf("    %d. Claim relic (%s) — %s\n", idx, g.paintedRelicName(relic.Name), core.NormalizeEnergy(relic.Desc))
 			idx++
 			options = append(options, "relic")
 		}

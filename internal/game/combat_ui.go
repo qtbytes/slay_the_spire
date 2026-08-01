@@ -390,11 +390,27 @@ func cardOfferDesc(cd core.CardData) string {
 	return cd.Desc
 }
 
+// paintedOfferName and paintedMenuName are a card's name in its rarity's
+// colour, for a row that shows one. cardOfferName and cardMenuName stay plain:
+// they are what a column's width is measured on, and painting is the last thing
+// done to what goes in the column.
+func paintedOfferName(cd core.CardData) string {
+	return core.Paint(cd.Rarity.Color(), cardOfferName(cd))
+}
+
+func paintedMenuName(c *core.Card) string {
+	if c == nil {
+		return ""
+	}
+	return core.Paint(c.Rarity.Color(), cardMenuName(c))
+}
+
 // cardOfferLabel renders a whole offer row: name, type, cost and text, all of
-// them the upgraded ones when the offer arrived upgraded.
+// them the upgraded ones when the offer arrived upgraded. Nothing measures it,
+// so the name in it is painted.
 func cardOfferLabel(cd core.CardData) string {
 	return fmt.Sprintf("%s (%s) [%s] %s",
-		cardOfferName(cd), cd.Type, core.FormatCost(cardOfferCost(cd)), cardOfferDesc(cd))
+		paintedOfferName(cd), cd.Type, core.FormatCost(cardOfferCost(cd)), cardOfferDesc(cd))
 }
 
 // cardNameAndDesc is the sentence form of cardOfferLabel: "Name — what it does".
@@ -552,8 +568,10 @@ func (g *Game) printRelicView() {
 			names[i] = g.relicDisplayName(relic)
 			width = max(width, len(names[i]))
 		}
+		// Painted by tier, laid out against the plain names — see core.PadTo.
 		for i, relic := range relics {
-			fmt.Printf("  %2d. %-*s  %s\n", i+1, width, names[i], relic.Desc)
+			painted := core.Paint(g.relicColor(relic.Name), names[i])
+			fmt.Printf("  %2d. %s  %s\n", i+1, core.PadTo(painted, names[i], width), relic.Desc)
 		}
 	}
 	// The keys are not relics and are listed apart from them, but this is the

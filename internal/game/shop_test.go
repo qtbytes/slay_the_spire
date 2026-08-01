@@ -52,6 +52,74 @@ func TestRunShop_FailedRemovalKeepsTheOffer(t *testing.T) {
 	}
 }
 
+// The shelf's one name column is measured on the plain names and painted after,
+// so rarity colour cannot skew the gold prices out of line. Strip the escapes
+// back out of a painted shelf and it is the plain one, character for character —
+// the check that catches a "%-*s" handed a painted string.
+func TestRunShop_ColourDoesNotSkewTheGoldColumn(t *testing.T) {
+	shelf := func(t *testing.T) string {
+		t.Helper()
+		g, _ := newTestGame(t)
+		g.player.Gold = 1000
+		g.queuedInputs = []uint{15} // leave
+		return captureStdout(t, func() { g.runShop() })
+	}
+
+	plain := shelf(t)
+
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+	painted := shelf(t)
+
+	if painted == plain {
+		t.Fatal("expected the shelf to be painted once colour is on")
+	}
+	if got := stripANSI(painted); got != plain {
+		t.Fatalf("colour changed more than the colour:\n--- plain ---\n%s\n--- painted, stripped ---\n%s", plain, got)
+	}
+}
+
+// The same for every other column that shows a painted name: the card menus'
+// twenty-column name field, and the relic view sized to its widest relic.
+func TestPaintedColumns_KeepTheirWidth(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		print func(t *testing.T, g *Game)
+	}{
+		{"card menu", func(t *testing.T, g *Game) { printCardMenu(g.player.Deck, false) }},
+		{"relic view", func(t *testing.T, g *Game) { g.printRelicView() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			render := func(t *testing.T) string {
+				t.Helper()
+				g, _ := newTestGame(t)
+				giveCombatRelic(t, g, "Bag of Marbles") // Common, unpainted
+				giveCombatRelic(t, g, "Pear")           // Uncommon
+				giveCombatRelic(t, g, "Mango")          // Rare
+				// The starting deck is Basic all through, and nothing Basic is
+				// painted, so the menu needs one of each rarity that is.
+				for _, cd := range []core.CardData{g.player.Pool.Uncommon[0], g.player.Pool.Rare[0]} {
+					g.player.Deck = append(g.player.Deck, core.NewCard(cd, core.ResolveCardEffect(cd.Name)))
+				}
+				return captureStdout(t, func() { tc.print(t, g) })
+			}
+
+			plain := render(t)
+
+			core.EnableColor(true)
+			defer core.EnableColor(false)
+			painted := render(t)
+
+			if painted == plain {
+				t.Fatalf("expected the %s to be painted once colour is on", tc.name)
+			}
+			if got := stripANSI(painted); got != plain {
+				t.Fatalf("colour changed the %s's layout:\n--- plain ---\n%s\n--- painted, stripped ---\n%s", tc.name, plain, got)
+			}
+		})
+	}
+}
+
 // The colorless shelf is a separate heading, not a separate format: those cards
 // cost energy to play like any other, so the row names their type and cost too.
 func TestRunShop_ColorlessRowsShowTypeAndCost(t *testing.T) {

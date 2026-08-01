@@ -329,7 +329,7 @@ func (g *Game) resolveCallingBell() {
 	for len(offers) > 0 {
 		fmt.Println("  Calling Bell offers:")
 		for i, relic := range offers {
-			fmt.Printf("    %d. %s — %s\n", i+1, relic.Name, core.NormalizeEnergy(relic.Desc))
+			fmt.Printf("    %d. %s — %s\n", i+1, g.paintedRelicName(relic.Name), core.NormalizeEnergy(relic.Desc))
 		}
 		fmt.Printf("    %d. Leave the rest\n", len(offers)+1)
 

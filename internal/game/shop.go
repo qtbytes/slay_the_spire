@@ -529,8 +529,16 @@ func (g *Game) shopRemoveCard() bool {
 // shopCardLabel names a card on the shelf: what it is and what it will cost to
 // play, which is as much a part of the buying decision as the price in gold.
 // Colorless cards are shelved apart from the class ones but read the same way.
+//
+// The plain form is what the shelf's one name column is measured against; the
+// painted form is what goes in it. The two must stay the same text apart from
+// the colour, or the prices stop lining up.
 func shopCardLabel(card core.CardData) string {
 	return fmt.Sprintf("%s (%s) [%s]", cardOfferName(card), card.Type, core.FormatCost(cardOfferCost(card)))
+}
+
+func shopCardLabelPainted(card core.CardData) string {
+	return fmt.Sprintf("%s (%s) [%s]", paintedOfferName(card), card.Type, core.FormatCost(cardOfferCost(card)))
 }
 
 // runShop runs a more STS-like merchant with 5 class cards, 2 colorless cards,
@@ -579,23 +587,29 @@ func (g *Game) runShop() {
 			width = max(width, len(offer.relic.Name))
 		}
 
+		// The name column is painted by rarity and laid out against the plain
+		// labels the width was measured from — see core.PadTo.
 		fmt.Println("  Cards:")
 		for i, offer := range classOffers {
-			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, classLabels[i], g.shopAskingPrice(offer.price), cardOfferDesc(offer.card))
+			name := core.PadTo(shopCardLabelPainted(offer.card), classLabels[i], width)
+			fmt.Printf("    %2d. %s %3d gold — %s\n", option, name, g.shopAskingPrice(offer.price), cardOfferDesc(offer.card))
 			cardOptions[option] = offer
 			option++
 		}
 
 		fmt.Println("  Colorless:")
 		for i, offer := range colorlessOffers {
-			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, colorlessLabels[i], g.shopAskingPrice(offer.price), cardOfferDesc(offer.card))
+			name := core.PadTo(shopCardLabelPainted(offer.card), colorlessLabels[i], width)
+			fmt.Printf("    %2d. %s %3d gold — %s\n", option, name, g.shopAskingPrice(offer.price), cardOfferDesc(offer.card))
 			cardOptions[option] = offer
 			option++
 		}
 
 		fmt.Println("  Potions:")
 		for _, offer := range potionOffers {
-			fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, offer.potion.Name, g.shopAskingPrice(offer.price), core.NormalizeEnergy(offer.potion.Desc))
+			painted := core.Paint(offer.potion.Rarity.Color(), offer.potion.Name)
+			name := core.PadTo(painted, offer.potion.Name, width)
+			fmt.Printf("    %2d. %s %3d gold — %s\n", option, name, g.shopAskingPrice(offer.price), core.NormalizeEnergy(offer.potion.Desc))
 			potionOptions[option] = offer
 			option++
 		}
@@ -603,7 +617,8 @@ func (g *Game) runShop() {
 		if len(relicOffers) > 0 {
 			fmt.Println("  Relics:")
 			for _, offer := range relicOffers {
-				fmt.Printf("    %2d. %-*s %3d gold — %s\n", option, width, offer.relic.Name, g.shopAskingPrice(offer.price), core.NormalizeEnergy(offer.relic.Desc))
+				name := core.PadTo(g.paintedRelicName(offer.relic.Name), offer.relic.Name, width)
+				fmt.Printf("    %2d. %s %3d gold — %s\n", option, name, g.shopAskingPrice(offer.price), core.NormalizeEnergy(offer.relic.Desc))
 				relicOptions[option] = offer
 				option++
 			}

@@ -1,5 +1,7 @@
 package core
 
+import "strings"
+
 // Colour, for the screens where a glyph carries more meaning than a glyph can:
 // the map's grid of single letters, and the three keys named after stones.
 //
@@ -56,4 +58,49 @@ func Paint(c Color, s string) string {
 		return s
 	}
 	return "\x1b[" + string(c) + "m" + s + "\x1b[0m"
+}
+
+// PadTo lays painted text into a column, the way "%-*s" would lay the plain text
+// into it. The width is measured against plain because that is what will be
+// seen: painting adds bytes that take up no columns, and "%-*s" counts the bytes
+// it is handed. Every padded column that shows a painted name goes through here.
+func PadTo(painted, plain string, width int) string {
+	if pad := width - len(plain); pad > 0 {
+		return painted + strings.Repeat(" ", pad)
+	}
+	return painted
+}
+
+// ── Rarity ────────────────────────────────────────────────────────────────────
+//
+// Blue for uncommon and gold for rare, the two the eye is looking for on a
+// reward screen or a shelf. Common and Basic are left unpainted for the reason
+// the map leaves Monster rooms alone: they are most of what a deck, a shelf and
+// a relic list are made of, and a colour nearly everything wears says nothing.
+//
+// Rarity is shown where rarities are being compared — the menus, the shelf, the
+// inventory. The prose that follows a choice already named the thing.
+
+// Color is the rarity's colour, for painting a card's name.
+func (r Rarity) Color() Color {
+	switch r {
+	case RarityUncommon:
+		return ColorBrightBlue
+	case RarityRare:
+		return ColorBrightYellow
+	}
+	return ColorNone
+}
+
+// Color is the potion tier's colour. The three tiers are the card rarities'
+// three, and they are shown side by side on the merchant's shelf, so they are
+// the same three colours.
+func (r PotionRarity) Color() Color {
+	switch r {
+	case PotionUncommon:
+		return ColorBrightBlue
+	case PotionRare:
+		return ColorBrightYellow
+	}
+	return ColorNone
 }

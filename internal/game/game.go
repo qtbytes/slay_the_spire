@@ -45,6 +45,44 @@ func (g *Game) relicPoolCatalog() map[string][]core.Relic {
 	}
 }
 
+// relicTierColors paints a relic by its tier. A Relic is only a name and a
+// description — it does not carry its tier — so the tier is the pool it is
+// offered from, which is the same thing said in the place the game already says
+// it. Common is unpainted with the card rarities, and a relic no pool offers (an
+// event's, a starter) is unpainted because it has no tier to name.
+var relicTierColors = map[string]core.Color{
+	relicPoolUncommon: core.ColorBrightBlue,
+	relicPoolRare:     core.ColorBrightYellow,
+	relicPoolBoss:     core.ColorBrightRed,
+	relicPoolShop:     core.ColorBrightGreen,
+}
+
+// relicColor is the colour of a relic's tier, indexed on first use: which pool
+// holds which relic is the class's, and a class does not change mid-run. The
+// index is over the pools as they were dealt, not what is left in them, so a
+// relic keeps its colour after it has been taken.
+func (g *Game) relicColor(name string) core.Color {
+	if g.relicColors == nil {
+		g.relicColors = make(map[string]core.Color)
+		for key, pool := range g.relicPoolCatalog() {
+			color, ok := relicTierColors[key]
+			if !ok {
+				continue
+			}
+			for _, relic := range pool {
+				g.relicColors[relic.Name] = color
+			}
+		}
+	}
+	return g.relicColors[name]
+}
+
+// paintedRelicName is a relic's name in its tier's colour, for a line that shows
+// one. The plain name is what any column width is measured on.
+func (g *Game) paintedRelicName(name string) string {
+	return core.Paint(g.relicColor(name), name)
+}
+
 // initRelicPools deals the run's relics: each pool shuffled once, the first time
 // anything draws from one.
 //
@@ -657,8 +695,12 @@ func printCardMenu(cards []*core.Card, upgradePreview bool) {
 	for _, c := range cards {
 		width = max(width, len(costOf(c)))
 	}
+	// The name column is painted by rarity, so it is laid out against the plain
+	// name — see core.PadTo.
+	const nameColumn = 20
 	for i, c := range cards {
-		fmt.Printf("    %2d. %-*s %-20s %s\n", i+1, width, costOf(c), cardMenuName(c), descOf(c))
+		fmt.Printf("    %2d. %-*s %s %s\n", i+1, width, costOf(c),
+			core.PadTo(paintedMenuName(c), cardMenuName(c), nameColumn), descOf(c))
 	}
 }
 
@@ -908,7 +950,10 @@ type Game struct {
 	lastNormalEncounter string
 	// relicPools is what the run has left to give, per pool, in the order it
 	// will give it — dealt once by initRelicPools and drawn down from the front.
-	relicPools        map[string][]core.Relic
+	relicPools map[string][]core.Relic
+	// relicColors indexes every relic the run could be offered by its tier's
+	// colour. Derived from the pools, so it is rebuilt rather than saved.
+	relicColors       map[string]core.Color
 	pendingCombatGold int
 	// escapedCombat is set by a Smoke Bomb: the fight ends at the end of the
 	// player's turn, with the enemies still standing and no rewards to claim.
@@ -2206,7 +2251,7 @@ func (g *Game) runTreasure() {
 		// Both rows say what they are: the relic through its own String, the way
 		// every other menu shows one, since a trade cannot be weighed against a
 		// name alone.
-		fmt.Printf("    1. Take %v\n", relics[0])
+		fmt.Printf("    1. Take %s — %s\n", g.paintedRelicName(relics[0].Name), core.NormalizeEnergy(relics[0].Desc))
 		fmt.Printf("    2. Take the %s Key — one of the three that open the way past the Spire\n", keyName("Sapphire"))
 		if g.Read(2) == 2 {
 			g.keys.Sapphire = true
@@ -2253,7 +2298,7 @@ func (g *Game) claimChestRelics(relics []core.Relic) {
 	for len(relics) > 0 {
 		fmt.Println("  The chest holds:")
 		for i, r := range relics {
-			fmt.Printf("    %d. %v\n", i+1, r)
+			fmt.Printf("    %d. %s — %s\n", i+1, g.paintedRelicName(r.Name), core.NormalizeEnergy(r.Desc))
 		}
 		fmt.Printf("    %d. Leave\n", len(relics)+1)
 
@@ -2415,7 +2460,7 @@ func (g *Game) runBossChest() {
 
 	fmt.Println("  It holds:")
 	for i, relic := range offers {
-		fmt.Printf("    %d. %s — %s\n", i+1, relic.Name, core.NormalizeEnergy(relic.Desc))
+		fmt.Printf("    %d. %s — %s\n", i+1, g.paintedRelicName(relic.Name), core.NormalizeEnergy(relic.Desc))
 	}
 	fmt.Printf("    %d. Leave\n", len(offers)+1)
 
