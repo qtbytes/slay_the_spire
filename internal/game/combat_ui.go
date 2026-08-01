@@ -81,12 +81,10 @@ func (g *Game) printCombatState() {
 		if blocked || c.Type == core.TypeCurse || unaffordable {
 			affordable = "!"
 		}
-		// The name is painted by what the card is — the one question a hand is
-		// read for — and laid into its column against the plain name, since the
-		// column is what keeps the descriptions in line. See core.PadTo.
-		const nameColumn = 20
-		painted := core.PadTo(core.Paint(c.Type.Color(), name), name, nameColumn)
-		fmt.Printf("  %s%2d. [%s] %s %s%s%s\n", affordable, i+1, costLabel, painted, desc, g.attackDamageTag(c), g.blockGainTag(c))
+		// The card itself is left plain. What is worth picking out of a hand is
+		// the figure at the end of the row — what this will hit for, what it
+		// will hold — and a row of coloured names competes with it.
+		fmt.Printf("  %s%2d. [%s] %-20s %s%s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c), g.blockGainTag(c))
 	}
 
 	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [L] relics   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
@@ -139,7 +137,7 @@ func (g *Game) attackDamageTag(c *core.Card) string {
 	if g.penNibPrimed(c) {
 		perHit *= 2
 	}
-	tag := fmt.Sprintf("  → %d", perHit)
+	tag := fmt.Sprintf("→ %d", perHit)
 	// Any count but one is worth spelling out, ×0 above all: a Whirlwind with no
 	// energy behind it is playable, and the hand has to say that it will land
 	// nothing rather than imply the single hit the bare figure reads as.
@@ -150,7 +148,10 @@ func (g *Game) attackDamageTag(c *core.Card) string {
 	if info.AOE {
 		tag += " to all"
 	}
-	return tag
+	// The figure is the reading the row exists for, in the colour damage wears
+	// everywhere else. The two spaces before it stay outside the paint, so the
+	// row still lines up when there is no colour at all.
+	return "  " + core.Paint(core.DamageColor, tag)
 }
 
 // penNibPrimed reports whether this card is the Attack the Pen Nib has been
@@ -173,7 +174,7 @@ func (g *Game) blockGainTag(c *core.Card) string {
 	if !ok {
 		return ""
 	}
-	return fmt.Sprintf("  → %d block", g.player.CalcBlock(info.Amount))
+	return "  " + core.Paint(core.BlockColor, fmt.Sprintf("→ %d block", g.player.CalcBlock(info.Amount)))
 }
 
 // activeBuffSummary is what is working for the player and activeDebuffSummary

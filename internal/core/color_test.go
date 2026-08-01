@@ -37,24 +37,6 @@ func TestPaint_IsANoOpUntilColourIsEnabled(t *testing.T) {
 	}
 }
 
-// Five types, five colours: a hand that paints two of them the same is not
-// saying what each card is.
-func TestCardTypeColor_TellsEveryTypeApart(t *testing.T) {
-	seen := map[Color]CardType{}
-	for _, ct := range []CardType{TypeAttack, TypeSkill, TypePower, TypeStatus, TypeCurse} {
-		color := ct.Color()
-		if color == ColorNone {
-			t.Errorf("%s has no colour of its own", ct)
-			continue
-		}
-		if other, dup := seen[color]; dup {
-			t.Errorf("%s and %s are painted the same", other, ct)
-			continue
-		}
-		seen[color] = ct
-	}
-}
-
 // HP is painted only once it is worth painting: plain while a body is holding
 // up, yellow from half down, red from a quarter — and the same reading whoever
 // is carrying it.

@@ -130,11 +130,10 @@ func TestPrintCombatState_ColourSaysWhichWayEachStatusCuts(t *testing.T) {
 	}
 }
 
-// A hand is read for one thing — what each card can do this turn — so it is
-// painted by type, where a shelf is painted by rarity. The names sit in a fixed
-// column, so this is also the check that the descriptions stay in line once the
-// names carry escapes.
-func TestPrintCombatState_HandIsPaintedByCardType(t *testing.T) {
+// The hand's cards are left plain and the figure at the end of each row is
+// not: what a card will hit for is what the row is read for, and a hand of
+// coloured names competed with it.
+func TestPrintCombatState_PaintsThePreviewsAndNotTheCards(t *testing.T) {
 	screen := func(t *testing.T) string {
 		t.Helper()
 		g, catalog := newTestGame(t)
@@ -158,18 +157,26 @@ func TestPrintCombatState_HandIsPaintedByCardType(t *testing.T) {
 	if got := stripANSI(painted); got != plain {
 		t.Fatalf("colour changed the hand's layout:\n--- plain ---\n%s\n--- painted, stripped ---\n%s", plain, got)
 	}
-	for _, tc := range []struct {
-		card  string
-		color core.Color
-	}{
-		{"Strike", core.TypeAttack.Color()},
-		{"Defend", core.TypeSkill.Color()},
-		{"Inflame", core.TypePower.Color()},
-		{"Wound", core.TypeStatus.Color()},
-		{"Regret", core.TypeCurse.Color()},
+
+	// The previews carry their colour: damage the red damage wears everywhere,
+	// Block the cyan Block wears everywhere.
+	for _, want := range []string{
+		"\x1b[" + string(core.DamageColor) + "m→ 6 dmg",
+		"\x1b[" + string(core.BlockColor) + "m→ 5 block",
 	} {
-		if !strings.Contains(painted, "\x1b["+string(tc.color)+"m"+tc.card+"\x1b[0m") {
-			t.Fatalf("expected %s painted as its type, got:\n%s", tc.card, painted)
+		if !strings.Contains(painted, want) {
+			t.Fatalf("expected the preview %q, got:\n%s", want, painted)
+		}
+	}
+
+	// And the cards themselves carry none: every escape on a hand row belongs to
+	// the preview after the description.
+	for _, line := range strings.Split(painted, "\n") {
+		if !strings.Contains(line, ". [") || !strings.Contains(line, "\x1b[") {
+			continue
+		}
+		if arrow := strings.Index(line, "→"); arrow < 0 || strings.Index(line, "\x1b[") > arrow {
+			t.Fatalf("expected a hand row to be painted only at its preview, got %q", line)
 		}
 	}
 }

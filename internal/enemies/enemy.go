@@ -215,7 +215,7 @@ func (e *Enemy) IntendsToAttack() bool {
 // "it is about to do something to me that is not damage" is the distinction the
 // intent exists to draw. Unknown and Stunned promise nothing and are left plain.
 var intentColors = map[string]core.Color{
-	"Attack": core.ColorRed,
+	"Attack": core.DamageColor,
 	"Defend": core.BlockColor,
 	"Buff":   core.BuffColor,
 	"Debuff": core.ColorBrightMagenta,
