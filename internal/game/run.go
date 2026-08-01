@@ -62,7 +62,8 @@ func Run() {
 	g.player = NewIronclad(catalog)
 
 	g.select_role()
-	g.start_event()
+	// The map before the blessing: openRun says why.
+	g.openRun()
 	playRun(g)
 
 	// The run has ended (death or act complete). Drop the autosave so it cannot

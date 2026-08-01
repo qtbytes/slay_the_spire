@@ -119,6 +119,62 @@ func TestAllCharactersRegistry(t *testing.T) {
 // Every act opens the potion faucet again at 40%, not just the first: a run
 // that went dry in the Exordium does not carry the drought into the City, and
 // one that was drowning in potions does not carry that either.
+// The path before the blessing. Neow's offer is worth what the act ahead makes
+// it worth, so the act is laid out and on screen before the offer is made —
+// which it was not, and the player had to choose blind.
+func TestOpenRun_ShowsTheActBeforeAskingForTheBlessing(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.queuedInputs = []uint{1} // take the first blessing on offer
+
+	out := captureStdout(t, func() { g.openRun() })
+
+	header := strings.Index(out, "═══ Act 1:")
+	grid := strings.Index(out, "  Col │")
+	boss := strings.Index(out, " Boss │")
+	offer := strings.Index(out, "Select a start option:")
+
+	for _, want := range []struct {
+		what string
+		at   int
+	}{{"the act header", header}, {"the map grid", grid}, {"the boss row", boss}, {"Neow's offer", offer}} {
+		if want.at < 0 {
+			t.Fatalf("expected %s in the opening, got:\n%s", want.what, out)
+		}
+	}
+	if !(header < grid && grid < boss && boss < offer) {
+		t.Fatalf("expected the whole map above Neow's offer, got:\n%s", out)
+	}
+}
+
+// What was shown is what will be walked: the act is left open, which is how
+// beginAct knows not to lay a second one over it.
+func TestOpenRun_LeavesTheActItShowedOpen(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.queuedInputs = []uint{1}
+
+	captureStdout(t, func() { g.openRun() })
+
+	if g.act != 1 {
+		t.Fatalf("expected the run to open on act 1, got %d", g.act)
+	}
+	if g.actMap == nil {
+		t.Fatal("expected the act's map to be installed, not just printed")
+	}
+	if g.openedAct != g.act {
+		t.Fatalf("expected act %d left open, got %d", g.act, g.openedAct)
+	}
+	if len(g.mapNextCols) == 0 {
+		t.Fatal("expected the starting rooms to be marked")
+	}
+
+	// The next act is not open, so beginAct will lay it out when the run gets
+	// there.
+	g.act = 2
+	if g.openedAct == g.act {
+		t.Fatal("expected an act nobody has shown to be closed")
+	}
+}
+
 func TestStartActState_OpensThePotionChanceAtForty(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.act = 2

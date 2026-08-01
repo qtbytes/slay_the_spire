@@ -932,6 +932,10 @@ type Game struct {
 	testNoInput          bool
 
 	// act map state
+	// openedAct is the act whose map has been generated and shown but not yet
+	// walked. It exists so Act 1 can be laid out before Neow's offer and not laid
+	// out a second time after it; it is derived state and is not saved.
+	openedAct    int
 	act          int       // 1 = the Exordium, 2 = the City
 	keys         spireKeys // the three that open the door past the Beyond
 	actCompleted bool      // the current act's boss has fallen; runRun may move on
@@ -1202,8 +1206,12 @@ func (g *Game) healBetweenActs() {
 	g.Heal(missing)
 }
 
-// beginAct generates the current act's map and walks it from the first room.
-func (g *Game) beginAct() {
+// openAct generates the current act's map, installs it, and shows it with its
+// starting rooms marked. It stops there: nothing is walked and nothing is
+// committed, so an act can be laid out and looked at before the run does
+// anything about it. That is what lets Act 1 be on the table while Neow's offer
+// is being weighed — see openRun.
+func (g *Game) openAct() {
 	fmt.Printf("\n═══ Act %d: %s ═══\n", g.act, actmap.ActName(g.act))
 	m := actmap.GenerateAct(g.rng, g.act)
 	// An elite burns only while there is a key to guard. Once the Emerald is
@@ -1216,18 +1224,44 @@ func (g *Game) beginAct() {
 	g.startActState(m)
 
 	// Show initial map with starting columns highlighted as {X}.
-	startCols := g.actMap.StartingCols()
 	g.mapNextFloor = 0
-	g.mapNextCols = startCols
+	g.mapNextCols = g.actMap.StartingCols()
+	g.openedAct = g.act
 	g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+}
+
+// beginAct walks the current act from its first room, laying the act out first
+// if nothing has yet — which is every act but the first, the first having been
+// laid out before Neow was asked anything.
+func (g *Game) beginAct() {
+	if g.openedAct != g.act {
+		g.openAct()
+	}
 
 	g.autosave(phaseChoose, nil)
-	current := g.chooseNextRoom(0, startCols)
+	current := g.chooseNextRoom(0, g.mapNextCols)
 	if g.player.HP <= 0 {
 		return
 	}
 
 	g.runActLoop(current)
+}
+
+// openRun opens the run: the first act is laid out and shown, and only then is
+// Neow's offer put on the table.
+//
+// The order is the point. A blessing is worth what the act ahead makes it worth
+// — 10% more Max HP reads differently on a map with two elites in the way than
+// on one with three rest sites — and asking for the choice before showing the
+// path made the player guess at something the game already knew.
+//
+// Nothing is committed by the time the offer is made: the act's autosave is
+// written by beginAct, after Neow has been answered, so the run's first
+// checkpoint still holds what the blessing did.
+func (g *Game) openRun() {
+	g.act = 1
+	g.openAct()
+	g.start_event()
 }
 
 // startActState installs a freshly generated map and resets everything that is
