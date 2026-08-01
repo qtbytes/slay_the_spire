@@ -85,6 +85,43 @@ func TestCombatPanel_SplitsBuffsFromDebuffs(t *testing.T) {
 	}
 }
 
+// A turn that cannot draw is something done to the player, so it is listed with
+// the other things done to the player rather than wedged into the vitals between
+// the Strength and the Energy.
+func TestCombatPanel_NoDrawIsADebuff(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.CannotDrawThisTurn = true
+
+	out := captureStdout(t, func() { g.printCombatState() })
+
+	header := strings.SplitN(out, "\n", 3)[1]
+	if strings.Contains(header, "No Draw") {
+		t.Fatalf("expected the vitals to carry vitals only, got %q", header)
+	}
+
+	debuffs := ""
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "Debuffs:") {
+			debuffs = line
+		}
+	}
+	if !strings.Contains(debuffs, "No Draw") {
+		t.Fatalf("expected No Draw on the debuff line, got %q", debuffs)
+	}
+	// And it says what it means, as the debuffs beside it do.
+	if !strings.Contains(debuffs, "cannot draw") {
+		t.Fatalf("expected the line to say what No Draw does, got %q", debuffs)
+	}
+
+	// A turn that can draw says nothing at all.
+	g.player.CannotDrawThisTurn = false
+	out = captureStdout(t, func() { g.printCombatState() })
+	if strings.Contains(out, "No Draw") {
+		t.Fatalf("expected no mention of it once the turn can draw, got:\n%s", out)
+	}
+}
+
 // The combat screen is where colour is densest, so it is where the layout is
 // most worth proving untouched: paint it, strip the escapes, and it has to be
 // the plain screen character for character. The two sorted lines are painted the

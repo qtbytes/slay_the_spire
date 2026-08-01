@@ -285,21 +285,12 @@ func (r *Role) GenBossCardReward(rng *Rng, n int) []CardData {
 	return r.Pool.RollRareCards(rng, n)
 }
 
-// String renders the player status line: the shared combatant render plus the
-// player-only "No Draw" marker.
-func (r Role) String() string { return r.withDrawLock(r.Combatant.String()) }
+// String renders the player status line, which is the shared combatant render.
+// A turn that cannot draw is the player's alone, but it is a debuff and is
+// listed with them rather than wedged into the vitals — see the driver's
+// activeDebuffSummary.
+func (r Role) String() string { return r.Combatant.String() }
 
 // Vitals is the player's line without the statuses, for the combat panel that
 // prints those as its own buff and debuff lists. See Combatant.Vitals.
-func (r Role) Vitals() string { return r.withDrawLock(r.Combatant.Vitals()) }
-
-// withDrawLock appends the one thing the player has and no enemy does: a turn
-// that cannot draw. It belongs on both renders, so neither loses the warning.
-func (r Role) withDrawLock(line string) string {
-	if r.CannotDrawThisTurn {
-		// Being unable to draw is something done to you, and reads as the
-		// debuffs beside it do.
-		return line + " │ " + Paint(DebuffColor, "No Draw")
-	}
-	return line
-}
+func (r Role) Vitals() string { return r.Combatant.Vitals() }

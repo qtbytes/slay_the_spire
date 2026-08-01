@@ -249,7 +249,15 @@ func (g *Game) activeBuffSummary() string {
 }
 
 func (g *Game) activeDebuffSummary() string {
-	return strings.Join(g.player.DebuffSummaries(), " │ ")
+	parts := g.player.DebuffSummaries()
+	// A turn that cannot draw is a Role field rather than a power — Battle
+	// Trance sets it and the turn's end clears it — but it is something done to
+	// the player and belongs on the line that says what those are, the way
+	// Barricade and Corruption join the buffs above.
+	if g.player.CannotDrawThisTurn {
+		parts = append(parts, "No Draw (you cannot draw cards this turn)")
+	}
+	return strings.Join(parts, " │ ")
 }
 
 // printDeckView renders the deck for the overlay, collapsing identical cards
