@@ -1243,7 +1243,7 @@ func (g *Game) openAct() {
 	g.mapNextFloor = 0
 	g.mapNextCols = g.actMap.StartingCols()
 	g.openedAct = g.act
-	g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+	g.printMapView()
 }
 
 // beginAct walks the current act from its first room, laying the act out first
@@ -1305,7 +1305,7 @@ func (g *Game) resumeAct() {
 	fmt.Printf("\n═══ Act %d: %s (resumed) ═══\n", g.act, actmap.ActName(g.act))
 	switch g.resumePhase {
 	case phaseBoss:
-		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		g.printMapView()
 		g.runBoss()
 		if g.player.HP <= 0 {
 			fmt.Println("\nYou have been defeated.")
@@ -1344,7 +1344,7 @@ func (g *Game) resumeAct() {
 		g.resumeRewards = true
 		g.runActLoop(current)
 	default: // phaseChoose
-		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		g.printMapView()
 		current := g.chooseNextRoom(g.mapNextFloor, g.mapNextCols)
 		if g.player.HP <= 0 {
 			return
@@ -1381,7 +1381,7 @@ func (g *Game) runActLoop(current *actmap.MapNode) {
 			// fall through to the next-room choice.
 			g.resumeRewards = false
 			g.rewardCheckpointNode = current
-			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			g.printMapView()
 			fmt.Printf("  ── Floor %d: %s (rewards) ──\n", g.floor, current.Type)
 			g.presentCombatRewards()
 		} else {
@@ -1390,7 +1390,7 @@ func (g *Game) runActLoop(current *actmap.MapNode) {
 			// not preserved (a restart re-fights the room from the start).
 			g.autosave(phaseRoom, current)
 
-			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			g.printMapView()
 			fmt.Printf("  ── Floor %d: %s ──\n", g.floor, current.Type)
 			if core.HasRelic(g.player.Relics, "Maw Bank") {
 				fmt.Println("  Maw Bank grants 12 Gold.")
@@ -1410,7 +1410,7 @@ func (g *Game) runActLoop(current *actmap.MapNode) {
 		// quick restart here goes back to it instead of into the boss fight.
 		if g.skipToBoss || current.Floor+1 >= g.actMap.Floors {
 			g.skipToBoss = false
-			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			g.printMapView()
 			g.chooseBossRoom()
 			g.autosave(phaseBoss, nil)
 			g.runBoss()
@@ -1424,7 +1424,7 @@ func (g *Game) runActLoop(current *actmap.MapNode) {
 		}
 
 		// Show updated map then let the player explicitly choose next room.
-		g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+		g.printMapView()
 		g.checkpointMapChoice()
 		current = g.chooseNextRoom(current.Floor+1, nextCols)
 		if g.player.HP <= 0 {

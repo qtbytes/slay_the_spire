@@ -126,6 +126,76 @@ func TestSpireGate_TheEndingOpensOnTheFloorAfter(t *testing.T) {
 	}
 }
 
+// ── Showing them ──────────────────────────────────────────────────────────────
+
+// The map shows all three keys and which are held. All three, because a run
+// cannot see what it is missing from a list of what it has — and under the map,
+// because the map is where the route to the burning elite is planned.
+func TestPrintMapView_ShowsEveryKeyAndWhichAreHeld(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.actMap = actmap.GenerateAct(core.NewRng(9), 1)
+	g.mapVisited = map[[2]int]bool{}
+	g.mapNextCols = g.actMap.StartingCols()
+	g.keys = spireKeys{Ruby: true, Sapphire: true}
+
+	out := captureStdout(t, func() { g.printMapView() })
+
+	if !strings.Contains(out, "Keys: ✓ Ruby │ ✗ Emerald │ ✓ Sapphire") {
+		t.Fatalf("expected every key named with its mark, got:\n%s", out)
+	}
+	// Under the map, not instead of it.
+	if !strings.Contains(out, "Boss:") {
+		t.Fatalf("expected the map itself to still be drawn, got:\n%s", out)
+	}
+	if keys, boss := strings.Index(out, "Keys:"), strings.Index(out, "Boss:"); keys < boss {
+		t.Fatalf("expected the keys under the map, got:\n%s", out)
+	}
+}
+
+// A run carrying none says so three times over, which is how the door's price is
+// learned before floor 51 asks for it.
+func TestPrintKeyRow_NamesTheOnesNotYetFound(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	out := captureStdout(t, func() { g.printKeyRow() })
+
+	for _, want := range []string{"✗ Ruby", "✗ Emerald", "✗ Sapphire"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected %q on an empty ring, got:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "✓") {
+		t.Fatalf("expected nothing ticked, got:\n%s", out)
+	}
+}
+
+// The marks say which is which and the colour only agrees with them: strip it
+// and the row reads exactly as it did.
+func TestPrintKeyRow_ColourChangesNothingButTheColour(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.keys = spireKeys{Emerald: true}
+
+	plain := captureStdout(t, func() { g.printKeyRow() })
+
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+	painted := captureStdout(t, func() { g.printKeyRow() })
+
+	if painted == plain {
+		t.Fatal("expected the row to be painted once colour is on")
+	}
+	if got := stripANSI(painted); got != plain {
+		t.Fatalf("colour changed the row: %q -> %q", plain, got)
+	}
+	// Held and missing are told apart by colour as well as by mark.
+	if !strings.Contains(painted, "\x1b["+string(keyColor("Emerald"))+"m✓ Emerald") {
+		t.Fatalf("expected the held key in its own colour, got %q", painted)
+	}
+	if !strings.Contains(painted, "\x1b["+string(core.UnavailableColor)+"m✗ Ruby") {
+		t.Fatalf("expected the missing keys dimmed, got %q", painted)
+	}
+}
+
 // ── Where the three come from ─────────────────────────────────────────────────
 
 // The Ruby Key is recalled at a campfire, and the campfire is spent on it: no

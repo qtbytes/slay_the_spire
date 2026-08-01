@@ -40,17 +40,59 @@ const (
 	sapphireColor = core.ColorBrightBlue
 )
 
-// keyName is a key's name in its own colour, for the lines that mention one.
-func keyName(name string) string {
+// keyColor is a key's own colour, for painting a name or a whole row of one.
+func keyColor(name string) core.Color {
 	switch name {
 	case "Ruby":
-		return core.Paint(rubyColor, name)
+		return rubyColor
 	case "Emerald":
-		return core.Paint(emeraldColor, name)
+		return emeraldColor
 	case "Sapphire":
-		return core.Paint(sapphireColor, name)
+		return sapphireColor
 	}
-	return name
+	return core.ColorNone
+}
+
+// keyName is a key's name in its own colour, for the lines that mention one.
+func keyName(name string) string { return core.Paint(keyColor(name), name) }
+
+// printKeyRow shows all three keys and which of them the run is carrying.
+//
+// All three, not only the ones held: a run cannot see what it is missing from a
+// list of what it has, and the door on floor 51 asks for the set. It is printed
+// under the map because the map is where the route is planned and the keys are
+// what a route is planned around — the K on it is one of them, and the rest site
+// and the chest that hold the other two are on it as well.
+//
+// The tick and the cross say which is which; the colour only agrees with them.
+func (g *Game) printKeyRow() {
+	cells := make([]string, 0, 3)
+	for _, key := range []struct {
+		name string
+		held bool
+	}{
+		{"Ruby", g.keys.Ruby},
+		{"Emerald", g.keys.Emerald},
+		{"Sapphire", g.keys.Sapphire},
+	} {
+		if key.held {
+			cells = append(cells, core.Paint(keyColor(key.name), "✓ "+key.name))
+			continue
+		}
+		cells = append(cells, core.Paint(core.UnavailableColor, "✗ "+key.name))
+	}
+	fmt.Printf("  Keys: %s\n", strings.Join(cells, " │ "))
+}
+
+// printMapView is the act map as the player is shown it: the grid, its legend,
+// and the keys the run is carrying underneath. Every place that draws the map
+// goes through here, so the two are never shown apart.
+func (g *Game) printMapView() {
+	if g == nil || g.actMap == nil {
+		return
+	}
+	g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+	g.printKeyRow()
 }
 
 // names lists the keys the run carries, painted, in the order the door names

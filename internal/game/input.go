@@ -139,7 +139,7 @@ func (g *Game) handleGlobalKey(key byte) bool {
 		return true
 	case key == keyMap && g.actMap != nil:
 		g.showOverlay("Map", func() {
-			g.actMap.Print(g.mapVisited, g.mapNextFloor, g.mapNextCols)
+			g.printMapView()
 		})
 		return true
 	case key == keyDeck:
