@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -125,6 +126,70 @@ func TestPrintCombatState_ColourSaysWhichWayEachStatusCuts(t *testing.T) {
 			if !strings.Contains(line, "\x1b["+string(tc.color)+"m") {
 				t.Fatalf("expected the %s line in its own colour, got %q", tc.line, line)
 			}
+		}
+	}
+}
+
+// An intent is painted by what it promises, and a composite half by half, so
+// "Attack/Defend" is the two things it says it is. The plain tag is what says
+// which halves are there, so the check holds whatever the enemy lined up.
+func TestEnemyIntent_ColourSaysWhatIsComing(t *testing.T) {
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{
+		en.NewJawWorm(core.NewRng(1)),
+		en.NewCultist(core.NewRng(1)),
+		en.NewAcidSlimeM(core.NewRng(2)),
+		en.NewGremlinNob(core.NewRng(3)),
+	}
+
+	want := map[string]core.Color{
+		"Attack": core.ColorRed,
+		"Defend": core.BlockColor,
+		"Buff":   core.BuffColor,
+		"Debuff": core.ColorBrightMagenta,
+	}
+	tag := regexp.MustCompile(`\(([^)]*)\)`)
+
+	seen := map[string]bool{}
+	for range 3 {
+		for _, foe := range g.foes {
+			painted := foe.Intent(g.player)
+
+			// The action's name is not painted — an escape before the tag would
+			// mean the name had been swept into it.
+			if open := strings.Index(painted, "("); open > 0 && strings.Contains(painted[:open], "\x1b[") {
+				t.Fatalf("expected the action's name plain, got %q", painted)
+			}
+
+			match := tag.FindStringSubmatch(stripANSI(painted))
+			if match == nil {
+				continue // a Split, or a stun that names itself
+			}
+			for _, half := range strings.Split(match[1], "/") {
+				color, ok := want[half]
+				if !ok {
+					continue // Unknown and Stunned promise nothing
+				}
+				seen[half] = true
+				if !strings.Contains(painted, "\x1b["+string(color)+"m"+half) {
+					t.Fatalf("expected %s painted in its own colour, got %q", half, painted)
+				}
+			}
+		}
+		for _, foe := range g.foes {
+			foe.TakeTurn(g.player, g.rng)
+		}
+		g.player.HP = g.player.MAX_HP // the fight itself is not what is under test
+	}
+
+	// Three turns of four enemies has to have lined up one of each, or the test
+	// proves nothing about the ones it missed.
+	for _, half := range []string{"Attack", "Defend", "Buff", "Debuff"} {
+		if !seen[half] {
+			t.Errorf("no enemy lined up a %s, so its colour went unchecked", half)
 		}
 	}
 }

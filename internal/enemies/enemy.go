@@ -2,6 +2,7 @@ package enemies
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
 )
@@ -205,8 +206,36 @@ func (e *Enemy) IntendsToAttack() bool {
 	}
 }
 
+// intentColors paints an intent by what it promises. Red is what is coming at
+// you; cyan is the Block the enemy is about to stand behind, the colour Block
+// wears everywhere else; green is what it is doing for itself.
+//
+// A debuff is magenta rather than the red debuffs wear on a status line, because
+// on this line red already means damage — and "it is about to hit me" against
+// "it is about to do something to me that is not damage" is the distinction the
+// intent exists to draw. Unknown and Stunned promise nothing and are left plain.
+var intentColors = map[string]core.Color{
+	"Attack": core.ColorRed,
+	"Defend": core.BlockColor,
+	"Buff":   core.BuffColor,
+	"Debuff": core.ColorBrightMagenta,
+}
+
+// paintIntent renders the intent tag with each half of a composite in its own
+// colour, so "Attack/Defend" is visibly the two things it says it is.
+func paintIntent(intent IntentType) string {
+	halves := strings.Split(string(intent), "/")
+	for i, half := range halves {
+		halves[i] = core.Paint(intentColors[half], half)
+	}
+	return strings.Join(halves, "/")
+}
+
 // Intent returns a short description of what the enemy will do this turn.
 // target is the player role, used to compute displayed damage (Vulnerable etc.).
+//
+// The action's name is plain and what it promises is painted, the same way the
+// vitals line leaves its labels alone and paints the readings.
 func (e *Enemy) Intent(target *core.Role) string {
 	// A queued split replaces whatever the enemy had lined up: it telegraphs the
 	// children a turn ahead instead of dropping them on the player unannounced.
@@ -222,16 +251,18 @@ func (e *Enemy) Intent(target *core.Role) string {
 	if a.Intent == IntentStun {
 		return a.Name
 	}
-	base := fmt.Sprintf("%v (%v)", a.Name, a.Intent)
+	base := fmt.Sprintf("%v (%s)", a.Name, paintIntent(a.Intent))
 	if e.SplitHP > 0 && (e.Name == "Slime Boss" || e.Name == "Spike Slime (L)" || e.Name == "Acid Slime (L)") {
 		base = fmt.Sprintf("%s [Split at %d HP]", base, e.SplitHP)
 	}
 	if a.Damage != nil {
+		// The figure is the reading the line exists for, and it is damage
+		// whichever intent carries it.
 		dmg := a.Damage(e, target)
 		if a.Hits > 1 {
-			return fmt.Sprintf("%v — %d * %d", base, dmg, a.Hits)
+			return fmt.Sprintf("%v — %s", base, core.Paint(intentColors["Attack"], fmt.Sprintf("%d * %d", dmg, a.Hits)))
 		}
-		return fmt.Sprintf("%v — %d dmg", base, dmg)
+		return fmt.Sprintf("%v — %s", base, core.Paint(intentColors["Attack"], fmt.Sprintf("%d dmg", dmg)))
 	}
 	return base
 }
