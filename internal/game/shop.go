@@ -288,18 +288,36 @@ func (g *Game) shopGeneratePotionOffers(count int) []shopPotionOffer {
 	return offers
 }
 
+// shopMayStockCampfireRelic reports whether the shelf has room for another Rest
+// Site relic. The cap counts the ones held, and a whole shelf is stocked before
+// anything on it is bought, so the ones already on it have to count too: without
+// this a run carrying one could buy the other two off a single visit and walk
+// out with all three.
+func (g *Game) shopMayStockCampfireRelic(stocked map[string]bool) bool {
+	held := g.campfireRelicsHeld()
+	for name := range stocked {
+		if campfireRelics[name] {
+			held++
+		}
+	}
+	return held < maxCampfireRelics
+}
+
 // shopStockRelic draws one relic from a pool for the merchant's shelf, on the
-// shop's own two conditions: nothing already on this shelf, and none of the
-// handful relics.md says a shop never sells. Neither condition takes the relic
-// out of the run — a relic the merchant will not sell is still there for a
-// chest — but the one stocked is drawn like any other, so the shelf and every
-// other source share the one pool.
+// shop's own conditions: nothing already on this shelf, none of the handful
+// relics.md says a shop never sells, and no more Rest Site relics than the run
+// may still hold. None of them takes the relic out of the run — a relic the
+// merchant will not sell is still there for a chest — but the one stocked is
+// drawn like any other, so the shelf and every other source share the one pool.
 //
 // Every shelf goes through here — the opening stock and The Courier's restocks —
 // so it is the one place the shop's own conditions have to hold.
 func (g *Game) shopStockRelic(poolKey string, stocked map[string]bool) (core.Relic, bool) {
 	relic, ok := g.drawRelic(poolKey, func(r core.Relic) bool {
-		return !stocked[r.Name] && !relicsNeverSoldInShops[r.Name]
+		if stocked[r.Name] || relicsNeverSoldInShops[r.Name] {
+			return false
+		}
+		return !campfireRelics[r.Name] || g.shopMayStockCampfireRelic(stocked)
 	})
 	if !ok {
 		return core.Relic{}, false

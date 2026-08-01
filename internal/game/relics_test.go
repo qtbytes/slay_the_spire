@@ -855,6 +855,52 @@ func TestShop_NeverStocksTheRelicsThatUndercutIt(t *testing.T) {
 	}
 }
 
+// A shelf is stocked before anything on it is bought, so the cap that allows two
+// Rest Site relics has to count the ones on it as well as the ones held — or a
+// run carrying one could buy the other two off a single visit.
+func TestShop_StocksNoMoreCampfireRelicsThanTheRunMayHold(t *testing.T) {
+	// campfireShelf leaves the Rare pool holding nothing but the two Rest Site
+	// relics the run does not have, so both tier slots try for one.
+	campfireShelf := func(t *testing.T, held ...string) []shopRelicOffer {
+		t.Helper()
+		g, _ := newTestGame(t)
+		g.floor = 1
+		for _, name := range held {
+			giveCombatRelic(t, g, name)
+		}
+		g.initRelicPools()
+		g.relicPools[relicPoolCommon] = nil
+		g.relicPools[relicPoolUncommon] = nil
+		g.relicPools[relicPoolRare] = []core.Relic{
+			{Name: "Girya", Desc: "You can now gain Strength at Rest Sites (up to 3 times)."},
+			{Name: "Peace Pipe", Desc: "You can now remove cards from your deck at Rest Sites."},
+		}
+
+		var stocked []shopRelicOffer
+		captureStdout(t, func() { stocked = g.shopGenerateRelicOffers() })
+		return stocked
+	}
+
+	onShelf := func(offers []shopRelicOffer) int {
+		n := 0
+		for _, offer := range offers {
+			if campfireRelics[offer.relic.Name] {
+				n++
+			}
+		}
+		return n
+	}
+
+	// Holding one, the shelf has room for one more and no further.
+	if got := onShelf(campfireShelf(t, "Shovel")); got != 1 {
+		t.Fatalf("expected 1 campfire relic on the shelf of a run holding one, got %d", got)
+	}
+	// Holding none, both may be stocked: buying both lands exactly on the cap.
+	if got := onShelf(campfireShelf(t)); got != 2 {
+		t.Fatalf("expected both campfire relics on the shelf of a run holding none, got %d", got)
+	}
+}
+
 // Every pool offers the tier relics.md gives it. Five relics were in the wrong
 // one: Bag of Preparation and the Centennial Puzzle are Common, Prayer Wheel is
 // Rare, Mummified Hand is Uncommon, and Red Mask is Special — so it belongs in
