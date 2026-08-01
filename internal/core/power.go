@@ -119,6 +119,10 @@ var statusLinePowerIDs = map[PowerID]bool{
 // decoupled from the rest of the game.
 type PowerContext interface {
 	LoseHP(amount int)
+	// LoseHPFromCard is HP the player's own deck takes off — a Brutality or a
+	// Combust, both of them a card that stayed on the table. Rupture counts it;
+	// plain LoseHP is for a loss nothing of the player's caused.
+	LoseHPFromCard(amount int)
 	DrawCards(n int)
 	GainEnergy(n int)
 	DealRawDamageToAllEnemies(amount int)
@@ -333,7 +337,7 @@ type brutalityPower struct{ BasePower }
 
 func (p *brutalityPower) Describe() string { return "Brutality" }
 func (p *brutalityPower) OnStartOfTurn(_ *Combatant, ctx PowerContext) {
-	ctx.LoseHP(p.Stacks)
+	ctx.LoseHPFromCard(p.Stacks)
 	ctx.DrawCards(p.Stacks)
 }
 
@@ -343,7 +347,7 @@ func (p *brutalityPower) OnStartOfTurn(_ *Combatant, ctx PowerContext) {
 type combustPower struct{ BasePower }
 
 func (p *combustPower) OnEndOfTurn(_ *Combatant, ctx PowerContext) {
-	ctx.LoseHP(1)
+	ctx.LoseHPFromCard(1)
 	fmt.Printf("  Combust deals %d damage to all enemies.\n", p.Stacks)
 	ctx.DealRawDamageToAllEnemies(p.Stacks)
 }

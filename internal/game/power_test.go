@@ -79,6 +79,85 @@ func TestRuptureFiresOncePerCardHPLoss(t *testing.T) {
 	}
 }
 
+// Rupture counts HP the player's own deck takes off, whatever shape it arrives
+// in: a card played, a card sitting in hand, a power a card left behind, and the
+// damage a Burn deals for whatever gets past Block. The two powers were the
+// reported gap — a Brutality and a Combust cut you every turn and the Strength
+// never came.
+func TestRupture_CountsEveryWayYourOwnDeckCutsYou(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cut  func(t *testing.T, g *Game)
+	}{
+		{"Brutality, at the start of the turn", func(t *testing.T, g *Game) {
+			g.player.AddPower(core.PowerBrutality, 1)
+			g.player.TickPowersStartOfTurn(g)
+		}},
+		{"Combust, at the end of it", func(t *testing.T, g *Game) {
+			g.player.AddPower(core.PowerCombust, 5)
+			g.player.TickPowersEndOfTurn(g)
+		}},
+		{"a Regret left in hand", func(t *testing.T, g *Game) {
+			g.player.Hand = []*core.Card{mustCurseCard(t, g.catalog, "Regret")}
+			g.endOfTurnHandEffects()
+		}},
+		{"a Burn's damage, for what gets past Block", func(t *testing.T, g *Game) {
+			g.player.Hand = []*core.Card{core.MakeBurn()}
+			g.endOfTurnHandEffects()
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, _ := newTestGame(t)
+			g.player.AddPower(core.PowerRupture, 2)
+			g.player.HP = 60
+			before := g.player.Strength
+
+			captureStdout(t, func() { tc.cut(t, g) })
+
+			if g.player.HP >= 60 {
+				t.Fatalf("precondition: expected the HP to be lost, got %d", g.player.HP)
+			}
+			if got := g.player.Strength - before; got != 2 {
+				t.Fatalf("expected Rupture to answer with 2 Strength, got %d", got)
+			}
+		})
+	}
+}
+
+// A Burn a Block eats whole costs no HP, so there is nothing for Rupture to
+// answer — the wiki draws that line itself.
+func TestRupture_IgnoresABurnTheBlockAte(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerRupture, 2)
+	g.player.Block = 20
+	g.player.Hand = []*core.Card{core.MakeBurn()}
+	before := g.player.Strength
+
+	captureStdout(t, func() { g.endOfTurnHandEffects() })
+
+	if got := g.player.Strength; got != before {
+		t.Fatalf("expected no Strength for damage that never reached HP, got %d -> %d", before, got)
+	}
+}
+
+// And what the fight takes off is the fight's, not the deck's: a Thorns answering
+// your attack is not a card cutting you.
+func TestRupture_IgnoresHPTheFightTakes(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.AddPower(core.PowerRupture, 2)
+	g.player.HP = 60
+	before := g.player.Strength
+
+	captureStdout(t, func() { g.player.TakeRawDamage(5) })
+
+	if g.player.HP != 55 {
+		t.Fatalf("precondition: expected 5 HP taken, got %d", g.player.HP)
+	}
+	if got := g.player.Strength; got != before {
+		t.Fatalf("expected no Strength from damage the deck did not deal, got %d -> %d", before, got)
+	}
+}
+
 // TestRageIsTurnScoped verifies Rage grants Block per Attack played and then
 // expires at end of turn via the zero-and-prune mechanism.
 func TestRageIsTurnScoped(t *testing.T) {

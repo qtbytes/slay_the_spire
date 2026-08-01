@@ -340,7 +340,7 @@ func (g *Game) payPainForPlaying() {
 		return
 	}
 	fmt.Printf("  Pain costs you %d HP.\n", pain)
-	g.LoseHP(pain)
+	g.loseHPFromCard(pain)
 }
 
 // maxHandSize caps the hand at 10 cards, matching Slay the Spire. Drawing stops
@@ -469,7 +469,14 @@ func (g *Game) takeCardDamage(source string, amount int) {
 		return
 	}
 	fmt.Printf("  %s deals %d damage.\n", source, amount)
+	before := g.player.HP
 	g.player.TakeRawDamage(amount)
+	// Damage, so Block can eat it whole — but whatever gets through is HP a card
+	// took off, and Rupture counts it. TakeRawDamage has already put it on the
+	// combat's tally, so only the answering is owed.
+	if g.player.HP < before {
+		g.noteHPLostToACard()
+	}
 }
 
 // restoreHP raises the player's HP by amount, capped at Max HP, and reports how
@@ -1020,11 +1027,43 @@ func (g *Game) unceasingTopDraw() {
 	g.drawCards(1)
 }
 
+// loseHPFromCard is HP a card took off: one played, one sitting in hand, or a
+// power a card left behind. Rupture and the rest of that family count it, and
+// what an enemy takes off does not — an attack, or a Thorns or a Beat of Death
+// answering one, is the fight hitting you rather than your own deck.
+//
+// What is recorded is what was actually lost. An Intangible that cut the loss to
+// nothing, or a Buffer that ate it, leaves nothing to have been lost.
+// LoseHPFromCard is the PowerContext's door to the same thing, for the powers a
+// card leaves behind: Brutality's opening cut and Combust's closing one.
+func (g *Game) LoseHPFromCard(amount int) { g.loseHPFromCard(amount) }
+
+func (g *Game) loseHPFromCard(amount int) {
+	if g == nil || g.player == nil || amount <= 0 {
+		return
+	}
+	before := g.player.HP
+	g.LoseHP(amount)
+	if lost := int(before) - int(g.player.HP); lost > 0 {
+		g.RecordLoseHPFromCard(lost)
+	}
+}
+
 func (g *Game) RecordLoseHPFromCard(amount int) {
 	if amount <= 0 {
 		return
 	}
 	g.player.HPDamageTakenThisCombat += amount
+	g.noteHPLostToACard()
+}
+
+// noteHPLostToACard fires what answers HP a card took off — Rupture's Strength —
+// and reprices the Blood for Blood copies that grow cheaper with every loss.
+//
+// Split from RecordLoseHPFromCard for the one source that is damage rather than
+// HP loss: a Burn's, which the combat math has already counted by the time it
+// reaches HP. Only the answering is still owed there.
+func (g *Game) noteHPLostToACard() {
 	g.player.TriggerLoseHPFromCard(g)
 	for _, c := range g.player.Hand {
 		if c.Name == "Blood for Blood" {
@@ -1514,7 +1553,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 	// own risk, not something the curse did.
 	if card.Type == core.TypeCurse && core.HasRelic(g.player.Relics, "Blue Candle") {
 		fmt.Println("  The Blue Candle burns 1 HP.")
-		g.LoseHP(1)
+		g.loseHPFromCard(1)
 	}
 
 	// The card is in flight from here until it has resolved, which is what lets
@@ -1693,7 +1732,7 @@ func (g *Game) endOfTurnHandEffects() {
 			case "Shame":
 				g.player.ApplyBuff(&g.player.Combatant, core.BuffFrail, 1)
 			case "Regret":
-				g.LoseHP(len(g.player.Hand))
+				g.loseHPFromCard(len(g.player.Hand))
 			case "Pride":
 				cpy := c.Clone()
 				cpy.ClearTempCost()
