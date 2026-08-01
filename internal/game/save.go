@@ -140,9 +140,14 @@ type SaveState struct {
 	LastNormalEncounter string
 	LastCombatWasElite  bool
 	PendingCombatGold   int // Looter refund, offered in the reward screen
-	SeenRelicPools      map[string]bool
-	StrangeSpoonSet     bool
-	StrangeSpoonValue   bool
+	// RelicPools is what each relic pool has left, in the order it will give it
+	// up — names only, since the descriptions are the game's own. Absent from
+	// saves written before the pools were dealt at the start of a run, and from
+	// any run that has not yet drawn a relic; both deal a fresh set on the next
+	// draw.
+	RelicPools        map[string][]string
+	StrangeSpoonSet   bool
+	StrangeSpoonValue bool
 
 	Act int // which act the run is in; 0 in saves written before Act 2
 	// Keys is which of the three the run has found. Absent from saves written
@@ -170,6 +175,58 @@ func snapshotEventRamp(s *actmap.EventRampState) eventRampSave {
 
 func restoreEventRamp(v eventRampSave) *actmap.EventRampState {
 	return actmap.RestoreEventRamp(v.Monster, v.Shop, v.Treasure)
+}
+
+// ── Relic pool (de)serialization ──────────────────────────────────────────────
+
+// relicPoolNames reduces the run's remaining relics to the names, which is all
+// the save needs: a name is enough to find the relic again in the pool it came
+// from, and the order they are in is the run's own.
+func relicPoolNames(pools map[string][]core.Relic) map[string][]string {
+	if len(pools) == 0 {
+		return nil
+	}
+	out := make(map[string][]string, len(pools))
+	for key, pool := range pools {
+		names := make([]string, 0, len(pool))
+		for _, relic := range pool {
+			names = append(names, relic.Name)
+		}
+		out[key] = names
+	}
+	return out
+}
+
+// restoreRelicPools rebuilds the dealt pools from the saved names, in the saved
+// order. It deals nothing itself: a name the game no longer has a relic for is
+// dropped, and an empty save leaves the pools unbuilt so the resumed run deals
+// them on its first draw. Nothing here may touch the Rng — the resumed stream
+// has to continue exactly where the saved one stopped.
+func (g *Game) restoreRelicPools(saved map[string][]string) {
+	if len(saved) == 0 {
+		return
+	}
+	catalog := g.relicPoolCatalog()
+	g.relicPools = make(map[string][]core.Relic, len(relicPoolKeys))
+	for _, key := range relicPoolKeys {
+		// A pool the save does not mention (one added since it was written) is
+		// left out entirely, for the first draw against it to deal.
+		names, ok := saved[key]
+		if !ok {
+			continue
+		}
+		byName := make(map[string]core.Relic, len(catalog[key]))
+		for _, relic := range catalog[key] {
+			byName[relic.Name] = relic
+		}
+		pool := make([]core.Relic, 0, len(names))
+		for _, name := range names {
+			if relic, ok := byName[name]; ok {
+				pool = append(pool, relic)
+			}
+		}
+		g.relicPools[key] = pool
+	}
 }
 
 // ── Snapshot ──────────────────────────────────────────────────────────────────
@@ -232,7 +289,7 @@ func (g *Game) snapshot(phase string, current *actmap.MapNode) (*SaveState, erro
 		LastNormalEncounter: g.lastNormalEncounter,
 		LastCombatWasElite:  g.lastCombatWasElite,
 		PendingCombatGold:   g.pendingCombatGold,
-		SeenRelicPools:      g.seenRelicPools,
+		RelicPools:          relicPoolNames(g.relicPools),
 		Act:                 g.act,
 		Keys:                g.keys,
 		ActMap:              g.actMap,
@@ -415,7 +472,6 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 		lastNormalEncounter: st.LastNormalEncounter,
 		lastCombatWasElite:  st.LastCombatWasElite,
 		pendingCombatGold:   st.PendingCombatGold,
-		seenRelicPools:      st.SeenRelicPools,
 		act:                 max(st.Act, 1),
 		keys:                st.Keys,
 		actMap:              st.ActMap,
@@ -431,8 +487,9 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 		v := st.StrangeSpoonValue
 		g.strangeSpoonOverride = &v
 	}
-	if g.seenRelicPools == nil {
-		g.seenRelicPools = make(map[string]bool)
-	}
+	// After the player is in place: the pools a name is looked up in are the
+	// class's own — Red Skull, Brimstone, and the Black Blood that replaces the
+	// starter still being carried.
+	g.restoreRelicPools(st.RelicPools)
 	return g, nil
 }

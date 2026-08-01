@@ -295,26 +295,22 @@ func (g *Game) shopGeneratePotionOffers(count int) []shopPotionOffer {
 	return offers
 }
 
-// shopStockRelic draws one relic from pool for the merchant's shelf: it skips
-// relics already owned, already offered elsewhere (per-pool seen tracking),
-// already stocked on this shelf, and the handful relics.md says a shop never
-// sells, then marks the pick as seen so it does not resurface later in the run.
+// shopStockRelic draws one relic from a pool for the merchant's shelf, on the
+// shop's own two conditions: nothing already on this shelf, and none of the
+// handful relics.md says a shop never sells. Neither condition takes the relic
+// out of the run — a relic the merchant will not sell is still there for a
+// chest — but the one stocked is drawn like any other, so the shelf and every
+// other source share the one pool.
 //
 // Every shelf goes through here — the opening stock and The Courier's restocks —
 // so it is the one place the shop's own conditions have to hold.
-func (g *Game) shopStockRelic(poolKey string, pool []core.Relic, stocked map[string]bool) (core.Relic, bool) {
-	available := g.availableRelics(poolKey, pool)
-	filtered := available[:0]
-	for _, relic := range available {
-		if !stocked[relic.Name] && !relicsNeverSoldInShops[relic.Name] {
-			filtered = append(filtered, relic)
-		}
-	}
-	if len(filtered) == 0 {
+func (g *Game) shopStockRelic(poolKey string, stocked map[string]bool) (core.Relic, bool) {
+	relic, ok := g.drawRelic(poolKey, func(r core.Relic) bool {
+		return !stocked[r.Name] && !relicsNeverSoldInShops[r.Name]
+	})
+	if !ok {
 		return core.Relic{}, false
 	}
-	relic := filtered[g.rng.Intn(len(filtered))]
-	g.seenRelicPools[poolKey+":"+relic.Name] = true
 	stocked[relic.Name] = true
 	return relic, true
 }
@@ -323,22 +319,14 @@ func (g *Game) shopStockRelic(poolKey string, pool []core.Relic, stocked map[str
 // (50/33/17, falling through to the neighbouring tiers when one is exhausted),
 // skipping anything already on the shelf.
 func (g *Game) shopRollTierRelic(stocked map[string]bool) (shopRelicOffer, bool) {
-	tiers := []struct {
-		key  string
-		pool []core.Relic
-		tier relicTier
-	}{
-		{key: "shop-common", pool: g.commonCombatRelicPool(), tier: relicTierCommon},
-		{key: "shop-uncommon", pool: g.uncommonCombatRelicPool(), tier: relicTierUncommon},
-		{key: "shop-rare", pool: g.rareCombatRelicPool(), tier: relicTierRare},
-	}
+	tiers := []relicTier{relicTierCommon, relicTierUncommon, relicTierRare}
 	rarity := core.WeightedIndex(g.rng, []int{50, 33, 17})
 	for _, idx := range []int{rarity, (rarity + 1) % 3, (rarity + 2) % 3} {
-		relic, ok := g.shopStockRelic(tiers[idx].key, tiers[idx].pool, stocked)
+		relic, ok := g.shopStockRelic(combatRelicTiers[idx], stocked)
 		if !ok {
 			continue
 		}
-		return shopRelicOffer{relic: relic, price: g.shopRelicPrice(tiers[idx].tier)}, true
+		return shopRelicOffer{relic: relic, price: g.shopRelicPrice(tiers[idx])}, true
 	}
 	return shopRelicOffer{}, false
 }
@@ -354,7 +342,7 @@ func (g *Game) shopGenerateRelicOffers() []shopRelicOffer {
 			offers = append(offers, offer)
 		}
 	}
-	if relic, ok := g.shopStockRelic("shop-exclusive", g.shopExclusiveRelicPool(), stocked); ok {
+	if relic, ok := g.shopStockRelic(relicPoolShop, stocked); ok {
 		offers = append(offers, shopRelicOffer{relic: relic, price: g.shopRelicPrice(relicTierShop)})
 	}
 	return offers
@@ -417,8 +405,8 @@ func (g *Game) courierRestocksPotion(shelf []shopPotionOffer) (shopPotionOffer, 
 }
 
 // courierRestocksRelic rolls a replacement relic. It comes from the normal
-// tiers: the Shop-exclusive slot is stocked once per visit, and a relic already
-// offered anywhere this run stays offered nowhere else (shopStockRelic).
+// tiers: the Shop-exclusive slot is stocked once per visit, and a relic the run
+// has already offered anywhere is no longer in the pool to restock with.
 func (g *Game) courierRestocksRelic(shelf []shopRelicOffer) (shopRelicOffer, bool) {
 	stocked := make(map[string]bool, len(shelf))
 	for _, offer := range shelf {

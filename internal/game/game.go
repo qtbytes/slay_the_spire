@@ -12,31 +12,97 @@ import (
 	en "github.com/qtbytes/slay_the_spire/internal/enemies"
 )
 
-func (g *Game) randomShopRelic() (core.Relic, bool) {
-	pool := g.shopExclusiveRelicPool()
-	if len(pool) == 0 {
-		return core.Relic{}, false
-	}
+// The five pools a run deals its relics from. Every source draws on these and
+// only these: the tier a combat reward, chest or shelf rolls against, the Boss
+// tier, and the merchant's own.
+const (
+	relicPoolCommon   = "common"
+	relicPoolUncommon = "uncommon"
+	relicPoolRare     = "rare"
+	relicPoolBoss     = "boss"
+	relicPoolShop     = "shop"
+)
 
-	available := make([]core.Relic, 0, len(pool))
-	for _, relic := range pool {
-		if !core.HasRelic(g.player.Relics, relic.Name) {
-			available = append(available, relic)
-		}
-	}
-	if len(available) == 0 {
-		return core.Relic{}, false
-	}
-	return available[g.rng.Intn(len(available))], true
+// relicPoolKeys is the order the pools are dealt in — fixed, because a map's
+// iteration order is not, and a run dealt in a random order would not replay
+// from its seed.
+var relicPoolKeys = []string{
+	relicPoolCommon,
+	relicPoolUncommon,
+	relicPoolRare,
+	relicPoolBoss,
+	relicPoolShop,
 }
 
+// relicPoolCatalog is what each pool holds before the run touches it.
+func (g *Game) relicPoolCatalog() map[string][]core.Relic {
+	return map[string][]core.Relic{
+		relicPoolCommon:   g.commonCombatRelicPool(),
+		relicPoolUncommon: g.uncommonCombatRelicPool(),
+		relicPoolRare:     g.rareCombatRelicPool(),
+		relicPoolBoss:     g.bossRelicPool(),
+		relicPoolShop:     g.shopExclusiveRelicPool(),
+	}
+}
+
+// initRelicPools deals the run's relics: each pool shuffled once, the first time
+// anything draws from one.
+//
+// The order is rolled here, at the start, rather than an index rolled per draw,
+// because that is what makes a relic appear once. Every source — combat rewards,
+// chests, the merchant's shelf, events, the boss chest, Shovel's dig — takes off
+// the front of these same lists and what it takes is gone, so a relic the run
+// has already shown you cannot resurface from a different source. The pool *is*
+// the run's remaining relics, not a per-source note of what each has shown.
 func (g *Game) initRelicPools() {
-	if g == nil {
+	if g == nil || g.relicPools != nil {
 		return
 	}
-	if g.seenRelicPools == nil {
-		g.seenRelicPools = make(map[string]bool)
+	catalog := g.relicPoolCatalog()
+	g.relicPools = make(map[string][]core.Relic, len(relicPoolKeys))
+	for _, key := range relicPoolKeys {
+		pool := catalog[key]
+		core.Shuffle(g.rng, pool)
+		g.relicPools[key] = pool
 	}
+}
+
+// relicPoolFor is a pool as it stands, dealing the run's relics if nothing has
+// drawn yet. A pool a restored save did not carry — one added to the game since
+// that save was written — is dealt on its own, the first time it is asked for.
+func (g *Game) relicPoolFor(key string) []core.Relic {
+	g.initRelicPools()
+	pool, dealt := g.relicPools[key]
+	if !dealt {
+		pool = g.relicPoolCatalog()[key]
+		core.Shuffle(g.rng, pool)
+		g.relicPools[key] = pool
+	}
+	return pool
+}
+
+// drawRelic takes the next relic a pool will give up: the first one from the
+// front the player does not already hold and that may still be offered at this
+// depth, to this deck. What is returned leaves the pool for good.
+//
+// Skipping is not taking. A relic held back by a gate — a Bottled Flame passed
+// over by a deck with no Attacks, a Dream Catcher too deep in the run — keeps
+// its place for a later draw, as does one the asking source itself will not
+// take: allow is the shelf's own condition (the merchant does not sell Old
+// Coin), and a relic a shop refuses is still there for a chest to hold.
+func (g *Game) drawRelic(key string, allow func(core.Relic) bool) (core.Relic, bool) {
+	pool := g.relicPoolFor(key)
+	for i, relic := range pool {
+		if !g.relicOfferable(relic.Name) {
+			continue
+		}
+		if allow != nil && !allow(relic) {
+			continue
+		}
+		g.relicPools[key] = append(pool[:i], pool[i+1:]...)
+		return relic, true
+	}
+	return core.Relic{}, false
 }
 
 func (g *Game) commonCombatRelicPool() []core.Relic {
@@ -208,15 +274,15 @@ var bossEnergyRelics = map[string]bool{
 }
 
 // randomBossRelics draws up to n distinct Boss relics the player does not own.
+// All n leave the pool, the two the boss chest is offered alongside the one
+// taken included: what the Spire showed you it does not show you twice.
 func (g *Game) randomBossRelics(n int) []core.Relic {
-	g.initRelicPools()
-	available := g.availableRelics("boss", g.bossRelicPool())
 	picks := make([]core.Relic, 0, n)
-	for len(picks) < n && len(available) > 0 {
-		i := g.rng.Intn(len(available))
-		relic := available[i]
-		available = append(available[:i], available[i+1:]...)
-		g.seenRelicPools["boss:"+relic.Name] = true
+	for range n {
+		relic, ok := g.drawRelic(relicPoolBoss, nil)
+		if !ok {
+			break
+		}
 		picks = append(picks, relic)
 	}
 	return picks
@@ -264,6 +330,13 @@ var relicFloorGates = map[string]int{
 // with every scrap of gold you would earn afterwards, which is only a trade
 // worth offering while the whole run is still ahead.
 var relicActGates = map[string]int{"Ectoplasm": 1}
+
+// relicHeldGates are the relics whose offer depends on another relic still
+// being held. Black Blood replaces Burning Blood, so once Neow has taken the
+// Ironclad's starter there is nothing left for it to replace. bossRelicPool
+// applies the same condition, but the run's pools are dealt before Neow's
+// trade, so the gate is what holds afterwards.
+var relicHeldGates = map[string]string{"Black Blood": "Burning Blood"}
 
 // relicsNeverSoldInShops are the four the merchant does not stock, from the
 // "not in a shop" half of relics.md's spawning conditions. Each would be bought
@@ -322,49 +395,43 @@ func (g *Game) relicAvailableHere(name string) bool {
 	if eligible, ok := relicDeckGates[name]; ok && !eligible(g) {
 		return false
 	}
+	if held, ok := relicHeldGates[name]; ok && (g.player == nil || !core.HasRelic(g.player.Relics, held)) {
+		return false
+	}
 	if campfireRelics[name] && g.campfireRelicsHeld() >= maxCampfireRelics {
 		return false
 	}
 	return true
 }
 
-func (g *Game) availableRelics(poolKey string, pool []core.Relic) []core.Relic {
-	g.initRelicPools()
+// relicOfferable reports whether a relic may be handed to the player right now:
+// not already held, and past every gate its spawning conditions set.
+func (g *Game) relicOfferable(name string) bool {
+	if g.player != nil && core.HasRelic(g.player.Relics, name) {
+		return false
+	}
+	return g.relicAvailableHere(name)
+}
+
+// availableRelics filters a pool down to what may be offered here.
+func (g *Game) availableRelics(pool []core.Relic) []core.Relic {
 	available := make([]core.Relic, 0, len(pool))
 	for _, relic := range pool {
-		if core.HasRelic(g.player.Relics, relic.Name) || g.seenRelicPools[poolKey+":"+relic.Name] {
-			continue
+		if g.relicOfferable(relic.Name) {
+			available = append(available, relic)
 		}
-		if !g.relicAvailableHere(relic.Name) {
-			continue
-		}
-		available = append(available, relic)
 	}
 	return available
 }
 
-func (g *Game) randomRelicFromPool(poolKey string, pool []core.Relic) (core.Relic, bool) {
-	available := g.availableRelics(poolKey, pool)
-	if len(available) == 0 {
-		return core.Relic{}, false
-	}
-	relic := available[g.rng.Intn(len(available))]
-	g.seenRelicPools[poolKey+":"+relic.Name] = true
-	return relic, true
-}
+// combatRelicTiers are the three pools a relic drop rolls against, indexed the
+// way the 50/33/17 rarity roll returns.
+var combatRelicTiers = []string{relicPoolCommon, relicPoolUncommon, relicPoolRare}
 
 func (g *Game) randomCombatRelic() (core.Relic, bool) {
 	rarity := core.WeightedIndex(g.rng, []int{50, 33, 17})
-	pools := []struct {
-		key  string
-		pool []core.Relic
-	}{
-		{key: "combat-common", pool: g.commonCombatRelicPool()},
-		{key: "combat-uncommon", pool: g.uncommonCombatRelicPool()},
-		{key: "combat-rare", pool: g.rareCombatRelicPool()},
-	}
 	for _, idx := range []int{rarity, (rarity + 1) % 3, (rarity + 2) % 3} {
-		if relic, ok := g.randomRelicFromPool(pools[idx].key, pools[idx].pool); ok {
+		if relic, ok := g.drawRelic(combatRelicTiers[idx], nil); ok {
 			return relic, true
 		}
 	}
@@ -400,14 +467,6 @@ func chestSpecForRoll(roll int) chestSpec {
 // back to the other rarities (uncommon, rare, common) if the chosen pool is
 // exhausted.
 func (g *Game) chestRelic(weights []int) (core.Relic, bool) {
-	pools := []struct {
-		key  string
-		pool []core.Relic
-	}{
-		{key: "chest-common", pool: g.commonCombatRelicPool()},
-		{key: "chest-uncommon", pool: g.uncommonCombatRelicPool()},
-		{key: "chest-rare", pool: g.rareCombatRelicPool()},
-	}
 	order := []int{core.WeightedIndex(g.rng, weights), 1, 2, 0}
 	seen := map[int]bool{}
 	for _, idx := range order {
@@ -415,7 +474,7 @@ func (g *Game) chestRelic(weights []int) (core.Relic, bool) {
 			continue
 		}
 		seen[idx] = true
-		if relic, ok := g.randomRelicFromPool(pools[idx].key, pools[idx].pool); ok {
+		if relic, ok := g.drawRelic(combatRelicTiers[idx], nil); ok {
 			return relic, true
 		}
 	}
@@ -815,8 +874,10 @@ type Game struct {
 	questionRoomCount   int
 	potionDropChance    int
 	lastNormalEncounter string
-	seenRelicPools      map[string]bool
-	pendingCombatGold   int
+	// relicPools is what the run has left to give, per pool, in the order it
+	// will give it — dealt once by initRelicPools and drawn down from the front.
+	relicPools        map[string][]core.Relic
+	pendingCombatGold int
 	// escapedCombat is set by a Smoke Bomb: the fight ends at the end of the
 	// player's turn, with the enemies still standing and no rewards to claim.
 	escapedCombat bool

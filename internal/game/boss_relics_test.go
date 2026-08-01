@@ -549,14 +549,22 @@ func TestRunBossChest_LeftUnopenedShowsNothing(t *testing.T) {
 
 func TestRunBossChest_ClaimsTheChosenRelic(t *testing.T) {
 	g, _ := newTestGame(t)
-	before := len(g.player.Relics)
+	// Counting relics would not do: one of the offers is Black Blood, which
+	// replaces the starter rather than joining it.
+	fromTheBossTier := map[string]bool{}
+	for _, relic := range g.bossRelicPool() {
+		fromTheBossTier[relic.Name] = true
+	}
 	g.queuedInputs = []uint{1, 1, 1, 1} // take the first; spare inputs for pickup prompts
 
 	captureStdout(t, func() { g.runBossChest() })
 
-	if got := len(g.player.Relics); got <= before {
-		t.Fatalf("expected the chosen relic to be claimed, got %d -> %d", before, got)
+	for _, relic := range g.player.Relics {
+		if fromTheBossTier[relic.Name] {
+			return
+		}
 	}
+	t.Fatalf("expected the chosen relic to be claimed, holding %v", g.player.Relics)
 }
 
 func TestBossRelicSwap_TradesTheStarterRelic(t *testing.T) {

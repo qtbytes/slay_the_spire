@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -614,14 +615,13 @@ func TestRelicFloorGatesBiteInTheBeyond(t *testing.T) {
 	}
 
 	g.floor = 40
-	if got := len(g.availableRelics("test-early", pool)); got != 4 {
+	if got := len(g.availableRelics(pool)); got != 4 {
 		t.Fatalf("expected all 4 relics on floor 40, got %d", got)
 	}
 
-	g.seenRelicPools = nil
 	g.floor = 50
 	names := map[string]bool{}
-	for _, relic := range g.availableRelics("test-late", pool) {
+	for _, relic := range g.availableRelics(pool) {
 		names[relic.Name] = true
 	}
 	if names["Dream Catcher"] || names["Prayer Wheel"] {
@@ -639,13 +639,12 @@ func TestEctoplasmIsAnActOneOffer(t *testing.T) {
 	pool := []core.Relic{{Name: "Ectoplasm"}, {Name: "Sozu"}}
 
 	g.act = 1
-	if got := len(g.availableRelics("boss-act1", pool)); got != 2 {
+	if got := len(g.availableRelics(pool)); got != 2 {
 		t.Fatalf("expected Ectoplasm to be on offer in Act 1, got %d relics", got)
 	}
 
-	g.seenRelicPools = nil
 	g.act = 3
-	offers := g.availableRelics("boss-act3", pool)
+	offers := g.availableRelics(pool)
 	if len(offers) != 1 || offers[0].Name != "Sozu" {
 		t.Fatalf("expected only Sozu outside Act 1, got %v", offers)
 	}
@@ -795,6 +794,9 @@ func TestRelicGates_OnlyGateRelicsTheRunCanOffer(t *testing.T) {
 	for name := range relicDeckGates {
 		gated[name] = "relicDeckGates"
 	}
+	for name := range relicHeldGates {
+		gated[name] = "relicHeldGates"
+	}
 	for name := range campfireRelics {
 		gated[name] = "campfireRelics"
 	}
@@ -899,6 +901,120 @@ func TestCombatRelicPools_MatchTheReferenceTiers(t *testing.T) {
 				t.Errorf("expected the %s pool to offer %s", tier, name)
 			}
 		}
+	}
+}
+
+// ─── The run's pools ─────────────────────────────────────────────────────────
+
+// The bug this rules out: the merchant shows Matryoshka on floor 3, you leave it
+// on the shelf, and a Dead Adventurer's corpse is holding it on floor 8. Every
+// source draws off the same pools, so a relic the run has shown you is gone from
+// all of them.
+func TestRelicPools_OfferARelicOnlyOnce(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 1
+	g.floor = 1
+
+	seen := map[string]string{}
+	note := func(t *testing.T, name, source string) {
+		t.Helper()
+		if first, dup := seen[name]; dup {
+			t.Fatalf("%s was offered by %s and again by %s", name, first, source)
+		}
+		seen[name] = source
+	}
+
+	// The four sources that hand relics over, drawn until the pools run dry.
+	for _, offer := range g.shopGenerateRelicOffers() {
+		note(t, offer.relic.Name, "the merchant")
+	}
+	for _, relic := range g.randomBossRelics(3) {
+		note(t, relic.Name, "the boss chest")
+	}
+	for range 200 {
+		relic, ok := g.chestRelic([]int{35, 50, 15})
+		if !ok {
+			break
+		}
+		note(t, relic.Name, "a chest")
+
+		if relic, ok := g.randomCombatRelic(); ok {
+			note(t, relic.Name, "a combat drop")
+		}
+	}
+
+	// Draining the pools is the point: an offer that stops early proves nothing.
+	if len(seen) < 60 {
+		t.Fatalf("expected the pools to be drained, only %d relics were offered", len(seen))
+	}
+}
+
+// The order the pools give up their relics is rolled per run, from the seed,
+// rather than being the fixed order the pool tables are written in.
+func TestRelicPools_AreDealtFromTheSeed(t *testing.T) {
+	_, catalog := newTestGame(t)
+
+	dealt := func(seed uint64) []string {
+		g := &Game{rng: core.NewRng(seed), catalog: catalog, testNoInput: true}
+		g.player = NewIronclad(catalog)
+		g.initRelicPools()
+		names := make([]string, 0, len(g.relicPools[relicPoolCommon]))
+		for _, relic := range g.relicPools[relicPoolCommon] {
+			names = append(names, relic.Name)
+		}
+		return names
+	}
+
+	one, again, other := dealt(1), dealt(1), dealt(2)
+	if !slices.Equal(one, again) {
+		t.Fatal("expected the same seed to deal the same pool")
+	}
+	if slices.Equal(one, other) {
+		t.Fatal("expected a different seed to deal a different pool")
+	}
+
+	g, _ := newTestGame(t)
+	table := make([]string, 0, len(g.commonCombatRelicPool()))
+	for _, relic := range g.commonCombatRelicPool() {
+		table = append(table, relic.Name)
+	}
+	if slices.Equal(one, table) {
+		t.Fatal("expected the pool to be shuffled, not dealt in the order it is written")
+	}
+}
+
+// A relic held back by a gate is not spent: it keeps its place in the pool for
+// the draw that can take it.
+func TestRelicPools_GatedRelicsKeepTheirPlace(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 1
+	g.floor = 1
+	g.initRelicPools()
+
+	// Ectoplasm is an Act 1 offer only. Put it at the head of the Boss pool,
+	// then draw from outside Act 1: the draw must pass over it and leave it.
+	pool := g.relicPools[relicPoolBoss]
+	for i, relic := range pool {
+		if relic.Name == "Ectoplasm" {
+			pool[0], pool[i] = pool[i], pool[0]
+			break
+		}
+	}
+	if pool[0].Name != "Ectoplasm" {
+		t.Fatal("precondition: Ectoplasm is a Boss relic")
+	}
+
+	g.act = 2
+	if picks := g.randomBossRelics(1); len(picks) != 1 || picks[0].Name == "Ectoplasm" {
+		t.Fatalf("expected the Act 1 gate to hold outside Act 1, got %v", picks)
+	}
+	if g.relicPools[relicPoolBoss][0].Name != "Ectoplasm" {
+		t.Fatal("expected the gated relic to keep its place in the pool")
+	}
+
+	g.act = 1
+	if picks := g.randomBossRelics(1); len(picks) != 1 || picks[0].Name != "Ectoplasm" {
+		t.Fatalf("expected Ectoplasm back on offer in Act 1, got %v", picks)
 	}
 }
 

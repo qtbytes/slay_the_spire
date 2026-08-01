@@ -515,16 +515,16 @@ func (r GainRandomRelicOfTier) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	var pool []core.Relic
+	var pool string
 	switch r.tier {
 	case "rare":
-		pool = g.rareCombatRelicPool()
+		pool = relicPoolRare
 	case "uncommon":
-		pool = g.uncommonCombatRelicPool()
+		pool = relicPoolUncommon
 	default:
-		pool = g.commonCombatRelicPool()
+		pool = relicPoolCommon
 	}
-	relic, ok := g.randomRelicFromPool("combat-"+r.tier, pool)
+	relic, ok := g.drawRelic(pool, nil)
 	if !ok {
 		return
 	}

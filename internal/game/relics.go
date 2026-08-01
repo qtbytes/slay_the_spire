@@ -320,15 +320,8 @@ func (g *Game) resolveCallingBell() {
 	g.addCardToDeck(curse, fmt.Sprintf("  Calling Bell curses your deck with %s.", curse.Name))
 
 	var offers []core.Relic
-	for _, tier := range []struct {
-		key  string
-		pool []core.Relic
-	}{
-		{key: "combat-common", pool: g.commonCombatRelicPool()},
-		{key: "combat-uncommon", pool: g.uncommonCombatRelicPool()},
-		{key: "combat-rare", pool: g.rareCombatRelicPool()},
-	} {
-		if relic, ok := g.randomRelicFromPool(tier.key, tier.pool); ok {
+	for _, tier := range combatRelicTiers {
+		if relic, ok := g.drawRelic(tier, nil); ok {
 			offers = append(offers, relic)
 		}
 	}

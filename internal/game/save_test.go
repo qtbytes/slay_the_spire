@@ -46,7 +46,13 @@ func midRunGame(t *testing.T, catalog *cards.Catalog) *Game {
 	g.potionDropChance = 40
 	g.lastNormalEncounter = "Cultist"
 	g.lastCombatWasElite = true
-	g.seenRelicPools = map[string]bool{"combat-common:Anchor": true}
+	// A run part-way through its relics: the Common pool drawn down to three, in
+	// the order it will give them up. Losing this is losing the promise that a
+	// relic appears once — a reloaded run would deal itself a fresh set.
+	common := g.commonCombatRelicPool()
+	g.relicPools = map[string][]core.Relic{
+		relicPoolCommon: {common[4], common[0], common[2]},
+	}
 	// Two of the three keys: what the door on floor 51 will ask after, and the
 	// kind of state a run loses outright if the save forgets it.
 	g.keys = spireKeys{Ruby: true, Sapphire: true}
@@ -139,6 +145,21 @@ func TestSaveLoad_RoundTrip(t *testing.T) {
 	}
 	if snapshotEventRamp(loaded.eventRamp) != snapshotEventRamp(g.eventRamp) {
 		t.Fatalf("event ramp not restored")
+	}
+
+	// The relic pool comes back with what it had left, in the order it had it.
+	want := g.relicPools[relicPoolCommon]
+	got := loaded.relicPools[relicPoolCommon]
+	if len(got) != len(want) {
+		t.Fatalf("relic pool not restored: got %d relics, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i].Name != want[i].Name {
+			t.Fatalf("relic pool order not restored at %d: got %s want %s", i, got[i].Name, want[i].Name)
+		}
+		if got[i].Desc != want[i].Desc {
+			t.Fatalf("%s came back without its description", got[i].Name)
+		}
 	}
 
 	// Resume position.
