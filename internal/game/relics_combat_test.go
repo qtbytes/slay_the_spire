@@ -2337,23 +2337,41 @@ func TestCharonsAshes_BurnsAllEnemiesOnExhaust(t *testing.T) {
 	}
 }
 
-// An empty hand mid-turn spins the Top, once per emptying.
-func TestUnceasingTop_DrawsWhenTheHandRunsOut(t *testing.T) {
+// An empty hand mid-turn spins the Top, whatever emptied it. Playing the last
+// card is the common way and used to be the only one the Top noticed: a hand
+// exhausted whole by an Elixir left the player holding nothing, with the Top on
+// the belt and no card drawn.
+func TestUnceasingTop_DrawsWhenAPotionEmptiesTheHand(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Unceasing Top",
 		Desc: "Whenever you have no cards in hand during your turn, draw a card.",
 	})
-	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	// A real enemy: the loop prints the roster, and an intent needs actions.
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
 	g.initCombat()
-	g.player.Energy = 10
-	g.player.TurnActive = true
-	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.player.Hand = nil
+	g.player.DiscardPile = nil
+	// Five Wounds for the turn to deal out, and one card left under them, which
+	// is what the Top will find. The pile is drawn from the end.
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Bash"),
+		core.MakeWound(), core.MakeWound(), core.MakeWound(), core.MakeWound(), core.MakeWound(),
+	}
+	g.player.Potions = []core.Potion{{Name: "Elixir", Desc: "Exhaust any number of cards in your hand."}}
+	g.queuedKeys = []byte{keyPotion}
+	g.queuedInputs = []uint{1, 1, 1, 1, 1, 1} // the Elixir, then all five Wounds
 
-	captureStdout(t, func() { g.playCard(0) })
+	out := captureStdout(t, func() { g.HandleUserTurn() })
 
-	if got := len(g.player.Hand); got != 1 {
-		t.Fatalf("expected the Top to refill the emptied hand, got %d cards", got)
+	if got := len(g.player.ExhaustPile); got != 5 {
+		t.Fatalf("precondition: expected the Elixir to exhaust the whole hand, got %d exhausted:\n%s", got, out)
+	}
+	if !strings.Contains(out, "Unceasing Top spins you a card.") {
+		t.Fatalf("expected the Top to notice a hand emptied by a potion, got:\n%s", out)
+	}
+	if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Bash" {
+		t.Fatalf("expected the waiting card drawn into hand, got %v", g.player.Hand)
 	}
 }
 

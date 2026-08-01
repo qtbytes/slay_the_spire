@@ -1004,10 +1004,11 @@ func (g *Game) reconcileRedSkull() {
 	fmt.Printf("  Red Skull settles: %d Strength.\n", -redSkullStrength)
 }
 
-// unceasingTopDraw refills an empty hand mid-turn. The Top asks only that the
-// hand be empty while it is your turn, so it fires after a card leaves the hand
-// and after an Ethereal one burns away — and it cannot spin forever, since the
-// card it draws is what stops it.
+// unceasingTopDraw refills an empty hand mid-turn. It is asked once per turn of
+// the combat loop rather than by the things that empty a hand, because there are
+// too many of those to trust a list of them: playing the last card is only the
+// most common one. It cannot spin, since the card it draws is what stops it —
+// and a pile with nothing left to give simply gives nothing.
 func (g *Game) unceasingTopDraw() {
 	if g == nil || g.player == nil || !g.player.TurnActive {
 		return
@@ -1628,9 +1629,6 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 
 	g.queueSplits()
 	g.removeDead()
-	// Last, once the card is wherever it ends up: an emptied hand is the Top's
-	// cue, and it must not fire while the card played is still in flight.
-	g.unceasingTopDraw()
 	return true
 }
 
@@ -1876,6 +1874,13 @@ func (g *Game) HandleUserTurn() {
 		if len(g.foes) == 0 {
 			return
 		}
+		// The Top asks only that the hand be empty while it is your turn, so it
+		// is asked here rather than after any one thing that could have emptied
+		// it. Whatever just happened — a card played, an Elixir that exhausted
+		// the hand whole, an Ethereal card burning away, an enemy taking the
+		// last of it — the turn is back to asking what you want to do, and that
+		// is the moment the Top answers.
+		g.unceasingTopDraw()
 		g.printCombatState()
 
 		key := g.ReadKey()
