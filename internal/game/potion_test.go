@@ -431,6 +431,83 @@ func TestBlessingOfTheForge_NothingToUpgradeKeepsThePotion(t *testing.T) {
 
 // drinkPotion puts one potion on the belt and drinks it in combat, returning what
 // it printed. The belt is otherwise empty, so the potion is always at index 0.
+// ─── The map's potion menu ───────────────────────────────────────────────────
+
+// The map lists the whole belt, so its numbers are the belt's numbers. The
+// potions it will not take are shown dimmed and say why, rather than being left
+// out — a menu that skipped them renumbered the rest, and the player had no way
+// to see what was being carried into the next fight.
+func TestUseOutOfCombatPotion_ListsTheWholeBeltAndMarksWhatItWillNotTake(t *testing.T) {
+	belt := func() []core.Potion {
+		return []core.Potion{
+			{Name: "Entropic Brew", Desc: "Fill all your empty potion slots with random potions."},
+			{Name: "Distilled Chaos", Desc: "Play the top 3 cards of your draw pile."},
+			{Name: "Fruit Juice", Desc: "Raise your Max HP by 5."},
+		}
+	}
+
+	g, _ := newTestGame(t)
+	g.player.MAX_HP, g.player.HP = 80, 80
+	g.player.Potions = belt()
+	g.queuedInputs = []uint{3} // Fruit Juice, third on the belt and third on the menu
+
+	out := captureStdout(t, func() { g.useOutOfCombatPotion() })
+
+	for _, want := range []string{"1. Entropic Brew", "2. Distilled Chaos", "3. Fruit Juice", "4. Cancel"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected the belt listed in its own order (%q), got:\n%s", want, out)
+		}
+	}
+	if !strings.Contains(out, "(in combat only)") {
+		t.Fatalf("expected the combat-only potion to say so, got:\n%s", out)
+	}
+	if got := g.player.MAX_HP; got != 85 {
+		t.Fatalf("expected the third row to drink the third potion, Max HP 80 -> %d:\n%s", got, out)
+	}
+
+	// And picking a dimmed row is answered rather than silently ignored.
+	g2, _ := newTestGame(t)
+	g2.player.Potions = belt()
+	g2.queuedInputs = []uint{2} // Distilled Chaos, which the map will not take
+
+	out = captureStdout(t, func() { g2.useOutOfCombatPotion() })
+
+	if !strings.Contains(out, "Distilled Chaos can only be used in combat.") {
+		t.Fatalf("expected the refusal to name the potion and the reason, got:\n%s", out)
+	}
+	if got := len(g2.player.Potions); got != 3 {
+		t.Fatalf("expected the belt untouched by a refused pick, %d left", got)
+	}
+}
+
+// The dimming is colour and the reason is words, so a monochrome terminal loses
+// nothing: strip the escapes and the menu reads exactly as it did.
+func TestUseOutOfCombatPotion_ColourChangesNothingButTheColour(t *testing.T) {
+	menu := func(t *testing.T) string {
+		t.Helper()
+		g, _ := newTestGame(t)
+		g.player.Potions = []core.Potion{
+			{Name: "Distilled Chaos", Desc: "Play the top 3 cards of your draw pile."},
+			{Name: "Fruit Juice", Desc: "Raise your Max HP by 5."},
+		}
+		g.queuedInputs = []uint{3} // Cancel
+		return captureStdout(t, func() { g.useOutOfCombatPotion() })
+	}
+
+	plain := menu(t)
+
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+	painted := menu(t)
+
+	if painted == plain {
+		t.Fatal("expected the unusable row to be dimmed once colour is on")
+	}
+	if got := stripANSI(painted); got != plain {
+		t.Fatalf("colour changed more than the colour:\n--- plain ---\n%s\n--- painted, stripped ---\n%s", plain, got)
+	}
+}
+
 // A potion that was drunk was not "removed", and the one named is the one that
 // was drunk. Both were wrong at once: the belt was shortened first and the name
 // read back out of the gap, so using the second of three announced the third.

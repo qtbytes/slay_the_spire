@@ -256,29 +256,37 @@ func (g *Game) hasOutOfCombatPotion() bool {
 }
 
 // useOutOfCombatPotion lets the player pick and drink a map-usable potion.
+//
+// The whole belt is listed, not only what can be drunk here. Two reasons: the
+// numbers then are the belt's own, the same ones the combat menu uses, and a
+// potion being carried for the next fight is worth seeing while deciding whether
+// to drink another. The ones the map will not take are dimmed and say why, and
+// picking one is answered rather than ignored — which is how the hand treats a
+// card it will not play.
 func (g *Game) useOutOfCombatPotion() {
-	usable := make([]int, 0, len(g.player.Potions))
-	for i, p := range g.player.Potions {
-		if potionUsableOutsideCombat(p.Name) {
-			usable = append(usable, i)
-		}
-	}
-	if len(usable) == 0 {
+	if !g.hasOutOfCombatPotion() {
 		fmt.Println("  You have no potions you can use here.")
 		return
 	}
 	fmt.Println("  Use a potion:")
-	for n, idx := range usable {
-		fmt.Printf("    %d. %s\n", n+1, g.player.Potions[idx])
+	for i, potion := range g.player.Potions {
+		if potionUsableOutsideCombat(potion.Name) {
+			fmt.Printf("    %d. %s\n", i+1, potion)
+			continue
+		}
+		row := fmt.Sprintf("%d. %s  (in combat only)", i+1, potion)
+		fmt.Printf("    %s\n", core.Paint(core.UnavailableColor, row))
 	}
-	fmt.Printf("    %d. Cancel\n", len(usable)+1)
+	fmt.Printf("    %d. Cancel\n", len(g.player.Potions)+1)
 	// One digit only: this menu is reached with 'v' from whatever prompt is
 	// waiting, and must not feed a digit into that prompt's own numbering.
-	choice := int(g.readSingleDigit(uint8(len(usable) + 1)))
-	if choice < 1 || choice > len(usable) {
+	choice := int(g.readSingleDigit(uint8(len(g.player.Potions) + 1)))
+	if choice < 1 || choice > len(g.player.Potions) {
 		return
 	}
-	g.usePotion(usable[choice-1], false)
+	// usePotion answers a potion the map will not take, by name and with the
+	// reason, so a dimmed row picked by mistake is told what it is.
+	g.usePotion(choice-1, false)
 }
 
 // fairyRevivePercent is the share of Max HP a Fairy in a Bottle stands the player

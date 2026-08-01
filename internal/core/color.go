@@ -31,6 +31,7 @@ const (
 	ColorBlue          Color = "34"
 	ColorMagenta       Color = "35"
 	ColorCyan          Color = "36"
+	ColorBrightBlack   Color = "90"
 	ColorBrightRed     Color = "91"
 	ColorBrightGreen   Color = "92"
 	ColorBrightYellow  Color = "93"
@@ -116,6 +117,11 @@ const (
 	BuffColor   = ColorGreen
 	DebuffColor = ColorRed
 )
+
+// UnavailableColor dims a row that is shown but cannot be taken — a potion the
+// map will not let you drink. Never the only marker: the row says why in words
+// as well, the way the hand marks a card it will not play with a U and a !.
+const UnavailableColor = ColorBrightBlack
 
 // HPColor paints HP only once it is worth painting: plain while a body is
 // holding up, yellow from half down, red from a quarter.
