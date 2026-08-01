@@ -51,66 +51,94 @@ func (g *Game) PotionSummary() string {
 	return fmt.Sprintf("%d/%d [%s]", len(potions), slots, strings.Join(parts, ", "))
 }
 
-// AddPotion adds a potion to the belt. If the belt is full it offers to discard
-// an existing potion to make room (across all gain sources: rewards, events,
-// shops); declining skips the new potion.
+// AddPotion adds a potion to the belt, offering the swap when it is full, and
+// reports whether the potion ended up on it.
 func (g *Game) AddPotion(potion core.Potion) bool {
+	taken, _ := g.addPotion(potion)
+	return taken
+}
+
+// potionOffer is what became of a potion offered to a full belt. Skipping and
+// backing out are the same for the belt and not for whoever was holding the
+// potion out: a reward screen keeps what was set aside and drops what was given
+// up, which is the difference between the two keys that answer the prompt.
+type potionOffer int
+
+const (
+	potionTaken potionOffer = iota
+	potionSkipped
+	potionSetAside
+)
+
+// addPotion is AddPotion with the extra bit a reward screen needs: whether the
+// offer still stands.
+func (g *Game) addPotion(potion core.Potion) (taken bool, offerStands bool) {
 	if g == nil || g.player == nil || potion.Name == "" {
-		return false
+		return false, false
 	}
 	if core.HasRelic(g.player.Relics, "Sozu") {
 		fmt.Printf("  Sozu drains the %s away.\n", potion.Name)
-		return false
+		return false, false
 	}
 	if len(g.player.Potions) >= g.maxPotionSlots() {
-		return g.offerPotionSwap(potion)
+		switch g.offerPotionSwap(potion) {
+		case potionTaken:
+			return true, false
+		case potionSetAside:
+			return false, true
+		default:
+			return false, false
+		}
 	}
 	g.player.Potions = append(g.player.Potions, potion)
 	fmt.Printf("  Obtained potion: %v.\n", potion)
-	return true
+	return true, false
 }
 
 // claimPotionReward hands a reward potion over and reports whether the reward is
 // spent by it.
 //
-// A full belt the player will not make room in leaves the potion where it was:
-// the reward screen still holds it, so it can be claimed after something else on
-// the screen has freed a slot, or left behind with everything else unclaimed. It
-// is not the same answer as a Sozu draining it — the relic takes the potion
-// whatever the player wanted, and there is nothing left to come back to.
+// Skipping the swap spends it: the potion was given up, and the screen has
+// nothing left to offer. Backing out does not — the potion goes back on the
+// screen, to be claimed once something else there has freed a slot, or left
+// behind with everything else unclaimed at the end. A Sozu draining it is
+// neither: the relic takes the potion whatever the player wanted.
 func (g *Game) claimPotionReward(potion core.Potion) (spent bool) {
 	if g == nil || g.player == nil {
 		return true
 	}
-	if core.HasRelic(g.player.Relics, "Sozu") {
-		g.AddPotion(potion) // says what the relic did
-		return true
-	}
-	return g.AddPotion(potion)
+	_, offerStands := g.addPotion(potion)
+	return !offerStands
 }
 
 // offerPotionSwap prompts the player to discard a held potion to make room for
-// incoming, or keep their current belt (skipping incoming). Returns whether
-// incoming was taken.
-func (g *Game) offerPotionSwap(incoming core.Potion) bool {
+// incoming, and reports what they did about it.
+//
+// The last row and Esc are two answers rather than one. The row gives the potion
+// up — it is the Skip every reward screen offers, and it means "no, not this
+// one" — while Esc backs out of the prompt without answering it, which leaves
+// the potion wherever it was offered from.
+func (g *Game) offerPotionSwap(incoming core.Potion) potionOffer {
 	fmt.Printf("  Potion belt is full. Discard a potion to make room for %s?\n", incoming.Name)
 	for i, potion := range g.player.Potions {
 		fmt.Printf("    %d. Discard %s\n", i+1, potion.Name)
 	}
-	keep := len(g.player.Potions) + 1
-	fmt.Printf("    %d. Cancel (leave the %s behind)\n", keep, incoming.Name)
+	skip := len(g.player.Potions) + 1
+	fmt.Printf("    %d. Skip (give up the %s)\n", skip, incoming.Name)
 
-	// Esc is the same answer as that last row: nothing here is being forced on
-	// the player, and a potion left behind costs them nothing they had.
-	choice := int(g.ReadCancellable(uint8(keep)))
-	if choice < 1 || choice > len(g.player.Potions) {
-		fmt.Printf("  Left %s behind.\n", incoming.Name)
-		return false
+	choice := int(g.ReadCancellable(uint8(skip)))
+	switch {
+	case choice == 0:
+		fmt.Printf("  Left the %s where it was.\n", incoming.Name)
+		return potionSetAside
+	case choice < 1 || choice > len(g.player.Potions):
+		fmt.Printf("  Gave up the %s.\n", incoming.Name)
+		return potionSkipped
 	}
 	discarded := g.player.Potions[choice-1]
 	g.player.Potions[choice-1] = incoming
 	fmt.Printf("  Discarded %s and obtained %v.\n", discarded.Name, incoming)
-	return true
+	return potionTaken
 }
 
 // RemovePotionAt takes the potion at idx off the belt and says nothing about it.

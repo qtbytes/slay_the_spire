@@ -138,29 +138,47 @@ func TestAddPotion_FullBeltSwapAndKeep(t *testing.T) {
 	}
 }
 
-// Esc is the same answer as that last row. The row is what says so — nothing is
-// hidden behind the key — and a potion left behind costs nothing that was held.
-func TestAddPotion_EscLeavesTheBeltAlone(t *testing.T) {
+// The last row and Esc are two answers. The row gives the potion up; Esc backs
+// out without answering, and leaves the potion wherever it was offered from.
+func TestAddPotion_SkipGivesUpThePotionAndEscSetsItAside(t *testing.T) {
+	belt := func(g *Game) {
+		g.player.Potions = []core.Potion{{Name: "Block Potion"}, {Name: "Energy Potion"}, {Name: "Swift Potion"}}
+	}
+
 	g, _ := newTestGame(t)
-	g.player.Potions = []core.Potion{{Name: "Block Potion"}, {Name: "Energy Potion"}, {Name: "Swift Potion"}}
-	g.testNoInput = false // so the queued Esc is what answers
-	g.queuedKeys = []byte{keyEsc}
+	belt(g)
+	g.queuedInputs = []uint{4} // Skip
 
 	out := captureStdout(t, func() {
 		if g.AddPotion(core.Potion{Name: "Fire Potion"}) {
-			t.Fatal("expected Esc to leave the incoming potion behind")
+			t.Fatal("expected Skip to leave the incoming potion")
 		}
 	})
-
+	if !strings.Contains(out, "Skip (give up the Fire Potion)") {
+		t.Fatalf("expected the row to say what it gives up, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Gave up the Fire Potion.") {
+		t.Fatalf("expected the potion given up to be named, got:\n%s", out)
+	}
 	if len(g.player.Potions) != 3 || g.player.Potions[0].Name != "Block Potion" {
 		t.Fatalf("expected the belt untouched, got %v", g.player.Potions)
 	}
-	if !strings.Contains(out, "Left Fire Potion behind.") {
-		t.Fatalf("expected the potion left behind to be named, got:\n%s", out)
+
+	g2, _ := newTestGame(t)
+	belt(g2)
+	g2.testNoInput = false // so the queued Esc is what answers
+	g2.queuedKeys = []byte{keyEsc}
+
+	out = captureStdout(t, func() {
+		if g2.AddPotion(core.Potion{Name: "Fire Potion"}) {
+			t.Fatal("expected Esc to leave the incoming potion")
+		}
+	})
+	if !strings.Contains(out, "Left the Fire Potion where it was.") {
+		t.Fatalf("expected backing out to say the potion stayed put, got:\n%s", out)
 	}
-	// The way out is on the screen as well as under the key.
-	if !strings.Contains(out, "Cancel (leave the Fire Potion behind)") {
-		t.Fatalf("expected the cancel row to say what it does, got:\n%s", out)
+	if len(g2.player.Potions) != 3 || g2.player.Potions[0].Name != "Block Potion" {
+		t.Fatalf("expected the belt untouched, got %v", g2.player.Potions)
 	}
 }
 

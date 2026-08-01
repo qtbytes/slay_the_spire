@@ -129,10 +129,11 @@ func TestGrantCombatRewards_ADeclinedPotionStaysClaimable(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Potions = []core.Potion{{Name: "Block Potion"}, {Name: "Energy Potion"}, {Name: "Swift Potion"}}
 
-	// A full belt, and the swap declined: the reward is not spent.
-	g.queuedInputs = []uint{4} // Cancel
+	// A full belt, and the player backs out: the reward is not spent.
+	g.testNoInput = false // so the queued Esc is what answers
+	g.queuedKeys = []byte{keyEsc}
 	if spent := g.claimPotionReward(core.Potion{Name: "Fire Potion"}); spent {
-		t.Fatal("expected a declined swap to leave the reward unclaimed")
+		t.Fatal("expected backing out to leave the reward unclaimed")
 	}
 	if len(g.player.Potions) != 3 || g.player.Potions[0].Name != "Block Potion" {
 		t.Fatalf("expected the belt untouched, got %v", g.player.Potions)
@@ -140,11 +141,31 @@ func TestGrantCombatRewards_ADeclinedPotionStaysClaimable(t *testing.T) {
 
 	// Room made, and the same reward can still be taken.
 	g.player.Potions = g.player.Potions[:2]
+	g.queuedKeys = nil
+	g.testNoInput = true
 	if spent := g.claimPotionReward(core.Potion{Name: "Fire Potion"}); !spent {
 		t.Fatal("expected the reward to be claimable once there is room")
 	}
 	if got := len(g.player.Potions); got != 3 {
 		t.Fatalf("expected the potion taken, holding %d", got)
+	}
+}
+
+// Skipping the swap is the other answer: the potion was given up, so the reward
+// screen has nothing left to offer.
+func TestGrantCombatRewards_ASkippedPotionSpendsTheReward(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{{Name: "Block Potion"}, {Name: "Energy Potion"}, {Name: "Swift Potion"}}
+	g.queuedInputs = []uint{4} // Skip
+
+	var spent bool
+	captureStdout(t, func() { spent = g.claimPotionReward(core.Potion{Name: "Fire Potion"}) })
+
+	if !spent {
+		t.Fatal("expected giving the potion up to spend the reward")
+	}
+	if len(g.player.Potions) != 3 || g.player.Potions[0].Name != "Block Potion" {
+		t.Fatalf("expected the belt untouched, got %v", g.player.Potions)
 	}
 }
 
