@@ -2291,10 +2291,17 @@ func (g *Game) runTreasure() {
 		// name alone.
 		fmt.Printf("    1. Take %s — %s\n", g.paintedRelicName(relics[0].Name), core.NormalizeEnergy(relics[0].Desc))
 		fmt.Printf("    2. Take the %s Key — one of the three that open the way past the Spire\n", keyName("Sapphire"))
+		taken := relics[0]
+		relics = relics[1:]
 		if g.Read(2) == 2 {
 			g.keys.Sapphire = true
-			fmt.Printf("  You take the %s Key and leave %s where it lay.\n", keyName("Sapphire"), relics[0].Name)
-			relics = relics[1:]
+			fmt.Printf("  You take the %s Key and leave %s where it lay.\n", keyName("Sapphire"), taken.Name)
+		} else {
+			// The relic was weighed against a key that opens the way past the
+			// Spire and won. That was the decision; offering it again underneath
+			// is asking the same question twice.
+			fmt.Printf("  You obtain %s.\n", taken.Name)
+			g.obtainRelic(taken)
 		}
 	}
 	g.claimChestRelics(relics)

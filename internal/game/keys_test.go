@@ -217,6 +217,29 @@ func TestSapphireKey_CostsOneRelicOfAChestTheDollDoubled(t *testing.T) {
 	}
 }
 
+// Choosing the relic over the key is the decision, and it is only asked once.
+// The chest used to ask again underneath the trade — "The chest holds: 1. Toxic
+// Egg  2. Leave" — so every chest opened before the key was found cost two
+// answers to the same question.
+func TestSapphireKey_TakingTheRelicOverTheKeyGrantsItOutright(t *testing.T) {
+	g, _ := newTestGame(t)
+	before := len(g.player.Relics)
+	// Open the chest and take the relic; the spare answers a pickup prompt.
+	g.queuedInputs = []uint{1, 1, 1}
+
+	out := captureStdout(t, func() { g.runTreasure() })
+
+	if g.keys.Sapphire {
+		t.Fatalf("expected the key to stay where it lay, got:\n%s", out)
+	}
+	if got := len(g.player.Relics); got != before+1 {
+		t.Fatalf("expected the chosen relic in hand, relics went %d -> %d:\n%s", before, got, out)
+	}
+	if strings.Contains(out, "The chest holds") {
+		t.Fatalf("expected no second prompt for a relic already chosen, got:\n%s", out)
+	}
+}
+
 // The Emerald Key comes off the burning elite, handed over with the rest of its
 // rewards — which is also what a quick restart into the reward screen re-enters,
 // so the key survives it.

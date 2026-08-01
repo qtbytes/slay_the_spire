@@ -579,13 +579,15 @@ func TestClaimChestRelics_LeaveSkipsWhatRemains(t *testing.T) {
 }
 
 // Opening the chest shows the relic; taking it is a separate choice, so a relic
-// the run does not want can be left behind.
+// the run does not want can be left behind. Once the key has been found there is
+// no trade to make first, and this is the whole of what a chest asks.
 func TestRunTreasure_DecliningTheRelicKeepsTheGold(t *testing.T) {
 	g, _ := newTestGame(t)
+	g.keys.Sapphire = true // already taken, so the chest is only a chest
 	beforeRelics := len(g.player.Relics)
 	beforeGold := g.player.Gold
-	// Open the chest, keep the relic on offer rather than the key, then leave it.
-	g.queuedInputs = []uint{1, 1, 2}
+	// Open the chest, then leave what is in it.
+	g.queuedInputs = []uint{1, 2}
 
 	out := captureStdout(t, func() { g.runTreasure() })
 
