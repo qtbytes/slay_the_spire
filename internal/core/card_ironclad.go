@@ -220,15 +220,25 @@ func init() {
 			}
 		},
 		"Dual Wield": func(g GameState, r *Role, _ *Combatant, card *Card) {
-			if g == nil || len(g.CurrentHand()) == 0 {
+			if g == nil {
 				return
 			}
-			idx := g.ChooseHandCard("Choose an Attack or Power card:", true)
-			if idx < 0 {
+			// Only what the card can actually copy is offered, and the choice is
+			// mandatory: the card says "choose an Attack or Power", so a Skill is
+			// not an answer to it and neither is nothing. A hand holding none
+			// says so rather than opening a menu of cards it would refuse.
+			targets := make([]*Card, 0, len(g.CurrentHand()))
+			for _, c := range g.CurrentHand() {
+				if c.Type == TypeAttack || c.Type == TypePower {
+					targets = append(targets, c)
+				}
+			}
+			if len(targets) == 0 {
+				fmt.Println("  Dual Wield finds no Attack or Power to copy.")
 				return
 			}
-			src := g.CurrentHand()[idx]
-			if src.Type != TypeAttack && src.Type != TypePower {
+			idx := g.ChooseCardFromSlice("Choose an Attack or Power card:", targets, false)
+			if idx < 0 || idx >= len(targets) {
 				return
 			}
 			copies := 1
@@ -236,7 +246,7 @@ func init() {
 				copies = 2
 			}
 			for range copies {
-				g.AddCardToHand(src.Clone())
+				g.AddCardToHand(targets[idx].Clone())
 			}
 		},
 		"Entrench": func(g GameState, r *Role, _ *Combatant, card *Card) {

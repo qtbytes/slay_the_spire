@@ -1699,6 +1699,103 @@ func TestSpotWeakness_LogsSuccessAndFailure(t *testing.T) {
 	})
 }
 
+// ─── Dual Wield ──────────────────────────────────────────────────────────────
+
+// The card says "choose an Attack or Power", so those are what it offers. It
+// used to list the whole hand, take a Skill, and then silently do nothing with
+// it — the choice was made and the card was spent for it.
+func TestDualWield_OffersOnlyAttacksAndPowers(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Dual Wield"),
+		mustIroncladCard(t, catalog, "Defend"),  // Skill — not on offer
+		mustIroncladCard(t, catalog, "Strike"),  // Attack
+		mustIroncladCard(t, catalog, "Inflame"), // Power
+	}
+	g.queuedInputs = []uint{2} // the second thing offered, which is the Power
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Defend") {
+		t.Fatalf("expected no Skill on the menu, got:\n%s", out)
+	}
+	// Two rows and no more: the Attack, the Power, and nothing to skip with.
+	if strings.Contains(out, "3. ") {
+		t.Fatalf("expected exactly the two cards it can copy, got:\n%s", out)
+	}
+	if strings.Contains(out, "Skip") {
+		t.Fatalf("expected no way to decline a mandatory choice, got:\n%s", out)
+	}
+
+	inflames := 0
+	for _, c := range g.player.Hand {
+		if c.Name == "Inflame" {
+			inflames++
+		}
+	}
+	if inflames != 2 {
+		t.Fatalf("expected the chosen Power copied into hand, holding %d:\n%s", inflames, out)
+	}
+}
+
+// Upgraded, it copies twice.
+func TestDualWieldPlus_CopiesTheChosenCardTwice(t *testing.T) {
+	g, catalog := newTestGame(t)
+	dual := mustIroncladCard(t, catalog, "Dual Wield")
+	dual.Upgrade()
+	g.player.Hand = []*core.Card{dual, mustIroncladCard(t, catalog, "Strike")}
+	g.queuedInputs = []uint{1}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	strikes := 0
+	for _, c := range g.player.Hand {
+		if c.Name == "Strike" {
+			strikes++
+		}
+	}
+	if strikes != 3 {
+		t.Fatalf("expected the Strike and two copies of it, holding %d", strikes)
+	}
+}
+
+// A hand with nothing it can copy says so, rather than opening a menu of cards
+// it would refuse.
+func TestDualWield_SaysSoWhenThereIsNothingToCopy(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Dual Wield"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "finds no Attack or Power") {
+		t.Fatalf("expected the card to say it found nothing, got:\n%s", out)
+	}
+	if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Defend" {
+		t.Fatalf("expected the hand untouched but for the Dual Wield, got %v", g.player.Hand)
+	}
+}
+
+// Every in-combat card menu prices its rows the way the hand above it does —
+// through playCost — so a Corruption that makes Skills free is not quoted at 2
+// by a prompt sitting under a hand that shows 0.
+func TestChooseCardFromSlice_PricesTheCardsLikeTheHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	defend := mustIroncladCard(t, catalog, "Defend")
+	g.player.Corruption = true
+	g.queuedInputs = []uint{1}
+
+	out := captureStdout(t, func() {
+		g.ChooseCardFromSlice("Choose a card:", []*core.Card{defend}, false)
+	})
+
+	if !strings.Contains(out, "[0] Defend") {
+		t.Fatalf("expected the free Skill offered at 0 as the hand shows it, got:\n%s", out)
+	}
+}
+
 // Sever Soul had a damage preview and no effect, so it exhausted nothing and
 // hit nobody: everything that is not an Attack burns, and then it lands.
 func TestSeverSoul_ExhaustsNonAttacksThenDeals16(t *testing.T) {

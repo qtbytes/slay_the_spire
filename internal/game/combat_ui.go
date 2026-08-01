@@ -529,7 +529,11 @@ func (g *Game) ChooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 	}
 	fmt.Println("  " + prompt)
 	for i, c := range cards {
-		fmt.Printf("    %d. [%s] %-20s %s\n", i+1, formatCost(c.EffectiveCost()), cardMenuName(c), cardMenuDesc(c))
+		// Priced the way the hand prices it, through the same playCost the play
+		// path asks: a menu that offered a Skill at 2 while the hand above it
+		// showed the same card at 0 under a Corruption was quoting a price
+		// nobody was going to be charged.
+		fmt.Printf("    %d. [%s] %-20s %s\n", i+1, formatCost(g.playCost(c)), cardMenuName(c), cardMenuDesc(c))
 	}
 	limit := len(cards)
 	if allowSkip {
