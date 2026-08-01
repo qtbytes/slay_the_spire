@@ -143,7 +143,7 @@ func (g *Game) handleGlobalKey(key byte) bool {
 		})
 		return true
 	case key == keyDeck:
-		g.showOverlay("Deck", g.printDeckView)
+		g.showDeckView()
 		return true
 	case key == keyDrawPile:
 		g.showOverlay("Draw Pile", func() {

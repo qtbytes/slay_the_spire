@@ -926,6 +926,11 @@ type Game struct {
 	queuedKeys           []byte // scripted raw keys drained by ReadKey (tests)
 	strangeSpoonOverride *bool
 
+	// deckSort is the order the deck overlay lists the deck in, kept across
+	// openings so the player's answer to "sorted how?" holds for the sitting. It
+	// is a view preference rather than run state, so it is not saved.
+	deckSort deckSort
+
 	// combat bookkeeping
 	inCombat             bool
 	inBossCombat         bool // this fight is the act boss (Slaver's Collar)

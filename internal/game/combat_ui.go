@@ -258,49 +258,6 @@ func (g *Game) activeDebuffSummary() string {
 	return strings.Join(parts, " │ ")
 }
 
-// printDeckView renders the deck for the overlay, collapsing identical cards
-// into a single "×N" line so a large deck stays scannable. Deck order does not
-// matter for viewing, so cards are grouped by first appearance.
-func (g *Game) printDeckView() {
-	deck := g.player.Deck
-	fmt.Printf("  %s's Deck — %d cards\n\n", g.player.Name, len(deck))
-
-	type entry struct {
-		cost  int
-		name  string
-		desc  string
-		count int
-	}
-	index := map[string]int{}
-	entries := make([]entry, 0, len(deck))
-	for _, c := range deck {
-		if c == nil {
-			continue
-		}
-		name, desc := c.Name, c.Desc
-		if c.IsUpgraded() {
-			name += "+"
-			desc = c.DescPlus
-		}
-		cost := c.EffectiveCost()
-		key := fmt.Sprintf("%d|%s|%s", cost, name, desc)
-		if i, ok := index[key]; ok {
-			entries[i].count++
-			continue
-		}
-		index[key] = len(entries)
-		entries = append(entries, entry{cost: cost, name: name, desc: desc, count: 1})
-	}
-
-	for _, e := range entries {
-		countStr := ""
-		if e.count > 1 {
-			countStr = fmt.Sprintf("×%d", e.count)
-		}
-		fmt.Printf("  [%s] %-18s %-4s %s\n", formatCost(e.cost), e.name, countStr, e.desc)
-	}
-}
-
 func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
 	fmt.Printf("  %s — %d cards\n", name, len(pile))
 	if len(pile) == 0 {
@@ -672,6 +629,7 @@ func (g *Game) printRelicView() {
 const (
 	altScreenEnter = "\x1b[?1049h\x1b[H" // enable alt buffer + home the cursor
 	altScreenLeave = "\x1b[?1049l"       // disable alt buffer, restoring the prior screen
+	altScreenClear = "\x1b[2J\x1b[H"     // wipe it and home the cursor, between redraws
 )
 
 // showOverlay renders a transient view (the deck, a pile, the map) on the
@@ -679,12 +637,21 @@ const (
 // Because the terminal restores the previous screen verbatim, a shortcut view no
 // longer buries the active prompt or leaves a dump in the scrollback — the player
 // returns to exactly where they were.
+func (g *Game) showOverlay(title string, body func()) {
+	g.showLiveOverlay(title, "press any key to return", body, func(byte) bool { return false })
+}
+
+// showLiveOverlay is showOverlay for a view that answers keys of its own: render
+// draws it, handle takes the keypress and reports whether the view should be
+// drawn again. Returning false leaves, which is how the plain overlay above is
+// the same function — a view that answers nothing.
 //
 // For headless test games it renders the body inline (no escape codes, no key
-// wait), so tests that call the underlying view functions are unaffected.
-func (g *Game) showOverlay(title string, body func()) {
+// wait, and no prompt — there is no key to press), so tests that call the
+// underlying view functions are unaffected.
+func (g *Game) showLiveOverlay(title, prompt string, render func(), handle func(key byte) bool) {
 	if g == nil || g.testNoInput {
-		body()
+		render()
 		return
 	}
 	fmt.Print(altScreenEnter)
@@ -692,10 +659,15 @@ func (g *Game) showOverlay(title string, body func()) {
 	// player presses 'r' to quick-restart while the overlay is open).
 	defer fmt.Print(altScreenLeave)
 
-	if title != "" {
-		fmt.Printf("  ── %s ──\n\n", title)
+	for {
+		fmt.Print(altScreenClear)
+		if title != "" {
+			fmt.Printf("  ── %s ──\n\n", title)
+		}
+		render()
+		fmt.Printf("\n  ── %s ──", prompt)
+		if !handle(g.ReadKey()) {
+			return
+		}
 	}
-	body()
-	fmt.Print("\n  ── press any key to return ──")
-	g.ReadKey()
 }
