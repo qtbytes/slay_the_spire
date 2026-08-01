@@ -109,6 +109,12 @@ func (g *Game) printEnemyRoster() {
 		if e.Name == "Looter" && e.GoldStolen > 0 {
 			details = append(details, fmt.Sprintf("Stolen Gold %d", e.GoldStolen))
 		}
+		// Which orb is holding which card is the decision the roster is read for
+		// — break that one and the card comes back — and the line that announced
+		// the theft is turns above by the time it is being made.
+		if e.StolenCard != nil {
+			details = append(details, fmt.Sprintf("Stasis: %s", cardMenuName(e.StolenCard)))
+		}
 		extra := ""
 		for _, detail := range details {
 			extra += fmt.Sprintf(" [%s]", detail)

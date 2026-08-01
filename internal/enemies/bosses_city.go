@@ -122,7 +122,6 @@ func NewBronzeOrb(rng *core.Rng) *Enemy {
 	hp := uint(52 + rng.Intn(6)) // 52–57
 	prevIdx, streak := -1, 0
 	stasisUsed := false
-	var stolen *core.Card
 
 	// The opening move is rolled from the same distribution as every other
 	// turn — 75% Stasis, 17.5% Support Beam, 7.5% Beam — rather than always
@@ -159,7 +158,7 @@ func NewBronzeOrb(rng *core.Rng) *Enemy {
 				Intent: IntentDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					stasisUsed = true
-					if stolen != nil {
+					if e.StolenCard != nil {
 						return // one card at a time
 					}
 					card, pile := takeBestCard(target)
@@ -167,7 +166,7 @@ func NewBronzeOrb(rng *core.Rng) *Enemy {
 						fmt.Printf("  %v finds nothing to lock away.\n", e.Name)
 						return
 					}
-					stolen = card
+					e.StolenCard = card
 					fmt.Printf("  %v seals %s away from your %s. Kill the orb to get it back.\n", e.Name, card.Name, pile)
 				},
 			},
@@ -199,12 +198,12 @@ func NewBronzeOrb(rng *core.Rng) *Enemy {
 	}
 	// Breaking the orb releases whatever it was holding, straight to your hand.
 	orb.OnDeath = func(e *Enemy, player *core.Role) {
-		if stolen == nil || player == nil {
+		if e.StolenCard == nil || player == nil {
 			return
 		}
-		player.Hand = append(player.Hand, stolen)
-		fmt.Printf("  %s returns to your hand.\n", stolen.Name)
-		stolen = nil
+		player.Hand = append(player.Hand, e.StolenCard)
+		fmt.Printf("  %s returns to your hand.\n", e.StolenCard.Name)
+		e.StolenCard = nil
 	}
 	return orb
 }

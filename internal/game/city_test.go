@@ -490,6 +490,44 @@ func TestShelledParasite_LifeSuckIsAnAttackBuff(t *testing.T) {
 	t.Fatal("no seed in 0..19 opened with Life Suck")
 }
 
+// An orb holding a card says which card, on the line the player is reading when
+// deciding which orb to break. The theft announces itself once and then scrolls
+// away, and "kill the orb to get it back" is no use without knowing which orb.
+func TestBronzeOrb_RosterNamesTheCardItIsHolding(t *testing.T) {
+	g, catalog := newTestGame(t)
+	orb := en.NewBronzeOrb(core.NewRng(1))
+	g.foes = []*en.Enemy{orb}
+	sealed := mustIroncladCard(t, catalog, "Offering")
+	sealed.Upgrade()
+	g.player.DrawPile = []*core.Card{sealed}
+
+	// Stasis is three turns in four, so a handful of turns is certain to reach it.
+	for range 8 {
+		captureStdout(t, func() { orb.TakeTurn(g.player, g.rng) })
+		if orb.StolenCard != nil {
+			break
+		}
+	}
+	if orb.StolenCard == nil {
+		t.Fatal("precondition: expected the orb to seal the card away within eight turns")
+	}
+
+	out := captureStdout(t, func() { g.printEnemyRoster() })
+	if !strings.Contains(out, "[Stasis: Offering+]") {
+		t.Fatalf("expected the roster to name the card the orb is holding, got:\n%s", out)
+	}
+
+	// Breaking it hands the card back, and the line has nothing left to say.
+	orb.HP = 0
+	captureStdout(t, func() { g.removeDead() })
+	if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Offering" {
+		t.Fatalf("expected the sealed card back in hand, got %v", g.player.Hand)
+	}
+	if orb.StolenCard != nil {
+		t.Fatalf("expected the orb to be holding nothing once broken, got %s", orb.StolenCard.Name)
+	}
+}
+
 // Bronze Orb no longer always opens on Stasis: 75% Stasis, 17.5% Support Beam,
 // 7.5% Beam.
 func TestBronzeOrb_OpeningMoveFollowsItsWeights(t *testing.T) {

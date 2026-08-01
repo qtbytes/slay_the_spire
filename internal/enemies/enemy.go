@@ -120,6 +120,13 @@ type Enemy struct {
 	// GoldStolen tracks how much gold this enemy has stolen during the current combat.
 	GoldStolen int
 
+	// StolenCard is a card this enemy is holding out of the player's deck for as
+	// long as it lives — the Bronze Orb's Stasis. It is on the enemy rather than
+	// in the move's closure so the roster can name it: which orb is holding what
+	// is the whole of the decision about which orb to break, and the line that
+	// announced the theft has scrolled away by the turn the decision is made.
+	StolenCard *core.Card
+
 	// Minion marks an enemy that was called into the fight rather than being part
 	// of the encounter — a Torch Head, a Bronze Orb, a rallied gremlin, a
 	// Reptomancer's Dagger. Once every enemy that was not summoned is dead the
