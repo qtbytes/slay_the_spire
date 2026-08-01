@@ -130,6 +130,50 @@ func TestPrintCombatState_ColourSaysWhichWayEachStatusCuts(t *testing.T) {
 	}
 }
 
+// A hand is read for one thing — what each card can do this turn — so it is
+// painted by type, where a shelf is painted by rarity. The names sit in a fixed
+// column, so this is also the check that the descriptions stay in line once the
+// names carry escapes.
+func TestPrintCombatState_HandIsPaintedByCardType(t *testing.T) {
+	screen := func(t *testing.T) string {
+		t.Helper()
+		g, catalog := newTestGame(t)
+		g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+		g.player.Hand = []*core.Card{
+			mustIroncladCard(t, catalog, "Strike"),
+			mustIroncladCard(t, catalog, "Defend"),
+			mustIroncladCard(t, catalog, "Inflame"),
+			core.MakeWound(),
+			mustCurseCard(t, catalog, "Regret"),
+		}
+		return captureStdout(t, func() { g.printCombatState() })
+	}
+
+	plain := screen(t)
+
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+	painted := screen(t)
+
+	if got := stripANSI(painted); got != plain {
+		t.Fatalf("colour changed the hand's layout:\n--- plain ---\n%s\n--- painted, stripped ---\n%s", plain, got)
+	}
+	for _, tc := range []struct {
+		card  string
+		color core.Color
+	}{
+		{"Strike", core.TypeAttack.Color()},
+		{"Defend", core.TypeSkill.Color()},
+		{"Inflame", core.TypePower.Color()},
+		{"Wound", core.TypeStatus.Color()},
+		{"Regret", core.TypeCurse.Color()},
+	} {
+		if !strings.Contains(painted, "\x1b["+string(tc.color)+"m"+tc.card+"\x1b[0m") {
+			t.Fatalf("expected %s painted as its type, got:\n%s", tc.card, painted)
+		}
+	}
+}
+
 // An intent is painted by what it promises, and a composite half by half, so
 // "Attack/Defend" is the two things it says it is. The plain tag is what says
 // which halves are there, so the check holds whatever the enemy lined up.

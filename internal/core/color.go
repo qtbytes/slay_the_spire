@@ -105,6 +105,36 @@ func (r PotionRarity) Color() Color {
 	return ColorNone
 }
 
+// ── Card type ─────────────────────────────────────────────────────────────────
+
+// Color is what a card does, in the colours the rest of the fight already uses
+// for those things: an Attack is the red damage is, a Skill the cyan Block is —
+// Defend being the Skill every hand holds — and a Power the green a buff is,
+// since a Power is a buff that lasts the fight.
+//
+// Statuses and Curses are the one family, cards working against you rather than
+// for you, in the magenta an enemy's debuff intent wears. The Curse is the
+// brighter of the two because it is the one that stays in the deck.
+//
+// This is what a hand is painted by, where the only question is what each card
+// can do this turn. A shelf and a deck list are painted by rarity instead — that
+// is what is being read there.
+func (t CardType) Color() Color {
+	switch t {
+	case TypeAttack:
+		return ColorRed
+	case TypeSkill:
+		return ColorBrightCyan
+	case TypePower:
+		return ColorGreen
+	case TypeStatus:
+		return ColorMagenta
+	case TypeCurse:
+		return ColorBrightMagenta
+	}
+	return ColorNone
+}
+
 // ── Vitals ────────────────────────────────────────────────────────────────────
 
 // What a fight is read off: Block in the shield's own colour, and a buff green

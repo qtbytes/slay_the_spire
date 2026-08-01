@@ -81,7 +81,12 @@ func (g *Game) printCombatState() {
 		if blocked || c.Type == core.TypeCurse || unaffordable {
 			affordable = "!"
 		}
-		fmt.Printf("  %s%2d. [%s] %-20s %s%s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c), g.blockGainTag(c))
+		// The name is painted by what the card is — the one question a hand is
+		// read for — and laid into its column against the plain name, since the
+		// column is what keeps the descriptions in line. See core.PadTo.
+		const nameColumn = 20
+		painted := core.PadTo(core.Paint(c.Type.Color(), name), name, nameColumn)
+		fmt.Printf("  %s%2d. [%s] %s %s%s%s\n", affordable, i+1, costLabel, painted, desc, g.attackDamageTag(c), g.blockGainTag(c))
 	}
 
 	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [L] relics   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
