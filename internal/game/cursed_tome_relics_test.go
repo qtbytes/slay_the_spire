@@ -250,8 +250,25 @@ func TestChooseDeckCard_ListsUnremovableCardsForOtherPrompts(t *testing.T) {
 
 // ─── N'loth's Gift ───────────────────────────────────────────────────────────
 
-// The Gift triples the rare slice of the reward rarity table.
+// The Gift triples the rare slice of the reward table. It triples the base, so
+// the run's rarity offset then moves a tripled number like any other.
 func TestNlothsGift_TriplesTheRareRewardChance(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.commonCardsSinceRare = -cardOffsetStart // offset 0: the base table, unshifted
+
+	plain := g.cardRewardOdds(false)
+	if plain.Rare != core.NormalCardOdds.Rare {
+		t.Fatalf("expected the base rare chance at a spent offset, got %d", plain.Rare)
+	}
+
+	g.player.Relics = append(g.player.Relics, nlothsGift)
+	if gifted := g.cardRewardOdds(false); gifted.Rare != plain.Rare*3 {
+		t.Fatalf("expected the Gift to triple %d, got %d", plain.Rare, gifted.Rare)
+	}
+
+	// And over a run's worth of rewards it does show up as more rares — though
+	// not three times as many, because the offset works against it: every rare
+	// the Gift buys resets the drought that was making rares likelier.
 	countRares := func(withGift bool) int {
 		g, _ := newTestGame(t)
 		g.rng = core.NewRng(7)
@@ -260,7 +277,7 @@ func TestNlothsGift_TriplesTheRareRewardChance(t *testing.T) {
 		}
 		rares := 0
 		for range 2000 {
-			for _, cd := range g.player.GenCardReward(g.rng, 1) {
+			for _, cd := range g.rollCardReward(1, false) {
 				if cd.Rarity == core.RarityRare {
 					rares++
 				}
@@ -268,19 +285,8 @@ func TestNlothsGift_TriplesTheRareRewardChance(t *testing.T) {
 		}
 		return rares
 	}
-
-	plain := countRares(false)
-	gifted := countRares(true)
-
-	if plain == 0 {
-		t.Fatal("expected some rare rewards without the Gift")
-	}
-	if gifted <= plain {
-		t.Fatalf("expected the Gift to raise rare rewards, got %d without and %d with", plain, gifted)
-	}
-	// Tripled odds should land far above double, well outside sampling noise.
-	if gifted < plain*2 {
-		t.Errorf("expected roughly triple the rares, got %d vs %d", gifted, plain)
+	if plain, gifted := countRares(false), countRares(true); gifted <= plain {
+		t.Errorf("expected the Gift to raise rare rewards, got %d without and %d with", plain, gifted)
 	}
 }
 
@@ -460,7 +466,7 @@ func TestCardRewards_StillOfferHealingCards(t *testing.T) {
 
 	seen := map[string]bool{}
 	for range 4000 {
-		for _, cd := range g.player.GenCardReward(g.rng, 3) {
+		for _, cd := range g.rollCardReward(3, false) {
 			seen[cd.Name] = true
 		}
 	}

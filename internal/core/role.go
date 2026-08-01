@@ -256,37 +256,28 @@ func (r *Role) PrintDeck() {
 	}
 }
 
-// GenCardReward rolls n distinct cards from this role's card pool.
-// Pass the run's Rng so results are seed-deterministic.
-func (r *Role) GenCardReward(rng *Rng, n int) []CardData {
-	return r.Pool.RollCardsRareWeighted(rng, n, r.rareRewardWeight())
+// GenCardReward rolls n distinct cards from this role's card pool, against the
+// odds the caller has worked out — which encounter this is, what the run is
+// carrying, and how long it has been since a Rare. Pass the run's Rng so results
+// are seed-deterministic.
+func (r *Role) GenCardReward(rng *Rng, n int, odds RarityOdds) []CardData {
+	return r.Pool.RollCards(rng, n, odds)
 }
 
 // GenRewardFromPool rolls n distinct cards from a pool that is not the role's
 // own — the colorless pool a Sensory Stone, a Toolbox or a shop shelf draws
-// from. It uses the same reward odds as the class pool, so N'loth's Gift widens
-// the rare slice of a colorless reward too.
-func (r *Role) GenRewardFromPool(rng *Rng, pool *CardPool, n int) []CardData {
+// from. Same odds as the class pool: a colorless reward is a card reward.
+func (r *Role) GenRewardFromPool(rng *Rng, pool *CardPool, n int, odds RarityOdds) []CardData {
 	if pool == nil {
 		return nil
 	}
-	// RollCardsRareWeighted re-rolls until it has n distinct cards, so asking a
-	// small pool for more than it holds would never return.
+	// RollCards re-rolls until it has n distinct cards, so asking a small pool
+	// for more than it holds would never return.
 	n = min(n, len(pool.Common)+len(pool.Uncommon)+len(pool.Rare))
 	if n <= 0 {
 		return nil
 	}
-	return pool.RollCardsRareWeighted(rng, n, r.rareRewardWeight())
-}
-
-// rareRewardWeight is the rare slice of the reward rarity table. N'loth's Gift
-// triples it. It is a passive read at the moment a reward is rolled rather than
-// a RelicBehavior, like the other reward-shaping relics.
-func (r *Role) rareRewardWeight() int {
-	if HasRelic(r.Relics, "N'loth's Gift") {
-		return weightRare * 3
-	}
-	return weightRare
+	return pool.RollCards(rng, n, odds)
 }
 
 // GenBossCardReward rolls n distinct Rare cards — an act boss's card reward.

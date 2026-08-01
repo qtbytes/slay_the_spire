@@ -29,8 +29,10 @@ func minFloor(n uint8) EventPrereq {
 	}
 }
 
+// CardRewardSource is whatever a drafted card reward is rolled from — the
+// player's own pool unless an event names another.
 type CardRewardSource interface {
-	GenCardReward(rng *core.Rng, n int) []core.CardData
+	GenCardReward(rng *core.Rng, n int, odds core.RarityOdds) []core.CardData
 }
 
 type EventAction interface {
@@ -765,7 +767,7 @@ func (d DraftCardReward) Apply(g *Game) {
 	if source == nil {
 		source = g.player
 	}
-	rewards := source.GenCardReward(g.rng, d.count)
+	rewards := g.noteCardReward(source.GenCardReward(g.rng, d.count, g.cardRewardOdds(false)))
 	if len(rewards) == 0 {
 		return
 	}

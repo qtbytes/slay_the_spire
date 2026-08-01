@@ -127,15 +127,94 @@ func (g *Game) relicRewardCardCount(base int) int {
 	return max(1, base)
 }
 
+// ── The card rarity offset ────────────────────────────────────────────────────
+//
+// A run that has not been shown a Rare in a while is shown one sooner, and a run
+// that has just been shown one is turned away from the next. The Card Rewards
+// wiki calls it the rarity offset: it starts at -5%, every Common rolled in a
+// card reward moves it 1% towards Rare, any Rare rolled resets it, and it stops
+// climbing at +40%.
+//
+// The -5% start is the reason a Rare cannot turn up in the first card reward of
+// a run: it is more than the 3% a normal fight offers, so there is no Rare
+// chance left at all. That is the rule, not an accident of it.
+//
+// It is held as the count of Commons since the last Rare rather than as the
+// offset itself, so the zero value is exactly the state a run starts in — a new
+// game, a test's game, and a save written before any of this existed all begin
+// where they should without anybody having to remember to set them.
+const (
+	cardOffsetStart = -5 // where a run begins, and where a Rare sends it back to
+	cardOffsetMax   = 40 // and no further, however long the drought
+)
+
+// cardRarityOffset is the run's current offset.
+func (g *Game) cardRarityOffset() int {
+	return min(cardOffsetStart+g.commonCardsSinceRare, cardOffsetMax)
+}
+
+// cardRewardOdds is the table a card reward rolls against: the encounter's own
+// base, widened at the Rare end by N'loth's Gift, then shifted by the offset.
+//
+// The relic goes first because it replaces the run's base chance rather than
+// scaling whatever the drought has made of it — a tripled 3% is 9%, which the
+// offset then moves like any other base.
+func (g *Game) cardRewardOdds(elite bool) core.RarityOdds {
+	odds := core.NormalCardOdds
+	if elite {
+		odds = core.EliteCardOdds
+	}
+	if g.player != nil && core.HasRelic(g.player.Relics, "N'loth's Gift") {
+		odds.Rare *= 3
+	}
+	return odds.WithOffset(g.cardRarityOffset())
+}
+
+// noteCardReward moves the offset by what a reward rolled and hands the cards
+// straight back, so a roll site cannot take its cards and forget to. Only card
+// rewards move it: the merchant reads the offset without touching it, and a
+// card conjured mid-combat is not a reward at all.
+func (g *Game) noteCardReward(rewards []core.CardData) []core.CardData {
+	for _, card := range rewards {
+		switch card.Rarity {
+		case core.RarityCommon:
+			g.commonCardsSinceRare++
+		case core.RarityRare:
+			g.commonCardsSinceRare = 0
+		}
+	}
+	return rewards
+}
+
+// rollCardReward is one card reward's worth of cards from the player's own pool.
+// Every card reward the run hands out is rolled here or in one of its two
+// siblings below, which is what keeps the offset honest.
+func (g *Game) rollCardReward(n int, elite bool) []core.CardData {
+	if g.player == nil {
+		return nil
+	}
+	return g.noteCardReward(g.player.GenCardReward(g.rng, n, g.cardRewardOdds(elite)))
+}
+
+// rollBossCardReward is the act boss's: rare all through, so it asks the offset
+// nothing — but the Rares it hands over reset it like any others.
+func (g *Game) rollBossCardReward(n int) []core.CardData {
+	if g.player == nil {
+		return nil
+	}
+	return g.noteCardReward(g.player.GenBossCardReward(g.rng, n))
+}
+
 // colorlessCardReward deals one card reward's worth of colorless cards: n
 // different cards — a reward never lists the same card twice — rolled on the
 // same rarity table a class card reward uses, which is what puts a colorless
-// reward within reach of N'loth's Gift.
+// reward within reach of N'loth's Gift and of the offset alike.
 func (g *Game) colorlessCardReward(n int) []core.CardData {
 	if g.player == nil {
 		return nil
 	}
-	return g.player.GenRewardFromPool(g.rng, core.NewCardPool(g.catalog.ColorlessRewards()), n)
+	pool := core.NewCardPool(g.catalog.ColorlessRewards())
+	return g.noteCardReward(g.player.GenRewardFromPool(g.rng, pool, n, g.cardRewardOdds(false)))
 }
 
 // singingBowlMaxHP is what the Bowl trades a card reward for.
@@ -390,7 +469,7 @@ func (g *Game) resolveTinyHouse() {
 	g.raiseMaxHP(5)
 	fmt.Printf("  Tiny House raises your Max HP to %d.\n", g.player.MAX_HP)
 
-	if rewards := g.player.GenCardReward(g.rng, g.relicRewardCardCount(3)); len(rewards) > 0 {
+	if rewards := g.rollCardReward(g.relicRewardCardCount(3), false); len(rewards) > 0 {
 		g.chooseCardReward(rewards, "  Tiny House offers a card:")
 	}
 
@@ -524,7 +603,7 @@ func (g *Game) resolveOrrery() {
 	const orreryPicks = 5
 	fmt.Printf("  Orrery offers %d cards to add to your deck:\n", orreryPicks)
 	for i := range orreryPicks {
-		rewards := g.player.GenCardReward(g.rng, 3)
+		rewards := g.rollCardReward(3, false)
 		if len(rewards) == 0 {
 			return
 		}

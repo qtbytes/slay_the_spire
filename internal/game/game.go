@@ -948,6 +948,9 @@ type Game struct {
 	questionRoomCount   int
 	potionDropChance    int
 	lastNormalEncounter string
+	// commonCardsSinceRare is the run's card rarity offset, held as the count it
+	// is derived from — see cardRarityOffset.
+	commonCardsSinceRare int
 	// relicPools is what the run has left to give, per pool, in the order it
 	// will give it — dealt once by initRelicPools and drawn down from the front.
 	relicPools map[string][]core.Relic
@@ -2087,7 +2090,7 @@ func (g *Game) runRestSite() {
 				if core.HasRelic(g.player.Relics, "Question Card") {
 					rewardCount++
 				}
-				rewards := g.player.GenCardReward(g.rng, rewardCount)
+				rewards := g.rollCardReward(rewardCount, false)
 				if len(rewards) > 0 {
 					g.chooseCardReward(rewards, "\n  Dream Catcher offers a card reward:")
 				}

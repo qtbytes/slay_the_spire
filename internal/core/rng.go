@@ -176,27 +176,72 @@ func NewCardPool(cards []CardData) *CardPool {
 	return pool
 }
 
-// Rarity weight table — matches Slay the Spire's approximate reward odds.
+// RarityOdds is a rarity table: the chance in a hundred of a Rare and of an
+// Uncommon, with Common taking whatever is left of the hundred. Common is not
+// stored because it is never the number being reasoned about — every rule that
+// bends these odds bends the top of the table and lets the bottom absorb it.
+type RarityOdds struct {
+	Rare     int
+	Uncommon int
+}
+
+// Common is the rest of the hundred.
+func (o RarityOdds) Common() int { return 100 - o.Rare - o.Uncommon }
+
+// The base tables, from the Card Rewards wiki page. What a card reward rolls
+// against depends on what was just beaten; a boss is not here because its reward
+// is rare all through and rolls no rarity at all (see RollRareCards).
 //
-//	Rare      3 %   (slots  0 –  2)
-//	Uncommon 37 %   (slots  3 – 39)
-//	Common   60 %   (slots 40 – 99)
-const (
-	weightRare     = 3
-	weightUncommon = 37
-	// weightCommon is the remainder up to 100
+// The shop's is here for the one thing it shares with the rewards: the rarity
+// offset applies to the merchant's shelf too, even though the shelf never moves
+// it.
+var (
+	NormalCardOdds = RarityOdds{Rare: 3, Uncommon: 37}
+	EliteCardOdds  = RarityOdds{Rare: 10, Uncommon: 40}
+	ShopCardOdds   = RarityOdds{Rare: 9, Uncommon: 37}
 )
 
-// rollRarity picks a rarity using the weight table, with rareWeight standing in
-// for the default rare slice so a relic can widen it (N'loth's Gift triples it).
-// If the winning bucket is empty it falls back to the next lower rarity.
-func (pool *CardPool) rollRarity(rng *Rng, rareWeight int) Rarity {
+// WithOffset shifts a table by the run's card rarity offset: the offset is added
+// to the Rare chance and taken out of the Common one, so a run that has gone
+// without a Rare grows more likely to be shown one and a run that has just seen
+// one is turned away from another.
+//
+// A negative offset larger than the Rare chance eats into Uncommon as well,
+// which is what happens at the start of every run: -5 against a base of 3 leaves
+// no chance of a Rare at all, an Uncommon chance of 35, and a Common chance of
+// 65. That is the rule that makes a Rare in the first card reward of a run
+// impossible rather than merely unlikely.
+func (o RarityOdds) WithOffset(offset int) RarityOdds {
+	common := min(max(o.Common()-offset, 0), 100)
+	rare := min(max(o.Rare+offset, 0), 100-common)
+	return RarityOdds{Rare: rare, Uncommon: 100 - rare - common}
+}
+
+// RollRarity picks one rarity from a table.
+func RollRarity(rng *Rng, odds RarityOdds) Rarity {
 	n := rng.Intn(100)
-	if n < rareWeight && len(pool.Rare) > 0 {
+	switch {
+	case n < odds.Rare:
 		return RarityRare
-	}
-	if n < rareWeight+weightUncommon && len(pool.Uncommon) > 0 {
+	case n < odds.Rare+odds.Uncommon:
 		return RarityUncommon
+	}
+	return RarityCommon
+}
+
+// rollRarity picks a rarity this pool can actually fill: if the winning bucket
+// is empty it falls back to the next lower rarity.
+func (pool *CardPool) rollRarity(rng *Rng, odds RarityOdds) Rarity {
+	switch RollRarity(rng, odds) {
+	case RarityRare:
+		if len(pool.Rare) > 0 {
+			return RarityRare
+		}
+		fallthrough
+	case RarityUncommon:
+		if len(pool.Uncommon) > 0 {
+			return RarityUncommon
+		}
 	}
 	return RarityCommon
 }
@@ -208,7 +253,7 @@ func (pool *CardPool) rollRarity(rng *Rng, rareWeight int) Rarity {
 // it rather than looping forever.
 func (pool *CardPool) RollRareCards(rng *Rng, n int) []CardData {
 	if len(pool.Rare) == 0 {
-		return pool.RollCards(rng, n)
+		return pool.RollCards(rng, n, NormalCardOdds)
 	}
 	n = min(n, len(pool.Rare))
 
@@ -226,22 +271,15 @@ func (pool *CardPool) RollRareCards(rng *Rng, n int) []CardData {
 }
 
 // RollCards draws n distinct cards from the pool for a reward screen.
-// Each card's rarity is chosen independently with the weighted table, then
+// Each card's rarity is chosen independently against the given table, then
 // a random card is picked from that rarity bucket.
 // Duplicate names are rejected and re-rolled automatically.
-func (pool *CardPool) RollCards(rng *Rng, n int) []CardData {
-	return pool.RollCardsRareWeighted(rng, n, weightRare)
-}
-
-// RollCardsRareWeighted is RollCards with the rare slice of the weight table
-// widened to rareWeight, which is how N'loth's Gift triples the rare odds
-// without every caller having to know about the relic.
-func (pool *CardPool) RollCardsRareWeighted(rng *Rng, n, rareWeight int) []CardData {
+func (pool *CardPool) RollCards(rng *Rng, n int, odds RarityOdds) []CardData {
 	seen := make(map[string]bool, n)
 	result := make([]CardData, 0, n)
 
 	for len(result) < n {
-		rarity := pool.rollRarity(rng, rareWeight)
+		rarity := pool.rollRarity(rng, odds)
 
 		var bucket []CardData
 		switch rarity {

@@ -163,9 +163,9 @@ func (g *Game) shopRollCard(cards []core.CardData) (core.CardData, bool) {
 	if len(cards) == 0 {
 		return core.CardData{}, false
 	}
-	weights := []int{54, 37, 9}
-	rarities := []core.Rarity{core.RarityCommon, core.RarityUncommon, core.RarityRare}
-	target := rarities[core.WeightedIndex(g.rng, weights)]
+	// The merchant's shelf is not a card reward: the offset applies to it, but
+	// nothing bought or passed over here moves it.
+	target := core.RollRarity(g.rng, core.ShopCardOdds.WithOffset(g.cardRarityOffset()))
 
 	var filtered []core.CardData
 	for _, c := range cards {

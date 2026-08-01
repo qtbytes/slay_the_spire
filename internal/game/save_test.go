@@ -46,6 +46,7 @@ func midRunGame(t *testing.T, catalog *cards.Catalog) *Game {
 	g.potionDropChance = 40
 	g.lastNormalEncounter = "Cultist"
 	g.lastCombatWasElite = true
+	g.commonCardsSinceRare = 12 // a run part-way into a rare drought
 	// A run part-way through its relics: the Common pool drawn down to three, in
 	// the order it will give them up. Losing this is losing the promise that a
 	// relic appears once — a reloaded run would deal itself a fresh set.
@@ -139,6 +140,11 @@ func TestSaveLoad_RoundTrip(t *testing.T) {
 	}
 	if loaded.combatCount != 3 || loaded.floor != 2 || !loaded.lastCombatWasElite {
 		t.Fatalf("bookkeeping not restored")
+	}
+	// The rarity offset is the run's memory of how long it has gone without a
+	// Rare; a reload that forgot it would hand the next reward the wrong odds.
+	if loaded.commonCardsSinceRare != g.commonCardsSinceRare {
+		t.Fatalf("card rarity offset not restored: got %d want %d", loaded.commonCardsSinceRare, g.commonCardsSinceRare)
 	}
 	if loaded.keys != (spireKeys{Ruby: true, Sapphire: true}) {
 		t.Fatalf("keys not restored: %+v", loaded.keys)

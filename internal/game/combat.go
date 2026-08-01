@@ -2342,10 +2342,14 @@ func (g *Game) presentCombatRewards() {
 				seen[card.Name] = true
 				rewards = append(rewards, card)
 			}
+			// The Shard draws flat across every colour rather than rolling a
+			// rarity, so it reads no odds — but what it shows is still a card
+			// reward, and the offset answers to what the run has been shown.
+			g.noteCardReward(rewards)
 		} else if isBoss {
-			rewards = g.player.GenBossCardReward(g.rng, rewardCount)
+			rewards = g.rollBossCardReward(rewardCount)
 		} else {
-			rewards = g.player.GenCardReward(g.rng, rewardCount)
+			rewards = g.rollCardReward(rewardCount, isElite)
 		}
 		// The act's upgrade roll first, then the eggs, so a card the act already
 		// upgraded is not counted twice and the rows show what will be taken.

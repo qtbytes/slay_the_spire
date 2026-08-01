@@ -12,6 +12,114 @@ import (
 // The combat reward screen: what a fight pays out, and the relics that reshape
 // it (combat.go's presentCombatRewards, relics.go's chooseCardReward).
 
+// ─── The card rarity offset ──────────────────────────────────────────────────
+
+// The bug this rules out: Blood for Blood, Offering and Infernal Blade offered
+// on floor 1 — a Rare in the first card reward of a run. The offset starts at
+// -5, which is more than the 3 a normal fight offers, so there is no rare chance
+// left to roll against. Not unlikely: impossible.
+func TestCardReward_NoRareInTheFirstRewardOfARun(t *testing.T) {
+	for seed := range uint64(300) {
+		g, _ := newTestGame(t)
+		g.rng = core.NewRng(seed)
+
+		for _, cd := range g.rollCardReward(3, false) {
+			if cd.Rarity == core.RarityRare {
+				t.Fatalf("seed %d: %s, a Rare, in the first card reward of a run", seed, cd.Name)
+			}
+		}
+	}
+}
+
+// An elite is a better table than a normal fight — and good enough that the
+// opening offset only trims it rather than closing it.
+func TestCardRewardOdds_EliteIsItsOwnTable(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	normal, elite := g.cardRewardOdds(false), g.cardRewardOdds(true)
+	if normal.Rare != 0 {
+		t.Fatalf("expected no rare chance in a run's first normal reward, got %d", normal.Rare)
+	}
+	if elite.Rare == 0 || elite.Rare <= normal.Rare {
+		t.Fatalf("expected an elite to offer more rares than a normal fight, got %d vs %d", elite.Rare, normal.Rare)
+	}
+	if elite.Uncommon <= normal.Uncommon {
+		t.Fatalf("expected an elite to offer more uncommons too, got %d vs %d", elite.Uncommon, normal.Uncommon)
+	}
+}
+
+// The offset walks: a Common moves it towards Rare, a Rare sends it back to the
+// start, and it stops climbing at the cap.
+func TestCardRarityOffset_WalksWithWhatIsRolled(t *testing.T) {
+	g, _ := newTestGame(t)
+	if got := g.cardRarityOffset(); got != cardOffsetStart {
+		t.Fatalf("expected a run to open at %d, got %d", cardOffsetStart, got)
+	}
+
+	g.noteCardReward([]core.CardData{{Rarity: core.RarityCommon}, {Rarity: core.RarityCommon}})
+	if got := g.cardRarityOffset(); got != cardOffsetStart+2 {
+		t.Fatalf("expected two Commons to move the offset to %d, got %d", cardOffsetStart+2, got)
+	}
+
+	g.noteCardReward([]core.CardData{{Rarity: core.RarityUncommon}})
+	if got := g.cardRarityOffset(); got != cardOffsetStart+2 {
+		t.Fatalf("expected an Uncommon to leave the offset alone, got %d", got)
+	}
+
+	g.noteCardReward([]core.CardData{{Rarity: core.RarityRare}})
+	if got := g.cardRarityOffset(); got != cardOffsetStart {
+		t.Fatalf("expected a Rare to reset the offset to %d, got %d", cardOffsetStart, got)
+	}
+
+	for range 200 {
+		g.noteCardReward([]core.CardData{{Rarity: core.RarityCommon}})
+	}
+	if got := g.cardRarityOffset(); got != cardOffsetMax {
+		t.Fatalf("expected the offset to stop at %d, got %d", cardOffsetMax, got)
+	}
+}
+
+// The boss's reward asks the offset nothing — it is rare all through whatever
+// the run has been shown — but the Rares it hands over reset it like any other.
+func TestBossCardReward_ResetsTheOffsetItDoesNotRead(t *testing.T) {
+	g, _ := newTestGame(t)
+	for range 20 {
+		g.noteCardReward([]core.CardData{{Rarity: core.RarityCommon}})
+	}
+	before := g.cardRarityOffset()
+
+	rewards := g.rollBossCardReward(3)
+	if len(rewards) == 0 {
+		t.Fatal("expected the boss to offer cards")
+	}
+	for _, cd := range rewards {
+		if cd.Rarity != core.RarityRare {
+			t.Fatalf("expected a boss reward of Rares, got %s (%s)", cd.Name, cd.Rarity)
+		}
+	}
+	if before == cardOffsetStart {
+		t.Fatal("precondition: the offset should have been away from its start")
+	}
+	if got := g.cardRarityOffset(); got != cardOffsetStart {
+		t.Fatalf("expected the boss's Rares to reset the offset to %d, got %d", cardOffsetStart, got)
+	}
+}
+
+// The merchant reads the offset and leaves it where it found it: a shelf is not
+// a card reward, however many cards are on it.
+func TestShop_ReadsTheRarityOffsetWithoutMovingIt(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Gold = 1000
+	g.queuedInputs = []uint{15} // leave
+
+	before := g.cardRarityOffset()
+	captureStdout(t, func() { g.runShop() })
+
+	if got := g.cardRarityOffset(); got != before {
+		t.Fatalf("expected the shelf to leave the offset at %d, got %d", before, got)
+	}
+}
+
 func TestGrantCombatRewards_GoldenIdolAddsBonusToRewardGoldOnly(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = nil
@@ -278,16 +386,23 @@ func TestSingingBowl_AbsentFromRewardsWithoutTheRelic(t *testing.T) {
 	}
 }
 
-// N'loth's Gift triples the rare slice of the reward table — including for the
-// colorless rewards a Sensory Stone or a Toolbox deals.
-func TestNlothsGift_WidensRareOddsForColorlessRewards(t *testing.T) {
-	rares := func(withGift bool) int {
+// A colorless reward is a card reward and reads the same table: the offset
+// decides whether a rare is possible at all, and N'loth's Gift buys back some of
+// what the opening offset takes away.
+//
+// The colorless pool holds no Commons, so nothing in a colorless reward can move
+// the offset upwards — it is the class rewards a run collects that open this
+// door. The offset is pinned here for that reason: a rare would otherwise reset
+// it and the rest of the sample would be rolled at a different table.
+func TestColorlessReward_ReadsTheCardRewardOdds(t *testing.T) {
+	rares := func(commonsSinceRare int, withGift bool) int {
 		g, _ := newTestGame(t)
 		if withGift {
 			g.player.Relics = append(g.player.Relics, nlothsGift)
 		}
 		count := 0
-		for range 500 {
+		for range 300 {
+			g.commonCardsSinceRare = commonsSinceRare
 			for _, cd := range g.colorlessCardReward(3) {
 				if cd.Rarity == core.RarityRare {
 					count++
@@ -297,12 +412,17 @@ func TestNlothsGift_WidensRareOddsForColorlessRewards(t *testing.T) {
 		return count
 	}
 
-	plain, gifted := rares(false), rares(true)
-	if plain == 0 {
-		t.Fatal("expected some rare colorless cards without the relic")
+	// At the start of a run there is no rare chance to spend, here or anywhere.
+	if got := rares(0, false); got != 0 {
+		t.Fatalf("expected no rare colorless cards at the opening offset, got %d", got)
 	}
-	if gifted < plain*2 {
-		t.Fatalf("expected N'loth's Gift to roughly triple the rares, got %d -> %d", plain, gifted)
+	// The Gift's tripled base outlives that offset, so some get through.
+	if got := rares(0, true); got == 0 {
+		t.Fatal("expected N'loth's Gift to buy back a rare chance at the opening offset")
+	}
+	// And a run that has gone a long way without a rare opens it wide.
+	if short, long := rares(5, false), rares(45, false); long <= short {
+		t.Fatalf("expected a drought to raise rare colorless cards, got %d then %d", short, long)
 	}
 }
 
@@ -366,7 +486,7 @@ func TestCardReward_ActUpgradeChance(t *testing.T) {
 		g.act = act
 		count := 0
 		for range 200 {
-			for _, cd := range g.applyActUpgradeChance(g.player.GenCardReward(g.rng, 3)) {
+			for _, cd := range g.applyActUpgradeChance(g.rollCardReward(3, false)) {
 				if cd.Upgraded {
 					count++
 				}
@@ -485,7 +605,7 @@ func TestGrantCombatRewards_NonBossCardRewardKeepsWeightedRarity(t *testing.T) {
 
 	rare, total := 0, 0
 	for range 40 {
-		for _, c := range g.player.GenCardReward(g.rng, 3) {
+		for _, c := range g.rollCardReward(3, false) {
 			total++
 			if c.Rarity == core.RarityRare {
 				rare++
