@@ -2320,33 +2320,11 @@ func (g *Game) presentCombatRewards() {
 	rewardCount := g.relicRewardCardCount(3)
 	cardRewards := make([][]core.CardData, 0, 2)
 	generateCardReward := func() []core.CardData {
+		// Which pool a reward is drawn from — the class's own or every colour at
+		// once under a Prismatic Shard — is the roll's business, not this
+		// screen's. All this decides is whether a boss is being paid.
 		var rewards []core.CardData
-		if core.HasRelic(g.player.Relics, "Prismatic Shard") && g.catalog != nil {
-			colorless := g.catalog.ColorlessRewards()
-			pool := make([]core.CardData, 0, len(colorless)+len(g.catalog.Ironclad)+len(g.catalog.Silent)+len(g.catalog.Defect)+len(g.catalog.Watcher))
-			pool = append(pool, colorless...)
-			pool = append(pool, g.catalog.Ironclad...)
-			pool = append(pool, g.catalog.Silent...)
-			pool = append(pool, g.catalog.Defect...)
-			pool = append(pool, g.catalog.Watcher...)
-
-			seen := make(map[string]bool, rewardCount)
-			for len(rewards) < rewardCount && len(seen) < len(pool) {
-				card := pool[g.rng.Intn(len(pool))]
-				if card.Rarity == core.RarityBasic || card.Unplayable || seen[card.Name] {
-					continue
-				}
-				if isBoss && card.Rarity != core.RarityRare {
-					continue
-				}
-				seen[card.Name] = true
-				rewards = append(rewards, card)
-			}
-			// The Shard draws flat across every colour rather than rolling a
-			// rarity, so it reads no odds — but what it shows is still a card
-			// reward, and the offset answers to what the run has been shown.
-			g.noteCardReward(rewards)
-		} else if isBoss {
+		if isBoss {
 			rewards = g.rollBossCardReward(rewardCount)
 		} else {
 			rewards = g.rollCardReward(rewardCount, isElite)

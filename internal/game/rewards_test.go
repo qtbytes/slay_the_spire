@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 )
 
@@ -136,18 +137,141 @@ func TestGrantCombatRewards_GoldenIdolAddsBonusToRewardGoldOnly(t *testing.T) {
 	}
 }
 
-func TestGrantCombatRewards_PrismaticShardOffersFourCards(t *testing.T) {
+// ─── Prismatic Shard ─────────────────────────────────────────────────────────
+
+var prismaticShard = core.Relic{
+	Name: "Prismatic Shard",
+	Desc: "Combat reward screens now contain Colorless cards and cards from other colors.",
+}
+
+// cardColour names the catalog group a card came from, which is the only way to
+// tell a Silent card from an Ironclad one from the outside.
+func cardColour(catalog *cards.Catalog, name string) string {
+	for _, group := range []struct {
+		colour string
+		cards  []core.CardData
+	}{
+		{"Ironclad", catalog.Ironclad},
+		{"Silent", catalog.Silent},
+		{"Defect", catalog.Defect},
+		{"Watcher", catalog.Watcher},
+		{"Colorless", catalog.Colorless},
+	} {
+		for _, cd := range group.cards {
+			if cd.Name == name {
+				return group.colour
+			}
+		}
+	}
+	return "unknown"
+}
+
+func TestGrantCombatRewards_PrismaticShardRewardCanStillBeSkipped(t *testing.T) {
 	g, _ := newTestGame(t)
-	g.player.Relics = append(g.player.Relics, core.Relic{
-		Name: "Prismatic Shard",
-		Desc: "Combat reward screens now contain Colorless cards and cards from other colors.",
-	})
+	g.player.Relics = append(g.player.Relics, prismaticShard)
 
 	beforeDeck := len(g.player.Deck)
 	g.grantCombatRewards()
 
 	if len(g.player.Deck) != beforeDeck {
 		t.Fatalf("expected skipping Prismatic Shard reward to keep deck size %d, got %d", beforeDeck, len(g.player.Deck))
+	}
+}
+
+// The Shard widens what a reward may contain, to every colour and the colorless
+// cards, with the run's own class still among them.
+func TestPrismaticShard_DrawsRewardsFromEveryColour(t *testing.T) {
+	seenColours := func(withShard bool) map[string]bool {
+		g, catalog := newTestGame(t)
+		if withShard {
+			g.player.Relics = append(g.player.Relics, prismaticShard)
+		}
+		seen := map[string]bool{}
+		for range 200 {
+			for _, cd := range g.rollCardReward(3, false) {
+				seen[cardColour(catalog, cd.Name)] = true
+			}
+		}
+		return seen
+	}
+
+	for _, colour := range []string{"Ironclad", "Silent", "Defect", "Watcher", "Colorless"} {
+		if !seenColours(true)[colour] {
+			t.Errorf("expected the Shard to reach %s cards", colour)
+		}
+	}
+
+	plain := seenColours(false)
+	if len(plain) != 1 || !plain["Ironclad"] {
+		t.Fatalf("expected a reward without the Shard to be the class's own, got %v", plain)
+	}
+}
+
+// The Shard changes what a reward may contain and nothing about how it is
+// rolled: the rarity table is still the encounter's, still shifted by the run's
+// offset. It used to draw flat across every colour, which handed out Rares on
+// floor 1 — a pool that size is a third Rares.
+func TestPrismaticShard_LeavesTheRarityRulesAlone(t *testing.T) {
+	for seed := range uint64(100) {
+		g, _ := newTestGame(t)
+		g.rng = core.NewRng(seed)
+		g.player.Relics = append(g.player.Relics, prismaticShard)
+
+		for _, cd := range g.rollCardReward(3, false) {
+			if cd.Rarity == core.RarityRare {
+				t.Fatalf("seed %d: %s, a Rare, in the first card reward of a run", seed, cd.Name)
+			}
+		}
+	}
+
+	// And what it rolls still moves the offset, so a Shard run is not a run
+	// without a drought counter.
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, prismaticShard)
+	before := g.cardRarityOffset()
+	for range 20 {
+		g.rollCardReward(3, false)
+	}
+	if g.cardRarityOffset() == before {
+		t.Fatal("expected the Shard's rewards to move the rarity offset like any other")
+	}
+}
+
+// A boss chest is a card reward that names no colour, so the Shard reaches it —
+// without touching the one thing a boss reward promises, which is Rares.
+func TestPrismaticShard_BossRewardIsStillRareAllThrough(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, prismaticShard)
+
+	foreign := false
+	for range 100 {
+		for _, cd := range g.rollBossCardReward(3) {
+			if cd.Rarity != core.RarityRare {
+				t.Fatalf("expected a boss reward of Rares, got %s (%s)", cd.Name, cd.Rarity)
+			}
+			if cardColour(catalog, cd.Name) != "Ironclad" {
+				foreign = true
+			}
+		}
+	}
+	if !foreign {
+		t.Fatal("expected the boss chest to reach other colours under the Shard")
+	}
+}
+
+// A reward that asks for a colour by name is not the Shard's business: the
+// Sensory Stone and the merchant's colorless shelf said colorless and get
+// colorless.
+func TestPrismaticShard_LeavesColorlessRewardsAlone(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, prismaticShard)
+
+	for range 50 {
+		for _, cd := range g.colorlessCardReward(3) {
+			if colour := cardColour(catalog, cd.Name); colour != "Colorless" {
+				t.Fatalf("expected a colorless reward to stay colorless, got %s (%s)", cd.Name, colour)
+			}
+		}
 	}
 }
 

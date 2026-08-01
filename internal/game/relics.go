@@ -186,21 +186,73 @@ func (g *Game) noteCardReward(rewards []core.CardData) []core.CardData {
 	return rewards
 }
 
-// rollCardReward is one card reward's worth of cards from the player's own pool.
-// Every card reward the run hands out is rolled here or in one of its two
-// siblings below, which is what keeps the offset honest.
+// prismaticRewardPool is what a card reward draws from while Prismatic Shard is
+// held: every class's cards and the colorless ones, bucketed by rarity like any
+// other pool. It returns nil when the relic is not held, which is how the roll
+// sites below ask whether the Shard is in play at all.
+//
+// The Shard widens what a reward may contain and changes nothing about how it is
+// rolled. The rarity table is still the encounter's, still shifted by the run's
+// offset, still tripled at the top by N'loth's Gift — a reward is simply drawn
+// from a larger deck of possibilities.
+//
+// Unplayable cards are dropped on the way in: another class's Status is not a
+// reward, whatever colour it is.
+func (g *Game) prismaticRewardPool() *core.CardPool {
+	if g == nil || g.catalog == nil || g.player == nil {
+		return nil
+	}
+	if !core.HasRelic(g.player.Relics, "Prismatic Shard") {
+		return nil
+	}
+	every := [][]core.CardData{
+		g.catalog.ColorlessRewards(),
+		g.catalog.Ironclad,
+		g.catalog.Silent,
+		g.catalog.Defect,
+		g.catalog.Watcher,
+	}
+	cards := make([]core.CardData, 0, 512)
+	for _, group := range every {
+		for _, cd := range group {
+			if !cd.Unplayable {
+				cards = append(cards, cd)
+			}
+		}
+	}
+	return core.NewCardPool(cards)
+}
+
+// rollCardReward is one card reward's worth of cards, from the player's own pool
+// or from every colour at once if the run is carrying a Prismatic Shard.
+//
+// Every card reward the run hands out is rolled here or in its sibling below,
+// which is what keeps both rules honest: the offset moves for all of them, and
+// the Shard reaches all of them. That is the relic as the wiki describes it
+// rather than as its own text does — a Dream Catcher, a Tiny House and an Orrery
+// are card rewards that name no colour, so the Shard colours them too. The
+// Sensory Stone and the merchant's colorless shelf ask for colorless cards by
+// name and do not come through here; the Library's twenty is not a reward.
 func (g *Game) rollCardReward(n int, elite bool) []core.CardData {
 	if g.player == nil {
 		return nil
 	}
-	return g.noteCardReward(g.player.GenCardReward(g.rng, n, g.cardRewardOdds(elite)))
+	odds := g.cardRewardOdds(elite)
+	if pool := g.prismaticRewardPool(); pool != nil {
+		return g.noteCardReward(g.player.GenRewardFromPool(g.rng, pool, n, odds))
+	}
+	return g.noteCardReward(g.player.GenCardReward(g.rng, n, odds))
 }
 
 // rollBossCardReward is the act boss's: rare all through, so it asks the offset
-// nothing — but the Rares it hands over reset it like any others.
+// nothing — but the Rares it hands over reset it like any others, and the Shard
+// widens which class's Rares they may be.
 func (g *Game) rollBossCardReward(n int) []core.CardData {
 	if g.player == nil {
 		return nil
+	}
+	if pool := g.prismaticRewardPool(); pool != nil {
+		return g.noteCardReward(pool.RollRareCards(g.rng, n))
 	}
 	return g.noteCardReward(g.player.GenBossCardReward(g.rng, n))
 }
