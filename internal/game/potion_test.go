@@ -535,8 +535,13 @@ func TestDistilledChaos_PlaysTheTopThreeDrawPileCards(t *testing.T) {
 		mustIroncladCard(t, catalog, "Strike"),
 		mustIroncladCard(t, catalog, "Strike"),
 	}
+	g.player.Energy = 1
 
 	drinkPotion(t, g, "Distilled Chaos")
+
+	if got := g.player.Energy; got != 1 {
+		t.Fatalf("expected the potion to pay for its own plays, energy 1 -> %d", got)
+	}
 
 	// Three Strikes at 6, played off the top and free — the potion pays, not the
 	// energy pool.

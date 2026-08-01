@@ -11,6 +11,61 @@ import (
 // The combat loop itself: whose Block survives whose turn, what a full hand
 // does to a draw, and which pool a fight is drawn from.
 
+// ─── Cards played by something other than the player ─────────────────────────
+
+// A card the player did not choose is not a card the player pays for. A Havoc,
+// a Mayhem and a Distilled Chaos all throw the top of the draw pile, and it used
+// to be charged at its printed price — which is how a turn holding 1 energy
+// ended it at -2 after three cards came off the top.
+func TestFreePlays_DoNotSpendEnergy(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{newDummyEnemy(80)}
+	g.player.Hand = nil
+	// Three cards worth 6 energy between them, played with 1 in the pool.
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Bludgeon"), // 3
+		mustIroncladCard(t, catalog, "Bash"),     // 2
+		mustIroncladCard(t, catalog, "Strike"),   // 1
+	}
+	g.player.Energy = 1
+
+	captureStdout(t, func() {
+		for range 3 {
+			g.PlayTopDrawCardDirect(false)
+		}
+	})
+
+	if got := g.player.Energy; got != 1 {
+		t.Fatalf("expected the pool untouched by cards it did not pay for, got %d", got)
+	}
+	if got := len(g.player.DrawPile); got != 0 {
+		t.Fatalf("expected all three played off the top, %d left", got)
+	}
+	if got := len(g.player.DiscardPile); got != 3 {
+		t.Fatalf("expected the three plays to land in the discard, got %d", got)
+	}
+}
+
+// An X card is the exception, and by its own text: it asks how much energy there
+// is and takes it, whoever threw the card.
+func TestFreePlays_XCardsStillSpendThePool(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(80)
+	g.foes = []*en.Enemy{foe}
+	g.player.Hand = nil
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Whirlwind")}
+	g.player.Energy = 2
+
+	captureStdout(t, func() { g.PlayTopDrawCardDirect(false) })
+
+	if got := g.player.Energy; got != 0 {
+		t.Fatalf("expected the X card to drain the pool, energy 2 -> %d", got)
+	}
+	if got := foe.HP; got != 80-10 {
+		t.Fatalf("expected two swings of 5 (80 -> 70), got %d", got)
+	}
+}
+
 // ─── The end of a turn ───────────────────────────────────────────────────────
 
 // Relics, then powers, then the cards in hand. A Plated Armor grants its Block

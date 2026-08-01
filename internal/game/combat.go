@@ -789,10 +789,9 @@ func (g *Game) MoveDrawTopToHand() *core.Card {
 	return card
 }
 
-func (g *Game) PlayTopDrawCard(exhaust bool) bool {
-	return g.PlayTopDrawCardDirect(exhaust)
-}
-
+// PlayTopDrawCardDirect plays the top card of the draw pile, which is what a
+// Havoc, a Mayhem and a Distilled Chaos all do. The play is free: the player did
+// not choose the card and does not pay for it.
 func (g *Game) PlayTopDrawCardDirect(exhaust bool) bool {
 	if len(g.player.DrawPile) == 0 {
 		return false
@@ -806,7 +805,7 @@ func (g *Game) PlayTopDrawCardDirect(exhaust bool) bool {
 	if exhaust {
 		card.ForceExhaust()
 	}
-	return g.playResolvedCard(card, true)
+	return g.playResolvedCard(card, true, true)
 }
 
 func (g *Game) UpgradeHandCard(idx int) {
@@ -1272,7 +1271,7 @@ func (g *Game) DealRawDamageToRole(target *core.Combatant, amount int) {
 func (g *Game) playCard(handIdx int) {
 	card := g.player.Hand[handIdx]
 	g.player.Hand = append(g.player.Hand[:handIdx], g.player.Hand[handIdx+1:]...)
-	if g.playResolvedCard(card, false) || card == nil {
+	if g.playResolvedCard(card, false, false) || card == nil {
 		return
 	}
 	// The play was cancelled at the target prompt, so nothing was spent and the
@@ -1424,7 +1423,10 @@ func (g *Game) willExhaustOnPlay(card *core.Card) bool {
 	return g.relicUnlocksCard(card)
 }
 
-func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
+// free marks a play the player is not paying for: the card was thrown by
+// something else — Havoc, Mayhem, a Distilled Chaos — rather than chosen out of
+// hand. Everything else about it is an ordinary play.
+func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) bool {
 	if card == nil {
 		return false
 	}
@@ -1443,12 +1445,21 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	// The driver banks that here because it charges the card before the effect
 	// runs — an effect reading the energy pool itself would always see 0.
 	g.xCostEnergy = 0
-	if cost == core.CostX {
+	switch {
+	case cost == core.CostX:
+		// X spends the pool by its own text, whoever threw the card: a Whirlwind
+		// a Havoc turns up still asks how much energy there is and still takes
+		// it.
 		cost = g.player.Energy
 		g.xCostEnergy = cost
 		if core.HasRelic(g.player.Relics, "Chemical X") {
 			g.xCostEnergy += 2
 		}
+	case free:
+		// Nothing was chosen, so nothing is charged. Three cards off the top of
+		// the draw pile used to cost their printed price, which is how a turn
+		// with 1 energy in the pool ended it at -2.
+		cost = 0
 	}
 	// Any sentinel still left here is core.CostUnplayable — a Status played through
 	// Medical Kit. It is free, not worth -2 energy back.

@@ -427,6 +427,10 @@ func TestHavoc_PlaysTopCardAndExhaustsIt(t *testing.T) {
 
 	g.playCard(0)
 
+	// Havoc's own 1 is the whole bill: the card it turns up is free.
+	if got := g.player.Energy; got != 2 {
+		t.Fatalf("expected only Havoc's own cost spent, energy 3 -> %d", got)
+	}
 	if got := enemy.HP; got != 14 {
 		t.Fatalf("expected Havoc to play top Strike for 6 damage, got enemy HP %d", got)
 	}
