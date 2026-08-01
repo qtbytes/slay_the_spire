@@ -1067,20 +1067,32 @@ func (g *Game) RecordAttackResult(target *core.Combatant, hpBefore, hpAfter, blo
 		return
 	}
 	g.player.LastAttackUnblockedDamage = max(int(hpBefore-hpAfter), 0)
-	// Fatal is only ever a non-minion kill, so Feed and Ritual Dagger cannot be
-	// fed on summoned help. https://slay-the-spire.fandom.com/wiki/Minion
-	g.player.LastAttackFatal = hpBefore > 0 && hpAfter == 0 && !g.isMinion(target)
+
+	fatal := hpBefore > 0 && hpAfter == 0
+	if foe := g.enemyFor(target); foe != nil {
+		// Two kills that are not kills, and neither pays what a kill pays —
+		// Feed's Max HP, the Ritual Dagger's damage, the Hand of Greed's gold.
+		//
+		// A minion was summoned rather than fought, so felling it is not felling
+		// anything (https://slay-the-spire.fandom.com/wiki/Minion). And an enemy
+		// its kin will haul back up has not died at all: a Darkling at 0 HP with
+		// a Darkling still standing is Half-Dead, which is a state it is in and
+		// not a body — the same question removeDead asks before it announces a
+		// slaying.
+		fatal = fatal && !foe.Minion && !(foe.Undying != nil && foe.Undying(foe))
+	}
+	g.player.LastAttackFatal = fatal
 }
 
-// isMinion reports whether the combatant is one of the enemies on the field and
-// arrived as a summon.
-func (g *Game) isMinion(target *core.Combatant) bool {
+// enemyFor finds the enemy a combatant is the fighting half of, or nil when it
+// belongs to nobody on the field — the player, or an enemy already removed.
+func (g *Game) enemyFor(target *core.Combatant) *en.Enemy {
 	for _, e := range g.foes {
-		if &e.Combatant == target {
-			return e.Minion
+		if e != nil && &e.Combatant == target {
+			return e
 		}
 	}
-	return false
+	return nil
 }
 
 func (g *Game) RandomAttackCard() *core.Card {

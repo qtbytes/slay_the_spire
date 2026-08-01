@@ -600,6 +600,53 @@ func TestFeed_IsNotFatalOnAMinion(t *testing.T) {
 	}
 }
 
+// An enemy its kin will haul back up has not been killed. A Darkling at 0 HP
+// with a Darkling still standing is Half-Dead — it keeps its place in the
+// line-up and gets up again — so Feed is owed nothing for putting it there.
+func TestFeed_IsNotFatalOnAnEnemyItsKinRevive(t *testing.T) {
+	g, catalog := newTestGame(t)
+	feed := mustIroncladCard(t, catalog, "Feed")
+
+	dying, standing := newDummyEnemy(5), newDummyEnemy(50)
+	g.foes = []*en.Enemy{dying, standing}
+	for _, d := range g.foes {
+		d.Allies = &g.foes
+		d.Undying = func(e *en.Enemy) bool {
+			for _, ally := range g.foes {
+				if ally != e && ally.HP > 0 {
+					return true
+				}
+			}
+			return false
+		}
+	}
+
+	beforeMax := g.player.MAX_HP
+	captureStdout(t, func() { feed.Effect(g, g.player, &dying.Combatant, feed) })
+
+	if dying.HP != 0 {
+		t.Fatalf("expected Feed to put the 5 HP enemy down, got %d HP", dying.HP)
+	}
+	if g.LastAttackWasFatal() {
+		t.Fatal("expected an enemy that gets back up not to count as a kill")
+	}
+	if g.player.MAX_HP != beforeMax {
+		t.Fatalf("expected no Max HP from a Half-Dead enemy, got %d -> %d", beforeMax, g.player.MAX_HP)
+	}
+
+	// The last of them is a real kill, and pays.
+	standing.HP = 0
+	dying.HP = 5
+	captureStdout(t, func() { feed.Effect(g, g.player, &dying.Combatant, feed) })
+
+	if !g.LastAttackWasFatal() {
+		t.Fatal("expected the last of them to be a kill")
+	}
+	if g.player.MAX_HP != beforeMax+3 {
+		t.Fatalf("expected Feed to pay for the last one, got %d -> %d", beforeMax, g.player.MAX_HP)
+	}
+}
+
 // TestFeed_NonFatalAfterPriorKillDoesNotRaiseMaxHP guards the stale-flag bug:
 // after a prior fatal attack, playing Feed on a target it does NOT kill must not
 // raise Max HP. It records its own hit rather than reading LastAttackFatal.
