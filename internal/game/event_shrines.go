@@ -45,8 +45,12 @@ func (r RemoveChosenPotion) Apply(g *Game) {
 		return
 	}
 	idx := g.choosePotionFromInventory("  Choose a potion to give away:", false)
-	if idx >= 0 {
-		g.RemovePotionAt(idx)
+	if idx < 0 || idx >= len(g.player.Potions) {
+		return
+	}
+	given := g.player.Potions[idx]
+	if g.RemovePotionAt(idx) {
+		fmt.Printf("  You give away the %s.\n", given.Name)
 	}
 }
 

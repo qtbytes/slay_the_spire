@@ -431,6 +431,64 @@ func TestBlessingOfTheForge_NothingToUpgradeKeepsThePotion(t *testing.T) {
 
 // drinkPotion puts one potion on the belt and drinks it in combat, returning what
 // it printed. The belt is otherwise empty, so the potion is always at index 0.
+// A potion that was drunk was not "removed", and the one named is the one that
+// was drunk. Both were wrong at once: the belt was shortened first and the name
+// read back out of the gap, so using the second of three announced the third.
+func TestUsePotion_NamesThePotionUsedAndSaysItWasUsed(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.MAX_HP = 80
+	g.player.Potions = []core.Potion{
+		{Name: "Entropic Brew", Desc: "Fill all your empty potion slots with random potions."},
+		{Name: "Fruit Juice", Desc: "Raise your Max HP by 5."},
+		{Name: "Distilled Chaos", Desc: "Play the top 3 cards of your draw pile."},
+	}
+
+	out := captureStdout(t, func() {
+		if !g.usePotion(1, false) {
+			t.Fatal("expected Fruit Juice to be drinkable outside combat")
+		}
+	})
+
+	if !strings.Contains(out, "(Fruit Juice used.)") {
+		t.Fatalf("expected the potion drunk to be named as used, got:\n%s", out)
+	}
+	if strings.Contains(out, "Distilled Chaos") {
+		t.Fatalf("expected the potion after it to go unmentioned, got:\n%s", out)
+	}
+	if strings.Contains(out, "Removed potion") {
+		t.Fatalf("expected a drunk potion not to read as removed, got:\n%s", out)
+	}
+
+	left := []string{}
+	for _, p := range g.player.Potions {
+		left = append(left, p.Name)
+	}
+	if len(left) != 2 || left[0] != "Entropic Brew" || left[1] != "Distilled Chaos" {
+		t.Fatalf("expected the Fruit Juice off the belt and the rest kept, got %v", left)
+	}
+}
+
+// A potion given away at a shrine is given away, and named right for the same
+// reason.
+func TestRemoveChosenPotion_NamesWhatWasGivenAway(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{
+		{Name: "Entropic Brew"},
+		{Name: "Fruit Juice"},
+		{Name: "Distilled Chaos"},
+	}
+	g.queuedInputs = []uint{2} // the middle one
+
+	out := captureStdout(t, func() { RemoveChosenPotion{}.Apply(g) })
+
+	if !strings.Contains(out, "You give away the Fruit Juice.") {
+		t.Fatalf("expected the potion handed over to be named, got:\n%s", out)
+	}
+	if got := len(g.player.Potions); got != 2 {
+		t.Fatalf("expected one potion gone, %d left", got)
+	}
+}
+
 func drinkPotion(t *testing.T, g *Game, name string) string {
 	t.Helper()
 	g.player.Potions = []core.Potion{{Name: name}}

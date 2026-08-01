@@ -92,6 +92,9 @@ func (g *Game) offerPotionSwap(incoming core.Potion) bool {
 	return true
 }
 
+// RemovePotionAt takes the potion at idx off the belt and says nothing about it.
+// What became of it is the caller's to say: drunk, given away, poured out to
+// make room for a better one — "removed" is none of those.
 func (g *Game) RemovePotionAt(idx int) bool {
 	if g == nil || g.player == nil {
 		return false
@@ -100,9 +103,7 @@ func (g *Game) RemovePotionAt(idx int) bool {
 	if !ok {
 		return false
 	}
-	removed := g.player.Potions[idx]
 	g.player.Potions = next
-	fmt.Printf("  Removed potion: %s.\n", removed.Name)
 	return true
 }
 
@@ -710,7 +711,11 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		fmt.Printf("  Toy Ornithopter heals %d HP.\n", heal)
 	}
 
+	// Named from the potion read before the belt was touched — removing by index
+	// and then reading that index back names whatever slid into the gap, which
+	// is how using the second of three potions announced the third.
 	g.RemovePotionAt(idx)
+	fmt.Printf("  (%s used.)\n", potion.Name)
 	return true
 }
 
