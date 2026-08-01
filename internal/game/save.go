@@ -131,12 +131,16 @@ type SaveState struct {
 	// PlayedSeconds is the run clock: how long the run has been played across
 	// every sitting. Only the Secret Portal reads it. Absent from saves written
 	// before the clock existed, which start those runs back at zero.
-	PlayedSeconds       int
-	Successd            bool
-	NeowsLamentCharges  int
-	CombatCount         int
-	QuestionRoomCount   int
-	PotionDropChance    int
+	PlayedSeconds      int
+	Successd           bool
+	NeowsLamentCharges int
+	CombatCount        int
+	QuestionRoomCount  int
+	// PotionDropChance is a pointer because zero is a real chance — a run that
+	// has just been handed four potions in a row has no chance of a fifth — and
+	// an absent field is not: a save written before this was tracked opens at
+	// the act's own 40%.
+	PotionDropChance    *int
 	LastNormalEncounter string
 	LastCombatWasElite  bool
 	PendingCombatGold   int // Looter refund, offered in the reward screen
@@ -289,7 +293,7 @@ func (g *Game) snapshot(phase string, current *actmap.MapNode) (*SaveState, erro
 		NeowsLamentCharges:   g.neowsLamentCharges,
 		CombatCount:          g.combatCount,
 		QuestionRoomCount:    g.questionRoomCount,
-		PotionDropChance:     g.potionDropChance,
+		PotionDropChance:     &g.potionDropChance,
 		LastNormalEncounter:  g.lastNormalEncounter,
 		LastCombatWasElite:   g.lastCombatWasElite,
 		PendingCombatGold:    g.pendingCombatGold,
@@ -461,6 +465,13 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 		visited[[2]int{n.Floor, n.Col}] = true
 	}
 
+	// A saved zero is a run with no chance of a potion until the next dry fight;
+	// a missing one is a save from before the chance was written down.
+	potionChance := potionDropChanceStart
+	if st.PotionDropChance != nil {
+		potionChance = *st.PotionDropChance
+	}
+
 	g := &Game{
 		rng:     rng,
 		catalog: catalog,
@@ -473,7 +484,7 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 		neowsLamentCharges:   st.NeowsLamentCharges,
 		combatCount:          st.CombatCount,
 		questionRoomCount:    st.QuestionRoomCount,
-		potionDropChance:     st.PotionDropChance,
+		potionDropChance:     potionChance,
 		lastNormalEncounter:  st.LastNormalEncounter,
 		lastCombatWasElite:   st.LastCombatWasElite,
 		pendingCombatGold:    st.PendingCombatGold,

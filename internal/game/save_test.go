@@ -179,6 +179,56 @@ func TestSaveLoad_RoundTrip(t *testing.T) {
 	}
 }
 
+// A potion chance of zero is a real chance — a run that has just been handed its
+// fourth potion in a row has none — so it has to survive the save. It reads as
+// an absent field otherwise, and the run would come back with a fresh 40%.
+func TestSaveLoad_KeepsAPotionChanceOfZero(t *testing.T) {
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	g.potionDropChance = 0
+	g.autosave(phaseChoose, nil)
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if got := loaded.potionDropChance; got != 0 {
+		t.Fatalf("expected a saved zero to come back a zero, got %d", got)
+	}
+}
+
+// A save from before the chance was written down opens where an act opens.
+func TestSaveLoad_MissingPotionChanceOpensAtForty(t *testing.T) {
+	catalog, err := cards.LoadCatalog()
+	if err != nil {
+		t.Fatalf("cards.LoadCatalog: %v", err)
+	}
+	chdirTemp(t)
+
+	g := midRunGame(t, catalog)
+	st, err := g.snapshot(phaseChoose, nil)
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	st.PotionDropChance = nil // the field an older save has no line for
+	if err := writeSave(st); err != nil {
+		t.Fatalf("writeSave: %v", err)
+	}
+
+	loaded, err := LoadGame(catalog)
+	if err != nil {
+		t.Fatalf("LoadGame: %v", err)
+	}
+	if got := loaded.potionDropChance; got != potionDropChanceStart {
+		t.Fatalf("expected an absent chance to open at %d, got %d", potionDropChanceStart, got)
+	}
+}
+
 func TestSaveLoad_DeleteEndsRun(t *testing.T) {
 	catalog, err := cards.LoadCatalog()
 	if err != nil {

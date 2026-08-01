@@ -440,15 +440,40 @@ func TestGrantCombatRewards_WhiteBeastStatueAddsPotionReward(t *testing.T) {
 func TestGrantCombatRewards_CombatPotionDropChanceIncreasesWhenNoPotionDrops(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Potions = nil
-	g.potionDropChance = 0
+	g.potionDropChance = 20
 
 	g.grantCombatRewards()
 
 	if got := len(g.player.Potions); got != 0 {
 		t.Fatalf("expected no potion reward from first seeded combat roll, got %d potions", got)
 	}
-	if got := g.potionDropChance; got != 50 {
-		t.Fatalf("expected missed potion drop to increase chance to 50, got %d", got)
+	if got := g.potionDropChance; got != 30 {
+		t.Fatalf("expected missed potion drop to increase chance to 30, got %d", got)
+	}
+}
+
+// Four potions in a row walks the chance to nothing, and nothing is a place it
+// is allowed to sit: the fight after them is dry for certain. A zero used to be
+// read as an uninitialised chance and quietly restored to 40, so the run's
+// faucet never actually throttled — the lowest chance ever rolled against was
+// 10%, and a guaranteed dry fight could not happen.
+func TestPotionDropChance_WalksDownToNothingAndStaysThere(t *testing.T) {
+	g, _ := newTestGame(t)
+
+	for drop := 1; drop <= 4; drop++ {
+		if _, ok := g.rollCombatPotionReward(true); !ok {
+			t.Fatalf("drop %d: expected a forced drop to hand a potion over", drop)
+		}
+	}
+	if got := g.potionDropChance; got != 0 {
+		t.Fatalf("expected four drops to leave no chance at all, got %d", got)
+	}
+
+	if _, ok := g.rollCombatPotionReward(false); ok {
+		t.Fatal("expected no potion whatsoever from a chance of zero")
+	}
+	if got := g.potionDropChance; got != potionDropChanceStep {
+		t.Fatalf("expected the dry fight to put %d back on, got %d", potionDropChanceStep, got)
 	}
 }
 

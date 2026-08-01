@@ -134,18 +134,29 @@ func (g *Game) rollUniformPotion() core.Potion {
 	return core.UniformPotionFrom(g.rng, g.potionPool())
 }
 
+// What a combat's potion drop is worth, from global_statistics.md: every act
+// opens at 40%, a combat that drops one takes 10% off, and a combat that does
+// not puts 10% back on.
+//
+// Both ends are real states and are meant to be reachable. Four potions in a row
+// walks the chance down to nothing, and the fight after that is dry for certain
+// — which is the half of the rule that was missing while a zero chance was being
+// read as an uninitialised one and quietly reset to 40.
+const (
+	potionDropChanceStart = 40
+	potionDropChanceStep  = 10
+	potionDropChanceMax   = 100
+)
+
 func (g *Game) rollCombatPotionReward(force bool) (core.Potion, bool) {
 	if g == nil || g.rng == nil {
 		return core.Potion{}, false
 	}
-	if g.potionDropChance <= 0 {
-		g.potionDropChance = 40
-	}
 	if !force && g.rng.Intn(100) >= g.potionDropChance {
-		g.potionDropChance = min(g.potionDropChance+10, 100)
+		g.potionDropChance = min(g.potionDropChance+potionDropChanceStep, potionDropChanceMax)
 		return core.Potion{}, false
 	}
-	g.potionDropChance = max(g.potionDropChance-10, 0)
+	g.potionDropChance = max(g.potionDropChance-potionDropChanceStep, 0)
 	potion := g.rollWeightedPotion()
 	if potion.Name == "" {
 		return core.Potion{}, false

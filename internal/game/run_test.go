@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
 )
@@ -115,6 +116,21 @@ func TestAllCharactersRegistry(t *testing.T) {
 // TestPromptSeedAcceptsTypedSeed pins the replay path: a seed the player types
 // is the seed the run is built from, digits exactly as an earlier run printed
 // them.
+// Every act opens the potion faucet again at 40%, not just the first: a run
+// that went dry in the Exordium does not carry the drought into the City, and
+// one that was drowning in potions does not carry that either.
+func TestStartActState_OpensThePotionChanceAtForty(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.act = 2
+	g.potionDropChance = 90 // an act's worth of dry fights
+
+	g.startActState(actmap.GenerateAct(core.NewRng(3), g.act))
+
+	if got := g.potionDropChance; got != potionDropChanceStart {
+		t.Fatalf("expected act %d to open at %d%%, got %d", g.act, potionDropChanceStart, got)
+	}
+}
+
 func TestPromptSeedAcceptsTypedSeed(t *testing.T) {
 	for _, want := range []uint64{0, 42, 18446744073709551615} {
 		in := strings.NewReader(fmt.Sprintf("%d\n", want))

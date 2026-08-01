@@ -1158,7 +1158,6 @@ func (g *Game) runRun() {
 		if core.HasRelic(g.player.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
 			g.neowsLamentCharges = 3
 		}
-		g.potionDropChance = 40
 		g.act = 1
 		g.beginAct()
 	}
@@ -1242,6 +1241,12 @@ func (g *Game) startActState(m *actmap.ActMap) {
 	g.lastNormalEncounter = ""
 	g.skipToBoss = false
 	g.actCompleted = false
+	// The potion faucet opens again with the act, at the same 40% every act
+	// opens at: a run that went dry in the Exordium does not carry the drought
+	// into the City, and one that was drowning in potions does not carry that
+	// either. A resumed run does not come through here, so it keeps the chance
+	// its act had already walked to.
+	g.potionDropChance = potionDropChanceStart
 }
 
 // resumeAct continues a run loaded from the autosave slot, dispatching on the

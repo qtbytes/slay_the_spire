@@ -80,6 +80,8 @@ func newTestGame(t *testing.T) (*Game, *cards.Catalog) {
 		rng:         core.NewRng(1),
 		catalog:     catalog,
 		testNoInput: true,
+		// beginAct opens every act at this; a test's game never runs one.
+		potionDropChance: potionDropChanceStart,
 	}
 	g.player = NewIronclad(catalog)
 	g.initCombat()
