@@ -572,6 +572,14 @@ func (c *Card) Upgrade() {
 }
 
 func (c *Card) UpgradeForCombat() {
+	if c.Name == searingBlowName {
+		// Searing Blow's upgrade is a number on the card rather than a flag, so
+		// this one is a number too — added to the combat half of Misc, which the
+		// next fight clears along with every other rest-of-combat mark. The card
+		// goes back to the level the deck knows it at when the fight is over.
+		c.AddCombatMisc(SearingBlowLevel(c) + searingBlowFirstStep)
+		return
+	}
 	before := c.printedCost()
 	c.CombatUpgrade = true
 	c.repriceRandomizedCost(before, c.printedCost())
@@ -580,12 +588,18 @@ func (c *Card) UpgradeForCombat() {
 // CanUpgradeForCombat reports whether a rest-of-combat upgrade would do
 // anything to this card: Statuses and Curses cannot be upgraded, and an
 // already-upgraded card has nothing left to gain. Shared by every in-combat
-// upgrade source (Armaments, Warped Tongs) so they all offer the same targets.
+// upgrade source (Armaments, Blessing of the Forge, Warped Tongs) so they all
+// offer the same targets.
+//
+// Searing Blow is the exception its own text names — "can be Upgraded any
+// number of times" — and it is one for these sources too, not only for the
+// smith at a rest site. An Armaments+ used to upgrade the whole hand around it
+// and leave it exactly as it was.
 func CanUpgradeForCombat(c *Card) bool {
 	if c == nil || c.Type == TypeStatus || c.Type == TypeCurse {
 		return false
 	}
-	return !c.IsUpgraded()
+	return !c.IsUpgraded() || c.Name == searingBlowName
 }
 
 func (c *Card) ClearCombatUpgrade() {

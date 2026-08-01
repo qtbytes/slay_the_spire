@@ -571,6 +571,7 @@ func init() {
 // back out of it — there is no separate level field to keep in sync.
 
 const (
+	searingBlowName       = "Searing Blow"
 	searingBlowBaseDamage = 12
 	searingBlowFirstStep  = 4
 )

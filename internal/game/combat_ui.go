@@ -52,13 +52,11 @@ func (g *Game) printCombatState() {
 		// Priced and marked by the same two rules the play path uses, so a hand
 		// under Corruption reads as what it will actually do: free Skills that
 		// exhaust, rather than the printed cost and no warning.
-		name, cost, desc := c.Name, g.playCost(c), c.Desc
-		if c.IsUpgraded() {
-			name += "+"
-			if c.DescPlus != "" {
-				desc = c.DescPlus
-			}
-		}
+		// Named and described through the same two renderers every other card
+		// list uses, so the row agrees with itself: a Searing Blow upgraded
+		// three times is a Searing Blow+3 dealing what it actually deals, rather
+		// than a "Searing Blow+" quoting the text printed on the first upgrade.
+		name, cost, desc := cardMenuName(c), g.playCost(c), cardMenuDesc(c)
 		if g.willExhaustOnPlay(c) && !c.ExhaustsOnPlay() {
 			desc += " Exhaust."
 		}

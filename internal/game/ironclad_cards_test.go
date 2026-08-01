@@ -783,6 +783,62 @@ func TestSearingBlow_CanUpgradeMultipleTimes(t *testing.T) {
 	}
 }
 
+// "Can be Upgraded any number of times" holds for the upgrades a fight hands out
+// too, not only for the smith at a rest site. An Armaments+ used to upgrade the
+// whole hand around a Searing Blow+ and leave it exactly as it was.
+func TestSearingBlow_ArmamentsUpgradesItAgainForTheCombat(t *testing.T) {
+	g, catalog := newTestGame(t)
+	blow := mustIroncladCard(t, catalog, "Searing Blow")
+	blow.Upgrade() // already a Searing Blow+ from the deck
+	blow.AddPermanentMisc(4)
+	arm := mustIroncladCard(t, catalog, "Armaments")
+	arm.Upgrade() // Armaments+ upgrades the whole hand
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.player.Hand = []*core.Card{arm, blow}
+	g.player.Energy = 3
+
+	before := core.SearingBlowDamage(blow)
+	captureStdout(t, func() { g.playCard(0) })
+
+	// One more level: the second upgrade is worth 5 where the first was worth 4.
+	if got, want := core.SearingBlowDamage(blow), before+5; got != want {
+		t.Fatalf("expected Armaments+ to upgrade it to %d damage, got %d", want, got)
+	}
+	if got := core.SearingBlowLevel(blow); got != 2 {
+		t.Fatalf("expected level 2, got %d", got)
+	}
+
+	// And only for this combat: the level it keeps is the deck's.
+	if got := blow.Misc; got != 4 {
+		t.Fatalf("expected the permanent level untouched, got Misc %d", got)
+	}
+	blow.ClearCombatMisc()
+	if got := core.SearingBlowDamage(blow); got != before {
+		t.Fatalf("expected the fight's upgrade to end with it, got %d", got)
+	}
+}
+
+// The other two in-combat upgrades are the same rule: they all ask
+// CanUpgradeForCombat and they all go through UpgradeForCombat.
+func TestSearingBlow_EveryInCombatUpgradeReachesIt(t *testing.T) {
+	_, catalog := newTestGame(t)
+	blow := mustIroncladCard(t, catalog, "Searing Blow")
+	blow.Upgrade()
+
+	if !core.CanUpgradeForCombat(blow) {
+		t.Fatal("expected an upgraded Searing Blow to still be worth upgrading")
+	}
+
+	before := core.SearingBlowDamage(blow)
+	blow.UpgradeForCombat()
+	if got := core.SearingBlowDamage(blow); got <= before {
+		t.Fatalf("expected a combat upgrade to raise its damage from %d, got %d", before, got)
+	}
+	if blow.CombatUpgrade {
+		t.Fatal("expected the level to carry the upgrade, not the flag")
+	}
+}
+
 func TestRampage_UpdatesDisplayedDamageAfterUse(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Rampage")
