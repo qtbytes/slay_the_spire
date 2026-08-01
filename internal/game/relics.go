@@ -383,8 +383,9 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 	case "Empty Cage":
 		g.resolveEmptyCage()
 	case "Necronomicon":
-		// The book's price. Taken from the catalog rather than built inline so
-		// it carries the Unremovable flag the loader infers for it.
+		// The book's price. Taken from the catalog, which is the card's source
+		// of truth — the inline core.MakeNecronomicurse is held to the same
+		// data, flag for flag, but the catalog is where it comes from.
 		fmt.Println("  The Necronomicon writes itself into your deck.")
 		GainNamedCards{name: "Necronomicurse", count: 1}.Apply(g)
 	case "Pandora's Box":

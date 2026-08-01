@@ -274,20 +274,6 @@ func (g *Game) printPileView(name string, pile []*core.Card, ordered bool) {
 				view = append(view, c)
 			}
 		}
-		rarityRank := func(r core.Rarity) int {
-			switch r {
-			case core.RarityRare:
-				return 0
-			case core.RarityUncommon:
-				return 1
-			case core.RarityCommon:
-				return 2
-			case core.RarityBasic:
-				return 3
-			default:
-				return 4
-			}
-		}
 		slices.SortStableFunc(view, func(a, b *core.Card) int {
 			if diff := rarityRank(a.Rarity) - rarityRank(b.Rarity); diff != 0 {
 				return diff

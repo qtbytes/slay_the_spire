@@ -136,8 +136,9 @@ func collectDeckEntries(deck []*core.Card) []deckEntry {
 }
 
 // typeRank and rarityRank are the orders the two grouping sorts read in: types
-// in the order the game lists them, rarities richest first (the same order the
-// draw pile falls back to when it may not show its real one).
+// in the order the game lists them, rarities richest first. rarityRank is the
+// draw pile's order too — the one it falls back to when it may not show its real
+// one — so the two lists rank a card the same way.
 func typeRank(t core.CardType) int {
 	switch t {
 	case core.TypeAttack:
@@ -164,8 +165,12 @@ func rarityRank(r core.Rarity) int {
 		return 2
 	case core.RarityBasic:
 		return 3
+	case core.RaritySpecial:
+		return 4
+	case core.RarityCurse:
+		return 5
 	}
-	return 4
+	return 6
 }
 
 // costRank sorts a curve. The two non-numeric costs are stored as negatives, so

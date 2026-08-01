@@ -10,6 +10,81 @@ import (
 
 // The two catalogs that are not a class's: the curses and the status cards.
 
+// Every Curse and Status the engine builds by hand — the ones an enemy, a relic
+// or an event conjures without going through the catalog — has to agree with the
+// catalog's copy of the same card. They are the same card; a run cannot have two
+// versions of it, one of which sorts, prices or removes differently.
+//
+// This is what a Wound that cost [0] against the catalog's "Unplayable" looked
+// like, and a Parasite filed under Basic rather than Curse.
+func TestEngineBuiltCardsMatchTheCatalog(t *testing.T) {
+	_, catalog := newTestGame(t)
+
+	built := map[string]*core.Card{
+		"Slimed":            core.MakeSlimed(),
+		"Dazed":             core.MakeDazed(),
+		"Wound":             core.MakeWound(),
+		"Void":              core.MakeVoid(),
+		"Burn":              core.MakeBurn(),
+		"Injury":            core.MakeInjury(),
+		"Shame":             core.MakeShame(),
+		"Writhe":            core.MakeWrithe(),
+		"Decay":             core.MakeDecay(),
+		"Clumsy":            core.MakeClumsy(),
+		"Parasite":          core.MakeParasite(),
+		"Ascender's Bane":   core.MakeAscendersBane(),
+		"Curse of the Bell": core.MakeCurseOfTheBell(),
+		"Necronomicurse":    core.MakeNecronomicurse(),
+		"Pride":             core.MakePride(),
+	}
+
+	for name, card := range built {
+		t.Run(name, func(t *testing.T) {
+			data, ok := catalog.FindCardData(name)
+			if !ok {
+				t.Fatalf("%s is not in the catalog", name)
+			}
+			if card.Type != data.Type {
+				t.Errorf("type: built %q, catalog %q", card.Type, data.Type)
+			}
+			if card.Rarity != data.Rarity {
+				t.Errorf("rarity: built %q, catalog %q", card.Rarity, data.Rarity)
+			}
+			if card.Cost != data.Cost || card.CostPlus != data.CostPlus {
+				t.Errorf("cost: built %d/%d, catalog %d/%d", card.Cost, card.CostPlus, data.Cost, data.CostPlus)
+			}
+			if card.Unplayable != data.Unplayable {
+				t.Errorf("unplayable: built %v, catalog %v", card.Unplayable, data.Unplayable)
+			}
+			if card.Unremovable != data.Unremovable {
+				t.Errorf("unremovable: built %v, catalog %v", card.Unremovable, data.Unremovable)
+			}
+		})
+	}
+}
+
+// The three that say they cannot be removed are held to it by every removal in
+// the game, not only by their text.
+func TestUnremovableCursesCannotBeOfferedForRemoval(t *testing.T) {
+	for _, card := range []*core.Card{core.MakeAscendersBane(), core.MakeCurseOfTheBell(), core.MakeNecronomicurse()} {
+		t.Run(card.Name, func(t *testing.T) {
+			g, catalog := newTestGame(t)
+			// The Strike is the control: it is the row a "1" would take, so a
+			// menu that offers the Curse at all is a menu that hands it over.
+			g.player.Deck = []*core.Card{card, mustIroncladCard(t, catalog, "Strike")}
+			g.queuedInputs = []uint{1}
+
+			idx := g.chooseDeckCard("  remove:", "", removableDeckCards)
+			if idx != 1 {
+				t.Fatalf("expected the Strike (deck index 1) to be the only card offered, got index %d", idx)
+			}
+			if meetingCardOffer(card) {
+				t.Fatalf("%s was offered to the stranger", card.Name)
+			}
+		})
+	}
+}
+
 func TestCurseCards_ResolveCardEffectExists(t *testing.T) {
 	tests := []string{
 		"Ascender's Bane",

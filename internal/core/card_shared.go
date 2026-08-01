@@ -14,11 +14,19 @@ const (
 
 type Rarity string
 
+// The rarities the reference data uses. The first four are the tiers a card
+// reward rolls between; the last two are what the data calls everything outside
+// that roll — Special for the cards only an effect can hand you (the Colorless
+// oddities, the three Curses that cannot be removed), Curse for the ten a run
+// can be dealt. Both are named here because they are printed and sorted on, not
+// because anything rolls them.
 const (
 	RarityBasic    Rarity = "Basic"
 	RarityCommon   Rarity = "Common"
 	RarityUncommon Rarity = "Uncommon"
 	RarityRare     Rarity = "Rare"
+	RaritySpecial  Rarity = "Special"
+	RarityCurse    Rarity = "Curse"
 )
 
 // CardSelectionState covers UI-driven card selection and read-only pile access.

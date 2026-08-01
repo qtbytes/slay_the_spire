@@ -27,9 +27,9 @@ func MakeInjury() *Card {
 		CardData: CardData{
 			Name:       "Injury",
 			Type:       TypeCurse,
-			Rarity:     RarityBasic,
-			Cost:       -2,
-			CostPlus:   -2,
+			Rarity:     RarityCurse,
+			Cost:       CostUnplayable,
+			CostPlus:   CostUnplayable,
 			Desc:       "Unplayable.",
 			DescPlus:   "Unplayable.",
 			Unplayable: true,
@@ -43,9 +43,9 @@ func MakeShame() *Card {
 		CardData: CardData{
 			Name:       "Shame",
 			Type:       TypeCurse,
-			Rarity:     RarityBasic,
-			Cost:       -2,
-			CostPlus:   -2,
+			Rarity:     RarityCurse,
+			Cost:       CostUnplayable,
+			CostPlus:   CostUnplayable,
 			Desc:       "Unplayable. At the end of your turn, gain 1 Frail.",
 			DescPlus:   "Unplayable. At the end of your turn, gain 1 Frail.",
 			Unplayable: true,
@@ -59,9 +59,9 @@ func MakeWrithe() *Card {
 		CardData: CardData{
 			Name:       "Writhe",
 			Type:       TypeCurse,
-			Rarity:     RarityBasic,
-			Cost:       -2,
-			CostPlus:   -2,
+			Rarity:     RarityCurse,
+			Cost:       CostUnplayable,
+			CostPlus:   CostUnplayable,
 			Desc:       "Innate. Unplayable.",
 			DescPlus:   "Innate. Unplayable.",
 			Unplayable: true,
@@ -77,9 +77,9 @@ func MakeDecay() *Card {
 		CardData: CardData{
 			Name:       "Decay",
 			Type:       TypeCurse,
-			Rarity:     RarityBasic,
-			Cost:       -2,
-			CostPlus:   -2,
+			Rarity:     RarityCurse,
+			Cost:       CostUnplayable,
+			CostPlus:   CostUnplayable,
 			Desc:       "Unplayable. At the end of your turn, lose 2 HP.",
 			DescPlus:   "Unplayable. At the end of your turn, lose 2 HP.",
 			Unplayable: true,
@@ -93,9 +93,9 @@ func MakeClumsy() *Card {
 		CardData: CardData{
 			Name:       "Clumsy",
 			Type:       TypeCurse,
-			Rarity:     RarityBasic,
-			Cost:       -2,
-			CostPlus:   -2,
+			Rarity:     RarityCurse,
+			Cost:       CostUnplayable,
+			CostPlus:   CostUnplayable,
 			Desc:       "Unplayable. Ethereal.",
 			DescPlus:   "Unplayable. Ethereal.",
 			Unplayable: true,
@@ -110,9 +110,9 @@ func MakeParasite() *Card {
 		CardData: CardData{
 			Name:       "Parasite",
 			Type:       TypeCurse,
-			Rarity:     RarityBasic,
-			Cost:       -2,
-			CostPlus:   -2,
+			Rarity:     RarityCurse,
+			Cost:       CostUnplayable,
+			CostPlus:   CostUnplayable,
 			Desc:       "Unplayable. If transformed or removed from your deck, lose 3 Max HP.",
 			DescPlus:   "Unplayable. If transformed or removed from your deck, lose 3 Max HP.",
 			Unplayable: true,
@@ -121,18 +121,23 @@ func MakeParasite() *Card {
 	}
 }
 
+// The three Curses that say on their face that they cannot be removed carry the
+// flag that enforces it, the same one the loader infers from that sentence for
+// the catalog's copies. Without it the sentence is a bluff: a shop, a shrine or
+// an event would take the card the text says it cannot take.
 func MakeAscendersBane() *Card {
 	return &Card{
 		CardData: CardData{
-			Name:       "Ascender's Bane",
-			Type:       TypeCurse,
-			Rarity:     RarityBasic,
-			Cost:       -2,
-			CostPlus:   -2,
-			Desc:       "Unplayable. Ethereal. Cannot be removed from your deck.",
-			DescPlus:   "Unplayable. Ethereal. Cannot be removed from your deck.",
-			Unplayable: true,
-			Ethereal:   true,
+			Name:        "Ascender's Bane",
+			Type:        TypeCurse,
+			Rarity:      RaritySpecial,
+			Cost:        CostUnplayable,
+			CostPlus:    CostUnplayable,
+			Desc:        "Unplayable. Ethereal. Cannot be removed from your deck.",
+			DescPlus:    "Unplayable. Ethereal. Cannot be removed from your deck.",
+			Unplayable:  true,
+			Unremovable: true,
+			Ethereal:    true,
 		},
 		Effect: ResolveCardEffect("Ascender's Bane"),
 	}
@@ -141,14 +146,15 @@ func MakeAscendersBane() *Card {
 func MakeCurseOfTheBell() *Card {
 	return &Card{
 		CardData: CardData{
-			Name:       "Curse of the Bell",
-			Type:       TypeCurse,
-			Rarity:     RarityBasic,
-			Cost:       -2,
-			CostPlus:   -2,
-			Desc:       "Unplayable. Cannot be removed from your deck.",
-			DescPlus:   "Unplayable. Cannot be removed from your deck.",
-			Unplayable: true,
+			Name:        "Curse of the Bell",
+			Type:        TypeCurse,
+			Rarity:      RaritySpecial,
+			Cost:        CostUnplayable,
+			CostPlus:    CostUnplayable,
+			Desc:        "Unplayable. Cannot be removed from your deck.",
+			DescPlus:    "Unplayable. Cannot be removed from your deck.",
+			Unplayable:  true,
+			Unremovable: true,
 		},
 		Effect: ResolveCardEffect("Curse of the Bell"),
 	}
@@ -157,14 +163,15 @@ func MakeCurseOfTheBell() *Card {
 func MakeNecronomicurse() *Card {
 	return &Card{
 		CardData: CardData{
-			Name:       "Necronomicurse",
-			Type:       TypeCurse,
-			Rarity:     RarityBasic,
-			Cost:       -2,
-			CostPlus:   -2,
-			Desc:       "Unplayable. There is no escape from this Curse.",
-			DescPlus:   "Unplayable. There is no escape from this Curse.",
-			Unplayable: true,
+			Name:        "Necronomicurse",
+			Type:        TypeCurse,
+			Rarity:      RaritySpecial,
+			Cost:        CostUnplayable,
+			CostPlus:    CostUnplayable,
+			Desc:        "Unplayable. There is no escape from this Curse.",
+			DescPlus:    "Unplayable. There is no escape from this Curse.",
+			Unplayable:  true,
+			Unremovable: true,
 		},
 		Effect: ResolveCardEffect("Necronomicurse"),
 	}
@@ -175,7 +182,7 @@ func MakePride() *Card {
 		CardData: CardData{
 			Name:       "Pride",
 			Type:       TypeCurse,
-			Rarity:     RarityBasic,
+			Rarity:     RaritySpecial,
 			Cost:       1,
 			CostPlus:   1,
 			Desc:       "Innate. At the end of your turn, put a copy of this card on top of your draw pile. Exhaust.",
