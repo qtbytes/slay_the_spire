@@ -2270,7 +2270,7 @@ func (g *Game) presentCombatRewards() {
 	// last room walked, and the boss did not earn what that room was holding.
 	if !g.inBossCombat && g.currentRoomNode != nil && g.currentRoomNode.Burning && !g.keys.Emerald {
 		g.keys.Emerald = true
-		fmt.Println("  The fire the elite was carrying goes out, and the Emerald Key is what is left of it.")
+		fmt.Printf("  The fire the elite was carrying goes out, and the %s Key is what is left of it.\n", keyName("Emerald"))
 	}
 
 	// The boss's reward screen is granted from inside runCombat, so inBossCombat

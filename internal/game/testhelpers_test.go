@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"regexp"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/cards"
@@ -41,6 +42,13 @@ func captureStdout(t *testing.T, fn func()) string {
 	_ = r.Close()
 	return out
 }
+
+// ansiPattern matches the escapes core.Paint wraps text in. Colour is off in
+// tests — nothing here goes through a terminal — so this is only for the tests
+// that turn it on to check what it did.
+var ansiPattern = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+func stripANSI(s string) string { return ansiPattern.ReplaceAllString(s, "") }
 
 func mustCurseCard(t *testing.T, catalog *cards.Catalog, name string) *core.Card {
 	t.Helper()

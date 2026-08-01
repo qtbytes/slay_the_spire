@@ -2021,7 +2021,7 @@ func (g *Game) runRestSite() {
 			label(restActionDig, "Dig   — Dig up a relic (Shovel)")
 		}
 		if !g.keys.Ruby {
-			label(restActionRecall, "Recall — Take the Ruby Key (instead of resting)")
+			label(restActionRecall, fmt.Sprintf("Recall — Take the %s Key (instead of resting)", keyName("Ruby")))
 		}
 		label(restActionLeave, "Leave")
 
@@ -2070,7 +2070,7 @@ func (g *Game) runRestSite() {
 			// The site is spent on the key: no heal, no upgrade. That is the
 			// whole price of the first of the three.
 			g.keys.Ruby = true
-			fmt.Println("  You sit with the fire until it shows you what it is. The Ruby Key is yours.")
+			fmt.Printf("  You sit with the fire until it shows you what it is. The %s Key is yours.\n", keyName("Ruby"))
 			return
 		case restActionLeave:
 			fmt.Println("  You leave the rest site.")
@@ -2199,18 +2199,18 @@ func (g *Game) runTreasure() {
 	// trade and is still there afterwards. The gold is already banked either way.
 	if !g.keys.Sapphire {
 		if len(relics) > 1 {
-			fmt.Println("  The Sapphire Key lies beneath the bottom-most relic. Only one of those two is leaving with you.")
+			fmt.Printf("  The %s Key lies beneath the bottom-most relic. Only one of those two is leaving with you.\n", keyName("Sapphire"))
 		} else {
-			fmt.Println("  The Sapphire Key lies beside the relic. Only one of them is leaving with you.")
+			fmt.Printf("  The %s Key lies beside the relic. Only one of them is leaving with you.\n", keyName("Sapphire"))
 		}
 		// Both rows say what they are: the relic through its own String, the way
 		// every other menu shows one, since a trade cannot be weighed against a
 		// name alone.
 		fmt.Printf("    1. Take %v\n", relics[0])
-		fmt.Println("    2. Take the Sapphire Key — one of the three that open the way past the Spire")
+		fmt.Printf("    2. Take the %s Key — one of the three that open the way past the Spire\n", keyName("Sapphire"))
 		if g.Read(2) == 2 {
 			g.keys.Sapphire = true
-			fmt.Printf("  You take the Sapphire Key and leave %s where it lay.\n", relics[0].Name)
+			fmt.Printf("  You take the %s Key and leave %s where it lay.\n", keyName("Sapphire"), relics[0].Name)
 			relics = relics[1:]
 		}
 	}

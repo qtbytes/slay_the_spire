@@ -73,6 +73,45 @@ func TestSpireGate_WithoutEveryKeyTheRunEndsAtVictoryQuestionMark(t *testing.T) 
 	}
 }
 
+// The three are shown as the stones they are named after — and the colour is
+// only colour: strip it out and every line the door speaks reads exactly as it
+// did, which is what a piped run and a monochrome terminal get.
+func TestKeys_AreNamedInTheirOwnColour(t *testing.T) {
+	keys := spireKeys{Ruby: true, Sapphire: true}
+	plainList := keys.String()
+
+	gate := func(t *testing.T) string {
+		t.Helper()
+		g, _ := newTestGame(t)
+		g.act = 3
+		g.keys = keys
+		return captureStdout(t, func() { g.runSpireGate() })
+	}
+	plainGate := gate(t)
+
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+
+	if paintedList := keys.String(); paintedList == plainList {
+		t.Fatal("expected the keys to be painted once colour is on")
+	} else if got := stripANSI(paintedList); got != plainList {
+		t.Fatalf("colour changed the list: %q -> %q", plainList, got)
+	}
+
+	paintedGate := gate(t)
+	if paintedGate == plainGate {
+		t.Fatal("expected the door to name the keys in colour")
+	}
+	if got := stripANSI(paintedGate); got != plainGate {
+		t.Fatalf("colour changed more than the colour:\n--- plain ---\n%s\n--- painted, stripped ---\n%s", plainGate, got)
+	}
+
+	// Each key is its own colour, or the colour says nothing.
+	if keyName("Ruby") == keyName("Emerald") || keyName("Emerald") == keyName("Sapphire") {
+		t.Fatal("expected the three keys to be painted apart from each other")
+	}
+}
+
 // The Ending opens on the floor after the door, so the two agree on where the
 // run is: 51 is the door, 52 is the first room past it.
 func TestSpireGate_TheEndingOpensOnTheFloorAfter(t *testing.T) {

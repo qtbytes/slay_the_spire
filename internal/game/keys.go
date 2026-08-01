@@ -31,29 +31,55 @@ type spireKeys struct {
 // all reports whether the run holds every key the door asks for.
 func (k spireKeys) all() bool { return k.Ruby && k.Emerald && k.Sapphire }
 
-// held names the keys the run carries, in the order the door names them.
-func (k spireKeys) held() []string {
+// The three are named after stones, so they are shown as the stones they are
+// named after. The name still says which key it is — the colour is only what
+// makes three keys tell themselves apart at a glance on a busy screen.
+const (
+	rubyColor     = core.ColorRed
+	emeraldColor  = core.ColorGreen
+	sapphireColor = core.ColorBrightBlue
+)
+
+// keyName is a key's name in its own colour, for the lines that mention one.
+func keyName(name string) string {
+	switch name {
+	case "Ruby":
+		return core.Paint(rubyColor, name)
+	case "Emerald":
+		return core.Paint(emeraldColor, name)
+	case "Sapphire":
+		return core.Paint(sapphireColor, name)
+	}
+	return name
+}
+
+// names lists the keys the run carries, painted, in the order the door names
+// them.
+func (k spireKeys) names() []string {
 	names := make([]string, 0, 3)
 	for _, key := range []struct {
 		have bool
 		name string
 	}{{k.Ruby, "Ruby"}, {k.Emerald, "Emerald"}, {k.Sapphire, "Sapphire"}} {
 		if key.have {
-			names = append(names, "the "+key.name)
+			names = append(names, keyName(key.name))
 		}
+	}
+	return names
+}
+
+// held is the same list, as a sentence refers to them: "the Ruby".
+func (k spireKeys) held() []string {
+	names := k.names()
+	for i, name := range names {
+		names[i] = "the " + name
 	}
 	return names
 }
 
 // String is the keys as the run would list them: "Ruby, Sapphire", or nothing
 // at all while the run has none.
-func (k spireKeys) String() string {
-	names := make([]string, 0, 3)
-	for _, held := range k.held() {
-		names = append(names, strings.TrimPrefix(held, "the "))
-	}
-	return strings.Join(names, ", ")
-}
+func (k spireKeys) String() string { return strings.Join(k.names(), ", ") }
 
 // joinWords lists names as a sentence would: "the Ruby and the Sapphire".
 func joinWords(names []string) string {
@@ -81,7 +107,8 @@ func (g *Game) runSpireGate() bool {
 	fmt.Println("  The path past the boss ends at a door, and something you have no name for is waiting at it.")
 
 	if g.keys.all() {
-		fmt.Println("  The Ruby, the Emerald and the Sapphire turn together, and the way opens.")
+		fmt.Printf("  The %s, the %s and the %s turn together, and the way opens.\n",
+			keyName("Ruby"), keyName("Emerald"), keyName("Sapphire"))
 		return true
 	}
 
@@ -120,7 +147,7 @@ func (g *Game) applyBurningEliteBuff() {
 	if g == nil || g.currentRoomNode == nil || !g.currentRoomNode.Burning || len(g.foes) == 0 {
 		return
 	}
-	fmt.Println("  This one is burning: it carries the Emerald Key.")
+	fmt.Printf("  This one is burning: it carries the %s Key.\n", keyName("Emerald"))
 	g.giveBurningEliteBuff(g.rng.Intn(burningEliteBuffs))
 }
 

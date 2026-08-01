@@ -62,6 +62,9 @@ type MapNode struct {
 // Icon is the marker this room flies on the map: its type's, except that a
 // burning elite flies its own. The key it guards is worth a detour, and a detour
 // is a thing to plan rather than to stumble into.
+//
+// It is the plain letter, always. What the map draws is paintedIcon; this is
+// what the map measures, and what everything else compares against.
 func (n *MapNode) Icon() string {
 	if n == nil {
 		return " "
@@ -71,6 +74,45 @@ func (n *MapNode) Icon() string {
 	}
 	return n.Type.Icon()
 }
+
+// roomColors is the map's palette. A floor of rooms is a row of single letters,
+// and a colour is what lets the eye find the elite on it without reading each
+// one — the letters stay, so nothing is only a colour.
+//
+// Monster rooms are left unpainted on purpose: they are most of the map, and a
+// colour every third cell wears is not a signal.
+var roomColors = map[RoomType]core.Color{
+	RoomElite:    core.ColorRed,
+	RoomRest:     core.ColorGreen,
+	RoomShop:     core.ColorYellow,
+	RoomEvent:    core.ColorCyan,
+	RoomTreasure: core.ColorBrightYellow,
+	RoomBoss:     core.ColorBrightMagenta,
+}
+
+// burningEliteColor is the loudest thing on the map, for the one room on it
+// carrying a key.
+const burningEliteColor = core.ColorBrightRed
+
+// bossColor paints the boss row's marker and the legend that names it.
+const bossColor = core.ColorBrightMagenta
+
+// paintedIcon is the marker as the map draws it: the same single column Icon
+// returns, in the room's colour. The cell around it is measured before this is
+// called, so the escapes never enter the width.
+func (n *MapNode) paintedIcon() string {
+	if n == nil {
+		return " "
+	}
+	if n.Burning {
+		return core.Paint(burningEliteColor, n.Icon())
+	}
+	return core.Paint(roomColors[n.Type], n.Icon())
+}
+
+// paintedRoomIcon is a room type's marker in its own colour, for the legend that
+// names what each letter means.
+func paintedRoomIcon(rt RoomType) string { return core.Paint(roomColors[rt], rt.Icon()) }
 
 // ActMap is the fully generated map for one act.
 type ActMap struct {
@@ -771,12 +813,12 @@ func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int
 				row.WriteString(strings.Repeat(" ", cellW))
 			case visitedSet[[2]int{f, col}]:
 				// Already visited.
-				row.WriteString("(" + n.Icon() + ")")
+				row.WriteString("(" + n.paintedIcon() + ")")
 			case f == nextFloor && nextSet[col]:
 				// Reachable next.
-				row.WriteString("{" + n.Icon() + "}")
+				row.WriteString("{" + n.paintedIcon() + "}")
 			default:
-				row.WriteString(" " + n.Icon() + " ")
+				row.WriteString(" " + n.paintedIcon() + " ")
 			}
 		}
 		fmt.Println(row.String())
@@ -790,22 +832,25 @@ func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int
 	marker := BossIcon(m.Boss)
 	for col := range m.Cols {
 		if col == bossCol {
-			bossRow.WriteString(" " + marker + " ")
+			bossRow.WriteString(" " + core.Paint(bossColor, marker) + " ")
 		} else {
 			bossRow.WriteString("   ")
 		}
 	}
 	fmt.Println(bossRow.String())
 
-	// Legend.
+	// Legend. Each letter wears the colour it wears on the map above, so the
+	// legend is where the palette is learned.
 	fmt.Println()
-	fmt.Println("  M=Monster  E=Elite  R=Rest  $=Shop  ?=Event  T=Treasure")
+	fmt.Printf("  %s=Monster  %s=Elite  %s=Rest  %s=Shop  %s=Event  %s=Treasure\n",
+		paintedRoomIcon(RoomMonster), paintedRoomIcon(RoomElite), paintedRoomIcon(RoomRest),
+		paintedRoomIcon(RoomShop), paintedRoomIcon(RoomEvent), paintedRoomIcon(RoomTreasure))
 	if m.HasBurningElite() {
-		fmt.Println("  K=Burning Elite — it guards the Emerald Key")
+		fmt.Printf("  %s=Burning Elite — it guards the Emerald Key\n", core.Paint(burningEliteColor, "K"))
 	}
 	fmt.Println("  (X)=Visited  {X}=Next choice")
 	if m.Boss != "" {
-		fmt.Printf("  Boss: %s = %s\n", marker, m.Boss)
+		fmt.Printf("  Boss: %s = %s\n", core.Paint(bossColor, marker), m.Boss)
 	}
 	fmt.Println()
 }

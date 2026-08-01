@@ -1,10 +1,38 @@
 package actmap
 
 import (
+	"io"
+	"os"
+	"regexp"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
 )
+
+// ansiPattern matches the escapes core.Paint wraps text in, for the tests that
+// check what colour did and did not change.
+var ansiPattern = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+// captureOutput runs f with stdout redirected, and returns what it printed.
+func captureOutput(t *testing.T, f func()) string {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("os.Pipe: %v", err)
+	}
+	saved := os.Stdout
+	os.Stdout = w
+	defer func() { os.Stdout = saved }()
+
+	printed := make(chan string, 1)
+	go func() {
+		b, _ := io.ReadAll(r)
+		printed <- string(b)
+	}()
+	f()
+	w.Close()
+	return <-printed
+}
 
 func TestGenerateAct1_Floor0IsAllMonster(t *testing.T) {
 	rng := core.NewRng(42)
@@ -400,6 +428,50 @@ func TestActMap_Print_DoesNotPanic(t *testing.T) {
 	m.Print(visited, 2, []int{0, 1})
 	m.Print(visited, -1, nil)
 	m.Print(map[[2]int]bool{}, 0, m.StartingCols())
+}
+
+// Colour is added last and changes nothing else. Strip the escapes back out of a
+// painted map and what is left is the plain one, character for character —
+// which is what keeps the three-column grid from skewing, since a painted glyph
+// is longer without being wider.
+func TestActMap_Print_ColourChangesNothingButTheColour(t *testing.T) {
+	m := GenerateAct1(core.NewRng(9))
+	visited := map[[2]int]bool{{0, 0}: true}
+	render := func() string {
+		return captureOutput(t, func() { m.Print(visited, 1, []int{0, 1}) })
+	}
+
+	plain := render()
+
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+	painted := render()
+
+	if painted == plain {
+		t.Fatal("expected the map to be painted once colour is on")
+	}
+	if got := ansiPattern.ReplaceAllString(painted, ""); got != plain {
+		t.Fatalf("colour changed more than the colour:\n--- plain ---\n%s\n--- painted, stripped ---\n%s", plain, got)
+	}
+}
+
+// The room carrying a key is the loudest thing on the map, and does not wear the
+// colour of the elites it is otherwise one of.
+func TestMapNode_BurningEliteIsPaintedApartFromTheRest(t *testing.T) {
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+
+	elite := &MapNode{Type: RoomElite}
+	burning := &MapNode{Type: RoomElite, Burning: true}
+
+	if elite.paintedIcon() == burning.paintedIcon() {
+		t.Fatal("expected the burning elite to be painted apart from a plain one")
+	}
+	// The letters underneath are still the letters: colour is never the only
+	// thing saying what a room is.
+	if elite.Icon() != "E" || burning.Icon() != "K" {
+		t.Fatalf("expected plain E and K underneath, got %q and %q", elite.Icon(), burning.Icon())
+	}
 }
 
 // The map's composition comes from a pool sized to the whole map, so the room

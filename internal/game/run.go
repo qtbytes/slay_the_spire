@@ -11,12 +11,30 @@ import (
 	"github.com/qtbytes/slay_the_spire/internal/actmap"
 	"github.com/qtbytes/slay_the_spire/internal/cards"
 	"github.com/qtbytes/slay_the_spire/internal/core"
+	"golang.org/x/term"
 	"math/rand/v2"
 )
+
+// wantsColor reports whether this terminal should be painted. Colour is asked
+// for exactly once, here, and only for a real terminal that has not said no:
+// NO_COLOR is honoured (https://no-color.org), a dumb or absent TERM is taken
+// at its word, and a run piped into a file or captured by a test is left plain
+// without either of them having to know colour exists.
+func wantsColor() bool {
+	if os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	if t := os.Getenv("TERM"); t == "" || t == "dumb" {
+		return false
+	}
+	return term.IsTerminal(int(os.Stdout.Fd()))
+}
 
 // Run is the program entry point: it loads the card catalog, offers to resume
 // an existing save, and otherwise starts and plays a fresh run to its end.
 func Run() {
+	core.EnableColor(wantsColor())
+
 	catalog, err := cards.LoadCatalog()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to load cards: %v\n", err)
