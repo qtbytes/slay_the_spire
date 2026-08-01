@@ -480,6 +480,63 @@ func TestPandorasBox_TransformsEveryStrikeAndDefend(t *testing.T) {
 	}
 }
 
+// What comes out of a Transform is a card added to the deck, and an egg hatches
+// over one of those wherever it came from. A Pandora's Box under a Toxic Egg is
+// a deck of upgraded Skills, and it used to be a deck of printed ones.
+func TestPandorasBox_EggsHatchOverWhatItTransforms(t *testing.T) {
+	g, _ := newTestGame(t)
+	giveCombatRelic(t, g, "Toxic Egg")
+
+	captureStdout(t, func() { giveRelic(g, "Pandora's Box") })
+
+	skills, upgraded := 0, 0
+	for _, c := range g.player.Deck {
+		if c.Type != core.TypeSkill {
+			continue
+		}
+		skills++
+		if c.Upgraded {
+			upgraded++
+		}
+	}
+	if skills == 0 {
+		t.Fatal("expected the Box to turn up at least one Skill to hatch over")
+	}
+	if upgraded != skills {
+		t.Fatalf("expected the Toxic Egg to upgrade every Skill it made, got %d of %d", upgraded, skills)
+	}
+	// And only its own type: the Attacks it made are as printed.
+	for _, c := range g.player.Deck {
+		if c.Type == core.TypeAttack && c.Upgraded {
+			t.Fatalf("expected the Toxic Egg to leave the Attacks alone, %s came up upgraded", c.Name)
+		}
+	}
+}
+
+// The Ceramic Fish is paid for a Transform too — the same "you added a card"
+// the eggs answer.
+func TestPandorasBox_CeramicFishPaysForEachTransform(t *testing.T) {
+	g, _ := newTestGame(t)
+	giveCombatRelic(t, g, "Ceramic Fish")
+	strikes, defends := 0, 0
+	for _, c := range g.player.Deck {
+		switch c.Name {
+		case "Strike":
+			strikes++
+		case "Defend":
+			defends++
+		}
+	}
+	transforms := strikes + defends
+	gold := g.player.Gold
+
+	captureStdout(t, func() { giveRelic(g, "Pandora's Box") })
+
+	if want := gold + 9*transforms; g.player.Gold != want {
+		t.Fatalf("expected 9 gold for each of %d transforms (%d), got %d", transforms, want, g.player.Gold)
+	}
+}
+
 func TestAstrolabe_TransformsAndUpgradesThreeCards(t *testing.T) {
 	g, _ := newTestGame(t)
 	before := len(g.player.Deck)

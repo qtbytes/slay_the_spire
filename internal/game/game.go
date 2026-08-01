@@ -637,6 +637,10 @@ func (g *Game) transformDeckCard(idx int) bool {
 	g.player.Deck = append(g.player.Deck[:idx], g.player.Deck[idx+1:]...)
 	g.player.Deck = append(g.player.Deck, newCard)
 	fmt.Printf("  Transformed %s into %s.\n", oldCard.Name, newCard.Name)
+	// What comes out of a Transform is a card added to the deck, and the relics
+	// that answer that answer this: an egg hatches over it, and the Ceramic Fish
+	// pays for it. A Pandora's Box under a Toxic Egg is six upgraded Skills.
+	g.cardEnteredDeck(newCard)
 	return true
 }
 
@@ -1059,9 +1063,21 @@ func (g *Game) addCardToDeck(card *core.Card, announce string) bool {
 	if announce != "" {
 		fmt.Println(announce)
 	}
+	g.cardEnteredDeck(card)
+	return true
+}
+
+// cardEnteredDeck is what happens to a card once it is in the deck, whichever
+// door it came through: the egg that hatches over it, and the relics that pay
+// out for it. A card reward, an event's gift and a Transform are all the same
+// event to those relics — "whenever you add a card to your deck" does not ask
+// where the card came from.
+//
+// It reads the card off the end of the deck, so it is called with the card
+// already appended.
+func (g *Game) cardEnteredDeck(card *core.Card) {
 	g.hatchEggRelic(len(g.player.Deck) - 1)
 	g.payForObtainedCard(card)
-	return true
 }
 
 func (g *Game) resetPlayerPostCombatState() {
