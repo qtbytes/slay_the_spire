@@ -91,8 +91,9 @@ var debuffPowerIDs = map[PowerID]bool{
 	PowerEntangle:   true,
 	PowerHex:        true,
 	PowerConfused:   true,
-	// The Beyond's three: all of them are something done to the player, and all
-	// are stripped by a cleanse.
+	// The Beyond's three. Constricted and Draw Reduction are done to the player
+	// and stripped by a cleanse like the rest; Slow is here because it is a
+	// debuff wherever it sits, and where it sits is the Giant Head.
 	PowerConstricted:   true,
 	PowerSlow:          true,
 	PowerDrawReduction: true,

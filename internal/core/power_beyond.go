@@ -37,10 +37,13 @@ func (p *constrictedPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 // the owner take this turn.
 const slowDamagePercent = 10
 
-// Slow: every card played this turn makes the next hit land harder — 10 % more
-// damage taken per card — and the tally resets when the turn ends. The Giant
-// Head opens with it, which is why its 13-damage Count can end a busy turn for
-// twice that.
+// Slow: every card the player plays this turn makes attacks land 10 % harder on
+// whoever is Slowed, and the tally resets when the turn ends. The Giant Head
+// opens by slowing itself, which is what makes its 500 HP answerable — a turn
+// spent playing cheap cards is a turn that hits it for half again.
+//
+// The tally counts the player's cards wherever the power sits, because that is
+// what the fight is about: the Head is what the cards are being thrown at.
 //
 // Stacks is a marker (Slow is on or off); the live number is the card tally, so
 // the power keeps it separately rather than in the stack count.
@@ -50,7 +53,7 @@ type slowPower struct {
 }
 
 func (p *slowPower) Describe() string {
-	return fmt.Sprintf("Slow (+%d%% damage taken this turn, +%d%% per card played)",
+	return fmt.Sprintf("Slow (+%d%% damage taken this turn, +%d%% per card you play)",
 		p.played*slowDamagePercent, slowDamagePercent)
 }
 

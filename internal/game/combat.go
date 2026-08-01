@@ -1455,8 +1455,15 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	g.RecordCardPlayed(card)
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardPlayed(g, card.Type) })
 
-	// Panache counts here, through the power like every other status.
+	// Panache counts here, through the power like every other status — and so
+	// does every power on the other side of the fight, because a card played is
+	// something that happens to the room and not only to the player. The Giant
+	// Head's Slow is the one that reads it: the cards are the player's, the
+	// power counting them is the Head's own.
 	g.player.TriggerCardPlayed(g, card.Type)
+	for _, foe := range g.foes {
+		foe.TriggerCardPlayed(g, card.Type)
+	}
 	g.queueSplits()
 	g.removeDead()
 

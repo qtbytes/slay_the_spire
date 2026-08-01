@@ -1195,25 +1195,27 @@ func TestConstrictedIsDamageNotHPLoss(t *testing.T) {
 }
 
 // TestSlowScalesDamageWithCardsPlayed proves Slow reads the turn's card count,
-// not a stack total, and that the count resets when the turn ends.
+// not a stack total, and that the count resets when the turn ends. It sits on
+// the one being hit — the Giant Head's own — so what it scales is what the
+// player's attacks do to it.
 func TestSlowScalesDamageWithCardsPlayed(t *testing.T) {
 	g, _ := newTestGame(t)
-	attacker := newDummyEnemy(50)
+	slowed := newDummyEnemy(50)
 
-	g.player.ApplyBuff(&g.player.Combatant, core.BuffSlow, 1)
-	if got := attacker.CalcDamage(&g.player.Combatant, 10); got != 10 {
+	slowed.ApplyBuff(&slowed.Combatant, core.BuffSlow, 1)
+	if got := g.player.CalcDamage(&slowed.Combatant, 10); got != 10 {
 		t.Fatalf("expected Slow with no cards played to leave 10 damage alone, got %d", got)
 	}
 
 	for range 3 {
-		g.player.TriggerCardPlayed(g, core.TypeAttack)
+		slowed.TriggerCardPlayed(g, core.TypeAttack)
 	}
-	if got := attacker.CalcDamage(&g.player.Combatant, 10); got != 13 {
+	if got := g.player.CalcDamage(&slowed.Combatant, 10); got != 13 {
 		t.Fatalf("expected 3 cards under Slow to raise 10 damage to 13, got %d", got)
 	}
 
-	g.player.TickPowersEndOfTurn(g)
-	if got := attacker.CalcDamage(&g.player.Combatant, 10); got != 10 {
+	slowed.TickPowersEndOfTurn(g)
+	if got := g.player.CalcDamage(&slowed.Combatant, 10); got != 10 {
 		t.Fatalf("expected Slow's tally to reset at end of turn, got %d damage", got)
 	}
 }

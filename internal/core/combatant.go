@@ -933,7 +933,7 @@ func (r *Combatant) ApplyBuff(target *Combatant, buff BuffType, stacks int) bool
 		// status itself.
 		if stacks > 0 && !target.HasPower(PowerSlow) {
 			target.AddPower(PowerSlow, 1)
-			appliedDebuff = true
+			appliedDebuff = r != target
 		}
 	case BuffConfused:
 		// Confusion does not stack: it is on or off for the combat.
@@ -999,8 +999,12 @@ func durationDebuffID(buff BuffType) PowerID {
 func (r *Combatant) isDebuffApplication(target *Combatant, buff BuffType, stacks int) bool {
 	switch buff {
 	case BuffVulnerable, BuffWeak, BuffFrail, BuffEntangle, BuffHex,
-		BuffConstricted, BuffSlow, BuffDrawReduction:
+		BuffConstricted, BuffDrawReduction:
 		return stacks > 0
+	case BuffSlow:
+		// The Giant Head slows itself, and its own Artifact must not eat that —
+		// the same rule Snecko Eye's Confusion follows below.
+		return stacks > 0 && r != target
 	case BuffStrength, BuffDexterity:
 		// Who inflicted it does not matter: a Strength loss is a Strength loss,
 		// and Artifact answers the one Flex owes as readily as the one Disarm

@@ -20,9 +20,10 @@ const giantHeadCountdown = 4
 const giantHeadRampCap = 30
 
 // NewGiantHead creates the Giant Head (500 HP). For four turns it is nearly
-// harmless — but every card you play under its Slow makes the hit you do take
-// land 10 % harder, and once the countdown is spent, It Is Time is all it does,
-// growing by 5 each time it lands.
+// harmless, and those turns are what its Slow is for: every card played in a
+// turn makes attacks land 10 % harder on the Head for the rest of it, which is
+// how 500 HP comes down before the countdown is spent. Once it is, It Is Time is
+// all the Head does, growing by 5 each time it lands.
 func NewGiantHead(rng *core.Rng) *Enemy {
 	const (
 		idxCount = iota
@@ -96,11 +97,11 @@ func NewGiantHead(rng *core.Rng) *Enemy {
 			},
 		},
 	}
-	// Slow is the Giant Head's whole threat, and it has to be live before the
-	// player's first card, not after its own first turn.
+	// Slow is what makes 500 HP killable, and it has to be live before the
+	// player's first card rather than after the Head's first turn.
 	head.OnCombatStart = func(e *Enemy, player *core.Role) {
-		e.ApplyBuff(&player.Combatant, core.BuffSlow, 1)
-		fmt.Printf("  %v slows the world down: every card you play makes the next hit land harder.\n", e.Name)
+		e.ApplyBuff(&e.Combatant, core.BuffSlow, 1)
+		fmt.Printf("  %v slows the world down: every card you play lands harder on it this turn.\n", e.Name)
 	}
 	return head
 }

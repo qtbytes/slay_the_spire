@@ -711,26 +711,56 @@ func TestSpireGrowthDoesNotNarrateAnAbsorbedConstrict(t *testing.T) {
 	}
 }
 
-// TestGiantHeadSlowsYouFromTheFirstTurn proves the innate lands as combat opens
-// rather than on the Head's first turn, and that it makes cards expensive: a
-// Count into a busy turn hits far harder than into a quiet one.
-func TestGiantHeadSlowsYouFromTheFirstTurn(t *testing.T) {
+// TestGiantHeadSlowsItselfFromTheFirstTurn proves the innate lands on the Head
+// as combat opens rather than on the player or on its own first turn, and that
+// it is what makes 500 HP answerable: the same Strike into a busy turn lands
+// half again as hard as into a quiet one.
+func TestGiantHeadSlowsItselfFromTheFirstTurn(t *testing.T) {
 	g, _ := newTestGame(t)
 	head := en.NewGiantHead(g.rng)
 	g.foes = []*en.Enemy{head}
 	captureStdout(t, func() { g.initCombat() })
 
-	if !g.player.HasPower(core.PowerSlow) {
-		t.Fatalf("expected the Giant Head to Slow the player as combat opens")
+	if !head.HasPower(core.PowerSlow) {
+		t.Fatal("expected the Giant Head to slow itself as combat opens")
 	}
-	if got := head.CalcDamage(&g.player.Combatant, 13); got != 13 {
-		t.Fatalf("expected an unspent turn to leave Count at 13, got %d", got)
+	if g.player.HasPower(core.PowerSlow) {
+		t.Fatal("expected the Slow to sit on the Head, not on the player")
+	}
+
+	if got := g.player.CalcDamage(&head.Combatant, 10); got != 10 {
+		t.Fatalf("expected an unspent turn to leave a 10-damage hit alone, got %d", got)
 	}
 	for range 5 {
 		g.player.TriggerCardPlayed(g, core.TypeSkill)
+		head.TriggerCardPlayed(g, core.TypeSkill)
 	}
-	if got := head.CalcDamage(&g.player.Combatant, 13); got != 19 {
-		t.Fatalf("expected 5 cards to raise Count to 19, got %d", got)
+	if got := g.player.CalcDamage(&head.Combatant, 10); got != 15 {
+		t.Fatalf("expected 5 cards to raise a 10-damage hit to 15, got %d", got)
+	}
+
+	// And the Head's own attacks are untouched by it: the cards make the Head
+	// easier to hit, not the player easier to hurt.
+	if got := head.CalcDamage(&g.player.Combatant, 13); got != 13 {
+		t.Fatalf("expected Count to stay at 13 however many cards were played, got %d", got)
+	}
+}
+
+// The tally is the player's cards, counted by a power sitting on the enemy, so
+// it has to come through the play itself rather than through a test's shortcut.
+func TestGiantHeadSlow_CountsTheCardsThePlayerPlays(t *testing.T) {
+	g, catalog := newTestGame(t)
+	head := en.NewGiantHead(g.rng)
+	g.foes = []*en.Enemy{head}
+	captureStdout(t, func() { g.initCombat() })
+
+	before := g.player.CalcDamage(&head.Combatant, 10)
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Defend")}
+	g.player.Energy = 3
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.CalcDamage(&head.Combatant, 10); got <= before {
+		t.Fatalf("expected the card played to make the Head easier to hit, %d then %d", before, got)
 	}
 }
 

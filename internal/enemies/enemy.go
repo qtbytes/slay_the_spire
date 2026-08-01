@@ -82,9 +82,11 @@ type Enemy struct {
 	// handed the player because some of that live state is on the player's side.
 	Refresh func(e *Enemy, target *core.Role)
 
-	// OnCombatStart is called once, as the fight opens, for an enemy whose innate
-	// trait lands on the player rather than on itself — the Giant Head's Slow.
-	// Traits an enemy applies to itself belong in its constructor instead.
+	// OnCombatStart is called once, as the fight opens, for an innate trait that
+	// has to land before the first turn is taken rather than at construction: one
+	// that touches the player (the Spire Guardians' Surrounded), or one that has
+	// something to say as it lands (the Giant Head's Slow). A trait an enemy
+	// simply has belongs in its constructor instead.
 	OnCombatStart func(e *Enemy, player *core.Role)
 
 	// OnDeath is called when the enemy dies; use it for death-trigger effects.
