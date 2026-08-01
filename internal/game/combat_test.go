@@ -11,6 +11,56 @@ import (
 // The combat loop itself: whose Block survives whose turn, what a full hand
 // does to a draw, and which pool a fight is drawn from.
 
+// ─── The end of a turn ───────────────────────────────────────────────────────
+
+// Relics, then powers, then the cards in hand. A Plated Armor grants its Block
+// before a Burn goes off, so the Burn lands on that Block and the armour is not
+// dented by damage its own Block absorbed. The hand used to go first, which cost
+// the HP and the stack both.
+func TestEndPlayerTurn_PlatedArmorBlocksTheBurnItPrecedes(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 34
+	g.player.Block = 0
+	g.player.AddPower(core.PowerPlatedArmor, 3)
+	g.player.Hand = []*core.Card{core.MakeBurn()} // 2 damage at end of turn
+
+	out := captureStdout(t, func() { g.endPlayerTurn() })
+
+	if got := g.player.HP; got != 34 {
+		t.Fatalf("expected the Burn to land on the armour's Block, HP went 34 -> %d:\n%s", got, out)
+	}
+	if got := g.player.PowerAmount(core.PowerPlatedArmor); got != 3 {
+		t.Fatalf("expected blocked damage to leave the armour at 3, got %d:\n%s", got, out)
+	}
+	if got := g.player.Block; got != 1 {
+		t.Fatalf("expected 3 Block less the Burn's 2, got %d:\n%s", got, out)
+	}
+	// The order is what did it, and the log says so in order.
+	armour := strings.Index(out, "Plated Armor grants")
+	burn := strings.Index(out, "Burn deals")
+	if armour < 0 || burn < 0 || armour > burn {
+		t.Fatalf("expected the armour to grant its Block before the Burn goes off, got:\n%s", out)
+	}
+}
+
+// Orichalcum keeps its place at the front of that order: it asks whether the
+// turn is ending bare, and it has to ask before the powers answer.
+func TestEndPlayerTurn_OrichalcumAsksBeforeThePowersGrantTheirBlock(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Block = 0
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Orichalcum",
+		Desc: "If you end your turn without Block, gain 6 Block.",
+	})
+	g.player.AddPower(core.PowerPlatedArmor, 3)
+
+	out := captureStdout(t, func() { g.endPlayerTurn() })
+
+	if got := g.player.Block; got != 9 {
+		t.Fatalf("expected the relic's 6 and the armour's 3 to stack, got %d:\n%s", got, out)
+	}
+}
+
 // centurionAndMystic sets up the pair with their Allies wired, as the encounter
 // spawner does.
 func centurionAndMystic(t *testing.T, g *Game) (*en.Enemy, *en.Enemy) {

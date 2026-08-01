@@ -1604,12 +1604,48 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget bool) bool {
 	return true
 }
 
-// endPlayerTurn discards the remaining hand (Ethereal cards are exhausted instead)
-// and decrements all status-effect durations by one.
+// endPlayerTurn runs the three things that end a turn, in the order the Spire
+// runs them: relics, then powers, then the cards still in hand.
+//
+// The order is the whole of the rule, and each step is where it is for a reason.
+// Orichalcum asks whether the turn is ending with no Block, so it has to ask
+// before Metallicize and Plated Armor grant theirs — asked after them it would
+// never find a bare turn, and the relic would be dead in every deck that has
+// one, where the two are supposed to stack. And they have to grant it before a
+// Burn goes off, so that the Block they just gave is what the Burn lands on and
+// the Plated Armor is not dented by damage its own Block absorbed.
 func (g *Game) endPlayerTurn() {
 	// End-of-turn effects are no longer "during your turn": a Weak that Doubt
 	// inflicts here is meant for the turn to come, so it must not start armed.
 	g.player.TurnActive = false
+
+	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) })
+
+	// "This turn" is over: an unspent Duplication charge is lost.
+	g.player.DuplicationCharges = 0
+
+	g.player.TickPowersEndOfTurn(g)
+	if g.player.TheBombTurns > 0 {
+		g.player.TheBombTurns--
+		if g.player.TheBombTurns == 0 && g.player.TheBombDamage > 0 {
+			for _, foe := range g.foes {
+				g.dealRawDamageToEnemy(&foe.Combatant, g.player.TheBombDamage)
+			}
+			fmt.Printf("  The Bomb deals %d damage to all enemies.\n", g.player.TheBombDamage)
+			g.queueSplits()
+			g.removeDead()
+		}
+	}
+
+	g.endOfTurnHandEffects()
+	g.player.CannotDrawThisTurn = false
+}
+
+// endOfTurnHandEffects is the last of the three steps: what the cards left in
+// hand do as the turn ends — a Burn's damage, the curses that go off here — and
+// then the hand being put away, Ethereal cards exhausted and the rest discarded
+// unless a Runic Pyramid is holding them.
+func (g *Game) endOfTurnHandEffects() {
 	keepHand := core.HasRelic(g.player.Relics, "Runic Pyramid")
 	var kept []*core.Card
 	for _, c := range g.player.Hand {
@@ -1651,31 +1687,6 @@ func (g *Game) endPlayerTurn() {
 		g.player.DiscardPile = append(g.player.DiscardPile, c)
 	}
 	g.player.Hand = kept
-
-	g.player.CannotDrawThisTurn = false
-
-	// Relics answer the end of the turn before the powers do, and Orichalcum is
-	// why: it asks whether the turn is ending with no Block, and Metallicize,
-	// Plated Armor and the rest grant theirs at this same moment. Asked after
-	// them it would never find a bare turn, and the relic would be dead in every
-	// deck that has one — where the two are supposed to stack.
-	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) })
-
-	// "This turn" is over: an unspent Duplication charge is lost.
-	g.player.DuplicationCharges = 0
-
-	g.player.TickPowersEndOfTurn(g)
-	if g.player.TheBombTurns > 0 {
-		g.player.TheBombTurns--
-		if g.player.TheBombTurns == 0 && g.player.TheBombDamage > 0 {
-			for _, foe := range g.foes {
-				g.dealRawDamageToEnemy(&foe.Combatant, g.player.TheBombDamage)
-			}
-			fmt.Printf("  The Bomb deals %d damage to all enemies.\n", g.player.TheBombDamage)
-			g.queueSplits()
-			g.removeDead()
-		}
-	}
 }
 
 // HandleUserTurn runs the player's full turn:
