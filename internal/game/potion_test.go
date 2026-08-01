@@ -127,14 +127,54 @@ func TestAddPotion_FullBeltSwapAndKeep(t *testing.T) {
 		t.Fatalf("expected Fire Potion to replace slot 0, got %v", g.player.Potions)
 	}
 
-	// Keep current belt (option after the 3 potions) skips the incoming.
+	// Cancel (the row after the 3 potions) leaves the incoming potion behind.
 	fill()
 	g.queuedInputs = []uint{4}
 	if g.AddPotion(core.Potion{Name: "Fire Potion"}) {
-		t.Fatal("expected keeping the belt to skip the incoming potion")
+		t.Fatal("expected cancelling to leave the incoming potion")
 	}
 	if len(g.player.Potions) != 3 || g.player.Potions[0].Name != "Block Potion" {
-		t.Fatalf("expected belt unchanged when keeping, got %v", g.player.Potions)
+		t.Fatalf("expected belt unchanged when cancelling, got %v", g.player.Potions)
+	}
+}
+
+// Esc is the same answer as that last row. The row is what says so — nothing is
+// hidden behind the key — and a potion left behind costs nothing that was held.
+func TestAddPotion_EscLeavesTheBeltAlone(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{{Name: "Block Potion"}, {Name: "Energy Potion"}, {Name: "Swift Potion"}}
+	g.testNoInput = false // so the queued Esc is what answers
+	g.queuedKeys = []byte{keyEsc}
+
+	out := captureStdout(t, func() {
+		if g.AddPotion(core.Potion{Name: "Fire Potion"}) {
+			t.Fatal("expected Esc to leave the incoming potion behind")
+		}
+	})
+
+	if len(g.player.Potions) != 3 || g.player.Potions[0].Name != "Block Potion" {
+		t.Fatalf("expected the belt untouched, got %v", g.player.Potions)
+	}
+	if !strings.Contains(out, "Left Fire Potion behind.") {
+		t.Fatalf("expected the potion left behind to be named, got:\n%s", out)
+	}
+	// The way out is on the screen as well as under the key.
+	if !strings.Contains(out, "Cancel (leave the Fire Potion behind)") {
+		t.Fatalf("expected the cancel row to say what it does, got:\n%s", out)
+	}
+}
+
+// A prompt with no way out does not gain one: Esc at a mandatory choice is not
+// an answer, and the prompt goes on asking.
+func TestRead_EscIsNotAnAnswerToAMandatoryPrompt(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.testNoInput = false // so the queued keys are what answers
+	g.queuedKeys = []byte{keyEsc, '2'}
+
+	var got uint
+	captureStdout(t, func() { got = g.Read(3) })
+	if got != 2 {
+		t.Fatalf("expected the Esc to be refused and the 2 to answer, got %d", got)
 	}
 }
 

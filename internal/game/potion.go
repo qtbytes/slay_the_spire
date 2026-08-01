@@ -79,9 +79,11 @@ func (g *Game) offerPotionSwap(incoming core.Potion) bool {
 		fmt.Printf("    %d. Discard %s\n", i+1, potion.Name)
 	}
 	keep := len(g.player.Potions) + 1
-	fmt.Printf("    %d. Keep current potions (skip %s)\n", keep, incoming.Name)
+	fmt.Printf("    %d. Cancel (leave the %s behind)\n", keep, incoming.Name)
 
-	choice := int(g.Read(uint8(keep)))
+	// Esc is the same answer as that last row: nothing here is being forced on
+	// the player, and a potion left behind costs them nothing they had.
+	choice := int(g.ReadCancellable(uint8(keep)))
 	if choice < 1 || choice > len(g.player.Potions) {
 		fmt.Printf("  Left %s behind.\n", incoming.Name)
 		return false

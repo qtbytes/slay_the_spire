@@ -186,7 +186,17 @@ func (g *Game) handleGlobalKey(key byte) bool {
 //   - 'i' shows the discard pile
 //   - 'x' shows the exhaust pile
 //   - 'q' sets player HP to 0 (quit signal) and returns 1
-func (g *Game) Read(limit uint8) uint {
+func (g *Game) Read(limit uint8) uint { return g.read(limit, false) }
+
+// ReadCancellable is Read with Esc wired to the prompt's own way out: it returns
+// 0, which the caller reads as "chose nothing".
+//
+// Only for prompts that already have that row. Esc is a shortcut to a choice
+// that is on the screen, never a way out of one that is not — an Armaments has
+// to upgrade something, and pressing Esc at it must go on asking.
+func (g *Game) ReadCancellable(limit uint8) uint { return g.read(limit, true) }
+
+func (g *Game) read(limit uint8, cancellable bool) uint {
 	if len(g.queuedInputs) > 0 {
 		choice := g.queuedInputs[0]
 		g.queuedInputs = g.queuedInputs[1:]
@@ -213,6 +223,8 @@ func (g *Game) Read(limit uint8) uint {
 			continue
 		case key == keyQuit:
 			g.quitAndSave()
+		case cancellable && key == keyEsc:
+			return 0
 		case key < '0' || key > '9':
 			fmt.Fprintf(os.Stderr, "(press 1–%d)\n", limit)
 			continue
