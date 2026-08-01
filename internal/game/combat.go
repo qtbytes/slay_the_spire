@@ -2304,16 +2304,16 @@ func (g *Game) presentCombatRewards() {
 	// checkpoint reproduces the same drops.
 	var relicRewards []core.Relic
 	if isElite && !g.suppressEliteRelicDrop {
-		drops := 1
-		if core.HasRelic(g.player.Relics, "Black Star") {
-			drops = 2
-		}
-		for range drops {
-			relic, ok := g.randomCombatRelic()
-			if !ok {
-				break
-			}
+		if relic, ok := g.randomCombatRelic(); ok {
 			relicRewards = append(relicRewards, relic)
+			// The Black Star's own relic is never Girya, Peace Pipe or Shovel —
+			// notACampfireRelic says why the extra one is drawn differently from
+			// the drop it comes on top of.
+			if core.HasRelic(g.player.Relics, "Black Star") {
+				if extra, ok := g.randomCombatRelicWhere(notACampfireRelic); ok {
+					relicRewards = append(relicRewards, extra)
+				}
+			}
 		}
 	}
 

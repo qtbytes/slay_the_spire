@@ -140,19 +140,11 @@ func (g *Game) commonCombatRelicPool() []core.Relic {
 		{Name: "War Paint", Desc: "Upon pickup, Upgrade 2 random Skills."},
 		{Name: "Whetstone", Desc: "Upon pickup, Upgrade 2 random Attacks."},
 	}
-	// Red Skull is the Ironclad's own, and is offered to nobody else — the same
-	// rule the Boss tier applies to Black Blood and the Shop tier to Brimstone.
-	if g != nil && g.player != nil && g.player.Name == "Ironclad" {
-		pool = append(pool, core.Relic{
-			Name: "Red Skull",
-			Desc: "While your HP is at or below 50%, you have 3 additional Strength.",
-		})
-	}
-	return pool
+	return g.withClassRelics(relicPoolCommon, pool)
 }
 
 func (g *Game) uncommonCombatRelicPool() []core.Relic {
-	return []core.Relic{
+	return g.withClassRelics(relicPoolUncommon, []core.Relic{
 		{Name: "Blue Candle", Desc: "Unplayable Curse cards can now be played. Whenever you play a Curse, lose 1 HP and Exhaust it."},
 		{Name: "Bottled Flame", Desc: "Upon pickup, choose an Attack. Start each combat with this card in your hand."},
 		{Name: "Bottled Lightning", Desc: "Upon pickup, choose a Skill. Start each combat with this card in your hand."},
@@ -172,10 +164,8 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 		{Name: "Mummified Hand", Desc: "Whenever you play a Power card, a random card in your hand costs 0 that turn."},
 		{Name: "Ornamental Fan", Desc: "Every time you play 3 Attacks in a single turn, gain 4 Block."},
 		{Name: "Pantograph", Desc: "At the start of Boss combats, heal 25 HP."},
-		{Name: "Paper Phrog", Desc: "Enemies with Vulnerable take 75% more damage rather than 50%."},
 		{Name: "Pear", Desc: "Upon pickup, raise your Max HP by 10."},
 		{Name: "Question Card", Desc: "Future card rewards have 1 additional card to choose from."},
-		{Name: "Self-Forming Clay", Desc: "Whenever you lose HP, gain 3 Block next turn."},
 		{Name: "Shuriken", Desc: "Every time you play 3 Attacks in a single turn, gain 1 Strength."},
 		{Name: "Singing Bowl", Desc: "When adding cards into your deck, you may raise your Max HP by 2 instead."},
 		{Name: "Strike Dummy", Desc: "Cards containing \"Strike\" deal 3 additional damage."},
@@ -183,16 +173,14 @@ func (g *Game) uncommonCombatRelicPool() []core.Relic {
 		{Name: "The Courier", Desc: "The Merchant restocks cards, relics, and potions. All prices are reduced by 20%."},
 		{Name: "Toxic Egg", Desc: "Whenever you add a Skill into your deck, Upgrade it."},
 		{Name: "White Beast Statue", Desc: "Potions always appear in combat rewards."},
-	}
+	})
 }
 
 func (g *Game) rareCombatRelicPool() []core.Relic {
-	return []core.Relic{
+	return g.withClassRelics(relicPoolRare, []core.Relic{
 		{Name: "Bird-Faced Urn", Desc: "Whenever you play a Power, heal 2 HP."},
 		{Name: "Calipers", Desc: "At the start of your turn, lose 15 less Block than normal."},
 		{Name: "Captain's Wheel", Desc: "At the start of your 3rd turn, gain 18 Block."},
-		{Name: "Champion Belt", Desc: "Whenever you apply Vulnerable, apply 1 Weak."},
-		{Name: "Charon's Ashes", Desc: "Whenever you Exhaust a card, deal 3 damage to ALL enemies."},
 		{Name: "Dead Branch", Desc: "Whenever you Exhaust a card, add a random card to your hand."},
 		{Name: "Du-Vu Doll", Desc: "For each Curse in your deck, start each combat with 1 Strength."},
 		{Name: "Fossilized Helix", Desc: "Prevent the first time you would lose HP each combat."},
@@ -202,7 +190,6 @@ func (g *Game) rareCombatRelicPool() []core.Relic {
 		{Name: "Ice Cream", Desc: "Energy is now conserved between turns."},
 		{Name: "Incense Burner", Desc: "Every 6 turns, gain 1 Intangible."},
 		{Name: "Lizard Tail", Desc: "When you would die, heal to 50% of your Max HP instead (works once)."},
-		{Name: "Magic Flower", Desc: "Healing is 50% more effective during combat."},
 		{Name: "Mango", Desc: "Upon pickup, raise your Max HP by 14."},
 		{Name: "Old Coin", Desc: "Upon pickup, gain 300 Gold."},
 		{Name: "Peace Pipe", Desc: "You can now remove cards from your deck at Rest Sites."},
@@ -216,18 +203,15 @@ func (g *Game) rareCombatRelicPool() []core.Relic {
 		{Name: "Turnip", Desc: "You can no longer become Frail."},
 		{Name: "Unceasing Top", Desc: "Whenever you have no cards in hand during your turn, draw a card."},
 		{Name: "Wing Boots", Desc: "You may ignore paths when choosing the next room to travel to 3 times."},
-	}
+	})
 }
 
 // bossRelicPool is the Boss-tier pool: the reward for felling an act boss, and
 // what Neow trades for your starter relic. Nearly every one is a large upside
 // bought with a real drawback, which is why they are their own tier rather than
 // the top of the rare pool.
-//
-// Class relics are included for the implemented class only. Black Blood upgrades
-// Burning Blood, so it is offered only while that starter is still held.
 func (g *Game) bossRelicPool() []core.Relic {
-	pool := []core.Relic{
+	return g.withClassRelics(relicPoolBoss, []core.Relic{
 		{Name: "Astrolabe", Desc: "Upon pickup, Transform 3 cards, then Upgrade them."},
 		{Name: "Black Star", Desc: "Elites drop an additional relic when defeated."},
 		{Name: "Busted Crown", Desc: "Gain [E] at the start of your turn. Future card rewards have 2 less cards to choose from."},
@@ -237,10 +221,8 @@ func (g *Game) bossRelicPool() []core.Relic {
 		{Name: "Ectoplasm", Desc: "Gain [E] at the start of your turn. You can no longer gain Gold."},
 		{Name: "Empty Cage", Desc: "Upon pickup, remove 2 cards from your deck."},
 		{Name: "Fusion Hammer", Desc: "Gain [E] at the start of your turn. You can no longer Smith at Rest Sites."},
-		{Name: "Mark of Pain", Desc: "Gain [E] at the start of your turn. At the start of combat, shuffle 2 Wounds into your draw pile."},
 		{Name: "Pandora's Box", Desc: "Upon pickup, Transform all Strike and Defend cards."},
 		{Name: "Philosopher's Stone", Desc: "Gain [E] at the start of your turn. ALL enemies start combat with 1 Strength."},
-		{Name: "Runic Cube", Desc: "Whenever you lose HP, draw 1 card."},
 		{Name: "Runic Dome", Desc: "Gain [E] at the start of your turn. You can no longer see enemy intents."},
 		{Name: "Runic Pyramid", Desc: "At the end of your turn, you no longer discard your hand."},
 		{Name: "Sacred Bark", Desc: "Double the effectiveness of potions."},
@@ -249,11 +231,49 @@ func (g *Game) bossRelicPool() []core.Relic {
 		{Name: "Sozu", Desc: "Gain [E] at the start of your turn. You can no longer obtain potions."},
 		{Name: "Tiny House", Desc: "Upon pickup, obtain 1 potion. Gain 50 Gold. Raise your Max HP by 5. Obtain 1 card. Upgrade 1 random card."},
 		{Name: "Velvet Choker", Desc: "Gain [E] at the start of your turn. You cannot play more than 6 cards per turn."},
+	})
+}
+
+// classRelics are the relics a class alone is offered, by the pool they belong
+// to. A class relic is in its own class's pools and nobody else's, which is the
+// Class-Specific column of data/relics.md — ten of them are the Ironclad's, and
+// they are listed here rather than among the shared ones so that a pool cannot
+// pick one up by accident.
+//
+// Black Blood is here like the rest: it is the Ironclad's Boss relic. That it is
+// offered only while Burning Blood is still held is a condition on the offer,
+// not on the class, and lives in relicHeldGates.
+var classRelics = map[string]map[string][]core.Relic{
+	"Ironclad": {
+		relicPoolCommon: {
+			{Name: "Red Skull", Desc: "While your HP is at or below 50%, you have 3 additional Strength."},
+		},
+		relicPoolUncommon: {
+			{Name: "Paper Phrog", Desc: "Enemies with Vulnerable take 75% more damage rather than 50%."},
+			{Name: "Self-Forming Clay", Desc: "Whenever you lose HP, gain 3 Block next turn."},
+		},
+		relicPoolRare: {
+			{Name: "Champion Belt", Desc: "Whenever you apply Vulnerable, apply 1 Weak."},
+			{Name: "Charon's Ashes", Desc: "Whenever you Exhaust a card, deal 3 damage to ALL enemies."},
+			{Name: "Magic Flower", Desc: "Healing is 50% more effective during combat."},
+		},
+		relicPoolBoss: {
+			{Name: "Black Blood", Desc: "Replaces Burning Blood. At the end of combat, heal 12 HP."},
+			{Name: "Mark of Pain", Desc: "Gain [E] at the start of your turn. At the start of combat, shuffle 2 Wounds into your draw pile."},
+			{Name: "Runic Cube", Desc: "Whenever you lose HP, draw 1 card."},
+		},
+		relicPoolShop: {
+			{Name: "Brimstone", Desc: "At the start of your turn, gain 2 Strength and ALL enemies gain 1 Strength."},
+		},
+	},
+}
+
+// withClassRelics adds the running class's own relics to a pool's shared ones.
+func (g *Game) withClassRelics(key string, pool []core.Relic) []core.Relic {
+	if g == nil || g.player == nil {
+		return pool
 	}
-	if g != nil && g.player != nil && core.HasRelic(g.player.Relics, "Burning Blood") {
-		pool = append(pool, core.Relic{Name: "Black Blood", Desc: "Replaces Burning Blood. At the end of combat, heal 12 HP."})
-	}
-	return pool
+	return append(pool, classRelics[g.player.Name][key]...)
 }
 
 // bossEnergyRelics are the Boss relics whose upside is "Gain [E] at the start of
@@ -429,14 +449,26 @@ func (g *Game) availableRelics(pool []core.Relic) []core.Relic {
 var combatRelicTiers = []string{relicPoolCommon, relicPoolUncommon, relicPoolRare}
 
 func (g *Game) randomCombatRelic() (core.Relic, bool) {
+	return g.randomCombatRelicWhere(nil)
+}
+
+// randomCombatRelicWhere is the combat drop with a condition of the asking
+// source laid over it, for the one source that has one — see notACampfireRelic.
+func (g *Game) randomCombatRelicWhere(allow func(core.Relic) bool) (core.Relic, bool) {
 	rarity := core.WeightedIndex(g.rng, []int{50, 33, 17})
 	for _, idx := range []int{rarity, (rarity + 1) % 3, (rarity + 2) % 3} {
-		if relic, ok := g.drawRelic(combatRelicTiers[idx], nil); ok {
+		if relic, ok := g.drawRelic(combatRelicTiers[idx], allow); ok {
 			return relic, true
 		}
 	}
 	return core.Relic{}, false
 }
+
+// notACampfireRelic refuses the three Rest Site relics. It is what Black Star's
+// extra drop is drawn through: the cap that allows two of them counts the ones
+// held, and two relics rolled for the same elite are rolled before either is
+// picked up, so without this a run holding one could come away with three.
+func notACampfireRelic(relic core.Relic) bool { return !campfireRelics[relic.Name] }
 
 // chestSpec describes a treasure-room chest size: the relic-rarity weights it
 // rolls (common / uncommon / rare) plus its gold pile — a per-size chance to
@@ -2151,44 +2183,59 @@ func (g *Game) runTreasure() {
 		AddCurse{name: g.randomCurseName()}.Apply(g)
 	}
 
-	relic, ok := g.chestRelic(spec.relicWts)
+	first, ok := g.chestRelic(spec.relicWts)
 	if !ok {
 		fmt.Println("  The chest holds no relic.")
 		return
 	}
-	// The Sapphire Key lies in the chest beside the relic, and only one of the
-	// two comes out: the key costs the relic, which is the price the base game
-	// charges for it. The gold is already banked either way, and the Matryoshka
-	// is not opened by a chest that gave up no relic.
+	// The chest is opened before the key is offered, because the doll opens with
+	// it: what the key is weighed against is one relic of what the chest turned
+	// out to hold, not the chest.
+	relics := g.matryoshkaChest(first)
+
+	// The Sapphire Key lies under the bottom-most relic, and only one of those
+	// two comes out — the key costs that relic, which is the price the base game
+	// charges for it. A second relic the doll put in the chest is not part of the
+	// trade and is still there afterwards. The gold is already banked either way.
 	if !g.keys.Sapphire {
-		fmt.Println("  The Sapphire Key lies beside the relic. Only one of them is leaving with you.")
+		if len(relics) > 1 {
+			fmt.Println("  The Sapphire Key lies beneath the bottom-most relic. Only one of those two is leaving with you.")
+		} else {
+			fmt.Println("  The Sapphire Key lies beside the relic. Only one of them is leaving with you.")
+		}
 		// Both rows say what they are: the relic through its own String, the way
 		// every other menu shows one, since a trade cannot be weighed against a
 		// name alone.
-		fmt.Printf("    1. Take %v\n", relic)
+		fmt.Printf("    1. Take %v\n", relics[0])
 		fmt.Println("    2. Take the Sapphire Key — one of the three that open the way past the Spire")
 		if g.Read(2) == 2 {
 			g.keys.Sapphire = true
-			fmt.Printf("  You take the Sapphire Key and leave %s where it lay.\n", relic.Name)
-			return
+			fmt.Printf("  You take the Sapphire Key and leave %s where it lay.\n", relics[0].Name)
+			relics = relics[1:]
 		}
 	}
-	g.claimChestRelics(g.matryoshkaChest(relic, spec))
+	g.claimChestRelics(relics)
 }
 
+// matryoshkaRelicWeights are the doll's own odds, not the chest's: "each extra
+// relic has a 25% chance of being Uncommon and 75% chance of being Common" —
+// never a Rare, however large the chest it splits open.
+var matryoshkaRelicWeights = []int{75, 25, 0}
+
 // matryoshkaChest is the doll's doubling: the first two non-Boss chests of the
-// run hold a second relic, rolled on the same size table as the first.
+// run hold a second relic, rolled on the doll's own table rather than the
+// chest's.
 //
 // The roll comes before the charge is spent, so a chest that could not produce a
 // second relic (every pool already drawn from) does not cost the doll one of its
 // two — the same charge is still there for the next chest. The Boss chest never
 // gets here: it is its own room, and its relics are the Boss pool's.
-func (g *Game) matryoshkaChest(first core.Relic, spec chestSpec) []core.Relic {
+func (g *Game) matryoshkaChest(first core.Relic) []core.Relic {
 	relics := []core.Relic{first}
 	if cur, _, ok := g.player.RelicCounter("Matryoshka"); !ok || cur <= 0 {
 		return relics
 	}
-	second, ok := g.chestRelic(spec.relicWts)
+	second, ok := g.chestRelic(matryoshkaRelicWeights)
 	if !ok {
 		return relics
 	}

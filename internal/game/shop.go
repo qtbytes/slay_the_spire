@@ -245,10 +245,10 @@ func (g *Game) shopGenerateCardOffers(cards []core.CardData, count int, colorles
 }
 
 // shopExclusiveRelicPool is the Shop-tier relic pool: relics the merchant is
-// the only source for. Class-specific entries (Brimstone) are filtered by the
-// running character.
+// the only source for. Class-specific entries (Brimstone) come from classRelics
+// like every other class relic.
 func (g *Game) shopExclusiveRelicPool() []core.Relic {
-	pool := []core.Relic{
+	return g.withClassRelics(relicPoolShop, []core.Relic{
 		{Name: "Cauldron", Desc: "When you obtain this relic, brew 5 random potions."},
 		{Name: "Chemical X", Desc: "The effects of your cost X cards are increased by 2."},
 		{Name: "Clockwork Souvenir", Desc: "Start each combat with 1 Artifact."},
@@ -265,14 +265,7 @@ func (g *Game) shopExclusiveRelicPool() []core.Relic {
 		{Name: "Strange Spoon", Desc: "Cards which Exhaust when played will instead discard 50% of the time."},
 		{Name: "The Abacus", Desc: "Whenever you shuffle your draw pile, gain 6 Block."},
 		{Name: "Toolbox", Desc: "At the start of each combat, choose 1 of 3 random Colorless cards and add the chosen card into your hand."},
-	}
-	if g.player != nil && g.player.Name == "Ironclad" {
-		pool = append(pool, core.Relic{
-			Name: "Brimstone",
-			Desc: "At the start of your turn, gain 2 Strength and ALL enemies gain 1 Strength.",
-		})
-	}
-	return pool
+	})
 }
 
 // shopGeneratePotionOffers stocks the shelf at the tier odds, each potion priced

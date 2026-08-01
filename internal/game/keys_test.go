@@ -151,6 +151,33 @@ func TestSapphireKey_CostsTheChestRelicAndNotTheGold(t *testing.T) {
 	}
 }
 
+// Only the bottom-most relic in a chest is linked to the key. A chest the
+// Matryoshka split open holds two, and the second is no part of the trade: the
+// key costs one relic, not the chest.
+func TestSapphireKey_CostsOneRelicOfAChestTheDollDoubled(t *testing.T) {
+	g, _ := newTestGame(t)
+	giveCombatRelic(t, g, "Matryoshka")
+	held := len(g.player.Relics)
+	// Open the chest, take the key over the bottom-most relic, then take what the
+	// doll left; the spare inputs answer any pickup prompt the relic brings.
+	g.queuedInputs = []uint{1, 2, 1, 1, 1}
+
+	out := captureStdout(t, func() { g.runTreasure() })
+
+	if !strings.Contains(out, "Matryoshka splits open") {
+		t.Fatalf("expected the doll to open with the chest, got:\n%s", out)
+	}
+	if !g.keys.Sapphire {
+		t.Fatalf("expected the chest to give up the Sapphire Key, got:\n%s", out)
+	}
+	if got := len(g.player.Relics); got != held+1 {
+		t.Fatalf("expected the key to cost one relic of the two, relics went %d -> %d:\n%s", held, got, out)
+	}
+	if cur, _, _ := g.player.RelicCounter("Matryoshka"); cur != 1 {
+		t.Fatalf("expected the chest to spend one of the doll's two charges, %d left", cur)
+	}
+}
+
 // The Emerald Key comes off the burning elite, handed over with the rest of its
 // rewards — which is also what a quick restart into the reward screen re-enters,
 // so the key survives it.

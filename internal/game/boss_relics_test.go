@@ -28,13 +28,46 @@ func TestBossRelicPool_OffersBlackBloodOnlyWithBurningBlood(t *testing.T) {
 	if !core.HasRelic(g.player.Relics, "Burning Blood") {
 		t.Fatal("precondition: the Ironclad starts with Burning Blood")
 	}
+	// Black Blood is the Ironclad's Boss relic, so it is in the pool for the
+	// length of the run; whether it may be offered is the gate's answer, since
+	// the pool is dealt before Neow can take the starter it replaces.
 	if !slicesContainRelic(g.bossRelicPool(), "Black Blood") {
+		t.Fatal("expected the Ironclad's Boss pool to hold Black Blood")
+	}
+	if !slicesContainRelic(g.availableRelics(g.bossRelicPool()), "Black Blood") {
 		t.Fatal("expected Black Blood to be offered while Burning Blood is held")
 	}
 
 	g.player.Relics = core.RemoveRelic(g.player.Relics, "Burning Blood")
-	if slicesContainRelic(g.bossRelicPool(), "Black Blood") {
-		t.Fatal("expected Black Blood to drop out of the pool once Burning Blood is gone")
+	if slicesContainRelic(g.availableRelics(g.bossRelicPool()), "Black Blood") {
+		t.Fatal("expected Black Blood to stop being offered once Burning Blood is gone")
+	}
+}
+
+// A class relic belongs to its class's pools and nobody else's. All ten of the
+// Ironclad's were in the shared pools but three, so a Silent run would have been
+// offered Champion Belt and Paper Phrog.
+func TestClassRelics_AreOfferedToTheirClassAlone(t *testing.T) {
+	g, catalog := newTestGame(t)
+
+	for key, own := range classRelics["Ironclad"] {
+		pool := g.relicPoolCatalog()[key]
+		for _, relic := range own {
+			if !slicesContainRelic(pool, relic.Name) {
+				t.Errorf("expected the Ironclad's %s pool to offer %s", key, relic.Name)
+			}
+		}
+	}
+
+	silent := &Game{rng: core.NewRng(1), catalog: catalog, testNoInput: true}
+	silent.player = silentCharacter.build(catalog)
+	for key, own := range classRelics["Ironclad"] {
+		pool := silent.relicPoolCatalog()[key]
+		for _, relic := range own {
+			if slicesContainRelic(pool, relic.Name) {
+				t.Errorf("%s is the Ironclad's, but the Silent's %s pool offers it", relic.Name, key)
+			}
+		}
 	}
 }
 
@@ -365,6 +398,55 @@ func TestBlackStar_DropsASecondRelicFromElites(t *testing.T) {
 
 	if got := len(g.player.Relics) - before; got != 2 {
 		t.Fatalf("expected an elite to drop 2 relics with Black Star, got %d", got)
+	}
+}
+
+// The Black Star's own relic is never Girya, Peace Pipe or Shovel. Both drops
+// are rolled before either is picked up, so without the exclusion an elite could
+// hand a run already carrying one campfire relic two more.
+func TestBlackStar_ExtraRelicIsNeverACampfireRelic(t *testing.T) {
+	// setup leaves the Rare pool holding only what pool says, with the Common and
+	// Uncommon pools drawn dry, so an elite's drops both come from it.
+	setup := func(t *testing.T, pool []core.Relic) *Game {
+		t.Helper()
+		g, _ := newTestGame(t)
+		captureStdout(t, func() { giveRelic(g, "Black Star") })
+		captureStdout(t, func() { g.obtainRelic(core.Relic{Name: "Shovel", Desc: "You can now Dig for relics at Rest Sites."}) })
+		g.lastCombatWasElite = true
+		g.initRelicPools()
+		g.relicPools[relicPoolCommon] = nil
+		g.relicPools[relicPoolUncommon] = nil
+		g.relicPools[relicPoolRare] = pool
+		return g
+	}
+
+	campfire := []core.Relic{
+		{Name: "Girya", Desc: "You can now gain Strength at Rest Sites (up to 3 times)."},
+		{Name: "Peace Pipe", Desc: "You can now remove cards from your deck at Rest Sites."},
+	}
+	g := setup(t, campfire)
+	captureStdout(t, func() { g.grantCombatRewards() })
+	if got := len(g.relicPools[relicPoolRare]); got != 1 {
+		t.Fatalf("expected the extra relic to pass over the campfire relics, %d of 2 left in the pool", got)
+	}
+	if held := g.campfireRelicsHeld(); held > maxCampfireRelics {
+		t.Fatalf("expected at most %d campfire relics, holding %d", maxCampfireRelics, held)
+	}
+
+	// The control: the same elite with two relics it may give does drop both, so
+	// what stopped the second above was the exclusion and not an empty pool.
+	g = setup(t, append([]core.Relic{
+		{Name: "Ginger", Desc: "You can no longer become Weakened."},
+		{Name: "Turnip", Desc: "You can no longer become Frail."},
+	}, campfire...))
+	captureStdout(t, func() { g.grantCombatRewards() })
+	if got := len(g.relicPools[relicPoolRare]); got != 2 {
+		t.Fatalf("expected two drops when two can be taken, %d of 4 left in the pool", got)
+	}
+	for _, name := range []string{"Ginger", "Turnip"} {
+		if !core.HasRelic(g.player.Relics, name) {
+			t.Fatalf("expected the elite to drop %s, holding %v", name, g.player.Relics)
+		}
 	}
 }
 

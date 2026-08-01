@@ -1751,6 +1751,43 @@ func TestMatryoshka_DoublesTheFirstTwoChestsOnly(t *testing.T) {
 	}
 }
 
+// The relic the doll adds is rolled on the doll's own table — 75 % Common, 25 %
+// Uncommon — and not on the table of the chest it split open, so a Large chest's
+// second relic is never a Rare.
+func TestMatryoshka_ExtraRelicIsNeverRare(t *testing.T) {
+	_, catalog := newTestGame(t)
+
+	tiers := map[string]int{}
+	for seed := range uint64(60) {
+		g := &Game{rng: core.NewRng(seed), catalog: catalog, testNoInput: true}
+		g.player = NewIronclad(catalog)
+		giveCombatRelic(t, g, "Matryoshka")
+
+		// The largest chest there is: 75 % Uncommon, 25 % Rare on its own table.
+		var relics []core.Relic
+		captureStdout(t, func() { relics = g.matryoshkaChest(core.Relic{Name: "Akabeko"}) })
+		if len(relics) != 2 {
+			t.Fatalf("seed %d: expected the doll to add a relic, got %v", seed, relics)
+		}
+
+		second := relics[1].Name
+		switch {
+		case slicesContainRelic(g.commonCombatRelicPool(), second):
+			tiers["Common"]++
+		case slicesContainRelic(g.uncommonCombatRelicPool(), second):
+			tiers["Uncommon"]++
+		default:
+			t.Fatalf("seed %d: the doll produced %s, which is neither Common nor Uncommon", seed, second)
+		}
+	}
+
+	// Both halves of the doll's table have to be reachable, or "never Rare" would
+	// also be true of a table that only ever rolls Common.
+	if tiers["Common"] == 0 || tiers["Uncommon"] == 0 {
+		t.Fatalf("expected both Common and Uncommon extras over 60 seeds, got %v", tiers)
+	}
+}
+
 func TestWingBoots_FlyReachesAnUnconnectedRoomAndSpendsACharge(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.actMap = actmap.GenerateAct(core.NewRng(1), 1)
