@@ -468,7 +468,16 @@ func (g *Game) resolveAstrolabe() {
 // Order is not cosmetic — a relic taken earlier is one a later pickup effect can
 // see, and one more roll of the shop's or reward's dice has happened by then.
 func (g *Game) resolveCallingBell() {
-	curse := core.MakeWrithe() // the Bell's signature curse
+	// Curse of the Bell is the Bell's own Curse and the reason the relic's text
+	// calls it unique: it is in no pool, nothing else hands it out, and once it
+	// is in the deck no removal will take it. The Bell used to curse with a
+	// Writhe, which is a card the Beyond gives away for free at a shrine.
+	//
+	// It comes from the catalog, like every other Curse an event or a relic
+	// deals out — that is where its text lives, and the flags the loader reads
+	// out of that text with it.
+	data := g.curseCardData("Curse of the Bell")
+	curse := core.NewCard(data, core.ResolveCardEffect(data.Name))
 	g.addCardToDeck(curse, fmt.Sprintf("  Calling Bell curses your deck with %s.", curse.Name))
 
 	var offers []core.Relic

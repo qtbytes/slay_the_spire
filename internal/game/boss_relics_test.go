@@ -596,8 +596,14 @@ func TestCallingBell_GivesACurseAndThreeRelics(t *testing.T) {
 	if got := len(g.player.Deck) - beforeDeck; got != 1 {
 		t.Fatalf("expected 1 curse added, got %d cards", got)
 	}
-	if got := g.player.Deck[beforeDeck]; got.Type != core.TypeCurse {
-		t.Fatalf("expected a Curse, got %s (%s)", got.Name, got.Type)
+	// The unique Curse the relic's text promises: the Bell's own, which no pool
+	// holds and no removal will take back.
+	got := g.player.Deck[beforeDeck]
+	if got.Name != "Curse of the Bell" || got.Type != core.TypeCurse {
+		t.Fatalf("expected Curse of the Bell, got %s (%s)", got.Name, got.Type)
+	}
+	if !got.Unremovable {
+		t.Fatal("expected the Bell's Curse to be unremovable")
 	}
 }
 
