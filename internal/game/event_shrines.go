@@ -90,27 +90,35 @@ func (l LoseRandomMeetingGold) Apply(g *Game) {
 	fmt.Printf("  Lost %d gold. (Gold: %d)\n", amount, g.player.Gold)
 }
 
-type RemoveRandomMeetingCard struct{}
-
-func (r RemoveRandomMeetingCard) String() string {
-	return "Remove a random non-Basic, non-Curse card from your deck."
+// meetingCardOffer is what the stranger will take. The event names two of the
+// three conditions itself — "the chosen card will not be Basic or a Curse" —
+// and the third is the deck's own: a bottled card is held in it by the bottle,
+// and an unremovable one says so on its face.
+func meetingCardOffer(c *core.Card) bool {
+	if c == nil || c.Rarity == core.RarityBasic || c.Type == core.TypeCurse {
+		return false
+	}
+	return !c.Unremovable && !c.Bottled
 }
 
-func (r RemoveRandomMeetingCard) Apply(g *Game) {
+// RemoveChosenMeetingCard is the card half of We Meet Again's price: a card the
+// player picks, not one the game picks for them. It used to take a card at
+// random, which is a different bargain — the whole of the choice was whether to
+// pay in cards at all, and what it cost was up to the dice.
+type RemoveChosenMeetingCard struct{}
+
+func (r RemoveChosenMeetingCard) String() string {
+	return "Lose a chosen card from your deck."
+}
+
+func (r RemoveChosenMeetingCard) Apply(g *Game) {
 	if g == nil || g.player == nil {
 		return
 	}
-	candidates := make([]int, 0, len(g.player.Deck))
-	for i, c := range g.player.Deck {
-		if c.Rarity == core.RarityBasic || c.Type == core.TypeCurse {
-			continue
-		}
-		candidates = append(candidates, i)
-	}
-	if len(candidates) == 0 {
+	idx := g.chooseDeckCardWhere("  Choose a card to give away:", "", meetingCardOffer, false)
+	if idx < 0 {
 		return
 	}
-	idx := candidates[g.rng.Intn(len(candidates))]
 	g.removeDeckCardAt(idx)
 }
 
@@ -371,9 +379,9 @@ func NewWeMeetAgainEvent() EventDef {
 			},
 			{
 				Label:       "Give Card",
-				Description: "Remove a random non-Basic, non-Curse card. Obtain a random relic.",
+				Description: "Lose a chosen card. Obtain a random relic.",
 				Actions: []EventAction{
-					RemoveRandomMeetingCard{},
+					RemoveChosenMeetingCard{},
 					GainRandomRelicFromMeeting{},
 				},
 			},

@@ -2,6 +2,7 @@ package game
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -244,33 +245,69 @@ func TestWeMeetAgainGiveGoldLosesGoldWithinRangeAndAddsRelic(t *testing.T) {
 	}
 }
 
-func TestWeMeetAgainGiveCardRemovesOnlyValidCardAndAddsRelic(t *testing.T) {
+// The card is the player's to choose — "lose a chosen card" — and the choice is
+// offered over what the stranger will take: not a Basic, not a Curse, and not
+// one the deck cannot part with. It used to take one at random, so the only
+// decision was whether to pay in cards at all.
+func TestWeMeetAgainGiveCard_LetsThePlayerChooseWhatToGive(t *testing.T) {
 	g, catalog := newTestGame(t)
-	strike := mustIroncladCard(t, catalog, "Strike")
-	inflame := mustIroncladCard(t, catalog, "Inflame")
-	regret := mustCurseCard(t, catalog, "Regret")
-	g.player.Deck = []*core.Card{strike, inflame, regret}
+	strike := mustIroncladCard(t, catalog, "Strike") // Basic
+	regret := mustCurseCard(t, catalog, "Regret")    // Curse
+	bottled := mustIroncladCard(t, catalog, "Bash")  // held in a bottle
+	bottled.Bottled = true
+	inflame := mustIroncladCard(t, catalog, "Inflame") // and the one on offer
+	cleave := mustIroncladCard(t, catalog, "Cleave")   // and this one
+	g.player.Deck = []*core.Card{strike, regret, bottled, inflame, cleave}
 	beforeRelics := len(g.player.Relics)
+	g.queuedInputs = []uint{2} // the second card offered, which is Cleave
 
 	choice := NewWeMeetAgainEvent().Choices[2]
-	for _, action := range choice.Actions {
-		action.Apply(g)
-	}
+	out := captureStdout(t, func() {
+		for _, action := range choice.Actions {
+			action.Apply(g)
+		}
+	})
 
-	if got := len(g.player.Deck); got != 2 {
-		t.Fatalf("expected Give Card to remove one card, got deck size %d", got)
+	for _, unoffered := range []string{"Strike", "Regret", "Bash"} {
+		if strings.Contains(out, unoffered) {
+			t.Fatalf("expected %s not to be on offer, got:\n%s", unoffered, out)
+		}
 	}
-	if !slices.ContainsFunc(g.player.Deck, func(c *core.Card) bool { return c.Name == "Strike" }) {
-		t.Fatal("expected Give Card not to remove Basic Strike")
+	if got := len(g.player.Deck); got != 4 {
+		t.Fatalf("expected one card given away, deck is %d:\n%s", got, out)
 	}
-	if !slices.ContainsFunc(g.player.Deck, func(c *core.Card) bool { return c.Name == "Regret" }) {
-		t.Fatal("expected Give Card not to remove Curse Regret")
+	if slices.ContainsFunc(g.player.Deck, func(c *core.Card) bool { return c.Name == "Cleave" }) {
+		t.Fatalf("expected the chosen card to be the one that left, got:\n%s", out)
 	}
-	if slices.ContainsFunc(g.player.Deck, func(c *core.Card) bool { return c.Name == "Inflame" }) {
-		t.Fatal("expected Give Card to remove the only valid non-Basic non-Curse card")
+	if !slices.ContainsFunc(g.player.Deck, func(c *core.Card) bool { return c.Name == "Inflame" }) {
+		t.Fatal("expected the card that was not chosen to stay")
 	}
 	if got := len(g.player.Relics); got != beforeRelics+1 {
-		t.Fatalf("expected Give Card to add one relic, got %d -> %d", beforeRelics, got)
+		t.Fatalf("expected Give Card to pay a relic, got %d -> %d", beforeRelics, got)
+	}
+}
+
+// A deck with nothing the stranger will take is not asked for a card: the option
+// is not on the menu at all.
+func TestWeMeetAgainGiveCard_IsNotOfferedWithNothingToGive(t *testing.T) {
+	g, catalog := newTestGame(t)
+	bottled := mustIroncladCard(t, catalog, "Bash")
+	bottled.Bottled = true
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustCurseCard(t, catalog, "Regret"),
+		bottled,
+	}
+
+	for _, c := range g.player.Deck {
+		if meetingCardOffer(c) {
+			t.Fatalf("expected %s to be off the table", c.Name)
+		}
+	}
+	// And the one card that is takeable puts the option back.
+	g.player.Deck = append(g.player.Deck, mustIroncladCard(t, catalog, "Inflame"))
+	if !slices.ContainsFunc(g.player.Deck, meetingCardOffer) {
+		t.Fatal("expected a plain card to be takeable")
 	}
 }
 

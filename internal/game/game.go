@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -855,14 +856,9 @@ func (g *Game) runEvent() {
 					filtered = append(filtered, choice)
 				}
 			case "Give Card":
-				hasValidCard := false
-				for _, c := range g.player.Deck {
-					if c.Rarity != core.RarityBasic && c.Type != core.TypeCurse {
-						hasValidCard = true
-						break
-					}
-				}
-				if hasValidCard {
+				// Offered only when there is something to offer, on the same rule
+				// the prompt lists by — see meetingCardOffer.
+				if slices.ContainsFunc(g.player.Deck, meetingCardOffer) {
 					filtered = append(filtered, choice)
 				}
 			default:
