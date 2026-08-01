@@ -129,15 +129,15 @@ func (g *Game) attackDamageTag(c *core.Card) string {
 	if !ok {
 		return ""
 	}
-	perHit := g.player.CalcDamage(&core.Combatant{}, info.PerHit)
-	// The Pen Nib doubles the hit rather than the card, which is why it is
-	// applied to the finished figure here rather than to the preview's PerHit:
-	// the relic's own double lands after Strength and Weak have had their say,
-	// and the hand has to show the number the swing will actually land for.
-	if g.penNibPrimed(c) {
-		perHit *= 2
+	low, high := g.previewDamage(c, info.PerHit)
+	figure := strconv.Itoa(low)
+	if high != low {
+		// More than one enemy and they do not answer alike — a Vulnerable one
+		// beside an untouched one. Both ends, rather than a number that is right
+		// for one of them.
+		figure = fmt.Sprintf("%d–%d", low, high)
 	}
-	tag := fmt.Sprintf("→ %d", perHit)
+	tag := "→ " + figure
 	// Any count but one is worth spelling out, ×0 above all: a Whirlwind with no
 	// energy behind it is playable, and the hand has to say that it will land
 	// nothing rather than imply the single hit the bare figure reads as.
@@ -152,6 +152,53 @@ func (g *Game) attackDamageTag(c *core.Card) string {
 	// everywhere else. The two spaces before it stay outside the paint, so the
 	// row still lines up when there is no colour at all.
 	return "  " + core.Paint(core.DamageColor, tag)
+}
+
+// previewDamage prices one hit of a card against the enemies actually standing
+// there: the figure the swing will land for once the target has had its say —
+// its Vulnerable, its Slow, its Flying, its Intangible. A hand that priced its
+// cards against nobody read 6 for a Strike into a Giant Head that would take 9,
+// and 6 for one into an Intangible that would take 1.
+//
+// Two ends, because the answer can differ per enemy and the target is not chosen
+// yet. They are the same number whenever the enemies answer alike, which is most
+// fights and every fight against one enemy.
+//
+// The Pen Nib's double is set on the player rather than multiplied afterwards,
+// so it lands where the swing lands it: after Strength and Weak, before the
+// Intangible cap that answers whatever finally arrives.
+func (g *Game) previewDamage(c *core.Card, perHit int) (low, high int) {
+	restore := g.player.CardDamageDoubled
+	g.player.CardDamageDoubled = g.penNibPrimed(c)
+	defer func() { g.player.CardDamageDoubled = restore }()
+
+	// Nobody to price against — the opening discard a Gambling Chip asks for,
+	// before the roster is up — is the card against nobody in particular.
+	bare := func() (int, int) {
+		d := g.player.CalcDamage(&core.Combatant{}, perHit)
+		return d, d
+	}
+	if len(g.foes) == 0 {
+		return bare()
+	}
+
+	low, high = -1, -1
+	for _, foe := range g.foes {
+		if foe == nil {
+			continue
+		}
+		d := g.player.CalcDamage(&foe.Combatant, perHit)
+		if low < 0 || d < low {
+			low = d
+		}
+		if d > high {
+			high = d
+		}
+	}
+	if low < 0 {
+		return bare()
+	}
+	return low, high
 }
 
 // penNibPrimed reports whether this card is the Attack the Pen Nib has been

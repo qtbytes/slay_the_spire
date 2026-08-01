@@ -857,6 +857,74 @@ func TestAttackDamageTag_StrengthWeakHitsAndSpecials(t *testing.T) {
 	}
 }
 
+// The hand prices its cards against the enemies actually standing there, so the
+// figure is the one the swing lands for. It used to be priced against nobody:
+// 6 for a Strike into a Vulnerable enemy that takes 9, and 6 into an Intangible
+// one that takes 1.
+func TestAttackDamageTag_PricesTheEnemyOnTheField(t *testing.T) {
+	catalog := loadTestCatalog(t)
+
+	tag := func(setup func(*Game, *en.Enemy)) string {
+		g := &Game{rng: core.NewRng(1), catalog: catalog, testNoInput: true}
+		g.player = NewIronclad(catalog)
+		g.initCombat()
+		foe := newDummyEnemy(50)
+		g.foes = []*en.Enemy{foe}
+		if setup != nil {
+			setup(g, foe)
+		}
+		return g.attackDamageTag(mustIroncladCard(t, catalog, "Strike"))
+	}
+
+	for _, tc := range []struct {
+		name  string
+		setup func(*Game, *en.Enemy)
+		want  string
+	}{
+		{"a plain enemy takes the printed hit", nil, "  → 6 dmg"},
+		{"Vulnerable raises it by half", func(g *Game, foe *en.Enemy) {
+			foe.AddPower(core.PowerVulnerable, 2)
+		}, "  → 9 dmg"},
+		{"Slow raises it per card played", func(g *Game, foe *en.Enemy) {
+			foe.ApplyBuff(&foe.Combatant, core.BuffSlow, 1)
+			for range 5 {
+				foe.TriggerCardPlayed(g, core.TypeSkill)
+			}
+		}, "  → 9 dmg"},
+		{"Flying halves it", func(g *Game, foe *en.Enemy) {
+			foe.AddPower(core.PowerFlying, 1)
+		}, "  → 3 dmg"},
+		{"Intangible answers whatever arrives", func(g *Game, foe *en.Enemy) {
+			foe.AddPower(core.PowerIntangible, 1)
+		}, "  → 1 dmg"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tag(tc.setup); got != tc.want {
+				t.Fatalf("expected %q, got %q", tc.want, got)
+			}
+		})
+	}
+}
+
+// Two enemies that do not answer alike get both ends rather than a number that
+// is right for one of them — the target is not chosen until the card is played.
+func TestAttackDamageTag_ShowsARangeWhenEnemiesDiffer(t *testing.T) {
+	g, catalog := newTestGame(t)
+	plain, vulnerable := newDummyEnemy(50), newDummyEnemy(50)
+	vulnerable.AddPower(core.PowerVulnerable, 2)
+	g.foes = []*en.Enemy{plain, vulnerable}
+
+	if got := g.attackDamageTag(mustIroncladCard(t, catalog, "Strike")); got != "  → 6–9 dmg" {
+		t.Fatalf("expected both ends of what a Strike would land for, got %q", got)
+	}
+
+	// Alike again, and the range collapses back to the one figure.
+	plain.AddPower(core.PowerVulnerable, 2)
+	if got := g.attackDamageTag(mustIroncladCard(t, catalog, "Strike")); got != "  → 9 dmg" {
+		t.Fatalf("expected one figure when the enemies answer alike, got %q", got)
+	}
+}
+
 func TestAttackDamageTag_PerfectedStrikeScalesWithDeck(t *testing.T) {
 	catalog := loadTestCatalog(t)
 	g := &Game{rng: core.NewRng(1), catalog: catalog, testNoInput: true}
