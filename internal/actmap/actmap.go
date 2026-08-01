@@ -779,6 +779,58 @@ func (m *ActMap) NodeAt(floor, col int) *MapNode {
 //
 // Pass nextFloor = -1 to suppress {X} highlighting (e.g. initial display
 // before the player has chosen a starting room).
+// The map is a grid of fixed-width cells: labelW characters of floor label and
+// the divider, then cellW per column with the room's glyph in the middle of it.
+// The path rows between the floors are laid out against the same two numbers.
+const (
+	labelW = 7
+	cellW  = 3
+)
+
+// pathRow draws the edges from floor f to the floor above it: a │ where a room
+// leads straight up, a \\ or a / where it leads to the column beside it.
+//
+// Those three are the whole alphabet, because every step a path takes is to a
+// neighbouring column — see generatePaths, which is what the edges are. Which is
+// also the answer to the question the map used to raise: a room directly above
+// another is not reachable from it unless a path actually made that step, and
+// without these lines there was nothing on the screen that said so.
+func (m *ActMap) pathRow(f int) string {
+	if f < 0 || f+1 >= m.Floors {
+		return ""
+	}
+	line := make([]rune, labelW+cellW*m.Cols)
+	for i := range line {
+		line[i] = ' '
+	}
+	// The label column's divider runs on down between the floors.
+	line[labelW-1] = '│'
+
+	drawn := false
+	for col := range m.Cols {
+		n := m.Nodes[f][col]
+		if n == nil {
+			continue
+		}
+		glyph := labelW + cellW*col + 1
+		for _, next := range n.Next {
+			switch next - col {
+			case 0:
+				line[glyph] = '│'
+			case 1:
+				line[glyph+1] = '\\'
+			case -1:
+				line[glyph-1] = '/'
+			}
+			drawn = true
+		}
+	}
+	if !drawn {
+		return ""
+	}
+	return string(line)
+}
+
 func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int) {
 	// Build a fast lookup for next-accessible columns on nextFloor.
 	nextSet := make(map[int]bool, len(nextCols))
@@ -786,7 +838,6 @@ func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int
 		nextSet[c] = true
 	}
 
-	cellW := 3
 	ruler := strings.Repeat("─", cellW*m.Cols)
 	dRuler := strings.Repeat("═", cellW*m.Cols)
 
@@ -822,6 +873,11 @@ func (m *ActMap) Print(visitedSet map[[2]int]bool, nextFloor int, nextCols []int
 			}
 		}
 		fmt.Println(row.String())
+		if f < m.Floors-1 {
+			if line := m.pathRow(f); line != "" {
+				fmt.Println(line)
+			}
+		}
 	}
 
 	// Boss row.

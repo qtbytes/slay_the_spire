@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -416,6 +417,94 @@ func TestActMap_RandomTraversal(t *testing.T) {
 	// Print the final fully-visited state.
 	m.Print(visited, -1, nil)
 	t.Logf("traversal complete: visited %d rooms", len(visited))
+}
+
+// Every step a path takes is to a neighbouring column, which is the whole reason
+// three characters can draw every edge — and the reason a room directly above
+// another is not always reachable from it.
+func TestGenerateAct_EveryEdgeStepsOneColumn(t *testing.T) {
+	for seed := range uint64(200) {
+		m := GenerateAct(core.NewRng(seed), 1)
+		for f := range m.Floors {
+			for col := range m.Cols {
+				n := m.Nodes[f][col]
+				if n == nil {
+					continue
+				}
+				for _, next := range n.Next {
+					if next < col-1 || next > col+1 {
+						t.Fatalf("seed %d: floor %d col %d steps to col %d", seed, f, col, next)
+					}
+				}
+			}
+		}
+	}
+}
+
+// And nothing on the map is stranded: every room above the first floor is the
+// far end of somebody's edge. A room with no way in would be a generation bug
+// rather than a path the player has to walk around.
+func TestGenerateAct_EveryRoomHasAWayIn(t *testing.T) {
+	for seed := range uint64(200) {
+		m := GenerateAct(core.NewRng(seed), 1)
+		for f := 1; f < m.Floors; f++ {
+			for col := range m.Cols {
+				if m.Nodes[f][col] == nil {
+					continue
+				}
+				reached := false
+				for from := range m.Cols {
+					if prev := m.Nodes[f-1][from]; prev != nil && slices.Contains(prev.Next, col) {
+						reached = true
+						break
+					}
+				}
+				if !reached {
+					t.Fatalf("seed %d: floor %d col %d has no way in", seed, f, col)
+				}
+			}
+		}
+	}
+}
+
+// The path row puts its three marks where the rooms are: straight up under the
+// glyph, and a lean into the gap on the side it leans towards.
+func TestPathRow_DrawsTheThreeStepsWhereTheyBelong(t *testing.T) {
+	m := &ActMap{
+		Nodes: [][]*MapNode{
+			{nil, {Floor: 0, Col: 1, Next: []int{0, 1, 2}}, nil},
+			{{Floor: 1, Col: 0}, {Floor: 1, Col: 1}, {Floor: 1, Col: 2}},
+		},
+		Floors: 2,
+		Cols:   3,
+	}
+
+	//              │ then the three cells, the middle room leaning both ways.
+	want := "      │   /│\\   "
+	if got := m.pathRow(0); got != want {
+		t.Fatalf("path row\n got %q\nwant %q", got, want)
+	}
+
+	// A floor whose rooms lead nowhere draws no row at all rather than a blank.
+	m.Nodes[0][1].Next = nil
+	if got := m.pathRow(0); got != "" {
+		t.Fatalf("expected no row when nothing connects, got %q", got)
+	}
+}
+
+// The rows the map draws between its floors are made of those three characters
+// and nothing else — a stray glyph would be an edge nobody can read.
+func TestPathRow_UsesOnlyTheThreeMarks(t *testing.T) {
+	m := GenerateAct(core.NewRng(9), 2)
+	for f := range m.Floors - 1 {
+		for _, r := range m.pathRow(f) {
+			switch r {
+			case ' ', '│', '\\', '/':
+			default:
+				t.Fatalf("floor %d: unexpected %q in a path row", f, r)
+			}
+		}
+	}
 }
 
 func TestActMap_Print_DoesNotPanic(t *testing.T) {
