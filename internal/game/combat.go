@@ -1623,27 +1623,33 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 
 	playOnce(target)
 
-	// Two sources can replay an Attack. Double Tap is spent first when both are
-	// live, so its charge is not wasted on a card the Necronomicon would have
-	// doubled for free.
-	replaySource := ""
-	switch {
-	case card.Type == core.TypeAttack && g.player.SpendPowerCharge(core.PowerDoubleTap):
-		replaySource = "Double Tap"
-	case card.Type == core.TypeAttack && g.player.NecronomiconReady && card.EffectiveCost() >= 2:
+	// Three sources can replay a card, and they stack: each one that answers is
+	// another play of it, so an Attack thrown with a Double Tap charge and a
+	// Duplication Potion is played three times. None of them is a substitute for
+	// another — the potion doubles the card, the power doubles the card, and a
+	// card doubled twice is played twice more. They are listed in the order they
+	// announce themselves, which is also the order the game reads them out.
+	replaySources := make([]string, 0, 3)
+	if card.Type == core.TypeAttack && g.player.SpendPowerCharge(core.PowerDoubleTap) {
+		replaySources = append(replaySources, "Double Tap")
+	}
+	if card.Type == core.TypeAttack && g.player.NecronomiconReady && card.EffectiveCost() >= 2 {
 		// The first Attack of the turn costing 2 or more, and only the first.
 		// A sentinel cost (X, Unplayable) is negative and so never qualifies.
 		g.player.NecronomiconReady = false
-		replaySource = "Necronomicon"
-	case g.player.DuplicationCharges > 0:
-		// Last, because the potion's charge is the only one that can double a
-		// Skill or a Power: spending it on an Attack the two above would have
-		// doubled anyway wastes the one replay they cannot cover.
-		g.player.DuplicationCharges--
-		replaySource = "Duplication Potion"
+		replaySources = append(replaySources, "Necronomicon")
 	}
-	if replaySource != "" && g.EnemyCount() > 0 {
-		fmt.Printf("  %s replays %v.\n", replaySource, cardMenuName(card))
+	if g.player.DuplicationCharges > 0 {
+		g.player.DuplicationCharges--
+		replaySources = append(replaySources, "Duplication Potion")
+	}
+	for _, source := range replaySources {
+		// The fight the card ended is not made to sit through the replays it had
+		// coming — including the ones a replay of its own finished off.
+		if g.EnemyCount() == 0 {
+			break
+		}
+		fmt.Printf("  %s replays %v.\n", source, cardMenuName(card))
 		// The replay is thrown where the first one was, and nowhere else. An
 		// aimed card that killed what it was aimed at swings into a corpse and
 		// does nothing — the same as the later hits of a multi-hit attack that

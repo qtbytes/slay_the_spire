@@ -145,6 +145,32 @@ func TestNecronomicon_ReplaysOnlyOncePerTurn(t *testing.T) {
 	}
 }
 
+// The book does not stand in for a Double Tap charge, nor spare it: an Attack
+// both answer is played three times, once for the card and once for each.
+func TestNecronomicon_StacksWithDoubleTap(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, tomeRelic(t, "Necronomicon"))
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	// Clothesline costs 2, so the book answers it; its Weak lands on the enemy
+	// and so leaves all three swings at 12.
+	g.player.AddPower(core.PowerDoubleTap, 1)
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Clothesline")}
+
+	before := foe.HP
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "Double Tap replays") || !strings.Contains(out, "Necronomicon replays") {
+		t.Fatalf("expected both sources to replay Clothesline, got:\n%s", out)
+	}
+	if dealt := before - foe.HP; dealt != 36 {
+		t.Fatalf("expected three 12-damage swings (36 total), dealt %d", dealt)
+	}
+}
+
 // A cheap Attack does not qualify: the relic wants cost 2 or more.
 func TestNecronomicon_IgnoresAttacksCheaperThanTwo(t *testing.T) {
 	g, catalog := newTestGame(t)

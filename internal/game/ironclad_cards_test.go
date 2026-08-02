@@ -1815,6 +1815,37 @@ func TestDoubleTap_ChargesDoNotCrossTurns(t *testing.T) {
 	}
 }
 
+// The replay sources stack rather than stand in for one another: a Strike thrown
+// with a Double Tap charge and a Duplication Potion behind it is played three
+// times, and both charges are spent on it.
+func TestDoubleTap_StacksWithTheDuplicationPotion(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	g.player.AddPower(core.PowerDoubleTap, 1)
+	g.player.DuplicationCharges = 1
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+
+	before := foe.HP
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "Double Tap replays") || !strings.Contains(out, "Duplication Potion replays") {
+		t.Fatalf("expected both sources to replay the Strike, got:\n%s", out)
+	}
+	if dealt := before - foe.HP; dealt != 18 {
+		t.Fatalf("expected three 6-damage Strikes to deal 18, dealt %d", dealt)
+	}
+	if g.player.HasPower(core.PowerDoubleTap) {
+		t.Fatalf("expected the Double Tap charge spent, got %d left", g.player.PowerAmount(core.PowerDoubleTap))
+	}
+	if g.player.DuplicationCharges != 0 {
+		t.Fatalf("expected the potion's charge spent, got %d left", g.player.DuplicationCharges)
+	}
+}
+
 // Upgraded, it is the next two Attacks — both within the same turn.
 func TestDoubleTap_UpgradedReplaysTwoAttacks(t *testing.T) {
 	g, catalog := newTestGame(t)
