@@ -141,12 +141,22 @@ func (BossRelicSwap) Apply(g *Game) {
 	if g == nil || g.player == nil || len(g.player.Relics) == 0 {
 		return
 	}
-	offers := g.randomBossRelics(1)
-	if len(offers) == 0 {
-		return
-	}
 	starter := g.player.Relics[0]
 	g.player.Relics = core.RemoveRelic(g.player.Relics, starter.Name)
+
+	// Drawn after the starter has been handed over, which is what stops the swap
+	// from trading a relic for its own upgrade: Black Blood may only be offered
+	// while Burning Blood is held (relicHeldGates), and by now it is not. Drawn
+	// first, Neow would take the Ironclad's Burning Blood and hand back the same
+	// relic worth twice as much — the one trade the game does not allow.
+	offers := g.randomBossRelics(1)
+	if len(offers) == 0 {
+		// Nothing left to trade for: the starter goes back where it was rather
+		// than being taken for nothing.
+		g.player.Relics = append([]core.Relic{starter}, g.player.Relics...)
+		return
+	}
+
 	fmt.Printf("  Neow takes %s.\n", starter.Name)
 	fmt.Printf("  You obtain %v.\n", offers[0])
 	g.obtainRelic(offers[0])

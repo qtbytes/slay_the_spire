@@ -782,6 +782,26 @@ func TestBossRelicSwap_TradesTheStarterRelic(t *testing.T) {
 	}
 }
 
+// The one trade the swap may not make: a relic for its own upgrade. Black Blood
+// replaces Burning Blood, so a Neow who drew before taking the starter could
+// hand the Ironclad back the same relic worth twice as much.
+func TestBossRelicSwap_NeverTradesTheStarterForItsUpgrade(t *testing.T) {
+	for seed := range uint64(150) {
+		g, _ := newTestGame(t)
+		g.rng = core.NewRng(seed)
+		g.relicPools = nil // deal this game's pools with Burning Blood in hand
+
+		out := captureStdout(t, func() { BossRelicSwap{}.Apply(g) })
+
+		if strings.Contains(out, "Black Blood") {
+			t.Fatalf("seed %d: the swap handed back the starter upgraded:\n%s", seed, out)
+		}
+		if core.HasRelic(g.player.Relics, "Burning Blood") {
+			t.Fatalf("seed %d: expected the starter taken", seed)
+		}
+	}
+}
+
 // The chest is a room of its own — floor 17 in the Exordium, 34 in the City —
 // rather than a postscript printed on the boss's floor.
 func TestBossChest_IsTheFloorAfterTheBoss(t *testing.T) {
