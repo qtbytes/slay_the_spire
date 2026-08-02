@@ -1577,7 +1577,12 @@ func (g *Game) chooseNextRoom(floor int, cols []int) *actmap.MapNode {
 	}
 
 	for {
-		fmt.Printf("\n  Choose your path to Floor %d:\n", floor+1)
+		// The run's floor number, not the act's row: the map above this prompt
+		// labels its rows 18-32 in the City (see actmap's render), and a prompt
+		// counting from 1 named a floor that was fifteen rooms behind the player.
+		// It is the same arithmetic every other floor number in the run uses —
+		// enterRoom's, the boss's, the save summary's.
+		fmt.Printf("\n  Choose your path to Floor %d:\n", actmap.FirstFloor(g.act)+floor)
 		for i, n := range options {
 			fmt.Printf("    %d. %s\n", i+1, n.Type)
 		}

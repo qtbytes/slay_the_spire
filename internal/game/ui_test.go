@@ -810,6 +810,41 @@ func TestChooseNextRoom_DoesNotAdvertiseThePotionKey(t *testing.T) {
 	}
 }
 
+// The prompt names the floor the map above it names. The City's first row is
+// floor 18 and the Beyond's is 35; the prompt counted from 1 every act, so a
+// player standing on floor 18 was asked for their path to floor 1.
+func TestChooseNextRoom_NamesTheRunsFloorNotTheActsRow(t *testing.T) {
+	for _, tc := range []struct {
+		act, row, want int
+	}{
+		{act: 1, row: 0, want: 1},
+		{act: 2, row: 0, want: 18},
+		{act: 2, row: 5, want: 23},
+		{act: 3, row: 0, want: 35},
+	} {
+		g, _ := newTestGame(t)
+		g.act = tc.act
+		g.actMap = actmap.GenerateAct(core.NewRng(1), tc.act)
+		g.queuedInputs = []uint{1}
+
+		cols := g.actMap.StartingCols()
+		if tc.row > 0 {
+			cols = nil
+			for col := range g.actMap.Cols {
+				if g.actMap.NodeAt(tc.row, col) != nil {
+					cols = append(cols, col)
+				}
+			}
+		}
+		out := captureStdout(t, func() { g.chooseNextRoom(tc.row, cols) })
+
+		want := fmt.Sprintf("Choose your path to Floor %d:", tc.want)
+		if !strings.Contains(out, want) {
+			t.Fatalf("act %d row %d: expected %q, got:\n%s", tc.act, tc.row, want, out)
+		}
+	}
+}
+
 // Same for the step into the boss.
 func TestChooseBossRoom_DoesNotAdvertiseThePotionKey(t *testing.T) {
 	g, _ := newTestGame(t)
