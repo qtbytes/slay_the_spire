@@ -463,7 +463,13 @@ func (g *Game) LoseHP(amount int) {
 		if g.player.OnLoseHP != nil {
 			g.player.OnLoseHP(lost)
 		}
-		fmt.Printf("  You lose %d HP. (%d/%d)\n", lost, g.player.HP, g.player.MAX_HP)
+		// What the loss was, not what the HP bar had left to give it: a
+		// Bloodletting at 2 HP costs 3, and "You lose 2 HP" reads as a card that
+		// stopped short of killing you rather than one that did. The figures
+		// either side of the slash say the rest. Intangible and the Tungsten Rod
+		// are already in this number — they make the loss genuinely smaller,
+		// where the floor at zero only runs out of HP to take.
+		fmt.Printf("  You lose %d HP. (%d/%d)\n", amount, g.player.HP, g.player.MAX_HP)
 	}
 	// Last, so the loss is reported at the HP it actually took the player to
 	// before the tail stands them back up.
@@ -490,10 +496,16 @@ func (g *Game) takeCardDamage(source string, amount int) {
 	}
 }
 
-// restoreHP raises the player's HP by amount, capped at Max HP, and reports how
-// much actually landed. Every heal funnels through here, which is what makes
-// "You can no longer heal" (Mark of the Bloom) impossible to dodge by adding
-// one more relic or potion. Raising Max HP is not healing and does not.
+// restoreHP raises the player's HP by amount, capped at Max HP. Every heal
+// funnels through here, which is what makes "You can no longer heal" (Mark of
+// the Bloom) impossible to dodge by adding one more relic or potion. Raising Max
+// HP is not healing and does not.
+//
+// What it reports is what the heal was worth — the amount after the Magic
+// Flower, which is the figure every line reporting a heal prints — rather than
+// how much room the HP bar had for it: a Burning Blood at 75/80 heals 6, and
+// "heals 5 HP" reads as a weaker relic than the one being held. Zero means
+// nothing was restored at all, so a heal into full HP still says nothing.
 func (g *Game) restoreHP(amount int) uint {
 	if amount <= 0 || g.player == nil {
 		return 0
@@ -518,7 +530,10 @@ func (g *Game) restoreHP(amount int) uint {
 	if g.inCombat {
 		g.reconcileRedSkull()
 	}
-	return g.player.HP - before
+	if g.player.HP == before {
+		return 0
+	}
+	return uint(amount)
 }
 
 func (g *Game) Heal(amount int) {

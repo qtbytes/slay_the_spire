@@ -49,6 +49,49 @@ func TestSelfInflictedHPLoss_KillsAndEndsTheTurn(t *testing.T) {
 	}
 }
 
+// The log says what the effect was worth, not what the HP bar had room for. A
+// Bloodletting costs 3 HP whether or not the player had 3 to give, and a Burning
+// Blood heals 6 whether or not there was 6 missing — the figures either side of
+// the slash say the rest.
+func TestHPLog_ReportsTheEffectRatherThanWhatWasLeftToTake(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.Relics, g.player.Potions = nil, nil
+	g.player.MAX_HP, g.player.HP = 94, 2
+	g.player.Energy = 3
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Bloodletting")}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "You lose 3 HP. (0/94)") {
+		t.Fatalf("expected the card's own 3 HP reported, got:\n%s", out)
+	}
+}
+
+func TestHPLog_HealReportsTheEffectRatherThanTheRoomForIt(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = []core.Relic{core.NewBurningBlood()}
+	g.player.MAX_HP, g.player.HP = 80, 75
+
+	out := captureStdout(t, func() { g.finishCombat() })
+
+	if !strings.Contains(out, "Burning Blood heals 6 HP. (80/80)") {
+		t.Fatalf("expected the relic's own 6 HP reported, got:\n%s", out)
+	}
+
+	// A heal with nowhere to land is still nothing, and says nothing.
+	full, _ := newTestGame(t)
+	full.player.Relics = []core.Relic{core.NewBurningBlood()}
+	full.player.MAX_HP, full.player.HP = 80, 80
+
+	out = captureStdout(t, func() { full.finishCombat() })
+
+	if strings.Contains(out, "Burning Blood heals") {
+		t.Fatalf("expected silence at full HP, got:\n%s", out)
+	}
+}
+
 // ─── Cards played by something other than the player ─────────────────────────
 
 // A card the player did not choose is not a card the player pays for. A Havoc,
