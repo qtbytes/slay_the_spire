@@ -335,6 +335,19 @@ func (g *Game) chooseTarget() *core.Combatant {
 		return only
 	}
 
+	// A headless game has no keys left to give: ReadKey answers 'q' forever, and
+	// the loop below leaves only on a row or on Esc, so it would spin on that one
+	// key and print a line per read. Aim at the first enemy standing instead —
+	// what the single-target case above already does — so a test that forgot to
+	// script its keys aims wrong rather than hanging. Every other read loop in
+	// the game has the same escape (see Game.read, and the combat prompt's
+	// keyQuit case).
+	if g.testNoInput && len(g.queuedKeys) == 0 {
+		first := &g.foes[targetable[0]].Combatant
+		g.faceEnemy(first)
+		return first
+	}
+
 	fmt.Println("  Choose target:")
 	keys := make([]string, 0, len(targetable))
 	for _, i := range targetable {
