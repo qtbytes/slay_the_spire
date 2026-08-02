@@ -10,6 +10,28 @@ func TestNormalizeEnergy(t *testing.T) {
 		{"[R][R][R]", "3 Energy"},
 		{"Gain 2 Dexterity.", "Gain 2 Dexterity."}, // no symbols → unchanged
 		{"", ""},
+
+		// A run the sentence has already counted is the unit, not the count:
+		// Blood for Blood costs one Energy less, not one less one Energy.
+		{
+			"Costs 1 less [R] for each time you lose HP this combat. Deal 18 damage.",
+			"Costs 1 less Energy for each time you lose HP this combat. Deal 18 damage.",
+		},
+		{
+			"Costs 1 additional [G] for each time you lose HP this combat. Deal 12 damage.",
+			"Costs 1 additional Energy for each time you lose HP this combat. Deal 12 damage.",
+		},
+		{"Gain 1 less [W] at the start of each turn.", "Gain 1 less Energy at the start of each turn."},
+		{"Next turn, draw X cards and gain X [G]. Exhaust.", "Next turn, draw X cards and gain X Energy. Exhaust."},
+		{"Next turn, draw X+1 cards and gain X+1 [G]. Exhaust.", "Next turn, draw X+1 cards and gain X+1 Energy. Exhaust."},
+
+		// The count can also come after the run.
+		{"Exhaust a card. Gain [B] equal to its cost.", "Exhaust a card. Gain Energy equal to its cost."},
+
+		// A number earlier in the sentence does not count the run: only one
+		// sitting directly in front of it does.
+		{"Lose 3 HP. Gain [R] [R].", "Lose 3 HP. Gain 2 Energy."},
+		{"Gain [B] for every 4 cards in your draw pile.", "Gain 1 Energy for every 4 cards in your draw pile."},
 	}
 	for _, c := range cases {
 		if got := NormalizeEnergy(c.in); got != c.want {
