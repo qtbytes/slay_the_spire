@@ -540,12 +540,68 @@ func TestPandorasBox_CeramicFishPaysForEachTransform(t *testing.T) {
 func TestAstrolabe_TransformsAndUpgradesThreeCards(t *testing.T) {
 	g, _ := newTestGame(t)
 	before := len(g.player.Deck)
-	g.queuedInputs = []uint{1, 1, 1}
+	g.queuedInputs = []uint{1, 2, 3}
 
 	captureStdout(t, func() { giveRelic(g, "Astrolabe") })
 
 	if got := len(g.player.Deck); got != before {
 		t.Fatalf("expected the deck size to be unchanged, got %d -> %d", before, got)
+	}
+	upgraded := 0
+	for _, c := range g.player.Deck {
+		if c.Upgraded {
+			upgraded++
+		}
+	}
+	if upgraded != 3 {
+		t.Fatalf("expected 3 upgraded cards, got %d", upgraded)
+	}
+}
+
+// One selection, off the deck as it stands: the three picks are made against a
+// single list, and nothing the relic itself puts into the deck is offered back.
+// Asked one prompt at a time, the second list held the card the first transform
+// had just made.
+func TestAstrolabe_ChoosesAllThreeFromOneList(t *testing.T) {
+	g, _ := newTestGame(t)
+	deckSize := len(g.player.Deck)
+	g.queuedInputs = []uint{1, 2, 3}
+
+	out := captureStdout(t, func() { giveRelic(g, "Astrolabe") })
+
+	if got := strings.Count(out, "Astrolabe: choose"); got != 1 {
+		t.Fatalf("expected one selection prompt, got %d:\n%s", got, out)
+	}
+	// The list is the deck, printed once — the transformed cards come after it.
+	if got := strings.Count(out, "Transformed "); got != 3 {
+		t.Fatalf("expected 3 transforms, got %d:\n%s", got, out)
+	}
+	listEnd := strings.Index(out, "Chose ")
+	if listEnd < 0 {
+		t.Fatalf("expected the picks to be confirmed, got:\n%s", out)
+	}
+	if strings.Contains(out[:listEnd], "Transformed ") {
+		t.Fatalf("expected nothing to transform until all three were picked, got:\n%s", out)
+	}
+	// Every row offered was a card the deck already held.
+	if rows := strings.Count(out[:listEnd], "\n    "); rows != deckSize {
+		t.Fatalf("expected the %d-card deck listed once, got %d rows:\n%s", deckSize, rows, out)
+	}
+}
+
+// A card already picked keeps its row and is refused rather than counted twice —
+// three picks are three cards.
+func TestAstrolabe_RefusesTheSameCardTwice(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.queuedInputs = []uint{1, 1, 2, 3}
+
+	out := captureStdout(t, func() { giveRelic(g, "Astrolabe") })
+
+	if !strings.Contains(out, "Already chosen.") {
+		t.Fatalf("expected the repeat pick to be refused, got:\n%s", out)
+	}
+	if got := strings.Count(out, "Transformed "); got != 3 {
+		t.Fatalf("expected 3 distinct cards transformed, got %d:\n%s", got, out)
 	}
 	upgraded := 0
 	for _, c := range g.player.Deck {

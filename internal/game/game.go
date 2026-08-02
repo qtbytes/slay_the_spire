@@ -760,8 +760,13 @@ func (g *Game) chooseDeckCard(prompt string, backOut string, filter deckCardFilt
 	if len(g.player.Deck) == 0 {
 		return -1
 	}
+	return g.chooseDeckCardWhere(prompt, backOut, deckCardEligibility(filter), filter == upgradeableDeckCards)
+}
 
-	eligible := func(c *core.Card) bool {
+// deckCardEligibility is what a filter admits, as the rule the listing prompts
+// share.
+func deckCardEligibility(filter deckCardFilter) func(*core.Card) bool {
+	return func(c *core.Card) bool {
 		switch filter {
 		case upgradeableDeckCards:
 			return canUpgrade(c)
@@ -773,7 +778,62 @@ func (g *Game) chooseDeckCard(prompt string, backOut string, filter deckCardFilt
 		}
 		return true
 	}
-	return g.chooseDeckCardWhere(prompt, backOut, eligible, filter == upgradeableDeckCards)
+}
+
+// chooseDeckCards asks for count cards out of the deck at one prompt and returns
+// their deck indices, in the order they were picked. Fewer come back only when
+// the deck cannot field that many.
+//
+// The list is printed once and the rows never move: a card already picked keeps
+// its number and is refused if it is picked again. That is the whole point of
+// choosing them together rather than one prompt at a time — the deck the player
+// is choosing from is the deck as it stands now, so nothing the effect itself
+// puts into it can be offered back as a later pick. The Astrolabe used to list
+// the card it had just made as a candidate for its own next transform.
+//
+// The indices are read against the deck as it was at the prompt, so a caller
+// that changes the deck between them has to keep track of that itself.
+func (g *Game) chooseDeckCards(prompt string, count int, filter deckCardFilter) []int {
+	if len(g.player.Deck) == 0 || count <= 0 {
+		return nil
+	}
+	eligible := deckCardEligibility(filter)
+
+	options := make([]int, 0, len(g.player.Deck))
+	listed := make([]*core.Card, 0, len(g.player.Deck))
+	for i, c := range g.player.Deck {
+		if !eligible(c) {
+			continue
+		}
+		options = append(options, i)
+		listed = append(listed, c)
+	}
+
+	fmt.Println(prompt)
+	printCardMenu(listed, false)
+	if len(options) == 0 {
+		return nil
+	}
+	count = min(count, len(options))
+
+	picked := make([]int, 0, count)
+	taken := make(map[int]bool, count)
+	for len(picked) < count {
+		row := int(g.Read(uint8(len(options)))) - 1
+		if row < 0 || row >= len(options) {
+			// Only a headless read with nothing scripted answers out of range.
+			// Take what has been picked rather than ask forever.
+			break
+		}
+		if taken[row] {
+			fmt.Println("  Already chosen.")
+			continue
+		}
+		taken[row] = true
+		picked = append(picked, options[row])
+		fmt.Printf("  Chose %s. (%d of %d)\n", cardMenuName(listed[row]), len(picked), count)
+	}
+	return picked
 }
 
 // chooseDeckCardWhere is chooseDeckCard over an arbitrary rule, for the prompts

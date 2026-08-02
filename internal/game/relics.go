@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -449,14 +450,31 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 // resolveAstrolabe transforms 3 chosen cards and upgrades what they become.
 // transformDeckCard appends the replacement at the end of the deck, so that is
 // where the upgrade lands.
+//
+// All three are chosen at one prompt, off the deck as it stood when the relic
+// was picked up, and only then does any of it happen. Asked one at a time, the
+// second prompt listed the card the first transform had just made — a deck could
+// be re-transformed through the relic's own output, which is not what the three
+// picks of a single screen do.
 func (g *Game) resolveAstrolabe() {
-	for i := range 3 {
-		if len(g.player.Deck) == 0 {
-			return
+	picks := g.chooseDeckCards("  Astrolabe: choose 3 cards to Transform, then Upgrade:", 3, transformableDeckCards)
+	if len(picks) == 0 {
+		return
+	}
+
+	// Held as cards rather than as the indices they were picked at: each
+	// transform takes a card out of the deck and puts the replacement on the end,
+	// which moves every index after it.
+	chosen := make([]*core.Card, 0, len(picks))
+	for _, idx := range picks {
+		if idx >= 0 && idx < len(g.player.Deck) && g.player.Deck[idx] != nil {
+			chosen = append(chosen, g.player.Deck[idx])
 		}
-		idx := g.chooseDeckCard(fmt.Sprintf("  Astrolabe: choose a card to Transform (%d of 3):", i+1), "", transformableDeckCards)
+	}
+	for _, card := range chosen {
+		idx := slices.Index(g.player.Deck, card)
 		if idx < 0 || !g.transformDeckCard(idx) {
-			return
+			continue
 		}
 		g.UpgradeDeckCard(len(g.player.Deck) - 1)
 	}
