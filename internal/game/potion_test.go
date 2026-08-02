@@ -511,7 +511,7 @@ func TestUseOutOfCombatPotion_ListsTheWholeBeltAndMarksWhatItWillNotTake(t *test
 
 	out := captureStdout(t, func() { g.useOutOfCombatPotion() })
 
-	for _, want := range []string{"1. Entropic Brew", "2. Distilled Chaos", "3. Fruit Juice", "4. Cancel"} {
+	for _, want := range []string{"1. Entropic Brew", "2. Distilled Chaos", "3. Fruit Juice", "4. Pour one out", "5. Cancel"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected the belt listed in its own order (%q), got:\n%s", want, out)
 		}
@@ -540,6 +540,90 @@ func TestUseOutOfCombatPotion_ListsTheWholeBeltAndMarksWhatItWillNotTake(t *test
 
 // The dimming is colour and the reason is words, so a monochrome terminal loses
 // nothing: strip the escapes and the menu reads exactly as it did.
+// The combat menu pours one out too — the fight is where a belt with no room
+// costs you the drop it is about to be offered.
+func TestCombatPotionMenu_PoursOneOutToFreeASlot(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	g.player.Potions = []core.Potion{
+		{Name: "Fire Potion", Desc: "Deal 20 damage."},
+		{Name: "Block Potion", Desc: "Gain 12 Block."},
+	}
+	// 'v' opens the belt, row 3 pours one out, row 1 picks the Fire Potion, then
+	// the turn ends. The menus read keys rather than answering "quit", which is
+	// what a headless game gives them.
+	g.testNoInput = false
+	g.queuedKeys = []byte{keyPotion, '3', '1', keyEndTurn}
+
+	out := captureStdout(t, func() { g.HandleUserTurn() })
+
+	if got := len(g.player.Potions); got != 1 || g.player.Potions[0].Name != "Block Potion" {
+		t.Fatalf("expected the Fire Potion poured out, got %v:\n%s", g.player.Potions, out)
+	}
+	if !strings.Contains(out, "Pour one out — free a slot") {
+		t.Fatalf("expected the row to be offered in combat, got:\n%s", out)
+	}
+}
+
+// A potion can be poured out as well as drunk: the slot is worth more than the
+// potion when the next one offered is one you want.
+func TestUseOutOfCombatPotion_PoursOneOutToFreeASlot(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{
+		{Name: "Entropic Brew", Desc: "Fill all your empty potion slots with random potions."},
+		{Name: "Fire Potion", Desc: "Deal 20 damage."},
+	}
+	g.queuedInputs = []uint{3, 2} // "Pour one out", then the Fire Potion
+
+	out := captureStdout(t, func() { g.useOutOfCombatPotion() })
+
+	if got := len(g.player.Potions); got != 1 || g.player.Potions[0].Name != "Entropic Brew" {
+		t.Fatalf("expected only the Entropic Brew left, got %v", g.player.Potions)
+	}
+	if !strings.Contains(out, "You pour out the Fire Potion.") {
+		t.Fatalf("expected the potion poured out to be named, got:\n%s", out)
+	}
+}
+
+// Cancelling the second prompt pours nothing out — and neither does a headless
+// game, which answers no row at all. A prompt that destroys something is not
+// resolved on the player's behalf.
+func TestDiscardPotionFromBelt_CancelKeepsTheBelt(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{{Name: "Fire Potion"}, {Name: "Block Potion"}}
+	g.queuedInputs = []uint{3} // the Cancel row
+
+	captureStdout(t, func() { g.discardPotionFromBelt(g.Read) })
+	if got := len(g.player.Potions); got != 2 {
+		t.Fatalf("expected the belt kept on Cancel, %d potions left", got)
+	}
+
+	captureStdout(t, func() { g.discardPotionFromBelt(g.Read) }) // nothing queued
+	if got := len(g.player.Potions); got != 2 {
+		t.Fatalf("expected a headless read to pour nothing out, %d potions left", got)
+	}
+}
+
+// A belt of combat-only potions still opens on the map: pouring one out is
+// exactly what there is to do there, and the menu used to refuse to open at all.
+func TestUseOutOfCombatPotion_OpensForABeltItCannotDrinkFrom(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Potions = []core.Potion{
+		{Name: "Fire Potion", Desc: "Deal 20 damage."},
+		{Name: "Block Potion", Desc: "Gain 12 Block."},
+	}
+	g.queuedInputs = []uint{3, 1} // "Pour one out", then the Fire Potion
+
+	out := captureStdout(t, func() { g.useOutOfCombatPotion() })
+
+	if got := len(g.player.Potions); got != 1 || g.player.Potions[0].Name != "Block Potion" {
+		t.Fatalf("expected the Fire Potion poured out, got %v", g.player.Potions)
+	}
+	if strings.Contains(out, "no potions") {
+		t.Fatalf("expected the menu to open, got:\n%s", out)
+	}
+}
+
 func TestUseOutOfCombatPotion_ColourChangesNothingButTheColour(t *testing.T) {
 	menu := func(t *testing.T) string {
 		t.Helper()

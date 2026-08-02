@@ -189,6 +189,40 @@ func (g *Game) presentPotionRewards(header string, potions []core.Potion) {
 	}
 }
 
+// discardPotionFromBelt pours one potion out, chosen from the belt.
+//
+// A potion you will not drink still takes a slot, and the slot is worth more
+// than the potion the moment something you do want is offered — a combat drop, a
+// shop shelf, the Lab's. Drinking a Fire Potion into a corpse to make room is
+// not what the belt is for, so the belt can be emptied deliberately.
+//
+// read is the caller's own: the map's menu is opened from inside another prompt
+// and must read a single digit (see readSingleDigit), while the combat menu is
+// free to take two. Nothing is poured out when the read answers no row, which is
+// what a headless game answers — a prompt that destroys something is not one to
+// resolve on the player's behalf.
+func (g *Game) discardPotionFromBelt(read func(limit uint8) uint) {
+	if g == nil || g.player == nil || len(g.player.Potions) == 0 {
+		return
+	}
+	fmt.Println("  Pour out which potion?")
+	for i, potion := range g.player.Potions {
+		fmt.Printf("    %d. %s\n", i+1, potion)
+	}
+	cancel := len(g.player.Potions) + 1
+	fmt.Printf("    %d. Cancel\n", cancel)
+
+	choice := int(read(uint8(cancel)))
+	if choice < 1 || choice > len(g.player.Potions) {
+		return
+	}
+	potion := g.player.Potions[choice-1]
+	if !g.RemovePotionAt(choice - 1) {
+		return
+	}
+	fmt.Printf("  You pour out the %s. (%s)\n", potion.Name, g.PotionSummary())
+}
+
 // RemovePotionAt takes the potion at idx off the belt and says nothing about it.
 // What became of it is the caller's to say: drunk, given away, poured out to
 // make room for a better one — "removed" is none of those.
@@ -364,9 +398,12 @@ func (g *Game) hasOutOfCombatPotion() bool {
 // to drink another. The ones the map will not take are dimmed and say why, and
 // picking one is answered rather than ignored — which is how the hand treats a
 // card it will not play.
+// A belt holding nothing the map will take still opens: pouring one out is
+// something that can be done here, and is most worth doing exactly then — the
+// three combat potions being carried are the ones with no room for the fourth.
 func (g *Game) useOutOfCombatPotion() {
-	if !g.hasOutOfCombatPotion() {
-		fmt.Println("  You have no potions you can use here.")
+	if len(g.player.Potions) == 0 {
+		fmt.Println("  You have no potions.")
 		return
 	}
 	fmt.Println("  Use a potion:")
@@ -378,11 +415,19 @@ func (g *Game) useOutOfCombatPotion() {
 		row := fmt.Sprintf("%d. %s  (in combat only)", i+1, potion)
 		fmt.Printf("    %s\n", core.Paint(core.UnavailableColor, row))
 	}
-	fmt.Printf("    %d. Cancel\n", len(g.player.Potions)+1)
+	discard := len(g.player.Potions) + 1
+	fmt.Printf("    %d. Pour one out — free a slot\n", discard)
+	cancel := discard + 1
+	fmt.Printf("    %d. Cancel\n", cancel)
+
 	// One digit only: this menu is reached with 'v' from whatever prompt is
 	// waiting, and must not feed a digit into that prompt's own numbering. Esc
 	// answers the Cancel row.
-	choice := int(g.readSingleDigitCancellable(uint8(len(g.player.Potions) + 1)))
+	choice := int(g.readSingleDigitCancellable(uint8(cancel)))
+	if choice == discard {
+		g.discardPotionFromBelt(g.readSingleDigitCancellable)
+		return
+	}
 	if choice < 1 || choice > len(g.player.Potions) {
 		return
 	}

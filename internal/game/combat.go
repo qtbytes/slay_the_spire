@@ -1988,12 +1988,23 @@ func (g *Game) HandleUserTurn() {
 			for i, potion := range g.player.Potions {
 				fmt.Printf("    %d. %s\n", i+1, potion)
 			}
-			fmt.Printf("    %d. Skip\n", len(g.player.Potions)+1)
-			choice := int(g.Read(uint8(len(g.player.Potions)+1))) - 1
-			if choice < 0 || choice >= len(g.player.Potions) {
+			// A potion can be poured out as well as drunk: a belt with no room
+			// is the reason a fight's potion drop goes unclaimed, and drinking
+			// something into a dead enemy to make room is not a decision worth
+			// forcing.
+			discardRow := len(g.player.Potions) + 1
+			fmt.Printf("    %d. Pour one out — free a slot\n", discardRow)
+			skipRow := discardRow + 1
+			fmt.Printf("    %d. Skip\n", skipRow)
+			choice := int(g.Read(uint8(skipRow)))
+			if choice == discardRow {
+				g.discardPotionFromBelt(g.Read)
 				continue
 			}
-			if g.usePotion(choice, true) && (len(g.foes) == 0 || g.player.HP == 0 || g.escapedCombat) {
+			if choice < 1 || choice > len(g.player.Potions) {
+				continue
+			}
+			if g.usePotion(choice-1, true) && (len(g.foes) == 0 || g.player.HP == 0 || g.escapedCombat) {
 				return
 			}
 		case key >= '1' && key <= '9':
