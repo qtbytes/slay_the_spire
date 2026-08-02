@@ -132,7 +132,6 @@ type SaveState struct {
 	// every sitting. Only the Secret Portal reads it. Absent from saves written
 	// before the clock existed, which start those runs back at zero.
 	PlayedSeconds      int
-	Successd           bool
 	NeowsLamentCharges int
 	CombatCount        int
 	QuestionRoomCount  int
@@ -297,7 +296,6 @@ func (g *Game) snapshot(phase string, current *actmap.MapNode) (*SaveState, erro
 		},
 		Floor:                  g.floor,
 		PlayedSeconds:          int(g.runElapsed().Seconds()),
-		Successd:               g.successd,
 		NeowsLamentCharges:     g.neowsLamentCharges,
 		CombatCount:            g.combatCount,
 		QuestionRoomCount:      g.questionRoomCount,
@@ -490,7 +488,6 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 		// The clock picks up where the save left it; this sitting starts now.
 		carriedSeconds:       st.PlayedSeconds,
 		sessionStart:         time.Now(),
-		successd:             st.Successd,
 		neowsLamentCharges:   st.NeowsLamentCharges,
 		combatCount:          st.CombatCount,
 		questionRoomCount:    st.QuestionRoomCount,

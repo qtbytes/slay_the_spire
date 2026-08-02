@@ -997,8 +997,11 @@ type Game struct {
 	// you can choose from 4 roles
 	player *core.Role
 	foes   []*en.Enemy
-	// whether successfully meet the first boss (start event depends on it)
-	successd bool
+	// neowStandard is which offer Neow makes: her four blessings rather than the
+	// two-row shortlist, earned by the *previous* run reaching the Exordium's
+	// boss. Read from the run profile as the run opens (see neow.go) and answered
+	// before the first checkpoint, so it is not part of the save.
+	neowStandard bool
 	// seeded rng shared across all game systems (card rewards, enemies, events, etc.)
 	rng *core.Rng
 	// loaded card catalog used by rewards, shops, and other generators
@@ -1236,22 +1239,6 @@ func (g *Game) select_role() {
 	fmt.Printf("You selected %v\n", g.player)
 }
 
-// https://slay-the-spire.fandom.com/wiki/Neow
-func (g *Game) start_event() {
-	fmt.Println("Select a start option:")
-	var startEvent []Event
-	if !g.successd {
-		startEvent = append(startEvent, Event{Actions: []EventAction{AddMaxHP{percent: 10}}})
-		startEvent = append(startEvent, Event{Actions: []EventAction{NeowsBlessing{}}})
-		startEvent = append(startEvent, Event{Actions: []EventAction{BossRelicSwap{}}})
-	}
-	for i, event := range startEvent {
-		fmt.Printf("  %d. %v\n", i+1, event)
-	}
-	option := g.Read(uint8(len(startEvent))) - 1
-	startEvent[option].Apply(g)
-}
-
 // ─── Act navigation ───────────────────────────────────────────────────────────
 
 // runElapsed is how long this run has been played, across every sitting.
@@ -1270,7 +1257,8 @@ func (g *Game) runRun() {
 	if g.resuming {
 		g.resumeAct()
 	} else {
-		g.player.Gold = 99 // starting gold
+		// Gold is set by openRun, before Neow — hers can add to it or take it,
+		// and neither survives being reset here.
 		if core.HasRelic(g.player.Relics, "Neow's Lament") && g.neowsLamentCharges == 0 {
 			g.neowsLamentCharges = 3
 		}
@@ -1372,9 +1360,16 @@ func (g *Game) beginAct() {
 // checkpoint still holds what the blessing did.
 func (g *Game) openRun() {
 	g.act = 1
+	// The purse comes first: Neow deals in gold, and a blessing worth 100 of it
+	// is worth nothing if the run's starting 99 lands on top of it afterwards.
+	g.player.Gold = startingGold
 	g.openAct()
-	g.start_event()
+	g.neowStandard = g.takeLastRunsBossMark()
+	g.runNeow()
 }
+
+// startingGold is what every run opens with, before Neow has been asked.
+const startingGold = 99
 
 // startActState installs a freshly generated map and resets everything that is
 // scoped to one act: the visited rooms, the ? room ramp, the events already met,
@@ -2195,6 +2190,10 @@ func (g *Game) runBoss() {
 	// The boss sits one floor past the last playable row (16 in the Exordium,
 	// 33 in the City, 55 in the Ending), which is what the save summary reports.
 	g.floor = uint8(actmap.FirstFloor(g.act) + actmap.FloorsIn(g.act))
+
+	// Reaching the Exordium's boss is what earns the *next* run Neow's four
+	// blessings — reaching it, not beating it, so it is marked on the way in.
+	g.markReachedFirstBoss()
 
 	fmt.Println("\n═══ Boss Encounter ═══")
 	if g.act < actmap.FinalAct {

@@ -131,7 +131,7 @@ func TestOpenRun_ShowsTheActBeforeAskingForTheBlessing(t *testing.T) {
 	header := strings.Index(out, "═══ Act 1:")
 	grid := strings.Index(out, "  Col │")
 	boss := strings.Index(out, " Boss │")
-	offer := strings.Index(out, "Select a start option:")
+	offer := strings.Index(out, "Select a blessing:")
 
 	for _, want := range []struct {
 		what string

@@ -243,6 +243,14 @@ type Character struct {
 	// Such classes appear in the menu but fall back to Ironclad when picked, so
 	// nobody starts a run with a deck of no-op cards.
 	Implemented bool
+	// NeowMaxHP is what her "Max HP +N" blessing is worth to this class and
+	// NeowMaxHPLoss what her bargain's price takes — 8/8 for the Ironclad, 6/7
+	// the Silent, 7/7 the Defect and the Watcher. The bargain's larger gain is
+	// twice NeowMaxHP. The wiki gives them as a table rather than as a share of
+	// Max HP (6 is not a tenth of the Silent's 70), so they are stated per class
+	// here. See neow.go.
+	NeowMaxHP     uint
+	NeowMaxHPLoss uint
 	// pool selects this class's card list from the loaded catalog. It is also
 	// the combat reward pool.
 	pool func(*cards.Catalog) []core.CardData
@@ -296,13 +304,15 @@ func NewIronclad(catalog *cards.Catalog) *core.Role {
 }
 
 var ironcladCharacter = Character{
-	ID:           1,
-	Name:         "Ironclad",
-	MaxHP:        80,
-	StartEnergy:  3,
-	StarterRelic: core.NewBurningBlood(),
-	Implemented:  true,
-	pool:         func(c *cards.Catalog) []core.CardData { return c.Ironclad },
+	ID:            1,
+	Name:          "Ironclad",
+	MaxHP:         80,
+	StartEnergy:   3,
+	StarterRelic:  core.NewBurningBlood(),
+	Implemented:   true,
+	NeowMaxHP:     8,
+	NeowMaxHPLoss: 8,
+	pool:          func(c *cards.Catalog) []core.CardData { return c.Ironclad },
 	startingDeck: []startingCard{
 		{"Strike", 5},
 		{"Defend", 4},
@@ -311,13 +321,15 @@ var ironcladCharacter = Character{
 }
 
 var silentCharacter = Character{
-	ID:           2,
-	Name:         "Silent",
-	MaxHP:        70,
-	StartEnergy:  3,
-	StarterRelic: core.Relic{Name: "Ring of the Snake", Desc: "At the start of each combat, draw 2 additional cards."},
-	Implemented:  false,
-	pool:         func(c *cards.Catalog) []core.CardData { return c.Silent },
+	ID:            2,
+	Name:          "Silent",
+	MaxHP:         70,
+	StartEnergy:   3,
+	StarterRelic:  core.Relic{Name: "Ring of the Snake", Desc: "At the start of each combat, draw 2 additional cards."},
+	Implemented:   false,
+	NeowMaxHP:     6,
+	NeowMaxHPLoss: 7,
+	pool:          func(c *cards.Catalog) []core.CardData { return c.Silent },
 	startingDeck: []startingCard{
 		{"Strike", 5},
 		{"Defend", 5},
@@ -327,13 +339,15 @@ var silentCharacter = Character{
 }
 
 var defectCharacter = Character{
-	ID:           3,
-	Name:         "Defect",
-	MaxHP:        75,
-	StartEnergy:  3,
-	StarterRelic: core.Relic{Name: "Cracked Core", Desc: "At the start of each combat, Channel 1 Lightning orb."},
-	Implemented:  false,
-	pool:         func(c *cards.Catalog) []core.CardData { return c.Defect },
+	ID:            3,
+	Name:          "Defect",
+	MaxHP:         75,
+	StartEnergy:   3,
+	StarterRelic:  core.Relic{Name: "Cracked Core", Desc: "At the start of each combat, Channel 1 Lightning orb."},
+	Implemented:   false,
+	NeowMaxHP:     7,
+	NeowMaxHPLoss: 7,
+	pool:          func(c *cards.Catalog) []core.CardData { return c.Defect },
 	startingDeck: []startingCard{
 		{"Strike", 4},
 		{"Defend", 4},
@@ -343,13 +357,15 @@ var defectCharacter = Character{
 }
 
 var watcherCharacter = Character{
-	ID:           4,
-	Name:         "Watcher",
-	MaxHP:        72,
-	StartEnergy:  3,
-	StarterRelic: core.Relic{Name: "Pure Water", Desc: "Add a Miracle card into your hand at the start of each combat."},
-	Implemented:  false,
-	pool:         func(c *cards.Catalog) []core.CardData { return c.Watcher },
+	ID:            4,
+	Name:          "Watcher",
+	MaxHP:         72,
+	StartEnergy:   3,
+	StarterRelic:  core.Relic{Name: "Pure Water", Desc: "Add a Miracle card into your hand at the start of each combat."},
+	Implemented:   false,
+	NeowMaxHP:     7,
+	NeowMaxHPLoss: 7,
+	pool:          func(c *cards.Catalog) []core.CardData { return c.Watcher },
 	startingDeck: []startingCard{
 		{"Strike", 4},
 		{"Defend", 4},

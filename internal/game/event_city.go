@@ -505,32 +505,6 @@ func (LoseAllGold) Apply(g *Game) {
 // GainRandomRelicOfTier grants a random relic from one rarity tier. The
 // Colosseum's prize is stated as one rare and one uncommon, so it cannot use
 // the usual weighted roll across all three tiers.
-type GainRandomRelicOfTier struct{ tier string }
-
-func (r GainRandomRelicOfTier) String() string {
-	return fmt.Sprintf("Obtain a random %s relic.", r.tier)
-}
-
-func (r GainRandomRelicOfTier) Apply(g *Game) {
-	if g == nil {
-		return
-	}
-	var pool string
-	switch r.tier {
-	case "rare":
-		pool = relicPoolRare
-	case "uncommon":
-		pool = relicPoolUncommon
-	default:
-		pool = relicPoolCommon
-	}
-	relic, ok := g.drawRelic(pool, nil)
-	if !ok {
-		return
-	}
-	g.grantRelic(relic)
-}
-
 type ConditionalCurse struct {
 	chancePercent int
 	curseName     string

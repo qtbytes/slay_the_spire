@@ -255,12 +255,25 @@ func (pool *CardPool) RollRareCards(rng *Rng, n int) []CardData {
 	if len(pool.Rare) == 0 {
 		return pool.RollCards(rng, n, NormalCardOdds)
 	}
-	n = min(n, len(pool.Rare))
+	return PickDistinctCards(rng, pool.Rare, n)
+}
+
+// PickDistinctCards draws n different cards out of one bucket, or all of it when
+// it holds fewer than n — a bucket that is short offers everything it has rather
+// than looping forever looking for a card that is not there.
+//
+// It is the draw behind every offer made at a fixed rarity: an act boss's rares,
+// and the rarity Neow names when she offers a card to choose from.
+func PickDistinctCards(rng *Rng, bucket []CardData, n int) []CardData {
+	n = min(n, len(bucket))
+	if n <= 0 {
+		return nil
+	}
 
 	seen := make(map[string]bool, n)
 	result := make([]CardData, 0, n)
 	for len(result) < n {
-		card := pool.Rare[rng.Intn(len(pool.Rare))]
+		card := bucket[rng.Intn(len(bucket))]
 		if seen[card.Name] {
 			continue
 		}

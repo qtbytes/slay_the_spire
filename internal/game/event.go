@@ -40,29 +40,6 @@ type EventAction interface {
 	Apply(g *Game)
 }
 
-type Event struct {
-	Actions []EventAction
-}
-
-func (e Event) Apply(g *Game) {
-	fmt.Println("Trying to apply event", e)
-	for _, action := range e.Actions {
-		if action != nil {
-			action.Apply(g)
-		}
-	}
-}
-
-func (e Event) String() string {
-	var desc []string
-	for _, action := range e.Actions {
-		if action != nil {
-			desc = append(desc, action.String())
-		}
-	}
-	return strings.Join(desc, ", ")
-}
-
 type AddMaxHP struct {
 	amount  uint
 	percent uint
@@ -82,7 +59,7 @@ func (a AddMaxHP) String() string {
 	if a.percent > 0 {
 		return fmt.Sprintf("Gain %d%% Max HP.", a.percent)
 	}
-	return fmt.Sprintf("Gain %d HP.", a.amount)
+	return fmt.Sprintf("Gain %d Max HP.", a.amount)
 }
 
 func (a AddMaxHP) Apply(g *Game) {
@@ -424,6 +401,34 @@ func (r GainRandomRelic) Apply(g *Game) {
 	g.grantRelic(relic)
 }
 
+// GainRandomRelicOfTier is the relic drop that names its shelf rather than
+// rolling for one: the Mausoleum's rare and uncommon, Neow's common and rare.
+type GainRandomRelicOfTier struct{ tier string }
+
+func (r GainRandomRelicOfTier) String() string {
+	return fmt.Sprintf("Obtain a random %s relic.", r.tier)
+}
+
+func (r GainRandomRelicOfTier) Apply(g *Game) {
+	if g == nil {
+		return
+	}
+	var pool string
+	switch r.tier {
+	case "rare":
+		pool = relicPoolRare
+	case "uncommon":
+		pool = relicPoolUncommon
+	default:
+		pool = relicPoolCommon
+	}
+	relic, ok := g.drawRelic(pool, nil)
+	if !ok {
+		return
+	}
+	g.grantRelic(relic)
+}
+
 // FindRandomRelic is a relic nobody promised: what a corpse happened to be
 // holding, where a wheel happened to stop. Offered rather than handed over,
 // because the player agreed to search or to spin, not to carry this.
@@ -503,9 +508,17 @@ func (b BuyPotionChoices) Apply(g *Game) {
 	}
 }
 
-type RemoveChosenDeckCard struct{}
+// RemoveChosenDeckCard removes count cards of the player's choosing, one prompt
+// each; a zero count is the single removal every event but Neow's bargain asks
+// for.
+type RemoveChosenDeckCard struct{ count int }
+
+func (r RemoveChosenDeckCard) times() int { return max(1, r.count) }
 
 func (r RemoveChosenDeckCard) String() string {
+	if n := r.times(); n > 1 {
+		return fmt.Sprintf("Remove %d cards from your deck.", n)
+	}
 	return "Remove a card from your deck."
 }
 
@@ -513,8 +526,11 @@ func (r RemoveChosenDeckCard) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	idx := g.chooseDeckCard("  Choose a card to remove:", "", removableDeckCards)
-	if idx >= 0 {
+	for range r.times() {
+		idx := g.chooseDeckCard("  Choose a card to remove:", "", removableDeckCards)
+		if idx < 0 {
+			return
+		}
 		g.removeDeckCardAt(idx)
 	}
 }
@@ -535,9 +551,17 @@ func (u UpgradeChosenDeckCard) Apply(g *Game) {
 	}
 }
 
-type TransformChosenDeckCard struct{}
+// TransformChosenDeckCard transforms count cards of the player's choosing, one
+// prompt each — the same shape as RemoveChosenDeckCard, and a zero count is
+// likewise the single transform.
+type TransformChosenDeckCard struct{ count int }
+
+func (t TransformChosenDeckCard) times() int { return max(1, t.count) }
 
 func (t TransformChosenDeckCard) String() string {
+	if n := t.times(); n > 1 {
+		return fmt.Sprintf("Transform %d cards in your deck.", n)
+	}
 	return "Transform a card in your deck."
 }
 
@@ -545,8 +569,11 @@ func (t TransformChosenDeckCard) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	idx := g.chooseDeckCard("  Choose a card to transform:", "", transformableDeckCards)
-	if idx >= 0 {
+	for range t.times() {
+		idx := g.chooseDeckCard("  Choose a card to transform:", "", transformableDeckCards)
+		if idx < 0 {
+			return
+		}
 		g.transformDeckCard(idx)
 	}
 }
@@ -767,24 +794,36 @@ func (d DraftCardReward) Apply(g *Game) {
 	if source == nil {
 		source = g.player
 	}
-	rewards := g.noteCardReward(source.GenCardReward(g.rng, d.count, g.cardRewardOdds(false)))
-	if len(rewards) == 0 {
-		return
-	}
-	// An egg hatches over an event's draft as it does over a combat reward: the
-	// row shows the upgraded card the choice will actually hand over.
-	rewards = g.eggUpgradedOffers(rewards)
-
 	prompt := d.prompt
 	if prompt == "" {
 		prompt = "  Choose a card to add to your deck:"
 	}
+	g.draftFromOffers(prompt, g.noteCardReward(source.GenCardReward(g.rng, d.count, g.cardRewardOdds(false))))
+}
+
+// draftFromOffers is the tail every "choose one of these cards" prompt shares:
+// the rows, the read, and the card going into the deck. What differs between
+// them is only which cards were rolled and what the prompt calls them — an
+// event's draft, Neow's rarity-named bucket.
+func (g *Game) draftFromOffers(prompt string, rewards []core.CardData) {
+	if g == nil || g.player == nil || len(rewards) == 0 {
+		return
+	}
+	// An egg hatches over a draft as it does over a combat reward: the row shows
+	// the upgraded card the choice will actually hand over.
+	rewards = g.eggUpgradedOffers(rewards)
+
 	fmt.Println(prompt)
 	for i, card := range rewards {
 		fmt.Printf("    %d. %s [%s] %s\n", i+1,
 			cardOfferName(card), core.FormatCost(cardOfferCost(card)), cardOfferDesc(card))
 	}
-	choice := g.Read(uint8(len(rewards)))
+	choice := int(g.Read(uint8(len(rewards))))
+	if choice < 1 || choice > len(rewards) {
+		// A headless read answers no row; take the first so a scripted run still
+		// leaves with a card.
+		choice = 1
+	}
 	card := rewards[choice-1]
 	g.addCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)),
 		fmt.Sprintf("  Added %s to your deck.", cardOfferName(card)))
