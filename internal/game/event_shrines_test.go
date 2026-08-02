@@ -135,6 +135,77 @@ func TestLabFindSomePotionsAddsThreePotions(t *testing.T) {
 	}
 }
 
+// The three potions are a reward screen, not a delivery: they are listed, taken
+// one at a time, and whatever is left when you leave stays on the shelf.
+func TestLab_PotionsAreOfferedAndCanBeLeft(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.testNoInput = false // so the queued rows are what answers the screen
+	g.player.Potions = nil
+	// Claim the first, then leave the other two.
+	g.queuedInputs = []uint{1, 3}
+
+	out := captureStdout(t, func() { LabPotionShelf{count: 3}.Apply(g) })
+
+	if got := len(g.CurrentPotions()); got != 1 {
+		t.Fatalf("expected only the claimed potion on the belt, got %d", got)
+	}
+	if !strings.Contains(out, "The Lab's shelves hold:") {
+		t.Fatalf("expected the shelf to be listed, got:\n%s", out)
+	}
+	if !strings.Contains(out, "Leave") {
+		t.Fatalf("expected a way off the screen, got:\n%s", out)
+	}
+	if !strings.Contains(out, "You leave the rest of the potions behind.") {
+		t.Fatalf("expected leaving to be reported, got:\n%s", out)
+	}
+}
+
+// A full belt is a reason to leave a potion on the shelf, not a prompt to throw
+// one away: the screen is left with everything still on it and nothing is
+// discarded.
+func TestLab_FullBeltCanWalkAwayWithoutDiscarding(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.testNoInput = false
+	held := []core.Potion{{Name: "Fire Potion"}, {Name: "Block Potion"}, {Name: "Fear Potion"}}
+	g.player.Potions = append([]core.Potion(nil), held...)
+	g.queuedInputs = []uint{4} // Leave, straight away
+
+	out := captureStdout(t, func() { LabPotionShelf{count: 3}.Apply(g) })
+
+	if got := len(g.CurrentPotions()); got != len(held) {
+		t.Fatalf("expected the belt untouched, %d potions on it", got)
+	}
+	for i, potion := range g.CurrentPotions() {
+		if potion.Name != held[i].Name {
+			t.Fatalf("expected %s still held, got %s", held[i].Name, potion.Name)
+		}
+	}
+	if strings.Contains(out, "Discard a potion") {
+		t.Fatalf("expected no swap prompt for a screen that was left, got:\n%s", out)
+	}
+}
+
+// Claiming with a full belt still offers the swap, and backing out of it puts
+// the potion back on the shelf rather than giving it up: the screen is still
+// holding all three.
+func TestLab_BackingOutOfTheSwapKeepsThePotionOnTheShelf(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.testNoInput = false
+	g.player.Potions = []core.Potion{{Name: "Fire Potion"}, {Name: "Block Potion"}, {Name: "Fear Potion"}}
+	g.queuedInputs = []uint{1}                   // claim the first potion
+	g.queuedKeys = []byte{keyEsc, '4', '4', '4'} // back out of the swap, then leave
+
+	out := captureStdout(t, func() { LabPotionShelf{count: 3}.Apply(g) })
+
+	if got := len(g.CurrentPotions()); got != 3 {
+		t.Fatalf("expected the belt unchanged, %d potions on it", got)
+	}
+	// Three rows and a Leave, twice: the potion backed out of is still listed.
+	if got := strings.Count(out, "    4. Leave"); got != 2 {
+		t.Fatalf("expected the shelf to still hold all three, got:\n%s", out)
+	}
+}
+
 func TestWomanInBlueRequiresAtLeast50Gold(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Gold = 49

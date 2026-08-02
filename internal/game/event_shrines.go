@@ -285,6 +285,34 @@ func NewOminousForgeEvent() EventDef {
 	}
 }
 
+// LabPotionShelf is the Lab's find: the potions are laid out as a reward screen
+// rather than poured into the belt. Each is taken or left, and a belt with no
+// room is a reason to leave one on the shelf rather than a prompt to throw
+// something away to make room for it.
+//
+// They are rolled ignoring the rarity tiers, which global_statistics.md names
+// the Lab as one of the exceptions for.
+type LabPotionShelf struct{ count int }
+
+func (p LabPotionShelf) String() string {
+	return fmt.Sprintf("Obtain %d random potions.", p.count)
+}
+
+func (p LabPotionShelf) Apply(g *Game) {
+	if g == nil || p.count <= 0 {
+		return
+	}
+	offers := make([]core.Potion, 0, p.count)
+	for range p.count {
+		potion := g.rollUniformPotion()
+		if potion.Name == "" {
+			break
+		}
+		offers = append(offers, potion)
+	}
+	g.presentPotionRewards("  The Lab's shelves hold:", offers)
+}
+
 func NewLabEvent() EventDef {
 	return EventDef{
 		Name:    "Lab",
@@ -292,8 +320,8 @@ func NewLabEvent() EventDef {
 		Choices: []EventChoice{
 			{
 				Label:       "Find Some Potions!",
-				Description: "Obtain 3 random potions.",
-				Actions:     []EventAction{GainRandomPotions{count: 3}},
+				Description: "Obtain 3 random potions. Any of them can be left behind.",
+				Actions:     []EventAction{LabPotionShelf{count: 3}},
 			},
 		},
 	}

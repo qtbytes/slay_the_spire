@@ -141,6 +141,54 @@ func (g *Game) offerPotionSwap(incoming core.Potion) potionOffer {
 	return potionTaken
 }
 
+// presentPotionRewards opens a reward screen holding potions: each row claims
+// one, and the screen can be walked away from with any of them still on it.
+//
+// This is what separates potions that are *offered* from potions that are
+// *given*. A blessing or an event that hands you one pours it straight into the
+// belt and asks what to discard when there is no room; a reward screen shows
+// what is there and lets you take none of it. The Lab is the second kind — three
+// potions on a shelf, and a full belt is a reason to leave them where they are
+// rather than a prompt to throw something away.
+//
+// A headless game answers no menu, so it claims what it can, the way the combat
+// reward screen resolves itself without input.
+func (g *Game) presentPotionRewards(header string, potions []core.Potion) {
+	if g == nil || g.player == nil || len(potions) == 0 {
+		return
+	}
+	remaining := append([]core.Potion(nil), potions...)
+
+	if g.testNoInput {
+		for _, potion := range remaining {
+			g.AddPotion(potion)
+		}
+		return
+	}
+
+	for len(remaining) > 0 {
+		fmt.Println(header)
+		for i, potion := range remaining {
+			fmt.Printf("    %d. Claim %s — %s\n", i+1,
+				core.Paint(potion.Rarity.Color(), potion.Name), core.NormalizeEnergy(potion.Desc))
+		}
+		leave := len(remaining) + 1
+		fmt.Printf("    %d. Leave\n", leave)
+
+		choice := int(g.Read(uint8(leave)))
+		if choice < 1 || choice >= leave {
+			fmt.Println("  You leave the rest of the potions behind.")
+			return
+		}
+		// A potion the belt could not take is off the screen too — given up at the
+		// swap prompt, or drained by a Sozu. Only backing out of that prompt
+		// leaves the offer standing, which is what claimPotionReward reports.
+		if g.claimPotionReward(remaining[choice-1]) {
+			remaining = append(remaining[:choice-1], remaining[choice:]...)
+		}
+	}
+}
+
 // RemovePotionAt takes the potion at idx off the belt and says nothing about it.
 // What became of it is the caller's to say: drunk, given away, poured out to
 // make room for a better one — "removed" is none of those.
