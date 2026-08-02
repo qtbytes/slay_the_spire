@@ -71,20 +71,22 @@ func TestCityEncounterPools(t *testing.T) {
 		"Jaw Worm": true, "Cultist": true, "Red Louse": true, "Green Louse": true,
 		"Acid Slime (S)": true, "Spike Slime (S)": true,
 	}
-	for range 40 {
-		for _, foe := range append(g.spawnCityFirstTwo(), g.spawnCityRemaining()...) {
-			if foe == nil || foe.HP == 0 {
-				t.Fatal("expected every spawned City enemy to be alive")
-			}
-			if exordium[foe.Name] && foe.Name != "Cultist" {
-				t.Fatalf("%q belongs to the Exordium, not the City", foe.Name)
+	for range 10 {
+		for _, def := range append(cityFirstTwo(), cityRemaining()...) {
+			for _, foe := range def.Spawn(g) {
+				if foe == nil || foe.HP == 0 {
+					t.Fatalf("%s: expected every spawned City enemy to be alive", def.Name)
+				}
+				if exordium[foe.Name] && foe.Name != "Cultist" {
+					t.Fatalf("%q belongs to the Exordium, not the City", foe.Name)
+				}
 			}
 		}
 	}
 
 	elites := map[string]bool{}
-	for range 40 {
-		for _, foe := range g.spawnCityElite() {
+	for _, def := range cityElites() {
+		for _, foe := range def.Spawn(g) {
 			elites[foe.Name] = true
 		}
 	}

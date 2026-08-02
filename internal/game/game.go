@@ -955,12 +955,16 @@ type Game struct {
 	eventRamp    *actmap.EventRampState
 
 	// combat reward / relic state
-	lastCombatWasElite  bool
-	neowsLamentCharges  int
-	combatCount         int
-	questionRoomCount   int
-	potionDropChance    int
-	lastNormalEncounter string
+	lastCombatWasElite bool
+	neowsLamentCharges int
+	combatCount        int
+	questionRoomCount  int
+	potionDropChance   int
+	// recentNormals / recentElites are the encounter names the act has already
+	// fought and will not roll again yet: the last two normal fights and the last
+	// elite. See encounters.go.
+	recentNormals []string
+	recentElites  []string
 	// commonCardsSinceRare is the run's card rarity offset, held as the count it
 	// is derived from — see cardRarityOffset.
 	commonCardsSinceRare int
@@ -1293,7 +1297,8 @@ func (g *Game) startActState(m *actmap.ActMap) {
 	g.mapVisited = make(map[[2]int]bool)
 	g.eventRamp = actmap.NewEventRampState()
 	g.combatCount = 0
-	g.lastNormalEncounter = ""
+	g.recentNormals = nil
+	g.recentElites = nil
 	g.skipToBoss = false
 	g.actCompleted = false
 	// The potion faucet opens again with the act, at the same 40% every act
@@ -1616,21 +1621,6 @@ func (g *Game) shouldUseFirstThreeEncounterPool(elite bool) bool {
 	return !elite && g.combatCount < opening
 }
 
-func (g *Game) encounterSignature(foes []*en.Enemy) string {
-	if len(foes) == 0 {
-		return ""
-	}
-	names := make([]string, 0, len(foes))
-	for _, foe := range foes {
-		if foe == nil {
-			continue
-		}
-		names = append(names, foe.Name)
-	}
-	sort.Strings(names)
-	return strings.Join(names, ",")
-}
-
 func (g *Game) runMonsterRoom(elite bool) {
 	g.lastCombatWasElite = elite
 	// Combat won in a map room gets a reward-phase checkpoint, so a quick restart
@@ -1638,20 +1628,11 @@ func (g *Game) runMonsterRoom(elite bool) {
 	g.rewardCheckpointNode = g.currentRoomNode
 	if elite {
 		fmt.Println("\n  ⚠  An elite enemy blocks your path!")
-		g.foes = g.spawnEliteEncounter()
+		g.foes = g.nextEliteEncounter()
 		g.applyBurningEliteBuff()
 		g.applyPreservedInsect()
-	} else if g.shouldUseFirstThreeEncounterPool(elite) {
-		g.foes = g.spawnFirstThreeEncounter()
-		g.lastNormalEncounter = g.encounterSignature(g.foes)
 	} else {
-		g.foes = g.spawnRemainingEncounter()
-		signature := g.encounterSignature(g.foes)
-		for attempts := 0; attempts < 8 && signature != "" && signature == g.lastNormalEncounter; attempts++ {
-			g.foes = g.spawnRemainingEncounter()
-			signature = g.encounterSignature(g.foes)
-		}
-		g.lastNormalEncounter = signature
+		g.foes = g.nextNormalEncounter()
 	}
 	g.combatCount++
 
@@ -1753,322 +1734,6 @@ func (g *Game) runEventCombat(foes []*en.Enemy, elite bool) {
 		return
 	}
 	g.runCombat()
-}
-
-// ── Encounter spawners ────────────────────────────────────────────────────────
-
-// spawnFirstThreeEncounter picks from the First Three Encounters pool.
-// Weights from act1.md: Cultist 2, Jaw Worm 2, 2 Louse 2, Small Slimes 2.
-func (g *Game) spawnFirstThreeEncounter() []*en.Enemy {
-	if g.act >= 3 {
-		return g.spawnBeyondFirstTwo()
-	}
-	if g.act == 2 {
-		return g.spawnCityFirstTwo()
-	}
-	switch core.WeightedIndex(g.rng, []int{2, 2, 2, 2}) {
-	case 0:
-		return []*en.Enemy{en.NewCultist(g.rng)}
-	case 1:
-		return []*en.Enemy{en.NewJawWorm(g.rng)}
-	case 2:
-		// 2 Louse — each independently 50 % Red / 50 % Green.
-		return []*en.Enemy{
-			en.NewRedOrGreenLouse(g.rng),
-			en.NewRedOrGreenLouse(g.rng),
-		}
-	default: // 3 — Small Slimes: either Spike(M)+Acid(S) or Acid(M)+Spike(S)
-		if g.rng.Intn(2) == 0 {
-			return []*en.Enemy{en.NewSpikeSlimeM(g.rng), en.NewAcidSlimeS(g.rng)}
-		}
-		return []*en.Enemy{en.NewAcidSlimeM(g.rng), en.NewSpikeSlimeS(g.rng)}
-	}
-}
-
-// spawnRemainingEncounter picks from the Remaining Encounters pool.
-// Fractional weights (1.5) are doubled so all weights are integers.
-//
-//	Gremlin Gang 2 | Large Slime 4 | Lots of Slimes 2 | Blue Slaver 4
-//	Red Slaver 2   | 3 Louse 4     | 2 Fungi Beasts 4 | Exordium Thugs 3
-//	Exordium Wildlife 3 | Looter 4
-func (g *Game) spawnRemainingEncounter() []*en.Enemy {
-	if g.act >= 3 {
-		return g.spawnBeyondRemaining()
-	}
-	if g.act == 2 {
-		return g.spawnCityRemaining()
-	}
-	weights := []int{2, 4, 2, 4, 2, 4, 4, 3, 3, 4}
-	switch core.WeightedIndex(g.rng, weights) {
-	case 0: // Gremlin Gang — 4 random gremlins from the 8-member pool
-		return en.NewGremlinGang(g.rng)
-	case 1: // Large Slime — Spike(L) or Acid(L)
-		if g.rng.Intn(2) == 0 {
-			return []*en.Enemy{en.NewSpikeSlimeL(g.rng)}
-		}
-		return []*en.Enemy{en.NewAcidSlimeL(g.rng)}
-	case 2: // Lots of Slimes — 3×Spike(S) + 2×Acid(S)
-		return []*en.Enemy{
-			en.NewSpikeSlimeS(g.rng),
-			en.NewSpikeSlimeS(g.rng),
-			en.NewSpikeSlimeS(g.rng),
-			en.NewAcidSlimeS(g.rng),
-			en.NewAcidSlimeS(g.rng),
-		}
-	case 3: // Blue Slaver
-		return []*en.Enemy{en.NewBlueSlaver(g.rng)}
-	case 4: // Red Slaver
-		return []*en.Enemy{en.NewRedSlaver(g.rng)}
-	case 5: // 3 Louse — each independently 50 % Red / 50 % Green
-		return []*en.Enemy{
-			en.NewRedOrGreenLouse(g.rng),
-			en.NewRedOrGreenLouse(g.rng),
-			en.NewRedOrGreenLouse(g.rng),
-		}
-	case 6: // 2 Fungi Beasts
-		return []*en.Enemy{en.NewFungiBeast(g.rng), en.NewFungiBeast(g.rng)}
-	case 7: // Exordium Thugs
-		return g.spawnExordiumThugs()
-	case 8: // Exordium Wildlife
-		return g.spawnExordiumWildlife()
-	default: // 9 — Looter
-		return []*en.Enemy{en.NewLooter(g.rng)}
-	}
-}
-
-// spawnEliteEncounter picks from the act's three Elite encounters (equal
-// weight). The Ending has only one, and it is the only fight on the way to the
-// Heart.
-func (g *Game) spawnEliteEncounter() []*en.Enemy {
-	if g.act >= actmap.FinalAct {
-		return en.NewSpireGuardiansEncounter(g.rng)
-	}
-	if g.act >= 3 {
-		return g.spawnBeyondElite()
-	}
-	if g.act == 2 {
-		return g.spawnCityElite()
-	}
-	switch g.rng.Intn(3) {
-	case 0:
-		return []*en.Enemy{en.NewGremlinNob(g.rng)}
-	case 1:
-		return []*en.Enemy{en.NewLagavulin(g.rng)}
-	default:
-		return en.NewThreeSentries(g.rng)
-	}
-}
-
-// ── The City's encounters (act2.md) ───────────────────────────────────────────
-
-// spawnCityFirstTwo picks from the City's First Two Encounters pool, all of
-// equal weight: Spheric Guardian, Chosen, Shelled Parasite, 3 Byrds, 2 Thieves.
-func (g *Game) spawnCityFirstTwo() []*en.Enemy {
-	switch g.rng.Intn(5) {
-	case 0:
-		return []*en.Enemy{en.NewSphericGuardian(g.rng)}
-	case 1:
-		return []*en.Enemy{en.NewChosen(g.rng)}
-	case 2:
-		return []*en.Enemy{en.NewShelledParasite(g.rng)}
-	case 3:
-		return []*en.Enemy{en.NewByrd(g.rng), en.NewByrd(g.rng), en.NewByrd(g.rng)}
-	default: // 2 Thieves — Looter on the left, Mugger on the right
-		return []*en.Enemy{en.NewLooter(g.rng), en.NewMugger(g.rng)}
-	}
-}
-
-// spawnCityRemaining picks from the City's Remaining Encounters pool.
-//
-//	Chosen and Byrds 2 | Cultist and Chosen 3 | Sentry and Sphere 2
-//	Snake Plant 6      | Snecko 4             | Centurion and Healer 6
-//	3 Cultists 3       | Shelled Parasite and Fungi 3
-func (g *Game) spawnCityRemaining() []*en.Enemy {
-	weights := []int{2, 3, 2, 6, 4, 6, 3, 3}
-	switch core.WeightedIndex(g.rng, weights) {
-	case 0: // Chosen and Byrds
-		return []*en.Enemy{en.NewChosen(g.rng), en.NewByrd(g.rng)}
-	case 1: // Cultist and Chosen
-		return []*en.Enemy{en.NewChosen(g.rng), en.NewCultist(g.rng)}
-	case 2: // Sentry and Sphere
-		return []*en.Enemy{en.NewSentry(g.rng, true), en.NewSphericGuardian(g.rng)}
-	case 3:
-		return []*en.Enemy{en.NewSnakePlant(g.rng)}
-	case 4:
-		return []*en.Enemy{en.NewSnecko(g.rng)}
-	case 5: // Centurion and Healer
-		return []*en.Enemy{en.NewCenturion(g.rng), en.NewMystic(g.rng)}
-	case 6: // 3 Cultists
-		return []*en.Enemy{en.NewCultist(g.rng), en.NewCultist(g.rng), en.NewCultist(g.rng)}
-	default: // Shelled Parasite and Fungi
-		return []*en.Enemy{en.NewShelledParasite(g.rng), en.NewFungiBeast(g.rng)}
-	}
-}
-
-// spawnCityElite picks from the City's three Elite encounters (equal weight):
-// Gremlin Leader, the Slavers, and the Book of Stabbing.
-func (g *Game) spawnCityElite() []*en.Enemy {
-	switch g.rng.Intn(3) {
-	case 0:
-		return en.NewGremlinLeaderEncounter(g.rng)
-	case 1:
-		return en.NewSlaversEncounter(g.rng)
-	default:
-		return []*en.Enemy{en.NewBookOfStabbing(g.rng)}
-	}
-}
-
-// ── The Beyond's encounters (act3.md) ─────────────────────────────────────────
-
-// newShape builds one of the Beyond's three Shapes by index.
-func (g *Game) newShape(kind int) *en.Enemy {
-	switch kind {
-	case 0:
-		return en.NewRepulsor(g.rng)
-	case 1:
-		return en.NewExploder(g.rng)
-	default:
-		return en.NewSpiker(g.rng)
-	}
-}
-
-// drawShapes deals n Shapes out of a bag holding two of each kind, without
-// replacement — act3.md's "3 from [2x Repulsor, 2x Exploder, 2x Spiker]". A
-// party of Shapes therefore never doubles up more than twice on one kind.
-func (g *Game) drawShapes(n int) []*en.Enemy {
-	bag := []int{0, 0, 1, 1, 2, 2}
-	out := make([]*en.Enemy, 0, n)
-	for range n {
-		if len(bag) == 0 {
-			break
-		}
-		i := g.rng.Intn(len(bag))
-		out = append(out, g.newShape(bag[i]))
-		bag = append(bag[:i], bag[i+1:]...)
-	}
-	return out
-}
-
-// newDarklingTrio builds the three Darklings. The middle one has no Chomp, so
-// where it stands in the line-up matters.
-func (g *Game) newDarklingTrio() []*en.Enemy {
-	return []*en.Enemy{
-		en.NewDarkling(g.rng, true),
-		en.NewDarkling(g.rng, false),
-		en.NewDarkling(g.rng, true),
-	}
-}
-
-// spawnBeyondFirstTwo picks from the Beyond's First Two Encounters pool, all of
-// equal weight: 3 Darklings, an Orb Walker, or 3 Shapes.
-func (g *Game) spawnBeyondFirstTwo() []*en.Enemy {
-	switch g.rng.Intn(3) {
-	case 0:
-		return g.newDarklingTrio()
-	case 1:
-		return []*en.Enemy{en.NewOrbWalker(g.rng)}
-	default:
-		return g.drawShapes(3)
-	}
-}
-
-// spawnBeyondRemaining picks from the Beyond's Remaining Encounters pool. Every
-// entry carries the same weight (act3.md), so this is a flat roll of eight.
-//
-//	4 Shapes | Maw | Spheric Guardian + 2 Shapes | 3 Darklings
-//	Spire Growth | Transient | Jaw Worm Horde | Writhing Mass
-func (g *Game) spawnBeyondRemaining() []*en.Enemy {
-	switch g.rng.Intn(8) {
-	case 0:
-		return g.drawShapes(4)
-	case 1:
-		return []*en.Enemy{en.NewMaw(g.rng)}
-	case 2:
-		// The two Shapes here are chosen independently, so this one can double up.
-		return []*en.Enemy{
-			en.NewSphericGuardian(g.rng),
-			g.newShape(g.rng.Intn(3)),
-			g.newShape(g.rng.Intn(3)),
-		}
-	case 3:
-		return g.newDarklingTrio()
-	case 4:
-		return []*en.Enemy{en.NewSpireGrowth(g.rng)}
-	case 5:
-		return []*en.Enemy{en.NewTransient(g.rng)}
-	case 6: // Jaw Worm Horde — three of the hard version
-		return []*en.Enemy{
-			en.NewJawWormHard(g.rng),
-			en.NewJawWormHard(g.rng),
-			en.NewJawWormHard(g.rng),
-		}
-	default:
-		return []*en.Enemy{en.NewWrithingMass(g.rng)}
-	}
-}
-
-// spawnBeyondElite picks from the Beyond's three Elite encounters (equal
-// weight): the Giant Head, the Nemesis, and the Reptomancer with its Daggers.
-func (g *Game) spawnBeyondElite() []*en.Enemy {
-	switch g.rng.Intn(3) {
-	case 0:
-		return []*en.Enemy{en.NewGiantHead(g.rng)}
-	case 1:
-		return []*en.Enemy{en.NewNemesis(g.rng)}
-	default:
-		return en.NewReptomancerEncounter(g.rng)
-	}
-}
-
-// spawnExordiumThugs builds the Exordium Thugs two-enemy encounter.
-//   - First : 50 % Louse (any) | 50 % Medium Slime (any)
-//   - Second: 1/3 Slaver (any) | 1/3 Cultist | 1/3 Looter
-func (g *Game) spawnExordiumThugs() []*en.Enemy {
-	var first *en.Enemy
-	if g.rng.Intn(2) == 0 {
-		first = en.NewRedOrGreenLouse(g.rng)
-	} else if g.rng.Intn(2) == 0 {
-		first = en.NewSpikeSlimeM(g.rng)
-	} else {
-		first = en.NewAcidSlimeM(g.rng)
-	}
-
-	var second *en.Enemy
-	switch g.rng.Intn(3) {
-	case 0: // Slaver (any)
-		if g.rng.Intn(2) == 0 {
-			second = en.NewBlueSlaver(g.rng)
-		} else {
-			second = en.NewRedSlaver(g.rng)
-		}
-	case 1:
-		second = en.NewCultist(g.rng)
-	default:
-		second = en.NewLooter(g.rng)
-	}
-	return []*en.Enemy{first, second}
-}
-
-// spawnExordiumWildlife builds the Exordium Wildlife two-enemy encounter.
-//   - First : 50 % Fungi Beast | 50 % Jaw Worm
-//   - Second: 50 % Louse (any) | 50 % Medium Slime (any)
-func (g *Game) spawnExordiumWildlife() []*en.Enemy {
-	var first *en.Enemy
-	if g.rng.Intn(2) == 0 {
-		first = en.NewFungiBeast(g.rng)
-	} else {
-		first = en.NewJawWorm(g.rng)
-	}
-
-	var second *en.Enemy
-	if g.rng.Intn(2) == 0 {
-		second = en.NewRedOrGreenLouse(g.rng)
-	} else if g.rng.Intn(2) == 0 {
-		second = en.NewSpikeSlimeM(g.rng)
-	} else {
-		second = en.NewAcidSlimeM(g.rng)
-	}
-	return []*en.Enemy{first, second}
 }
 
 // The Rest Site menu's actions. Rest and Smith are always on it (unless a boss

@@ -90,7 +90,7 @@ func TestEndingEncounters(t *testing.T) {
 	g.actMap = actmap.GenerateAct(g.rng, 4)
 
 	for range 20 {
-		foes := g.spawnEliteEncounter()
+		foes := g.nextEliteEncounter()
 		if len(foes) != 2 || foes[0].Name != "Spire Shield" || foes[1].Name != "Spire Spear" {
 			t.Fatalf("expected the Spire's guards, got %v", foes)
 		}

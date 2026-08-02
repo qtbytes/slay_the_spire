@@ -140,10 +140,15 @@ type SaveState struct {
 	// has just been handed four potions in a row has no chance of a fifth — and
 	// an absent field is not: a save written before this was tracked opens at
 	// the act's own 40%.
-	PotionDropChance    *int
-	LastNormalEncounter string
-	LastCombatWasElite  bool
-	PendingCombatGold   int // Looter refund, offered in the reward screen
+	PotionDropChance *int
+	// RecentNormalEncounters / RecentEliteEncounters are the act's anti-repeat
+	// memory (encounters.go). Absent from saves written before the memory went
+	// past a single fight; such a run resumes with an empty one, which risks one
+	// repeated fight and nothing worse.
+	RecentNormalEncounters []string
+	RecentEliteEncounters  []string
+	LastCombatWasElite     bool
+	PendingCombatGold      int // Looter refund, offered in the reward screen
 	// CommonCardsSinceRare is the card rarity offset, as the count it is derived
 	// from. Absent from saves written before it existed, which come back at zero —
 	// the state a run starts in.
@@ -287,27 +292,28 @@ func (g *Game) snapshot(phase string, current *actmap.MapNode) (*SaveState, erro
 			CombatStartEnergy: p.CombatStartEnergy,
 			RelicCounters:     p.PersistentRelicCounters(),
 		},
-		Floor:                g.floor,
-		PlayedSeconds:        int(g.runElapsed().Seconds()),
-		Successd:             g.successd,
-		NeowsLamentCharges:   g.neowsLamentCharges,
-		CombatCount:          g.combatCount,
-		QuestionRoomCount:    g.questionRoomCount,
-		PotionDropChance:     &g.potionDropChance,
-		LastNormalEncounter:  g.lastNormalEncounter,
-		LastCombatWasElite:   g.lastCombatWasElite,
-		PendingCombatGold:    g.pendingCombatGold,
-		CommonCardsSinceRare: g.commonCardsSinceRare,
-		RelicPools:           relicPoolNames(g.relicPools),
-		Act:                  g.act,
-		Keys:                 g.keys,
-		ActMap:               g.actMap,
-		MapVisited:           visited,
-		MapNextFloor:         g.mapNextFloor,
-		MapNextCols:          append([]int(nil), g.mapNextCols...),
-		EventRamp:            snapshotEventRamp(g.eventRamp),
-		Phase:                phase,
-		Current:              cur,
+		Floor:                  g.floor,
+		PlayedSeconds:          int(g.runElapsed().Seconds()),
+		Successd:               g.successd,
+		NeowsLamentCharges:     g.neowsLamentCharges,
+		CombatCount:            g.combatCount,
+		QuestionRoomCount:      g.questionRoomCount,
+		PotionDropChance:       &g.potionDropChance,
+		RecentNormalEncounters: append([]string(nil), g.recentNormals...),
+		RecentEliteEncounters:  append([]string(nil), g.recentElites...),
+		LastCombatWasElite:     g.lastCombatWasElite,
+		PendingCombatGold:      g.pendingCombatGold,
+		CommonCardsSinceRare:   g.commonCardsSinceRare,
+		RelicPools:             relicPoolNames(g.relicPools),
+		Act:                    g.act,
+		Keys:                   g.keys,
+		ActMap:                 g.actMap,
+		MapVisited:             visited,
+		MapNextFloor:           g.mapNextFloor,
+		MapNextCols:            append([]int(nil), g.mapNextCols...),
+		EventRamp:              snapshotEventRamp(g.eventRamp),
+		Phase:                  phase,
+		Current:                cur,
 	}
 	if g.strangeSpoonOverride != nil {
 		st.StrangeSpoonSet = true
@@ -485,7 +491,8 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 		combatCount:          st.CombatCount,
 		questionRoomCount:    st.QuestionRoomCount,
 		potionDropChance:     potionChance,
-		lastNormalEncounter:  st.LastNormalEncounter,
+		recentNormals:        st.RecentNormalEncounters,
+		recentElites:         st.RecentEliteEncounters,
 		lastCombatWasElite:   st.LastCombatWasElite,
 		pendingCombatGold:    st.PendingCombatGold,
 		commonCardsSinceRare: st.CommonCardsSinceRare,

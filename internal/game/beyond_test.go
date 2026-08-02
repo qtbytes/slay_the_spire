@@ -106,10 +106,13 @@ func TestBeyondEncounterPools(t *testing.T) {
 		"Spiker": true, "The Maw": true, "Spire Growth": true, "Transient": true,
 		"Writhing Mass": true, "Jaw Worm": true, "Spheric Guardian": true,
 	}
-	for range 60 {
-		for _, foes := range [][]*en.Enemy{g.spawnFirstThreeEncounter(), g.spawnBeyondRemaining()} {
+	// Every entry of both pools, several times over — the rosters that roll their
+	// own members (the Shapes, the Spheric Guardian's escort) differ run to run.
+	for range 20 {
+		for _, def := range append(beyondFirstTwo(), beyondRemaining()...) {
+			foes := def.Spawn(g)
 			if len(foes) == 0 {
-				t.Fatal("expected an encounter to spawn at least one enemy")
+				t.Fatalf("%s: expected an encounter to spawn at least one enemy", def.Name)
 			}
 			for _, foe := range foes {
 				if !beyondOnly[foe.Name] {
@@ -153,7 +156,7 @@ func TestBeyondEliteEncounters(t *testing.T) {
 
 	seen := map[string]bool{}
 	for range 60 {
-		foes := g.spawnEliteEncounter()
+		foes := g.nextEliteEncounter()
 		if len(foes) == 0 {
 			t.Fatal("expected an elite encounter to spawn")
 		}

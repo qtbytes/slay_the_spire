@@ -236,7 +236,8 @@ func TestAddCardToHand_FullHandRoutesToDiscardPile(t *testing.T) {
 }
 
 // Which encounter pool a fight is drawn from (game.go's
-// shouldUseFirstThreeEncounterPool). The pools themselves are per act, in
+// shouldUseFirstThreeEncounterPool). The pools themselves and the rule against
+// repeating a fight are in encounters_test.go; their per-act membership is in
 // city_test.go and beyond_test.go.
 
 func TestShouldUseFirstThreeEncounterPool_UsesCombatCountNotFloor(t *testing.T) {
