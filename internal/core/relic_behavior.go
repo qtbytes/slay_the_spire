@@ -48,11 +48,15 @@ type RelicBehavior interface {
 	// doubling its tenth Attack — and nothing else belongs here: a relic that
 	// pays the player for the play must not pay them in time to change it.
 	OnCardPlayed(ctx RelicContext, cardType CardType)
-	// OnCardResolved fires once the card has finished, replays included. This is
-	// where a play is paid for: Shuriken's Strength, Kunai's Dexterity, the
-	// Ornamental Fan's Block, Nunchaku's energy. The card that earned them is
-	// already spent, so the third Attack does not swing with the Strength it just
-	// won, and Body Slam is not thrown for the Fan's Block.
+	// OnCardResolved fires once the card has finished. This is where a play is
+	// paid for: Shuriken's Strength, Kunai's Dexterity, the Ornamental Fan's
+	// Block, Nunchaku's energy. The swing that earned them is already thrown, so
+	// the third Attack does not swing with the Strength it just won, and Body
+	// Slam is not thrown for the Fan's Block.
+	//
+	// Like OnCardPlayed it fires once per *play*, so a card a Double Tap or a
+	// Duplication Potion throws twice pays out twice — the relics that count
+	// Attacks count both of them.
 	OnCardResolved(ctx RelicContext, cardType CardType)
 	// OnDrawPileShuffled fires each time the discard pile is shuffled back into
 	// the draw pile — The Abacus and the Sundial both count those.

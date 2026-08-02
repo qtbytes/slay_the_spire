@@ -1714,6 +1714,87 @@ func TestDoubleTap_ReplaysTheNextAttackOnly(t *testing.T) {
 	}
 }
 
+// The replay is thrown where the first swing was. A Strike that kills what it
+// was aimed at is replayed into the corpse and hits nothing — it does not turn
+// and take a free swing at whatever else is standing.
+func TestDoubleTap_ReplayDoesNotReaimAtAnotherEnemy(t *testing.T) {
+	g, catalog := newTestGame(t)
+	dying := newDummyEnemy(4)
+	bystander := newDummyEnemy(40)
+	g.foes = []*en.Enemy{dying, bystander}
+	captureStdout(t, func() { g.initCombat() })
+
+	g.player.AddPower(core.PowerDoubleTap, 1)
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.queuedKeys = []byte{'1'} // aim at the dying one
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "Double Tap replays") {
+		t.Fatalf("expected the charge to be spent on the replay, got:\n%s", out)
+	}
+	if dying.HP != 0 {
+		t.Fatalf("expected the first Strike to kill its target, got %d HP", dying.HP)
+	}
+	if bystander.HP != 40 {
+		t.Fatalf("expected the replay to hit nothing, but the bystander took %d damage", 40-bystander.HP)
+	}
+}
+
+// With nothing left standing there is nothing to replay into, so the fight is
+// not made to sit through a second play of the card that ended it.
+func TestDoubleTap_NoReplayOnceTheFightIsOver(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(4)
+	g.foes = []*en.Enemy{foe}
+	captureStdout(t, func() { g.initCombat() })
+
+	g.player.AddPower(core.PowerDoubleTap, 1)
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if strings.Contains(out, "Double Tap replays") {
+		t.Fatalf("expected no replay with every enemy down, got:\n%s", out)
+	}
+}
+
+// A replay is a second play of the card, so everything that counts plays counts
+// both: Kunai's third Attack of the turn can be the second half of a Double Tap.
+func TestDoubleTap_ReplayCountsAsACardPlayed(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(200)
+	g.foes = []*en.Enemy{foe}
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Kunai", Desc: "Every time you play 3 Attacks in a single turn, gain 1 Dexterity.",
+	})
+	captureStdout(t, func() { g.initCombat() })
+
+	playsBefore := g.player.CardsPlayedThisTurn
+	g.player.AddPower(core.PowerDoubleTap, 1)
+	g.player.Energy = 10
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+	// Two Attacks played, but three swings: Kunai reaches its third on the
+	// replay of the second one.
+	captureStdout(t, func() { g.playCard(0) })
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if !strings.Contains(out, "Kunai grants 1 Dexterity") {
+		t.Fatalf("expected the replay to be Kunai's third Attack, got:\n%s", out)
+	}
+	if got := g.player.CardsPlayedThisTurn - playsBefore; got != 3 {
+		t.Fatalf("expected the replay to count as a card played, got %d plays", got)
+	}
+	if got := g.player.Dexterity; got != 1 {
+		t.Fatalf("expected 1 Dexterity from Kunai, got %d", got)
+	}
+}
+
 // "This turn": a charge the turn ends on is lost, rather than waiting around for
 // an Attack next turn. https://slay-the-spire.fandom.com/wiki/Double_Tap
 func TestDoubleTap_ChargesDoNotCrossTurns(t *testing.T) {

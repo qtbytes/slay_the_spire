@@ -1526,43 +1526,11 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 	// caused it, rather than ahead of it.
 	fmt.Printf("  Played %v.\n", cardMenuName(card))
 
-	g.player.CardsPlayedThisTurn++
-	g.RecordCardPlayed(card)
-	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardPlayed(g, card.Type) })
-
-	// Panache counts here, through the power like every other status — and so
-	// does every power on the other side of the fight, because a card played is
-	// something that happens to the room and not only to the player. The Giant
-	// Head's Slow is the one that reads it: the cards are the player's, the
-	// power counting them is the Head's own.
-	g.player.TriggerCardPlayed(g, card.Type)
-	for _, foe := range g.foes {
-		foe.TriggerCardPlayed(g, card.Type)
-	}
-	g.queueSplits()
-	g.removeDead()
-
-	switch card.Type {
-	case core.TypeAttack:
-		g.player.PlayedAttackThisTurn = true
-	case core.TypeSkill:
-		g.player.PlayedSkillThisTurn = true
-	case core.TypePower:
-		g.player.PlayedPowerThisTurn = true
-	}
-
-	if core.HasRelic(g.player.Relics, "Orange Pellets") &&
-		g.player.PlayedAttackThisTurn && g.player.PlayedSkillThisTurn && g.player.PlayedPowerThisTurn {
-		g.player.ClearDebuffs()
-		fmt.Println("  Orange Pellets removes your debuffs.")
-		g.player.PlayedAttackThisTurn = false
-		g.player.PlayedSkillThisTurn = false
-		g.player.PlayedPowerThisTurn = false
-	}
-
 	// The Blue Candle's price for letting a Curse be played at all. Paid before
 	// the card resolves, and it can kill: burning the last HP off is the Candle's
-	// own risk, not something the curse did.
+	// own risk, not something the curse did. Charged once however many times the
+	// card is played — the Candle buys the card its way out of the hand, not each
+	// swing that follows.
 	if card.Type == core.TypeCurse && core.HasRelic(g.player.Relics, "Blue Candle") {
 		fmt.Println("  The Blue Candle burns 1 HP.")
 		g.loseHPFromCard(1)
@@ -1593,12 +1561,68 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 		}
 	}
 
-	// Log Block the card itself grants (after Dexterity/Frail). Measured only
-	// around resolve() so it excludes relic/power OnCardPlayed block (Ornamental
-	// Fan, Rage — fired above) and exhaust-triggered block (Feel No Pain — fired
-	// below), each of which announces itself.
-	blockBefore := g.player.Block
-	resolve(target)
+	// blockFromCard totals the Block the card itself grants (after Dexterity and
+	// Frail), across every play of it, so a doubled Defend reads as one line.
+	// Measured only around resolve() so it excludes relic/power OnCardPlayed
+	// block (Ornamental Fan, Rage) and exhaust-triggered block (Feel No Pain),
+	// each of which announces itself.
+	blockFromCard := 0
+
+	// playOnce is one play of the card: everything a play sets off, then the
+	// card's own effect, then what the play pays out. A replay runs it a second
+	// time, because a replay is a second play of the card and not a second half
+	// of the first — Kunai counts it, Rage answers it, the Velvet Choker spends
+	// an allowance on it. The one thing it does not do is charge for the card
+	// again; the energy was paid above.
+	playOnce := func(target *core.Combatant) {
+		g.player.CardsPlayedThisTurn++
+		g.RecordCardPlayed(card)
+		g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardPlayed(g, card.Type) })
+
+		// Panache counts here, through the power like every other status — and so
+		// does every power on the other side of the fight, because a card played is
+		// something that happens to the room and not only to the player. The Giant
+		// Head's Slow is the one that reads it: the cards are the player's, the
+		// power counting them is the Head's own.
+		g.player.TriggerCardPlayed(g, card.Type)
+		for _, foe := range g.foes {
+			foe.TriggerCardPlayed(g, card.Type)
+		}
+		g.queueSplits()
+		g.removeDead()
+
+		switch card.Type {
+		case core.TypeAttack:
+			g.player.PlayedAttackThisTurn = true
+		case core.TypeSkill:
+			g.player.PlayedSkillThisTurn = true
+		case core.TypePower:
+			g.player.PlayedPowerThisTurn = true
+		}
+
+		if core.HasRelic(g.player.Relics, "Orange Pellets") &&
+			g.player.PlayedAttackThisTurn && g.player.PlayedSkillThisTurn && g.player.PlayedPowerThisTurn {
+			g.player.ClearDebuffs()
+			fmt.Println("  Orange Pellets removes your debuffs.")
+			g.player.PlayedAttackThisTurn = false
+			g.player.PlayedSkillThisTurn = false
+			g.player.PlayedPowerThisTurn = false
+		}
+
+		blockBefore := g.player.Block
+		resolve(target)
+		if gained := int(g.player.Block) - int(blockBefore); gained > 0 {
+			blockFromCard += gained
+		}
+
+		// What the play earns the player: Shuriken's Strength, Kunai's Dexterity,
+		// the Fan's Block, Nunchaku's energy. Paid after the card has swung so
+		// none of it can reach back and change the swing that earned it.
+		g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardResolved(g, card.Type) })
+	}
+
+	playOnce(target)
+
 	// Two sources can replay an Attack. Double Tap is spent first when both are
 	// live, so its charge is not wasted on a card the Necronomicon would have
 	// doubled for free.
@@ -1618,17 +1642,14 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 		g.player.DuplicationCharges--
 		replaySource = "Duplication Potion"
 	}
-	if replaySource != "" {
+	if replaySource != "" && g.EnemyCount() > 0 {
 		fmt.Printf("  %s replays %v.\n", replaySource, cardMenuName(card))
-		// The replay lands on the same target, or on another enemy if the first
-		// attack already killed it.
-		replayTarget := target
-		if replayTarget != nil && replayTarget.HP == 0 {
-			replayTarget = g.RandomEnemy()
-		}
-		if replayTarget != nil || target == nil {
-			resolve(replayTarget)
-		}
+		// The replay is thrown where the first one was, and nowhere else. An
+		// aimed card that killed what it was aimed at swings into a corpse and
+		// does nothing — the same as the later hits of a multi-hit attack that
+		// kills partway through. Re-aiming it would let one card kill two
+		// enemies the player never pointed it at.
+		playOnce(target)
 	}
 	// The card has finished, replays included, so its damage modifiers retire
 	// with it: Akabeko is spent by the Attack it boosted, Pen Nib's double by the
@@ -1639,8 +1660,8 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 	g.player.CardInFlight = nil
 	g.player.CardDamageDoubled = false
 
-	if gained := int(g.player.Block) - int(blockBefore); gained > 0 {
-		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, gained, g.player.Block)
+	if blockFromCard > 0 {
+		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, blockFromCard, g.player.Block)
 	}
 
 	shouldExhaust := g.willExhaustOnPlay(card)
@@ -1667,12 +1688,6 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 	}
 
 	card.ClearTempCost()
-
-	// What the play earns the player, now that the play is over: Shuriken's
-	// Strength, Kunai's Dexterity, the Fan's Block, Nunchaku's energy. Paid here
-	// rather than at OnCardPlayed so none of it can reach back and change the
-	// card that earned it — the third Attack swings before the Strength lands.
-	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCardResolved(g, card.Type) })
 
 	// The card is filed away, so the hand this reads is the one the curse is
 	// actually left sitting in.
