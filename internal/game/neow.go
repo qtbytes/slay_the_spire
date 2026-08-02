@@ -1,10 +1,7 @@
 package game
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/qtbytes/slay_the_spire/internal/core"
@@ -23,8 +20,8 @@ import (
 // Each of the first three rows is rolled from its own list, so the four are a
 // different four every run. The last is always the swap.
 //
-// Which offer is made is the one thing this game remembers between runs; the
-// mark it reads is at the bottom of this file.
+// Which offer is made depends on the run before this one, so the mark it reads
+// has to outlive a run ending — see profile.go.
 
 // neowOffer is one row of the menu: everything taking it does, in order. A
 // bargain holds two — its price first, then what the price buys — and reads as
@@ -309,71 +306,4 @@ func (neowRandomRareCard) Apply(g *Game) {
 	card := g.eggUpgradedOffers(rewards)[0]
 	g.addCardToDeck(core.NewCard(card, core.ResolveCardEffect(card.Name)),
 		fmt.Sprintf("  Added %s to your deck.", cardOfferName(card)))
-}
-
-// ── What outlives a run ───────────────────────────────────────────────────────
-//
-// Which offer Neow makes depends on the run before this one, so one bit has to
-// survive a run ending: whether the Exordium's boss was reached. It is written
-// when that boss is entered and cleared as the next run opens, which is what
-// makes it always describe the previous climb and never this one.
-//
-// It lives beside the autosave rather than inside it: the autosave is deleted
-// the moment a run ends, and this has to outlast exactly that.
-
-const profileFile = "profile.json"
-
-func profilePath() string { return filepath.Join(saveDir, profileFile) }
-
-// runProfile is what carries across runs. One field today; the file exists so
-// there is somewhere for the next one to go.
-type runProfile struct {
-	ReachedFirstBoss bool `json:"reachedFirstBoss"`
-}
-
-func readRunProfile() runProfile {
-	var p runProfile
-	data, err := os.ReadFile(profilePath())
-	if err != nil {
-		return p
-	}
-	// A profile that will not parse is a profile that says nothing, which is the
-	// shortlist — never a reason to refuse to start a run.
-	_ = json.Unmarshal(data, &p)
-	return p
-}
-
-func writeRunProfile(p runProfile) {
-	if err := os.MkdirAll(saveDir, 0o755); err != nil {
-		return
-	}
-	data, err := json.Marshal(p)
-	if err != nil {
-		return
-	}
-	_ = os.WriteFile(profilePath(), data, 0o644)
-}
-
-// takeLastRunsBossMark reads the mark the last run left and clears it for this
-// one, so a run that quits at the first room leaves the next one the shortlist.
-//
-// A headless game neither reads nor writes: tests answer no menu and must not
-// depend on — or disturb — the player's files. They set neowStandard directly.
-func (g *Game) takeLastRunsBossMark() bool {
-	if g == nil || g.testNoInput {
-		return false
-	}
-	reached := readRunProfile().ReachedFirstBoss
-	writeRunProfile(runProfile{})
-	return reached
-}
-
-// markReachedFirstBoss records that this run got as far as the Exordium's boss —
-// what earns the next run the full four blessings. Only Act 1's boss counts;
-// getting further is getting past it.
-func (g *Game) markReachedFirstBoss() {
-	if g == nil || g.testNoInput || g.act != 1 {
-		return
-	}
-	writeRunProfile(runProfile{ReachedFirstBoss: true})
 }

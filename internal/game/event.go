@@ -641,7 +641,11 @@ func (l LoseRandomGold) Apply(g *Game) {
 type EventChoice struct {
 	Label       string
 	Description string
-	Actions     []EventAction
+	// Describe is Description for a choice whose line cannot be written until
+	// there is a run to ask — A Note For Yourself, which names the card it is
+	// holding. It wins over Description when set; see Game.eventChoiceLine.
+	Describe func(*Game) string
+	Actions  []EventAction
 	// Prereq gates the choice on the run's state — the Forgotten Altar only
 	// offers to take the Golden Idol from someone carrying one. Nil means the
 	// choice is always offered.

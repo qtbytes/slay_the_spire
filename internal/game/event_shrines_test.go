@@ -1,6 +1,7 @@
 package game
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,11 @@ import (
 )
 
 // The shrines every act's pool draws from (event_shrines.go).
+
+// deckContains reports whether the deck holds a card by that name.
+func deckContains(deck []*core.Card, name string) bool {
+	return slices.ContainsFunc(deck, func(c *core.Card) bool { return c != nil && c.Name == name })
+}
 
 func TestGoldenShrinePrayChoiceGainsGold(t *testing.T) {
 	g, _ := newTestGame(t)
@@ -432,15 +438,122 @@ func TestOminousForgeForgeUpgradesChosenCard(t *testing.T) {
 	}
 }
 
-func TestNoteForYourself_GainCardByNameAddsIronWave(t *testing.T) {
+// A save that has never met the note finds Iron Wave in it.
+func TestNoteForYourself_AFreshNoteHoldsIronWave(t *testing.T) {
 	g, _ := newTestGame(t)
 	before := len(g.player.Deck)
-	GainCardByName{name: "Iron Wave"}.Apply(g)
-	if len(g.player.Deck) != before+1 {
-		t.Fatalf("expected deck to grow by 1, got %d -> %d", before, len(g.player.Deck))
+	g.queuedInputs = []uint{1} // leave the first card of the deck with it
+
+	captureStdout(t, func() { noteExchange{}.Apply(g) })
+
+	if len(g.player.Deck) != before {
+		t.Fatalf("expected one card in and one out, deck %d -> %d", before, len(g.player.Deck))
 	}
-	if g.player.Deck[len(g.player.Deck)-1].Name != "Iron Wave" {
-		t.Fatalf("expected Iron Wave added, got %q", g.player.Deck[len(g.player.Deck)-1].Name)
+	if !deckContains(g.player.Deck, "Iron Wave") {
+		t.Fatalf("expected Iron Wave taken from the note, deck holds %d cards", len(g.player.Deck))
+	}
+}
+
+// What you leave is what the note holds next: the half of the exchange the event
+// is named for, which it used to do nothing about.
+func TestNoteForYourself_HoldsTheCardYouLeave(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.queuedInputs = []uint{1} // leave the Bash
+
+	out := captureStdout(t, func() { noteExchange{}.Apply(g) })
+
+	if got := g.storedNoteCard(); got != "Bash" {
+		t.Fatalf("expected the note to be holding Bash, got %q", got)
+	}
+	if !strings.Contains(out, "The note will be holding Bash.") {
+		t.Fatalf("expected the exchange to say what was left, got:\n%s", out)
+	}
+	// And it gives that card back the next time it is found.
+	g.queuedInputs = []uint{1}
+	captureStdout(t, func() { noteExchange{}.Apply(g) })
+	if !deckContains(g.player.Deck, "Bash") {
+		t.Fatalf("expected the note to hand Bash back, deck holds %d cards", len(g.player.Deck))
+	}
+}
+
+// The choice names the card the note is holding — which card it is is the whole
+// of the decision.
+func TestNoteForYourself_ChoiceNamesTheStoredCard(t *testing.T) {
+	g, _ := newTestGame(t)
+	choice := NewNoteForYourselfEvent().Choices[0]
+
+	if got := g.eventChoiceLine(choice); !strings.Contains(got, "Obtain Iron Wave") {
+		t.Fatalf("expected the fresh note's card named, got %q", got)
+	}
+	// The card's text is shown under the choice, as every other card-granting
+	// choice shows what it would add.
+	lines := g.grantedCardLines(choice)
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], "Iron Wave") {
+		t.Fatalf("expected Iron Wave described under the choice, got %v", lines)
+	}
+
+	g.storeNoteCard("Bash")
+	if got := g.eventChoiceLine(choice); !strings.Contains(got, "Obtain Bash") {
+		t.Fatalf("expected the stored card named, got %q", got)
+	}
+}
+
+// Nothing that may be left behind — a deck of unremovable cards — leaves the
+// note holding what it had.
+func TestNoteForYourself_KeepsItsCardWhenNothingCanBeLeft(t *testing.T) {
+	g, _ := newTestGame(t)
+	bane := core.NewCard(g.curseCardData("Ascender's Bane"), core.ResolveCardEffect("Ascender's Bane"))
+	g.player.Deck = []*core.Card{bane}
+	g.noteCard = "Bash"
+
+	captureStdout(t, func() { noteExchange{}.Apply(g) })
+
+	if got := g.storedNoteCard(); got != "Bash" {
+		t.Fatalf("expected the note to keep Bash, got %q", got)
+	}
+}
+
+// The note outlives the run that wrote it: it is in the profile beside the
+// autosave, not in the autosave, which is deleted when a run ends.
+func TestNoteForYourself_SurvivesTheRunThatLeftIt(t *testing.T) {
+	chdirTemp(t)
+	first, catalog := newTestGame(t)
+	first.testNoInput = false // a played run writes files
+	first.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	first.queuedInputs = []uint{1}
+
+	captureStdout(t, func() { noteExchange{}.Apply(first) })
+
+	next, _ := newTestGame(t)
+	next.testNoInput = false
+	if got := next.storedNoteCard(); got != "Bash" {
+		t.Fatalf("expected a later run to find Bash in the note, got %q", got)
+	}
+
+	// Neow reads the same file. Clearing her mark as a run opens must not take
+	// the note with it.
+	next.takeLastRunsBossMark()
+	if got := next.storedNoteCard(); got != "Bash" {
+		t.Fatalf("expected the note to survive the run opening, got %q", got)
+	}
+}
+
+// A headless game leaves the player's profile alone, note included.
+func TestNoteForYourself_HeadlessGamesWriteNoProfile(t *testing.T) {
+	chdirTemp(t)
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.queuedInputs = []uint{1}
+
+	captureStdout(t, func() { noteExchange{}.Apply(g) })
+
+	if _, err := os.Stat(profilePath()); err == nil {
+		t.Fatal("expected no profile written by a headless game")
+	}
+	// It still remembers within the run, so a test can exercise the exchange.
+	if got := g.storedNoteCard(); got != "Bash" {
+		t.Fatalf("expected the in-memory note to hold Bash, got %q", got)
 	}
 }
 

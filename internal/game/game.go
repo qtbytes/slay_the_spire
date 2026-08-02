@@ -929,6 +929,18 @@ func eventChoiceText(choice EventChoice) string {
 	return "Nothing happens."
 }
 
+// eventChoiceLine is eventChoiceText for the run that is actually being played:
+// a choice whose text depends on the run writes it here rather than carrying a
+// fixed Description.
+func (g *Game) eventChoiceLine(choice EventChoice) string {
+	if choice.Describe != nil {
+		if text := choice.Describe(g); text != "" {
+			return text
+		}
+	}
+	return eventChoiceText(choice)
+}
+
 func (g *Game) runEvent() {
 	event := g.randomEvent()
 	if len(event.Choices) == 0 {
@@ -980,7 +992,7 @@ func (g *Game) runEvent() {
 	// Potions are already shown by the room-entry status line (enterRoom); don't
 	// print them again here.
 	for i, choice := range choices {
-		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, eventChoiceText(choice))
+		fmt.Printf("    %d. %s — %s\n", i+1, choice.Label, g.eventChoiceLine(choice))
 		for _, line := range g.grantedCardLines(choice) {
 			fmt.Printf("       %s\n", line)
 		}
@@ -988,7 +1000,7 @@ func (g *Game) runEvent() {
 
 	choiceIdx := int(g.Read(uint8(len(choices)))) - 1
 	choice := choices[choiceIdx]
-	fmt.Printf("  Chose: %s — %s\n", choice.Label, eventChoiceText(choice))
+	fmt.Printf("  Chose: %s — %s\n", choice.Label, g.eventChoiceLine(choice))
 	for _, action := range choice.Actions {
 		if action != nil {
 			action.Apply(g)
@@ -1009,6 +1021,10 @@ type Game struct {
 	// boss. Read from the run profile as the run opens (see neow.go) and answered
 	// before the first checkpoint, so it is not part of the save.
 	neowStandard bool
+	// noteCard is the card A Note For Yourself is holding, once this run has
+	// looked. Both live in the run profile (profile.go) rather than in the save:
+	// they are what the Spire remembers between runs.
+	noteCard string
 	// seeded rng shared across all game systems (card rewards, enemies, events, etc.)
 	rng *core.Rng
 	// loaded card catalog used by rewards, shops, and other generators

@@ -506,34 +506,77 @@ func NewWheelOfChangeEvent() EventDef {
 	}
 }
 
-// GainCardByName adds a named card from the Ironclad pool to the deck.
-type GainCardByName struct{ name string }
+// noteExchange is the whole of A Note For Yourself: the card the note is holding
+// goes into your deck, and the card you leave in its place is what the note will
+// be holding the next time anyone finds it — this run or a run long after it,
+// because the note outlives a run (see profile.go). A save that has never met it
+// finds Iron Wave.
+//
+// The exchange used to be a fixed pair of actions, "obtain Iron Wave, remove a
+// card": the note gave the same card to every run and kept nothing, which is the
+// half of it the event is named for.
+type noteExchange struct{}
 
-func (c GainCardByName) String() string { return fmt.Sprintf("Obtain %s.", c.name) }
-
-func (c GainCardByName) Apply(g *Game) {
-	if g == nil || g.catalog == nil {
-		return
-	}
-	data, ok := core.FindCard(g.catalog.Ironclad, c.name)
-	if !ok {
-		return
-	}
-	card := core.NewCard(data, core.ResolveCardEffect(data.Name))
-	g.addCardToDeck(card, fmt.Sprintf("  Added %s to your deck.", cardMenuName(card)))
+func (noteExchange) String() string {
+	return "Take the card the note is holding, and leave one of yours in its place."
 }
 
-// NewNoteForYourselfEvent (shrine): take a stored card in exchange for removing
-// one of yours. The stored card is Iron Wave for the Ironclad.
+// describe names the card, since which card is being offered is the whole of the
+// decision. It is the run's own note, so the line cannot be written until there
+// is a run to ask — see EventChoice.Describe.
+func (noteExchange) describe(g *Game) string {
+	return fmt.Sprintf("Obtain %s, then leave a card from your deck with the note.", g.storedNoteCard())
+}
+
+// grantedCards shows what the note is holding under the choice, the way every
+// other card-granting choice shows what it would add.
+func (noteExchange) grantedCards(g *Game) []core.CardData {
+	if g == nil || g.catalog == nil {
+		return nil
+	}
+	data, ok := g.catalog.FindCardData(g.storedNoteCard())
+	if !ok {
+		return nil
+	}
+	return []core.CardData{data}
+}
+
+func (noteExchange) Apply(g *Game) {
+	if g == nil || g.player == nil || g.catalog == nil {
+		return
+	}
+
+	// Taken first, and it counts as a card entering the deck like any other — an
+	// egg hatches over it, the Ceramic Fish pays for it.
+	if data, ok := g.catalog.FindCardData(g.storedNoteCard()); ok {
+		card := core.NewCard(data, core.ResolveCardEffect(data.Name))
+		g.addCardToDeck(card, fmt.Sprintf("  Added %s to your deck.", cardMenuName(card)))
+	}
+
+	idx := g.chooseDeckCard("  Choose a card to leave with the note:", "", removableDeckCards)
+	if idx < 0 || idx >= len(g.player.Deck) {
+		// Nothing that may be left behind: the note keeps what it had.
+		return
+	}
+	// The name is what the note holds — an upgrade is not left with it, the card
+	// is.
+	left := g.player.Deck[idx].Name
+	g.removeDeckCardAt(idx)
+	g.storeNoteCard(left)
+	fmt.Printf("  The note will be holding %s.\n", left)
+}
+
+// NewNoteForYourselfEvent (shrine): take the card the note is holding, and leave
+// one of yours in its place for the next run to find.
 func NewNoteForYourselfEvent() EventDef {
 	return EventDef{
 		Name:    "A Note For Yourself",
 		CanShow: alwaysAvailable,
 		Choices: []EventChoice{
 			{
-				Label:       "Take and Give",
-				Description: "Obtain Iron Wave, then remove a card from your deck.",
-				Actions:     []EventAction{GainCardByName{name: "Iron Wave"}, RemoveChosenDeckCard{}},
+				Label:    "Take and Give",
+				Describe: noteExchange{}.describe,
+				Actions:  []EventAction{noteExchange{}},
 			},
 			{
 				Label:       "Ignore",
