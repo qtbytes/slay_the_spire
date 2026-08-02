@@ -46,6 +46,7 @@ func midRunGame(t *testing.T, catalog *cards.Catalog) *Game {
 	g.potionDropChance = 40
 	g.recentNormals = []string{"Cultist", "3 Louse"}
 	g.recentElites = []string{"Lagavulin"}
+	g.seenEvents = []string{"Big Fish", "The Cleric"}
 	g.lastCombatWasElite = true
 	g.commonCardsSinceRare = 12 // a run part-way into a rare drought
 	// A run part-way through its relics: the Common pool drawn down to three, in
@@ -142,10 +143,13 @@ func TestSaveLoad_RoundTrip(t *testing.T) {
 	if loaded.combatCount != 3 || loaded.floor != 2 || !loaded.lastCombatWasElite {
 		t.Fatalf("bookkeeping not restored")
 	}
-	// What the act refuses to hand out again: the two fights just fought and the
-	// elite before this one. A reload that forgot them could repeat either.
+	// What the act refuses to hand out again: the fights just fought and the
+	// events already met. A reload that forgot them could repeat either.
 	if !slices.Equal(loaded.recentNormals, g.recentNormals) || !slices.Equal(loaded.recentElites, g.recentElites) {
 		t.Fatalf("encounter memory not restored: %v / %v", loaded.recentNormals, loaded.recentElites)
+	}
+	if !slices.Equal(loaded.seenEvents, g.seenEvents) {
+		t.Fatalf("events already met not restored: %v", loaded.seenEvents)
 	}
 	// The rarity offset is the run's memory of how long it has gone without a
 	// Rare; a reload that forgot it would hand the next reward the wrong odds.

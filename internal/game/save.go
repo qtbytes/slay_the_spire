@@ -147,8 +147,11 @@ type SaveState struct {
 	// repeated fight and nothing worse.
 	RecentNormalEncounters []string
 	RecentEliteEncounters  []string
-	LastCombatWasElite     bool
-	PendingCombatGold      int // Looter refund, offered in the reward screen
+	// SeenEvents is which events this act's ? rooms have already shown. Absent
+	// from saves written before an act stopped repeating them.
+	SeenEvents         []string
+	LastCombatWasElite bool
+	PendingCombatGold  int // Looter refund, offered in the reward screen
 	// CommonCardsSinceRare is the card rarity offset, as the count it is derived
 	// from. Absent from saves written before it existed, which come back at zero —
 	// the state a run starts in.
@@ -301,6 +304,7 @@ func (g *Game) snapshot(phase string, current *actmap.MapNode) (*SaveState, erro
 		PotionDropChance:       &g.potionDropChance,
 		RecentNormalEncounters: append([]string(nil), g.recentNormals...),
 		RecentEliteEncounters:  append([]string(nil), g.recentElites...),
+		SeenEvents:             append([]string(nil), g.seenEvents...),
 		LastCombatWasElite:     g.lastCombatWasElite,
 		PendingCombatGold:      g.pendingCombatGold,
 		CommonCardsSinceRare:   g.commonCardsSinceRare,
@@ -493,6 +497,7 @@ func LoadGame(catalog *cards.Catalog) (*Game, error) {
 		potionDropChance:     potionChance,
 		recentNormals:        st.RecentNormalEncounters,
 		recentElites:         st.RecentEliteEncounters,
+		seenEvents:           st.SeenEvents,
 		lastCombatWasElite:   st.LastCombatWasElite,
 		pendingCombatGold:    st.PendingCombatGold,
 		commonCardsSinceRare: st.CommonCardsSinceRare,

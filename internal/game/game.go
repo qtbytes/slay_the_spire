@@ -563,23 +563,46 @@ func (g *Game) randomFaceRelic() core.Relic {
 	return faces[g.rng.Intn(len(faces))]
 }
 
+// availableEvents is what a ? room may still show: the act's pool, less the
+// events whose prerequisites are not met and less the ones this act has already
+// shown. An act holds far more events than it has ? rooms, so the second filter
+// normally just works; should a run somehow exhaust the pool, the events met
+// this act come back rather than the room showing nothing.
 func (g *Game) availableEvents() []EventDef {
 	all := EventsForAct(g.act)
+	seen := make(map[string]bool, len(g.seenEvents))
+	for _, name := range g.seenEvents {
+		seen[name] = true
+	}
+
 	available := make([]EventDef, 0, len(all))
+	repeats := make([]EventDef, 0, len(all))
 	for _, event := range all {
-		if event.CanShow == nil || event.CanShow(g) {
-			available = append(available, event)
+		if event.CanShow != nil && !event.CanShow(g) {
+			continue
 		}
+		if seen[event.Name] {
+			repeats = append(repeats, event)
+			continue
+		}
+		available = append(available, event)
+	}
+	if len(available) == 0 {
+		return repeats
 	}
 	return available
 }
 
+// randomEvent draws the event a ? room shows and marks it met, so this act's
+// remaining ? rooms show something else.
 func (g *Game) randomEvent() EventDef {
 	events := g.availableEvents()
 	if len(events) == 0 {
 		return EventDef{}
 	}
-	return events[g.rng.Intn(len(events))]
+	event := events[g.rng.Intn(len(events))]
+	g.seenEvents = append(g.seenEvents, event.Name)
+	return event
 }
 
 func (g *Game) removeDeckCardAt(idx int) bool {
@@ -965,6 +988,10 @@ type Game struct {
 	// elite. See encounters.go.
 	recentNormals []string
 	recentElites  []string
+	// seenEvents is every event this act's ? rooms have already shown. An act
+	// never shows the same event twice; the next act starts the list over, so a
+	// shrine can be met again deeper in the Spire.
+	seenEvents []string
 	// commonCardsSinceRare is the run's card rarity offset, held as the count it
 	// is derived from — see cardRarityOffset.
 	commonCardsSinceRare int
@@ -1290,8 +1317,8 @@ func (g *Game) openRun() {
 }
 
 // startActState installs a freshly generated map and resets everything that is
-// scoped to one act: the visited rooms, the ? room ramp, and the encounter
-// bookkeeping that decides which pool a fight is drawn from.
+// scoped to one act: the visited rooms, the ? room ramp, the events already met,
+// and the encounter bookkeeping that decides which pool a fight is drawn from.
 func (g *Game) startActState(m *actmap.ActMap) {
 	g.actMap = m
 	g.mapVisited = make(map[[2]int]bool)
@@ -1299,6 +1326,7 @@ func (g *Game) startActState(m *actmap.ActMap) {
 	g.combatCount = 0
 	g.recentNormals = nil
 	g.recentElites = nil
+	g.seenEvents = nil
 	g.skipToBoss = false
 	g.actCompleted = false
 	// The potion faucet opens again with the act, at the same 40% every act
