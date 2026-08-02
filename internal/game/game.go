@@ -2134,13 +2134,36 @@ func (g *Game) claimChestRelics(relics []core.Relic) {
 	}
 }
 
-// randomCurseName picks a curse from the catalog for effects that inflict one
-// (Cursed Key). It falls back to Regret when no catalog is loaded.
+// randomCurseName picks a curse from the catalog for effects that inflict one —
+// the Cursed Key's, Neow's bargain. It falls back to Regret when no catalog is
+// loaded.
+//
+// The four Special curses are not among them: each belongs to the one thing that
+// deals it out — Ascender's Bane to the ascent, Curse of the Bell to the Calling
+// Bell, the Necronomicurse to the Necronomicon, Pride to nothing that is in this
+// game yet — and two of them cannot be removed at all. "Obtain a Curse" used to
+// be able to hand over an unremovable one.
 func (g *Game) randomCurseName() string {
-	if g == nil || g.catalog == nil || len(g.catalog.Curses) == 0 {
+	pool := g.randomCursePool()
+	if len(pool) == 0 {
 		return "Regret"
 	}
-	return g.catalog.Curses[g.rng.Intn(len(g.catalog.Curses))].Name
+	return pool[g.rng.Intn(len(pool))].Name
+}
+
+// randomCursePool is the curses "obtain a Curse" may deal: everything the
+// catalog files under the plain Curse rarity.
+func (g *Game) randomCursePool() []core.CardData {
+	if g == nil || g.catalog == nil {
+		return nil
+	}
+	pool := make([]core.CardData, 0, len(g.catalog.Curses))
+	for _, c := range g.catalog.Curses {
+		if c.Rarity == core.RarityCurse {
+			pool = append(pool, c)
+		}
+	}
+	return pool
 }
 
 // spawnBossEncounter constructs the boss the map committed to at generation

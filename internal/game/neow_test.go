@@ -170,6 +170,32 @@ func TestNeow_TheBargainNeverPairsAPriceWithItsOwnUndoing(t *testing.T) {
 	}
 }
 
+// The curse a bargain deals is one of the ten anything may deal, never one of
+// the four that belong to something — two of which cannot be removed at all.
+func TestNeow_TheCurseIsNeverAnUnremovableOne(t *testing.T) {
+	g, _ := newTestGame(t)
+	special := map[string]bool{
+		"Ascender's Bane": true, "Curse of the Bell": true,
+		"Necronomicurse": true, "Pride": true,
+	}
+
+	pool := g.randomCursePool()
+	if len(pool) != 10 {
+		t.Fatalf("expected the ten dealable curses, got %d", len(pool))
+	}
+	for _, c := range pool {
+		if special[c.Name] {
+			t.Fatalf("%s belongs to what deals it and must not be rolled", c.Name)
+		}
+	}
+
+	for range 200 {
+		if name := g.randomCurseName(); special[name] {
+			t.Fatalf("rolled %s", name)
+		}
+	}
+}
+
 // "Take X damage" is three for every ten HP the player has, rounded down — 24
 // off a full Ironclad, and it reads off current HP rather than Max.
 func TestNeow_DamagePriceIsThreePerTenCurrentHP(t *testing.T) {
