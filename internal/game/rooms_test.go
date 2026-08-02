@@ -156,6 +156,25 @@ func TestChooseDeckCard_NonUpgradeMenuHasNoPreview(t *testing.T) {
 	}
 }
 
+// A headless game answers the quit key rather than a row, which the prompt used
+// to index the list with — a panic in any test that reached a deck menu without
+// scripting one. It takes the first card listed instead, as the other headless
+// prompts do.
+func TestChooseDeckCard_HeadlessReadTakesTheFirstCard(t *testing.T) {
+	g, catalog := newTestGame(t)
+	first := mustIroncladCard(t, catalog, "Strike")
+	g.player.Deck = []*core.Card{first, mustIroncladCard(t, catalog, "Bash")}
+
+	var idx int
+	captureStdout(t, func() {
+		idx = g.chooseDeckCard("  Choose a card to remove:", "", removableDeckCards)
+	})
+
+	if idx != 0 {
+		t.Fatalf("expected the first card, got index %d", idx)
+	}
+}
+
 func TestRestSiteSmith_PrintsUpgradeMessageOnce(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Strike")}

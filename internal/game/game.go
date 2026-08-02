@@ -876,6 +876,13 @@ func (g *Game) chooseDeckCardWhere(prompt string, backOut string, eligible func(
 	if backOut != "" && (choice == len(options) || choice < 0) {
 		return -1
 	}
+	if choice < 0 || choice >= len(options) {
+		// Out of range only from a headless read with nothing scripted, which
+		// answers the quit key rather than a row. Take the first card listed —
+		// what every other headless prompt does (see Game.offerRelic) — rather
+		// than index the list with it and panic.
+		choice = 0
+	}
 	return options[choice]
 }
 
