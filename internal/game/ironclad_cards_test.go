@@ -23,7 +23,7 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	g.player.Focus = 3
 	g.player.AddPower(core.PowerLoseStrength, 2)
 	g.player.CannotDrawThisTurn = true
-	g.player.HPDamageTakenThisCombat = 11
+	g.player.HPLossesThisCombat = 11
 	g.player.ArmamentsAllThisCombat = true
 	g.player.AddPower(core.PowerDarkEmbrace, 1)
 	g.player.AddPower(core.PowerCombust, 5)
@@ -64,8 +64,8 @@ func TestInitCombat_ResetsCombatOnlyBuffsAndDebuffs(t *testing.T) {
 	if g.player.PowerAmount(core.PowerLoseStrength) != 0 || g.player.CannotDrawThisTurn {
 		t.Fatalf("expected temp combat state reset, got loseStrength=%d cannotDraw=%v", g.player.PowerAmount(core.PowerLoseStrength), g.player.CannotDrawThisTurn)
 	}
-	if g.player.HPDamageTakenThisCombat != 0 || g.player.ArmamentsAllThisCombat {
-		t.Fatalf("expected combat bookkeeping reset, got hpTaken=%d armamentsAll=%v", g.player.HPDamageTakenThisCombat, g.player.ArmamentsAllThisCombat)
+	if g.player.HPLossesThisCombat != 0 || g.player.ArmamentsAllThisCombat {
+		t.Fatalf("expected combat bookkeeping reset, got hpTaken=%d armamentsAll=%v", g.player.HPLossesThisCombat, g.player.ArmamentsAllThisCombat)
 	}
 	if g.player.PowerAmount(core.PowerDarkEmbrace) != 0 || g.player.PowerAmount(core.PowerCombust) != 0 || g.player.PowerAmount(core.PowerMetallicize) != 0 {
 		t.Fatalf("expected power counters reset, got darkEmbrace=%d combust=%d metallicize=%d", g.player.PowerAmount(core.PowerDarkEmbrace), g.player.PowerAmount(core.PowerCombust), g.player.PowerAmount(core.PowerMetallicize))
@@ -298,7 +298,10 @@ func TestInfernalBlade_AddsZeroCostAttackToHand(t *testing.T) {
 	}
 }
 
-func TestBloodForBlood_DynamicCostReductionOnSelfCardHPLossOnly(t *testing.T) {
+// Blood for Blood is 1 Energy cheaper for each *time* its owner has lost HP,
+// however much came off and whatever took it — an enemy's attack counts the
+// same as an Offering.
+func TestBloodForBlood_CostFallsOncePerTimeHPIsLost(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Blood for Blood")
 	g.player.Hand = []*core.Card{card}
@@ -307,30 +310,99 @@ func TestBloodForBlood_DynamicCostReductionOnSelfCardHPLossOnly(t *testing.T) {
 		t.Fatalf("expected initial Blood for Blood cost 4, got %d", got)
 	}
 
-	g.RecordLoseHPFromCard(1)
+	// A card's HP cost: one time, whatever the size.
+	g.loseHPFromCard(1)
 	if got := card.EffectiveCost(); got != 3 {
-		t.Fatalf("expected cost 3 after losing 1 HP from your own card, got %d", got)
+		t.Fatalf("expected cost 3 after one HP loss, got %d", got)
 	}
 
-	g.LoseHP(2)
-	if got := card.EffectiveCost(); got != 3 {
-		t.Fatalf("expected enemy attack HP loss not to reduce Blood for Blood cost, got %d", got)
+	// An enemy's attack: also one time, and the bug this rules out — a fight
+	// that had taken 26 HP off the player left the card at its printed 4.
+	foe := newDummyEnemy(50)
+	foe.DealDamage(&g.player.Combatant, 18)
+	if got := card.EffectiveCost(); got != 2 {
+		t.Fatalf("expected an enemy attack to make Blood for Blood cheaper, got %d", got)
 	}
 
-	g.RecordLoseHPFromCard(2)
+	// A big loss is still one time, not one per HP.
+	g.loseHPFromCard(9)
 	if got := card.EffectiveCost(); got != 1 {
-		t.Fatalf("expected cost 1 after total self/card HP loss reaches 3, got %d", got)
+		t.Fatalf("expected 9 HP lost at once to count once, got %d", got)
 	}
 
-	g.RecordLoseHPFromCard(3)
+	g.loseHPFromCard(1)
+	g.loseHPFromCard(1)
 	if got := card.EffectiveCost(); got != 0 {
-		t.Fatalf("expected cost floored at 0 after enough self/card HP loss, got %d", got)
+		t.Fatalf("expected the cost floored at 0, got %d", got)
 	}
 
 	g.initCombat()
 	card = mustIroncladCard(t, catalog, "Blood for Blood")
 	if got := card.EffectiveCost(); got != 4 {
 		t.Fatalf("expected Blood for Blood cost to reset each combat, got %d", got)
+	}
+}
+
+// Every hit of a multi-hit attack that reaches HP is its own time, so a
+// three-stab turn knocks three Energy off.
+func TestBloodForBlood_CountsEachHitOfAMultiHitAttack(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Blood for Blood")
+	g.player.Hand = []*core.Card{card}
+
+	foe := newDummyEnemy(50)
+	foe.BeginAttackSequence()
+	for range 3 {
+		foe.DealDamage(&g.player.Combatant, 4)
+	}
+	foe.EndAttackSequence()
+
+	if got := card.EffectiveCost(); got != 1 {
+		t.Fatalf("expected 3 hits to bring the cost to 1, got %d", got)
+	}
+}
+
+// A hit Block soaks whole costs no HP, so it does not make the card cheaper.
+func TestBloodForBlood_BlockedHitDoesNotCheapenIt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Blood for Blood")
+	g.player.Hand = []*core.Card{card}
+	g.player.Block = 20
+
+	foe := newDummyEnemy(50)
+	foe.DealDamage(&g.player.Combatant, 8)
+
+	if got := card.EffectiveCost(); got != 4 {
+		t.Fatalf("expected a fully blocked hit to leave the cost at 4, got %d", got)
+	}
+}
+
+// The discount follows the card into whatever pile it is sitting in, and comes
+// off what the card is printed at — an upgraded copy starts from 3, not 4.
+func TestBloodForBlood_UpgradedCopyDiscountsFromItsOwnPrintedCost(t *testing.T) {
+	g, catalog := newTestGame(t)
+	hand := mustIroncladCard(t, catalog, "Blood for Blood")
+	drawn := mustIroncladCard(t, catalog, "Blood for Blood")
+	drawn.Upgrade()
+	discarded := mustIroncladCard(t, catalog, "Blood for Blood")
+	g.player.Hand = []*core.Card{hand}
+	g.player.DrawPile = []*core.Card{drawn}
+	g.player.DiscardPile = []*core.Card{discarded}
+
+	if got := drawn.EffectiveCost(); got != 3 {
+		t.Fatalf("expected Blood for Blood+ to be printed at 3, got %d", got)
+	}
+
+	g.loseHPFromCard(2)
+
+	if got := hand.EffectiveCost(); got != 3 {
+		t.Fatalf("hand copy: expected 3, got %d", got)
+	}
+	if got := drawn.EffectiveCost(); got != 2 {
+		t.Fatalf("upgraded draw-pile copy: expected 3-1=2, got %d", got)
+	}
+	if got := discarded.EffectiveCost(); got != 3 {
+		t.Fatalf("discard-pile copy: expected 3, got %d", got)
 	}
 }
 

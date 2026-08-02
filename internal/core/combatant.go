@@ -25,16 +25,20 @@ type Combatant struct {
 	Energy    int
 	MaxEnergy int
 
-	// HPDamageTakenThisCombat and NoBlockFromCardsTurns are read or written by
+	// HPLossesThisCombat and NoBlockFromCardsTurns are read or written by
 	// the shared combat methods, so they live here even though only the player
 	// uses them today.
 	//
 	// TurnActive marks the owner's own turn, between the start-of-turn tick and
 	// end-of-turn processing. Self-inflicted duration debuffs applied while it is
 	// set have already had this turn (see ApplyBuff).
-	TurnActive              bool
-	HPDamageTakenThisCombat int // Blood for Blood
-	NoBlockFromCardsTurns   int // Cannot gain Block from cards for N turns
+	TurnActive bool
+	// HPLossesThisCombat counts how many times HP has come off this combat, not
+	// how much: Blood for Blood asks 1 less Energy "for each time you lose HP",
+	// so a 30-damage hit and a 1-HP Offering are worth the same one. Every hit
+	// of a multi-hit attack that reaches HP is its own time.
+	HPLossesThisCombat    int
+	NoBlockFromCardsTurns int // Cannot gain Block from cards for N turns
 
 	// Relics is what this combatant carries. Only the player ever holds any, but
 	// it lives here rather than on Role because the shared combat math has to ask
@@ -748,7 +752,7 @@ func (r *Combatant) DealDamage(target *Combatant, dmg uint) {
 	if remaining > 0 && !target.ConsumeBuffer(remaining) {
 		hpLost = remaining
 		target.HP = uint(max(0, int(target.HP)-hpLost))
-		target.HPDamageTakenThisCombat += hpLost
+		target.HPLossesThisCombat++
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, hpLost, target.HP, target.MAX_HP)
 		target.SurviveLethalDamage()
 		target.tickPlatedArmor()
@@ -782,7 +786,7 @@ func (r *Combatant) TakeRawDamage(amount int) {
 	amount = r.CapForInvincible(r.ReduceForIntangible(amount))
 	if remaining := r.ReduceForTungstenRod(r.AbsorbWithBlock(amount)); remaining > 0 && !r.ConsumeBuffer(remaining) {
 		r.HP = uint(max(0, int(r.HP)-remaining))
-		r.HPDamageTakenThisCombat += remaining
+		r.HPLossesThisCombat++
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", r.Name, remaining, r.HP, r.MAX_HP)
 		r.SurviveLethalDamage()
 		if r.OnLoseHP != nil {

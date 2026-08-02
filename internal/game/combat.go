@@ -105,7 +105,7 @@ func (g *Game) initCombat() {
 	g.player.Dexterity = 0
 	g.player.Focus = 0
 	g.player.CannotDrawThisTurn = false
-	g.player.HPDamageTakenThisCombat = 0
+	g.player.HPLossesThisCombat = 0
 	g.player.ArmamentsAllThisCombat = false
 	g.player.NecronomiconReady = false
 	g.player.Barricade = false
@@ -282,8 +282,13 @@ func (g *Game) installCombatHooks() {
 			return
 		}
 		g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerLoseHP(g, hpLost) })
-		// Not a relic reacting but a rule being re-derived from the new HP.
+		// Not relics reacting but rules being re-derived from the new HP: the Red
+		// Skull's rage, and what Blood for Blood asks now that it has cost you
+		// once more. Every way the player loses HP arrives here — an enemy's
+		// attack, a Burn, a Thorns, an Offering — which is the point: the card
+		// counts them all.
 		g.reconcileRedSkull()
+		g.repriceBloodForBlood()
 	}
 	g.player.OnLoseHP = onLoseHP
 	g.player.OnAttackSequenceLoseHP = onLoseHP
@@ -449,6 +454,12 @@ func (g *Game) LoseHP(amount int) {
 	g.player.HP = uint(max(0, int(g.player.HP)-amount))
 	lost := int(old - g.player.HP)
 	if lost > 0 {
+		// One more time HP has come off, whatever took it. Only in a fight: this
+		// is also the door an event's HP cost comes through, and a Shining Light
+		// on the map is not a time you lost HP this combat.
+		if g.inCombat {
+			g.player.HPLossesThisCombat++
+		}
 		if g.player.OnLoseHP != nil {
 			g.player.OnLoseHP(lost)
 		}
@@ -1053,40 +1064,41 @@ func (g *Game) RecordLoseHPFromCard(amount int) {
 	if amount <= 0 {
 		return
 	}
-	g.player.HPDamageTakenThisCombat += amount
 	g.noteHPLostToACard()
 }
 
-// noteHPLostToACard fires what answers HP a card took off — Rupture's Strength —
-// and reprices the Blood for Blood copies that grow cheaper with every loss.
+// noteHPLostToACard fires what answers HP a card took off — Rupture's Strength.
 //
 // Split from RecordLoseHPFromCard for the one source that is damage rather than
 // HP loss: a Burn's, which the combat math has already counted by the time it
 // reaches HP. Only the answering is still owed there.
+//
+// What is *not* here is Blood for Blood: it grows cheaper with every HP you
+// lose, not with every HP your own deck takes off, so it is repriced from the
+// hook every loss passes through instead — see repriceBloodForBlood.
 func (g *Game) noteHPLostToACard() {
 	g.player.TriggerLoseHPFromCard(g)
-	for _, c := range g.player.Hand {
-		if c.Name == "Blood for Blood" {
-			next := max(0, c.Cost-g.player.HPDamageTakenThisCombat)
-			c.SetCombatCost(next)
-		}
+}
+
+// repriceBloodForBlood prices every Blood for Blood the fight is holding at 1
+// Energy less for each time the player has lost HP this combat, wherever the
+// card is sitting — it can be drawn, discarded, or dug back out of the exhaust
+// pile between the loss and the play.
+//
+// The price is derived from the count rather than knocked off the card, so
+// running this again costs nothing and no loss can be counted twice.
+func (g *Game) repriceBloodForBlood() {
+	if g.player == nil {
+		return
 	}
-	for _, c := range g.player.DrawPile {
-		if c.Name == "Blood for Blood" {
-			next := max(0, c.Cost-g.player.HPDamageTakenThisCombat)
-			c.SetCombatCost(next)
-		}
+	piles := [][]*core.Card{
+		g.player.Hand, g.player.DrawPile, g.player.DiscardPile, g.player.ExhaustPile,
 	}
-	for _, c := range g.player.DiscardPile {
-		if c.Name == "Blood for Blood" {
-			next := max(0, c.Cost-g.player.HPDamageTakenThisCombat)
-			c.SetCombatCost(next)
-		}
-	}
-	for _, c := range g.player.ExhaustPile {
-		if c.Name == "Blood for Blood" {
-			next := max(0, c.Cost-g.player.HPDamageTakenThisCombat)
-			c.SetCombatCost(next)
+	for _, pile := range piles {
+		for _, c := range pile {
+			if c != nil && c.Name == "Blood for Blood" {
+				c.SetCombatCostBelowPrinted(g.player.HPLossesThisCombat)
+			}
 		}
 	}
 }
@@ -1250,7 +1262,7 @@ func (g *Game) dealRawDamageToEnemy(target *core.Combatant, dmg int) {
 	dmg = target.CapForInvincible(target.ReduceForIntangible(dmg))
 	if remaining := target.AbsorbWithBlock(dmg); remaining > 0 {
 		target.HP = uint(max(0, int(target.HP)-remaining))
-		target.HPDamageTakenThisCombat += remaining
+		target.HPLossesThisCombat++
 		fmt.Printf("  %v loses %d HP. (%d/%d)\n", target.Name, remaining, target.HP, target.MAX_HP)
 		if target.OnLoseHP != nil {
 			target.OnLoseHP(remaining)

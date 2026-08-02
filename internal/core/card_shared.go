@@ -521,6 +521,15 @@ func (c *Card) SetCombatCost(cost int) {
 	c.costRandomized = false
 }
 
+// SetCombatCostBelowPrinted prices the card n Energy under what it is printed
+// at for the rest of the combat, never below zero. It reads the printed cost
+// rather than the current one so the caller can hand it a running total and get
+// the same answer however many times it asks — Blood for Blood, which is 1
+// cheaper for each time its owner has lost HP this combat.
+func (c *Card) SetCombatCostBelowPrinted(n int) {
+	c.SetCombatCost(max(0, c.printedCost()-n))
+}
+
 // RandomizeCostForCombat prices the card at random for the rest of the combat,
 // which is what Confusion does on every draw.
 //

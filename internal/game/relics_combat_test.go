@@ -730,8 +730,8 @@ func TestFossilizedHelix_PreventsFirstHPLossFromAttack(t *testing.T) {
 	if got := g.player.HP; got != startHP {
 		t.Fatalf("expected Fossilized Helix to prevent the first HP loss, got HP %d -> %d", startHP, got)
 	}
-	if got := g.player.HPDamageTakenThisCombat; got != 0 {
-		t.Fatalf("expected a prevented hit to count as 0 damage taken, got %d", got)
+	if got := g.player.HPLossesThisCombat; got != 0 {
+		t.Fatalf("expected a prevented hit not to count as a time you lost HP, got %d", got)
 	}
 	if g.player.HasPower(core.PowerBuffer) {
 		t.Fatalf("expected Buffer to be spent after preventing one HP loss")
