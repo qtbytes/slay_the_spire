@@ -11,6 +11,44 @@ import (
 // The combat loop itself: whose Block survives whose turn, what a full hand
 // does to a draw, and which pool a fight is drawn from.
 
+// ─── Dying to your own cards ─────────────────────────────────────────────────
+
+// HP you spend yourself kills you as readily as HP an enemy takes: a
+// Bloodletting at 2 HP is a death, not three free energy at zero. The turn used
+// to carry on with the player standing at 0 HP, printing the hand again and
+// asking for another card.
+func TestSelfInflictedHPLoss_KillsAndEndsTheTurn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(g.rng)}
+	captureStdout(t, func() { g.initCombat() })
+	g.player.Potions = nil // no Fairy in a Bottle to stand them back up
+	g.player.Relics = nil  // and no Lizard Tail
+	g.player.HP = 2
+	g.player.Energy = 3
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Bloodletting")}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.HP; got != 0 {
+		t.Fatalf("expected losing 3 HP at 2 HP to be fatal, got %d HP", got)
+	}
+
+	// The turn is over: nothing is asked, and the hand is not offered again.
+	out := captureStdout(t, func() { g.HandleUserTurn() })
+	if strings.Contains(out, "play card") {
+		t.Fatalf("expected a dead player to be asked nothing, got:\n%s", out)
+	}
+
+	// And the fight ends there rather than dealing another turn.
+	out = captureStdout(t, func() { g.runCombat() })
+	if strings.Contains(out, "play card") {
+		t.Fatalf("expected the combat loop to end at 0 HP, got:\n%s", out)
+	}
+	if got := len(g.foes); got == 0 {
+		t.Fatal("expected the enemy still standing — this is a death, not a win")
+	}
+}
+
 // ─── Cards played by something other than the player ─────────────────────────
 
 // A card the player did not choose is not a card the player pays for. A Havoc,

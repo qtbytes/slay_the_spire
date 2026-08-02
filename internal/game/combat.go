@@ -1950,6 +1950,15 @@ func (g *Game) HandleUserTurn() {
 		if len(g.foes) == 0 {
 			return
 		}
+		// HP you spent yourself kills you as readily as HP an enemy took: a
+		// Bloodletting at 2 HP, an Offering at 5, a Brutality that opened the turn
+		// on your last point. The turn ends there — the fight is over, and it is
+		// runCombat that says so. Nothing here can bring the player back: every
+		// way out of a lethal loss (Fairy in a Bottle, Lizard Tail) has already
+		// had its say inside SurviveLethalDamage, which is what LoseHP ends on.
+		if g.player.HP == 0 {
+			return
+		}
 		// The Top asks only that the hand be empty while it is your turn, so it
 		// is asked here rather than after any one thing that could have emptied
 		// it. Whatever just happened — a card played, an Elixir that exhausted
