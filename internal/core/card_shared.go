@@ -388,6 +388,16 @@ type Card struct {
 	// from a card effect, so an upgrade knows which it may undo. It is a plain
 	// value, so Clone carries it with the copy.
 	costRandomized bool
+
+	// costDiscount is what a running "costs 1 less Energy for each …" takes off
+	// the card for the rest of the combat — Blood for Blood, one per HP loss.
+	//
+	// It is held apart from CostForCombat rather than written into it because it
+	// is a discount on whatever the card costs, not a price of its own. Derived
+	// from the printed cost it would overwrite every other pricing: a Blood for
+	// Blood the Snecko rolled at 0 went back up to 3 the moment its owner bled,
+	// the roll having been replaced by "printed 4, less one loss".
+	costDiscount int
 }
 
 func NewCard(data CardData, effect CardEffect) *Card {
@@ -435,14 +445,23 @@ func (c *Card) hasSentinelCost() bool {
 	return c.Cost == CostX || c.Cost == CostUnplayable
 }
 
+// EffectiveCost is what the card asks right now: the narrowest price set on it
+// — this turn's, then this combat's, then the printed one — less whatever
+// running discount it has earned, and never below zero.
 func (c *Card) EffectiveCost() int {
-	if c.TempCost != nil {
-		return *c.TempCost
+	cost := c.printedCost()
+	switch {
+	case c.TempCost != nil:
+		cost = *c.TempCost
+	case c.CostForCombat != nil:
+		cost = *c.CostForCombat
 	}
-	if c.CostForCombat != nil {
-		return *c.CostForCombat
+	// A sentinel is a rule rather than a price: X stays X and Unplayable stays
+	// Unplayable, with nothing knocked off either.
+	if cost < 0 {
+		return cost
 	}
-	return c.printedCost()
+	return max(0, cost-c.costDiscount)
 }
 
 // ExhaustsOnPlay reports whether playing this card exhausts it, reading the
@@ -521,13 +540,20 @@ func (c *Card) SetCombatCost(cost int) {
 	c.costRandomized = false
 }
 
-// SetCombatCostBelowPrinted prices the card n Energy under what it is printed
-// at for the rest of the combat, never below zero. It reads the printed cost
-// rather than the current one so the caller can hand it a running total and get
-// the same answer however many times it asks — Blood for Blood, which is 1
-// cheaper for each time its owner has lost HP this combat.
-func (c *Card) SetCombatCostBelowPrinted(n int) {
-	c.SetCombatCost(max(0, c.printedCost()-n))
+// DiscountCostForCombat takes n Energy off whatever the card costs for the rest
+// of the combat, never below zero. n is the running total rather than a step, so
+// the caller can hand it the count again after every loss and get the same
+// answer however many times it asks — Blood for Blood, which is 1 cheaper for
+// each time its owner has lost HP this combat.
+//
+// What it discounts is the card's current price, whoever set it: a Snecko roll,
+// a Madness, the printed cost when nothing else spoke. A card already at 0 stays
+// at 0 — the loss is not owed back to it.
+func (c *Card) DiscountCostForCombat(n int) {
+	if c.hasSentinelCost() {
+		return
+	}
+	c.costDiscount = max(0, n)
 }
 
 // RandomizeCostForCombat prices the card at random for the rest of the combat,

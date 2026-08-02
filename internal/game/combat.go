@@ -1080,13 +1080,17 @@ func (g *Game) noteHPLostToACard() {
 	g.player.TriggerLoseHPFromCard(g)
 }
 
-// repriceBloodForBlood prices every Blood for Blood the fight is holding at 1
-// Energy less for each time the player has lost HP this combat, wherever the
-// card is sitting — it can be drawn, discarded, or dug back out of the exhaust
-// pile between the loss and the play.
+// repriceBloodForBlood takes 1 Energy off every Blood for Blood the fight is
+// holding for each time the player has lost HP this combat, wherever the card is
+// sitting — it can be drawn, discarded, or dug back out of the exhaust pile
+// between the loss and the play.
 //
-// The price is derived from the count rather than knocked off the card, so
-// running this again costs nothing and no loss can be counted twice.
+// The discount is the running count rather than a step knocked off the card, so
+// running this again costs nothing and no loss can be counted twice. It is a
+// discount on whatever the card costs, which is what keeps it from arguing with
+// the other things that price a card: a Snecko-Confused Blood for Blood rolled
+// at 0 is still 0 after you bleed, rather than climbing back towards its printed
+// 4 (see Card.DiscountCostForCombat).
 func (g *Game) repriceBloodForBlood() {
 	if g.player == nil {
 		return
@@ -1097,7 +1101,7 @@ func (g *Game) repriceBloodForBlood() {
 	for _, pile := range piles {
 		for _, c := range pile {
 			if c != nil && c.Name == "Blood for Blood" {
-				c.SetCombatCostBelowPrinted(g.player.HPLossesThisCombat)
+				c.DiscountCostForCombat(g.player.HPLossesThisCombat)
 			}
 		}
 	}

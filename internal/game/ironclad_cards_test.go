@@ -406,6 +406,48 @@ func TestBloodForBlood_UpgradedCopyDiscountsFromItsOwnPrintedCost(t *testing.T) 
 	}
 }
 
+// Confusion prices the card as it is drawn, and bleeding comes off *that* price:
+// the discount is 1 less than what the card costs, not "printed 4, less the
+// losses". The bug this rules out is a Snecko roll being thrown away by the
+// first HP lost — a Blood for Blood sitting at 0 was repriced to 3 by the very
+// Hemokinesis that was supposed to make it cheaper.
+func TestBloodForBlood_DiscountsTheConfusedRollRatherThanReplacingIt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Blood for Blood")
+	card.RandomizeCostForCombat(1) // what Confusion does on the draw
+	g.player.Hand = []*core.Card{card}
+
+	if got := card.EffectiveCost(); got != 1 {
+		t.Fatalf("expected the Confusion roll of 1 to stand, got %d", got)
+	}
+
+	g.loseHPFromCard(1)
+	if got := card.EffectiveCost(); got != 0 {
+		t.Fatalf("expected the roll of 1 to fall to 0 on the first loss, got %d", got)
+	}
+
+	// Already free: the loss is not owed back to the card.
+	g.loseHPFromCard(1)
+	if got := card.EffectiveCost(); got != 0 {
+		t.Fatalf("expected a card already at 0 to stay there, got %d", got)
+	}
+}
+
+// The same rule for a price a card effect set: Madness makes it free for the
+// combat, and bleeding cannot undo that.
+func TestBloodForBlood_DiscountDoesNotUndoACostAnEffectSet(t *testing.T) {
+	g, catalog := newTestGame(t)
+	card := mustIroncladCard(t, catalog, "Blood for Blood")
+	card.SetCombatCost(0)
+	g.player.Hand = []*core.Card{card}
+
+	g.loseHPFromCard(1)
+
+	if got := card.EffectiveCost(); got != 0 {
+		t.Fatalf("expected the card to stay free, got %d", got)
+	}
+}
+
 func TestSentinel_GrantsEnergyWhenExhausted(t *testing.T) {
 	g, catalog := newTestGame(t)
 	card := mustIroncladCard(t, catalog, "Sentinel")
