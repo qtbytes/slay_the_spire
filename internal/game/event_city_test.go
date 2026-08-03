@@ -171,6 +171,44 @@ func TestAugmenter_TestJAXAddsTheCard(t *testing.T) {
 	}
 }
 
+// Becoming a test subject costs two cards, not one twice: the offer says so on
+// one line, and the deck loses two.
+func TestAugmenter_BecomeTestSubjectTransformsTwoCards(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Bash"),
+		mustIroncladCard(t, catalog, "Anger"),
+		mustIroncladCard(t, catalog, "Clash"),
+	}
+	g.queuedInputs = []uint{1, 1} // the first card left standing, twice
+
+	choice := findChoice(t, NewAugmenterEvent(), "Become Test Subject")
+	if got := len(choice.Actions); got != 1 {
+		t.Fatalf("expected one action doing both transforms, got %d", got)
+	}
+	if got := choice.Actions[0].String(); got != "Transform 2 cards in your deck." {
+		t.Fatalf("expected the offer to name both, got %q", got)
+	}
+
+	captureStdout(t, func() {
+		for _, a := range choice.Actions {
+			a.Apply(g)
+		}
+	})
+
+	if got := len(g.player.Deck); got != 3 {
+		t.Fatalf("expected the deck to keep its size, got %d", got)
+	}
+	for _, name := range []string{"Bash", "Anger"} {
+		if countDeckCards(g, name) != 0 {
+			t.Fatalf("expected %s to have been transformed away, deck: %v", name, g.player.Deck)
+		}
+	}
+	if countDeckCards(g, "Clash") != 1 {
+		t.Fatalf("expected the untouched Clash to remain, deck: %v", g.player.Deck)
+	}
+}
+
 func TestAugmenter_IngestMutagensGrantsTheRelic(t *testing.T) {
 	g, _ := newTestGame(t)
 

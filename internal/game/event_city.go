@@ -249,7 +249,7 @@ func NewAugmenterEvent() EventDef {
 			{
 				Label:   "Become Test Subject",
 				Prereq:  minDeckSize(2),
-				Actions: []EventAction{TransformChosenDeckCard{}, TransformChosenDeckCard{}},
+				Actions: []EventAction{TransformChosenDeckCard{count: 2}},
 			},
 			{
 				Label:   "Ingest Mutagens",
