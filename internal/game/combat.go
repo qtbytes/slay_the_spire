@@ -469,16 +469,20 @@ func (g *Game) LoseHP(amount int) {
 		if g.inCombat {
 			g.player.HPLossesThisCombat++
 		}
-		if g.player.OnLoseHP != nil {
-			g.player.OnLoseHP(lost)
-		}
 		// What the loss was, not what the HP bar had left to give it: a
 		// Bloodletting at 2 HP costs 3, and "You lose 2 HP" reads as a card that
 		// stopped short of killing you rather than one that did. The figures
 		// either side of the slash say the rest. Intangible and the Tungsten Rod
 		// are already in this number — they make the loss genuinely smaller,
 		// where the floor at zero only runs out of HP to take.
+		//
+		// Said before anything answers it, so a Centennial Puzzle's draw reads as
+		// the reply to the HP it cost rather than as something that happened
+		// first.
 		fmt.Printf("  You lose %d HP. (%d/%d)\n", amount, g.player.HP, g.player.MAX_HP)
+		if g.player.OnLoseHP != nil {
+			g.player.OnLoseHP(lost)
+		}
 	}
 	// Last, so the loss is reported at the HP it actually took the player to
 	// before the tail stands them back up.

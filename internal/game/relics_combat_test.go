@@ -1783,6 +1783,30 @@ func TestCentennialPuzzle_DrawsOncePerCombat(t *testing.T) {
 	}
 }
 
+// The HP that set the puzzle off is reported before the draw it paid for: a
+// relic answering a loss must read as the answer, not as something that
+// happened first.
+func TestCentennialPuzzle_TheHPLossIsReportedFirst(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Centennial Puzzle",
+		Desc: "The first time you lose HP each combat, draw 3 cards.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+	g.initCombat()
+
+	out := captureStdout(t, func() { g.LoseHP(6) })
+
+	lost := strings.Index(out, "You lose 6 HP.")
+	drew := strings.Index(out, "Centennial Puzzle draws 3 cards.")
+	if lost < 0 || drew < 0 {
+		t.Fatalf("expected the HP loss and the puzzle's draw, got:\n%s", out)
+	}
+	if lost > drew {
+		t.Fatalf("expected the HP loss above the draw it caused, got:\n%s", out)
+	}
+}
+
 // Every exhaust grows a replacement card in hand.
 func TestDeadBranch_GrowsACardOnEveryExhaust(t *testing.T) {
 	g, catalog := newTestGame(t)
