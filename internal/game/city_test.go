@@ -795,3 +795,35 @@ func TestBookOfStabbing_AnUnblockedBigStabLeavesItsWound(t *testing.T) {
 	}
 	assertWoundsFollowTheHPTheyCost(t, out)
 }
+
+// The Gremlin Leader fights from behind its gremlins: the two it starts with
+// are listed ahead of it, and the ones it rallies join them there. Appending
+// them to the end of the room left the leader standing in the middle of its own
+// reinforcements — and being offered as a target before half of them.
+func TestSummonsJoinInFrontOfWhateverCalledThem(t *testing.T) {
+	g := newBossTestGame(t)
+	g.foes = en.NewGremlinLeaderEncounter(g.rng)
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+	leader := g.foes[len(g.foes)-1]
+	if leader.Name != "Gremlin Leader" {
+		t.Fatalf("expected the leader behind its gremlins, the room is %v", g.foes)
+	}
+	// Clear the room so the next turn is certainly a Rally.
+	g.foes = []*en.Enemy{leader}
+	leader.Allies = &g.foes
+
+	for range 6 {
+		captureStdout(t, func() { g.runEnemyTurns() })
+		if len(g.foes) > 1 {
+			break
+		}
+	}
+	if len(g.foes) < 2 {
+		t.Fatal("expected the leader to rally at least one gremlin")
+	}
+	if got := g.foes[len(g.foes)-1]; got != leader {
+		t.Fatalf("expected the leader to stay behind its gremlins, the room is %v", g.foes)
+	}
+}

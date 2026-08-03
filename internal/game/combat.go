@@ -2295,7 +2295,18 @@ func (g *Game) absorbSummons(e *en.Enemy) {
 	if len(summons) == 0 {
 		return
 	}
-	g.foes = append(g.foes, summons...)
+	// A summon joins in front of whatever called it, not at the end of the room:
+	// the Gremlin Leader fights from behind its gremlins, and the two it starts
+	// with are already listed ahead of it. Rallying more must not leave the
+	// leader standing in the middle of its own reinforcements.
+	at := len(g.foes)
+	for i, foe := range g.foes {
+		if foe == e {
+			at = i
+			break
+		}
+	}
+	g.foes = append(g.foes[:at], append(append([]*en.Enemy{}, summons...), g.foes[at:]...)...)
 	for _, foe := range g.foes {
 		foe.Allies = &g.foes
 	}
