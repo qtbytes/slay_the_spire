@@ -697,13 +697,14 @@ type barricadePower struct{ BasePower }
 
 func (p *barricadePower) Describe() string { return "Barricade (Block is never lost)" }
 
-// Painful Stabs: every hit the owner lands puts a Wound in the player's discard
-// pile. The Book of Stabbing fires it from its attacks; the power exists so the
-// trait names and explains itself on the enemy's line.
+// Painful Stabs: every hit the owner lands that gets past the player's Block
+// puts a Wound in their discard pile — a hit Block ate entirely leaves nothing.
+// The Book of Stabbing fires it from its attacks; the power exists so the trait
+// names and explains itself on the enemy's line.
 type painfulStabsPower struct{ BasePower }
 
 func (p *painfulStabsPower) Describe() string {
-	return "Painful Stabs (each hit adds a Wound to your discard)"
+	return "Painful Stabs (each unblocked hit adds a Wound to your discard)"
 }
 
 // Hex: every non-Attack card the owner plays shuffles one Dazed per stack into

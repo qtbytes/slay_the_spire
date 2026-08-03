@@ -45,15 +45,9 @@ func NewCorruptHeart(rng *core.Rng) *Enemy {
 	// picks the extra buff off the list.
 	buffs := 0
 
-	// A stab is a hit that also leaves a Wound once the Heart has taken Painful
-	// Stabs off its buff list — before that it is an ordinary hit.
-	stab := func(e *Enemy, target *core.Role, damage int) {
-		e.DealDamage(&target.Combatant, uint(damage))
-		if e.HasPower(core.PowerPainfulStabs) {
-			target.DiscardPile = append(target.DiscardPile, core.MakeWound())
-		}
-	}
-
+	// Its hits go through painfulStab: an ordinary blow until it takes Painful
+	// Stabs off its buff list, and a Wound after that — but only for the damage
+	// the player fails to block.
 	heart := &Enemy{
 		Combatant: core.Combatant{
 			Name:   "Corrupt Heart",
@@ -70,7 +64,7 @@ func NewCorruptHeart(rng *core.Rng) *Enemy {
 				Effect: func(e *Enemy, target *core.Role) {
 					e.BeginAttackSequence()
 					for range bloodShotsHits {
-						stab(e, target, bloodShotsDamage)
+						painfulStab(e, target, bloodShotsDamage)
 					}
 					e.EndAttackSequence()
 				},
@@ -83,7 +77,7 @@ func NewCorruptHeart(rng *core.Rng) *Enemy {
 				Name:   "Echo",
 				Intent: IntentAttack,
 				Effect: func(e *Enemy, target *core.Role) {
-					stab(e, target, echoDamage)
+					painfulStab(e, target, echoDamage)
 				},
 				Damage: func(e *Enemy, target *core.Role) int {
 					return e.CalcDamage(&target.Combatant, echoDamage)
@@ -137,7 +131,7 @@ func NewCorruptHeart(rng *core.Rng) *Enemy {
 							e.Name, e.PowerAmount(core.PowerBeatOfDeath))
 					case 3:
 						e.AddPower(core.PowerPainfulStabs, 1)
-						fmt.Printf("  %v gains Painful Stabs: every hit now leaves a Wound.\n", e.Name)
+						fmt.Printf("  %v gains Painful Stabs: every unblocked hit now leaves a Wound.\n", e.Name)
 					case 4:
 						e.ApplyBuff(&e.Combatant, core.BuffStrength, 10)
 						fmt.Printf("  %v gains 10 Strength. (Strength %d)\n", e.Name, e.Strength)

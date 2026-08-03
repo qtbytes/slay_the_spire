@@ -567,7 +567,8 @@ func TestHeartBuffsOnScheduleAndInOrder(t *testing.T) {
 }
 
 // Painful Stabs, once taken, puts a Wound in the discard pile for every hit the
-// Heart lands — and not before.
+// Heart lands on an unblocked player — and not before. (What Block does to it is
+// the Book of Stabbing's business, in city_test.go.)
 func TestHeartPainfulStabsWoundsPerHit(t *testing.T) {
 	g, _ := newTestGame(t)
 	heart := en.NewCorruptHeart(g.rng)

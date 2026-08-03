@@ -184,8 +184,8 @@ func minionsOf(e *Enemy) []*Enemy {
 }
 
 // NewBookOfStabbing creates a Book of Stabbing (160–163 HP). Painful Stabs puts
-// a Wound in the discard for every stab that lands, and Multi Stab grows by one
-// hit each time it is used.
+// a Wound in the discard for every stab that gets past the player's Block, and
+// Multi Stab grows by one hit each time it is used.
 func NewBookOfStabbing(rng *core.Rng) *Enemy {
 	const (
 		idxMultiStab = iota
@@ -220,11 +220,6 @@ func NewBookOfStabbing(rng *core.Rng) *Enemy {
 			return core.WeightedIndex(rng, w)
 		},
 	}
-	// Painful Stabs: one Wound per hit that lands, whoever the stab came from.
-	stab := func(e *Enemy, target *core.Role, damage int) {
-		e.DealDamage(&target.Combatant, uint(damage))
-		target.DiscardPile = append(target.DiscardPile, core.MakeWound())
-	}
 	bs.actions = []EnemyAction{
 		{
 			// index 0 — hits grow with every use: 2, then 3, then 4…
@@ -235,11 +230,18 @@ func NewBookOfStabbing(rng *core.Rng) *Enemy {
 				hits := multiStabUses + 2
 				multiStabUses++
 				e.BeginAttackSequence()
+				// Painful Stabs pays out per stab that draws blood, so a flurry
+				// the player stood behind Block for costs them no Wounds at all.
+				wounds := 0
 				for range hits {
-					stab(e, target, 6)
+					if painfulStab(e, target, 6) {
+						wounds++
+					}
 				}
 				e.EndAttackSequence()
-				fmt.Printf("  %v stabs %d times: %d Wound(s) into your discard.\n", e.Name, hits, hits)
+				if wounds > 0 {
+					fmt.Printf("  %v stabs %d times: %d Wound(s) into your discard.\n", e.Name, hits, wounds)
+				}
 			},
 			Damage: func(e *Enemy, target *core.Role) int {
 				return e.CalcDamage(&target.Combatant, 6)
@@ -250,8 +252,9 @@ func NewBookOfStabbing(rng *core.Rng) *Enemy {
 			Name:   "Big Stab",
 			Intent: IntentAttack,
 			Effect: func(e *Enemy, target *core.Role) {
-				stab(e, target, 21)
-				fmt.Printf("  %v drives the blade home: 1 Wound into your discard.\n", e.Name)
+				if painfulStab(e, target, 21) {
+					fmt.Printf("  %v drives the blade home: 1 Wound into your discard.\n", e.Name)
+				}
 			},
 			Damage: func(e *Enemy, target *core.Role) int {
 				return e.CalcDamage(&target.Combatant, 21)

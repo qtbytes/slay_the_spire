@@ -677,3 +677,99 @@ func TestChamp_NeverRepeatsAMove(t *testing.T) {
 		}
 	})
 }
+
+// Painful Stabs answers unblocked damage, so a flurry the player stands behind
+// enough Block for costs them nothing: no Wounds, and no line claiming any.
+func TestBookOfStabbing_ABlockedFlurryLeavesNoWounds(t *testing.T) {
+	g, _ := newTestGame(t)
+	book := en.NewBookOfStabbing(g.rng)
+	g.foes = []*en.Enemy{book}
+	g.player.HP, g.player.MAX_HP = 200, 200
+
+	// The opening move is always Multi Stab: two stabs of 6, both absorbed.
+	g.player.Block = 12
+	out := captureStdout(t, func() { g.runEnemyTurns() })
+
+	if got := countCardsNamed(g.player.DiscardPile, "Wound"); got != 0 {
+		t.Fatalf("expected a fully blocked flurry to leave no Wounds, got %d", got)
+	}
+	if strings.Contains(out, "Wound(s) into your discard") {
+		t.Fatalf("expected no Wound line for a blocked flurry, got:\n%s", out)
+	}
+	if g.player.HP != 200 {
+		t.Fatalf("expected the Block to have eaten the whole flurry, HP is %d", g.player.HP)
+	}
+}
+
+// Block that runs out mid-flurry pays for the stabs it stopped and no more: one
+// Wound for each that got through.
+func TestBookOfStabbing_OnlyTheStabsThatGetThroughLeaveWounds(t *testing.T) {
+	g, _ := newTestGame(t)
+	book := en.NewBookOfStabbing(g.rng)
+	g.foes = []*en.Enemy{book}
+	g.player.HP, g.player.MAX_HP = 200, 200
+
+	// Enough Block for the first of Multi Stab's two stabs, none for the second.
+	g.player.Block = 6
+	out := captureStdout(t, func() { g.runEnemyTurns() })
+
+	if got := countCardsNamed(g.player.DiscardPile, "Wound"); got != 1 {
+		t.Fatalf("expected one Wound for the one stab that landed, got %d", got)
+	}
+	if !strings.Contains(out, "stabs 2 times: 1 Wound(s) into your discard.") {
+		t.Fatalf("expected the line to count the Wounds it left, not the stabs, got:\n%s", out)
+	}
+}
+
+// advanceToBigStab drives enemy turns until the Book's next move is Big Stab,
+// keeping the player behind enough Block that nothing gets through on the way.
+// Multi Stab cannot come three times running, so it never takes long.
+func advanceToBigStab(t *testing.T, g *Game, book *en.Enemy) {
+	t.Helper()
+	for range 8 {
+		if strings.Contains(book.Intent(g.player), "Big Stab") {
+			return
+		}
+		g.player.Block = 500
+		runEnemyPhase(t, g)
+	}
+	t.Fatal("expected the Book to line up a Big Stab within 8 turns")
+}
+
+// The single stab is the same rule: blocked, it leaves nothing behind.
+func TestBookOfStabbing_ABlockedBigStabLeavesNoWound(t *testing.T) {
+	g, _ := newTestGame(t)
+	book := en.NewBookOfStabbing(g.rng)
+	g.foes = []*en.Enemy{book}
+	g.player.HP, g.player.MAX_HP = 200, 200
+	advanceToBigStab(t, g, book)
+
+	g.player.Block = 100
+	out := captureStdout(t, func() { g.runEnemyTurns() })
+
+	if got := countCardsNamed(g.player.DiscardPile, "Wound"); got != 0 {
+		t.Fatalf("expected a blocked Big Stab to leave no Wound, got %d", got)
+	}
+	if strings.Contains(out, "drives the blade home") {
+		t.Fatalf("expected no Wound line for a blocked Big Stab, got:\n%s", out)
+	}
+}
+
+// Unblocked, it still costs the Wound it always did.
+func TestBookOfStabbing_AnUnblockedBigStabLeavesItsWound(t *testing.T) {
+	g, _ := newTestGame(t)
+	book := en.NewBookOfStabbing(g.rng)
+	g.foes = []*en.Enemy{book}
+	g.player.HP, g.player.MAX_HP = 200, 200
+	advanceToBigStab(t, g, book)
+
+	g.player.Block = 0
+	out := captureStdout(t, func() { g.runEnemyTurns() })
+
+	if got := countCardsNamed(g.player.DiscardPile, "Wound"); got != 1 {
+		t.Fatalf("expected one Wound from the stab that landed, got %d", got)
+	}
+	if !strings.Contains(out, "drives the blade home") {
+		t.Fatalf("expected the Big Stab to announce its Wound, got:\n%s", out)
+	}
+}

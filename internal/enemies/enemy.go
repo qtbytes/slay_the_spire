@@ -298,3 +298,24 @@ func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
 		e.PostTurn(e)
 	}
 }
+
+// painfulStab lands one of the owner's hits and pays out Painful Stabs with it:
+// a Wound into the player's discard pile, but only for damage that got past
+// their Block. A stab the player blocked leaves nothing behind, which is what
+// makes Block worth standing behind against a flurry — the deck stays clean.
+//
+// The test is HP actually coming off (HPLossesThisCombat counts one per hit that
+// reaches HP), so a hit a Buffer ate leaves no Wound either, and a life-saving
+// relic healing the player back up does not disguise the hit that felled them.
+//
+// It reports whether a Wound was added, which is what the stabbers count for
+// their own line.
+func painfulStab(e *Enemy, target *core.Role, damage int) bool {
+	lossesBefore := target.HPLossesThisCombat
+	e.DealDamage(&target.Combatant, uint(damage))
+	if !e.HasPower(core.PowerPainfulStabs) || target.HPLossesThisCombat == lossesBefore {
+		return false
+	}
+	target.DiscardPile = append(target.DiscardPile, core.MakeWound())
+	return true
+}
