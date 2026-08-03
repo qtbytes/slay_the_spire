@@ -373,7 +373,12 @@ func init() {
 			if card != nil && card.IsUpgraded() {
 				per = 7
 			}
-			r.GainBlock(uint(exhausted * per))
+			// One gain per card burned, not one gain of their total: Dexterity is
+			// paid on each, and each is a Block gain of its own for Juggernaut to
+			// answer.
+			for range exhausted {
+				r.GainBlock(uint(per))
+			}
 		},
 		"Seeing Red": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			gainEnergyIfPresent(g, 2)

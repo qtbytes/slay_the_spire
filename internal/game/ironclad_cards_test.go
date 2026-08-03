@@ -2198,3 +2198,44 @@ func TestSeverSoul_ExhaustsBeforeItStrikes(t *testing.T) {
 		t.Fatalf("expected the exhaust (and its draw) before the damage, got:\n%s", out)
 	}
 }
+
+// Every card Second Wind burns is a Block gain of its own, so Dexterity is paid
+// on each of them rather than once on their total.
+func TestSecondWind_DexterityIsPaidOnEachCardExhausted(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Dexterity = 2
+	g.player.Energy = 3
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Second Wind"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.Block; got != 21 {
+		t.Fatalf("expected 3 × (5 + 2 Dexterity) = 21 Block, got %d", got)
+	}
+}
+
+// The same three gains are three chances for Juggernaut, not one.
+func TestSecondWind_JuggernautAnswersEachCardExhausted(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+	g.player.AddPower(core.PowerJuggernaut, 5)
+	g.player.Energy = 3
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Second Wind"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := foe.HP; got != 35 {
+		t.Fatalf("expected Juggernaut to fire 3 times for 5 (50 → 35), got HP %d", got)
+	}
+}
