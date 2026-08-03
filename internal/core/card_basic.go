@@ -6,6 +6,8 @@ package core
 func init() {
 	RegisterCardEffects(map[string]CardEffect{
 		"Strike": MakeAttackEffect(6, 9),
-		"Defend": MakeBlockEffect(5, 8),
+	})
+	RegisterBlockCards(map[string]BlockCard{
+		"Defend": {5, 8},
 	})
 }

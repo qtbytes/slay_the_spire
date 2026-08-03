@@ -269,7 +269,6 @@ func init() {
 			r.GainBlock(uint(block))
 			r.AddPower(PowerFlameBarrier, thorns)
 		},
-		"Ghostly Armor": MakeBlockEffect(10, 13),
 		"Hemokinesis": func(g GameState, r *Role, target *Combatant, card *Card) {
 			if g != nil {
 				g.LoseHP(2)
@@ -380,7 +379,6 @@ func init() {
 		"Seeing Red": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			gainEnergyIfPresent(g, 2)
 		},
-		"Sentinel": MakeBlockEffect(5, 8),
 		"Ritual Dagger": func(g GameState, r *Role, target *Combatant, card *Card) {
 			dmg := 15
 			if card != nil {
@@ -532,7 +530,6 @@ func init() {
 				g.AddCardToDiscard(MakeBurn())
 			}
 		},
-		"Impervious": MakeBlockEffect(30, 40),
 		"Juggernaut": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.AddPower(PowerJuggernaut, upgradedValue(card, 5, 7))
 		},
@@ -561,6 +558,14 @@ func init() {
 			})
 			g.Heal(totalHeal)
 		},
+	})
+
+	// The three whose whole play is Block. Registered from their numbers so the
+	// hand tag is the effect's own arithmetic and not a second copy of it.
+	RegisterBlockCards(map[string]BlockCard{
+		"Ghostly Armor": {10, 13},
+		"Sentinel":      {5, 8},
+		"Impervious":    {30, 40},
 	})
 }
 

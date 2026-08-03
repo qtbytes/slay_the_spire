@@ -774,6 +774,28 @@ func RegisterCardEffects(m map[string]CardEffect) {
 	}
 }
 
+// BlockCard is a card whose whole play is Block, in the two numbers that say so:
+// what it grants, and what it grants upgraded.
+type BlockCard struct{ Base, Upgraded int }
+
+// RegisterBlockCards registers those cards. One pair of numbers becomes both the
+// effect and the hand preview, so such a card cannot be added with a tag that
+// disagrees with what it gains — or, as Impervious was, with no tag at all.
+//
+// A card that does something besides granting Block registers its effect the
+// ordinary way and its preview in card_block_preview.go; there is no pair of
+// numbers to share, only a closure with the Block somewhere inside it.
+func RegisterBlockCards(m map[string]BlockCard) {
+	effects := make(map[string]CardEffect, len(m))
+	previews := make(map[string]blockPreviewFunc, len(m))
+	for name, c := range m {
+		effects[name] = MakeBlockEffect(c.Base, c.Upgraded)
+		previews[name] = blk(c.Base, c.Upgraded)
+	}
+	RegisterCardEffects(effects)
+	RegisterBlockPreviews(previews)
+}
+
 // registerNoOpCards registers cards whose play does nothing (statuses, curses):
 // their real behavior, if any, lives elsewhere (e.g. Burn's end-of-turn damage).
 func registerNoOpCards(names ...string) {

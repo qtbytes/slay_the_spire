@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -555,38 +556,86 @@ func mustBlockCard(t *testing.T, catalog *cards.Catalog, name string) *core.Card
 	return nil
 }
 
-// Every registered block preview must equal the Block the card's own effect
-// actually grants (at Dexterity 0, no Frail) — otherwise the hand tag would lie.
-func TestBlockPreview_MatchesActualBlockGained(t *testing.T) {
-	cards := []struct {
-		name string
-		base int
-	}{
-		{"Defend", 5}, {"Armaments", 5}, {"Iron Wave", 5}, {"Shrug It Off", 8},
-		{"True Grit", 7}, {"Flame Barrier", 12}, {"Power Through", 15},
-		{"Finesse", 2}, {"Good Instincts", 6}, {"Panic Button", 30},
+// fixedBlockPattern reads the Block a card's own text promises. Capital G: a
+// power's "gain 3 Block" clause ("Whenever a card is Exhausted, gain 3 Block")
+// is not something the hand can preview, and neither is Second Wind's per-card
+// gain, which the "for each" test below drops.
+var fixedBlockPattern = regexp.MustCompile(`Gain (\d+) Block`)
+
+func fixedBlockInDesc(desc string) (int, bool) {
+	m := fixedBlockPattern.FindStringSubmatchIndex(desc)
+	if m == nil || strings.HasPrefix(desc[m[1]:], " for each") {
+		return 0, false
 	}
-	for _, tc := range cards {
-		t.Run(tc.name, func(t *testing.T) {
-			g, catalog := newTestGame(t) // fresh game: some cards set per-turn state
-			card := mustBlockCard(t, catalog, tc.name)
-			g.player.Hand = nil
-			g.player.Block = 0
-			g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	n, err := strconv.Atoi(desc[m[2]:m[3]])
+	if err != nil {
+		return 0, false
+	}
+	return n, true
+}
 
-			info, ok := core.BlockPreview(g.player, card)
-			if !ok || info.Amount != tc.base {
-				t.Fatalf("BlockPreview = %d (ok=%v), want base %d", info.Amount, ok, tc.base)
-			}
+// Every card that promises a fixed amount of Block must show it on the hand,
+// and the number shown must be the number its effect grants (at Dexterity 0,
+// no Frail) — otherwise the tag lies, or is missing where the player looks for
+// it. The cards are read off the catalog rather than listed here: a list kept
+// by hand is exactly what let Impervious ship with no tag at all.
+func TestBlockPreview_EveryFixedBlockCardPreviewsWhatItGrants(t *testing.T) {
+	_, catalog := newTestGame(t)
 
-			captureStdout(t, func() {
-				card.Effect(g, g.player, &g.foes[0].Combatant, card)
-			})
-			if got := int(g.player.Block); got != tc.base {
-				t.Fatalf("effect granted %d Block, but preview base is %d", got, tc.base)
-			}
+	pool := append(append([]core.CardData{}, catalog.Ironclad...), catalog.Colorless...)
+	checked := 0
+	for _, data := range pool {
+		// The Special colourless cards (Safety, Miracle, the Shivs) are the ones
+		// only another card can hand you, and none of them is implemented: they
+		// have no effect to preview.
+		if data.Rarity == core.RaritySpecial {
+			continue
+		}
+		base, ok := fixedBlockInDesc(data.Desc)
+		if !ok {
+			continue
+		}
+		checked++
+		assertPreviewMatchesGain(t, data.Name, false, base)
+		if plus, ok := fixedBlockInDesc(data.DescPlus); ok && plus != base {
+			assertPreviewMatchesGain(t, data.Name+"+", true, plus)
+		}
+	}
+	if checked < 10 {
+		t.Fatalf("expected the catalog scan to find the block cards, it found %d", checked)
+	}
+}
+
+// assertPreviewMatchesGain runs one card: what the hand promises, then what the
+// card does, in a fresh game because some of these set per-turn state.
+func assertPreviewMatchesGain(t *testing.T, label string, upgraded bool, want int) {
+	t.Helper()
+	t.Run(label, func(t *testing.T) {
+		g, catalog := newTestGame(t)
+		name := strings.TrimSuffix(label, "+")
+		card := mustBlockCard(t, catalog, name)
+		if upgraded {
+			card.Upgrade()
+		}
+		g.player.Hand = nil
+		g.player.Block = 0
+		g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+		info, ok := core.BlockPreview(g.player, card)
+		if !ok {
+			t.Fatalf("%s promises %d Block and previews none", label, want)
+		}
+		if info.Amount != want {
+			t.Fatalf("%s previews %d Block, its text promises %d", label, info.Amount, want)
+		}
+
+		captureStdout(t, func() {
+			card.Effect(g, g.player, &g.foes[0].Combatant, card)
 		})
-	}
+		if got := int(g.player.Block); got != want {
+			t.Fatalf("%s granted %d Block, its text promises %d", label, got, want)
+		}
+	})
 }
 
 // The previewed tag runs through CalcBlock, so it reflects Dexterity and Frail

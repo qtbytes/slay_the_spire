@@ -40,6 +40,12 @@ func BlockPreview(r *Role, card *Card) (BlockInfo, bool) {
 
 // blk builds a preview for a fixed-Block card (base/upgraded). Values mirror the
 // card's own effect so the tag equals what is gained.
+//
+// It is written out by hand only for the cards that do something else as well —
+// a Shrug It Off's draw, an Iron Wave's damage — because their effect is a
+// closure with the Block buried in it. A card whose whole play is Block gets its
+// preview from the same pair of numbers as its effect (see RegisterBlockCards),
+// and so cannot be added without one.
 func blk(base, plus int) blockPreviewFunc {
 	return func(_ *Role, card *Card) BlockInfo {
 		return BlockInfo{Amount: upgradedValue(card, base, plus)}
@@ -48,7 +54,6 @@ func blk(base, plus int) blockPreviewFunc {
 
 func init() {
 	RegisterBlockPreviews(map[string]blockPreviewFunc{
-		"Defend":         blk(5, 8),
 		"Armaments":      blk(5, 5),
 		"Iron Wave":      blk(5, 7),
 		"Shrug It Off":   blk(8, 11),
