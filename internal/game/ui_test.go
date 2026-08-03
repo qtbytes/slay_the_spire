@@ -1014,6 +1014,81 @@ func TestReadHandSelection_ZeroIsRefusedByAShortHand(t *testing.T) {
 	})
 }
 
+// A card menu numbers its rows the way the hand does: 1–9, then 0 for the
+// tenth, so a card answers to the same key wherever it is offered. A full hand
+// fills the digits, so its Skip takes the key it always answered to.
+func TestChooseCardFromSlice_TenthRowIsTheZeroKey(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.testNoInput = false
+	deal := func(n int) []*core.Card {
+		out := make([]*core.Card, 0, n)
+		for range n {
+			out = append(out, mustIroncladCard(t, catalog, "Strike"))
+		}
+		return out
+	}
+
+	t.Run("ten cards, the tenth is 0", func(t *testing.T) {
+		g.player.Hand = deal(10)
+		g.queuedKeys = []byte{'0'}
+		var idx int
+		out := captureStdout(t, func() { idx = g.ChooseHandCard("Choose a card:", false) })
+		if idx != 9 {
+			t.Fatalf("expected '0' to choose the tenth card, got %d", idx)
+		}
+		if !strings.Contains(out, "    0. [1] Strike") {
+			t.Fatalf("expected the tenth row numbered 0, got:\n%s", out)
+		}
+	})
+
+	t.Run("nine cards and a Skip, the Skip is 0", func(t *testing.T) {
+		g.player.Hand = deal(9)
+		g.queuedKeys = []byte{'0'}
+		var idx int
+		out := captureStdout(t, func() { idx = g.ChooseHandCard("Choose a card:", true) })
+		if idx != -1 {
+			t.Fatalf("expected '0' to take the tenth row, the Skip, got %d", idx)
+		}
+		if !strings.Contains(out, "    0. Skip") {
+			t.Fatalf("expected the Skip numbered 0, got:\n%s", out)
+		}
+	})
+
+	t.Run("a full hand and a Skip, the Skip is Esc", func(t *testing.T) {
+		g.player.Hand = deal(10)
+		g.queuedKeys = []byte{'0'}
+		var idx int
+		out := captureStdout(t, func() { idx = g.ChooseHandCard("Choose a card:", true) })
+		if idx != 9 {
+			t.Fatalf("expected '0' to still be the tenth card, got %d", idx)
+		}
+		if !strings.Contains(out, "    [Esc] Skip") {
+			t.Fatalf("expected the Skip to move to Esc, got:\n%s", out)
+		}
+
+		g.player.Hand = deal(10)
+		g.queuedKeys = []byte{keyEsc}
+		captureStdout(t, func() { idx = g.ChooseHandCard("Choose a card:", true) })
+		if idx != -1 {
+			t.Fatalf("expected Esc to skip, got %d", idx)
+		}
+	})
+
+	// Beyond ten rows the digits cannot reach, so the old numbering stands.
+	t.Run("a longer list keeps plain numbers", func(t *testing.T) {
+		g.player.DiscardPile = deal(12)
+		g.queuedInputs = []uint{12}
+		var idx int
+		out := captureStdout(t, func() { idx = g.ChooseDiscardCard("Choose a card:", false) })
+		if idx != 11 {
+			t.Fatalf("expected row 12 to be reachable, got %d", idx)
+		}
+		if !strings.Contains(out, "    10. [1] Strike") {
+			t.Fatalf("expected a 12-row list to keep numbering row 10, got:\n%s", out)
+		}
+	})
+}
+
 // A leading digit that cannot begin a two-digit option resolves immediately
 // (no wait), even with a 10-card hand.
 func TestReadHandSelection_NonPrefixDigitResolvesImmediately(t *testing.T) {

@@ -196,6 +196,65 @@ func (g *Game) Read(limit uint8) uint { return g.read(limit, false) }
 // to upgrade something, and pressing Esc at it must go on asking.
 func (g *Game) ReadCancellable(limit uint8) uint { return g.read(limit, true) }
 
+// ReadCardSlot reads one row of a card menu of ten rows or fewer: '1'–'9', and
+// '0' for the tenth — the numbering the combat hand uses, so a card is one
+// keypress wherever it is offered. Nothing here waits for a second digit: ten
+// rows are ten keys, and a leading '1' can no longer be the start of "10".
+//
+// Returns the 1-based row, or 0 when a cancellable prompt is escaped. A longer
+// menu is not its business and goes to Read, two-digit wait and all.
+func (g *Game) ReadCardSlot(rows int, cancellable bool) uint {
+	if rows <= 0 || rows > 10 {
+		return g.read(uint8(rows), cancellable)
+	}
+	if len(g.queuedInputs) > 0 {
+		choice := g.queuedInputs[0]
+		g.queuedInputs = g.queuedInputs[1:]
+		if choice >= 1 && choice <= uint(rows) {
+			return choice
+		}
+		fmt.Fprintf(os.Stderr, "(queued choice %d out of range 1–%d)\n", choice, rows)
+		return 1
+	}
+	if g.testNoInput {
+		return keyQuit
+	}
+
+	for {
+		key := g.ReadKey()
+		switch {
+		case g.handleGlobalKey(key):
+			continue
+		case key == keyQuit:
+			g.quitAndSave()
+		case cancellable && key == keyEsc:
+			return 0
+		case key >= '0' && key <= '9':
+			slot := uint(key - '0')
+			if slot == 0 {
+				slot = 10
+			}
+			if slot <= uint(rows) {
+				return slot
+			}
+		}
+		fmt.Fprintln(os.Stderr, "(press "+cardSlotKeyHint(rows)+")")
+	}
+}
+
+// cardSlotKeyHint names the keys a card menu answers to, for the nudge after a
+// key it does not.
+func cardSlotKeyHint(rows int) string {
+	switch {
+	case rows == 1:
+		return "1"
+	case rows < 10:
+		return fmt.Sprintf("1–%d", rows)
+	default:
+		return "1–9 or 0"
+	}
+}
+
 func (g *Game) read(limit uint8, cancellable bool) uint {
 	if len(g.queuedInputs) > 0 {
 		choice := g.queuedInputs[0]

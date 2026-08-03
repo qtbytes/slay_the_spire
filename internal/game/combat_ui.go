@@ -104,6 +104,17 @@ func handSlotLabel(i int) string {
 	return strconv.Itoa(i + 1)
 }
 
+// cardMenuSlotLabel numbers a row of a card menu the same way: 1–9, then 0 for
+// the tenth, so a card offered by a prompt answers to the key it would answer
+// to in hand. Only while the digits reach — a menu of eleven rows or more keeps
+// plain numbers, and the two-digit read that goes with them.
+func cardMenuSlotLabel(i, rows int) string {
+	if rows <= 10 && i == 9 {
+		return "0"
+	}
+	return strconv.Itoa(i + 1)
+}
+
 // handKeyHint is the same numbering said once, for the prompt under the hand.
 func handKeyHint(cards int) string {
 	switch {
@@ -525,26 +536,31 @@ func (g *Game) ChooseCardFromSlice(prompt string, cards []*core.Card, allowSkip 
 	if len(cards) == 0 {
 		return -1
 	}
+	// A full hand fills every digit, so its Skip has no number left to take: it
+	// answers to Esc, which every skippable prompt already accepts. Anything
+	// shorter keeps the numbered row.
+	rows := len(cards)
+	escSkip := allowSkip && rows >= 10
+	if allowSkip && !escSkip {
+		rows++
+	}
 	fmt.Println("  " + prompt)
 	for i, c := range cards {
 		// Priced the way the hand prices it, through the same playCost the play
 		// path asks: a menu that offered a Skill at 2 while the hand above it
 		// showed the same card at 0 under a Corruption was quoting a price
 		// nobody was going to be charged.
-		fmt.Printf("    %d. [%s] %-20s %s\n", i+1, formatCost(g.playCost(c)), cardMenuName(c), cardMenuDesc(c))
+		fmt.Printf("    %s. [%s] %-20s %s\n", cardMenuSlotLabel(i, rows), formatCost(g.playCost(c)), cardMenuName(c), cardMenuDesc(c))
 	}
-	limit := len(cards)
-	if allowSkip {
-		limit++
-		fmt.Printf("    %d. Skip\n", limit)
+	switch {
+	case escSkip:
+		fmt.Println("    [Esc] Skip")
+	case allowSkip:
+		fmt.Printf("    %s. Skip\n", cardMenuSlotLabel(rows-1, rows))
 	}
 	// Esc answers the Skip row where there is one. Where there is not — an
 	// Armaments that has to upgrade something — it is not an answer at all.
-	read := g.Read
-	if allowSkip {
-		read = g.ReadCancellable
-	}
-	choice := int(read(uint8(limit))) - 1
+	choice := int(g.ReadCardSlot(rows, allowSkip)) - 1
 	if allowSkip && (choice == len(cards) || choice < 0) {
 		return -1
 	}
