@@ -1177,6 +1177,10 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 	g.player.AddPower(core.PowerVulnerable, 3)
 	g.player.AddPower(core.PowerFrail, 1)
 	g.player.AddPower(core.PowerEntangle, 1)
+	// A stat a debuff docked is a debuff too, and a Spire Shield's Bash is where
+	// the player meets one.
+	g.player.Strength = -2
+	g.player.Dexterity = 3 // earned, and not the pellets' business
 
 	g.player.PlayedPowerThisTurn = true
 	g.player.PlayedAttackThisTurn = true
@@ -1201,6 +1205,12 @@ func TestOrangePellets_RemovesDebuffsAfterPowerAttackSkill(t *testing.T) {
 	if g.player.PowerAmount(core.PowerWeak) != 0 || g.player.PowerAmount(core.PowerVulnerable) != 0 || g.player.PowerAmount(core.PowerFrail) != 0 || g.player.PowerAmount(core.PowerEntangle) != 0 {
 		t.Fatalf("expected Orange Pellets to clear debuffs, got weak=%d vulnerable=%d frail=%d entangle=%d",
 			g.player.PowerAmount(core.PowerWeak), g.player.PowerAmount(core.PowerVulnerable), g.player.PowerAmount(core.PowerFrail), g.player.PowerAmount(core.PowerEntangle))
+	}
+	if g.player.Strength != 0 {
+		t.Fatalf("expected the docked Strength cleared, got %d", g.player.Strength)
+	}
+	if g.player.Dexterity != 3 {
+		t.Fatalf("expected the earned Dexterity left alone, got %d", g.player.Dexterity)
 	}
 }
 

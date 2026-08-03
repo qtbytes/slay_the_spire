@@ -240,10 +240,16 @@ func (r *Combatant) ResetStatuses(keep ...PowerID) bool {
 	return cleared
 }
 
-// ClearDebuffs removes every debuff: the four that count down, and the two that
-// last the fight (Hex, Confusion). Used by Orange Pellets and the Champ's
-// Anger, both of which are stated as removing all debuffs rather than only the
-// ones with a timer.
+// ClearDebuffs removes every debuff: the four that count down, the two that last
+// the fight (Hex, Confusion), and whatever a debuff has docked off the stats.
+// Used by Orange Pellets, the Champ's Anger and the Awakened One's Rebirth, all
+// of which are stated as removing all debuffs rather than only the ones with a
+// timer.
+//
+// Strength, Dexterity and Focus are fields here rather than powers, so a Disarm
+// left its −4 sitting on a boss that had just shrugged off "every debuff". Only
+// the negative side goes: what is working for the owner is not a debuff, so the
+// Strength a Curiosity earned survives the Rebirth that sheds the Disarm.
 func (r *Combatant) ClearDebuffs() {
 	kept := r.Powers[:0]
 	for _, p := range r.Powers {
@@ -253,6 +259,9 @@ func (r *Combatant) ClearDebuffs() {
 		kept = append(kept, p)
 	}
 	r.Powers = kept
+	r.Strength = max(0, r.Strength)
+	r.Dexterity = max(0, r.Dexterity)
+	r.Focus = max(0, r.Focus)
 }
 
 // ConsumeBuffer spends one Buffer charge to cancel an HP loss of amount, and

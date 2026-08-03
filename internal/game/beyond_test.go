@@ -1008,6 +1008,53 @@ func TestAwakenedOneRisesOnce(t *testing.T) {
 	}
 }
 
+// Rebirth removes all debuffs, and a docked stat is one: a Disarm's Strength
+// comes back to nothing. What it earned it keeps — the Strength a Curiosity was
+// fed is not a debuff, and rises with it.
+func TestAwakenedOne_RebirthShedsADockedStrengthButKeepsWhatItEarned(t *testing.T) {
+	rise := func(t *testing.T, strength int) *en.Enemy {
+		t.Helper()
+		g, _ := newTestGame(t)
+		g.foes = en.NewAwakenedOneEncounter(g.rng)
+		for _, foe := range g.foes {
+			foe.Allies = &g.foes
+		}
+		captureStdout(t, func() { g.initCombat() })
+		g.player.HP, g.player.MAX_HP = 500, 500
+
+		var boss *en.Enemy
+		for _, foe := range g.foes {
+			if foe.Name == "Awakened One" {
+				boss = foe
+			}
+		}
+		boss.Strength = strength
+		g.player.ApplyBuff(&boss.Combatant, core.BuffVulnerable, 2)
+		boss.HP = 0
+		captureStdout(t, func() { g.removeDead() })
+		runEnemyPhase(t, g) // Rebirth
+		if boss.HP != 300 {
+			t.Fatalf("expected the second form at 300 HP, got %d", boss.HP)
+		}
+		if boss.HasPower(core.PowerVulnerable) {
+			t.Fatal("expected the Vulnerable to go with the first form")
+		}
+		return boss
+	}
+
+	t.Run("a Disarm does not survive it", func(t *testing.T) {
+		if got := rise(t, -4).Strength; got != 0 {
+			t.Fatalf("expected the docked Strength back at 0, got %d", got)
+		}
+	})
+
+	t.Run("what Curiosity earned does", func(t *testing.T) {
+		if got := rise(t, 5).Strength; got != 5 {
+			t.Fatalf("expected the earned Strength kept, got %d", got)
+		}
+	})
+}
+
 // TestDonuAndDecaBuffEachOther proves "Team" reaches both halves of the pair.
 func TestDonuAndDecaBuffEachOther(t *testing.T) {
 	g, _ := newTestGame(t)

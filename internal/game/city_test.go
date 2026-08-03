@@ -641,6 +641,40 @@ func TestChamp_BarredMoveGivesItsShareToTheNextInTheChain(t *testing.T) {
 	}
 }
 
+// The Champ's Anger sheds "every debuff", and a docked stat is one: it used to
+// roar off the Weak and go on swinging four Strength down.
+func TestChamp_AngerShedsADockedStrength(t *testing.T) {
+	g := newBossTestGame(t)
+	champ := en.NewChamp(g.rng)
+	g.foes = []*en.Enemy{champ}
+	champ.Allies = &g.foes
+	g.player.HP, g.player.MAX_HP = 5000, 5000
+
+	// Below half it rages, and the rage opens with Anger.
+	champ.HP = champ.MAX_HP / 3
+	champ.Strength = -4
+	g.player.ApplyBuff(&champ.Combatant, core.BuffWeak, 3)
+
+	var out string
+	for range 4 {
+		out = captureStdout(t, func() { g.runEnemyTurns() })
+		if strings.Contains(out, "roars") {
+			break
+		}
+		champ.HP = champ.MAX_HP / 3 // keep it enraged, and alive
+	}
+	if !strings.Contains(out, "roars") {
+		t.Fatalf("expected the Champ to reach Anger, last turn was:\n%s", out)
+	}
+
+	if champ.Strength != 6 {
+		t.Fatalf("expected the Disarm shed and 6 Strength gained, got %d", champ.Strength)
+	}
+	if champ.HasPower(core.PowerWeak) {
+		t.Fatalf("expected the Weak shrugged off, powers: %v", champ.PowerSummaries())
+	}
+}
+
 // The chain runs the other way too: barring Face Slap feeds Heavy Slash.
 func TestChamp_BarringFaceSlapFeedsHeavySlash(t *testing.T) {
 	counts := champFollowUps(t, "Face Slap", 3000, 5)
