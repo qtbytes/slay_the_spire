@@ -158,7 +158,7 @@ func newLagavulin(rng *core.Rng, asleep bool) *Enemy {
 			{
 				// index 2: Siphon Soul
 				Name:   "Siphon Soul",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffStrength, -1)
 					e.ApplyBuff(&target.Combatant, core.BuffDexterity, -1)

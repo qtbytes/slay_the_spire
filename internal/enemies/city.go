@@ -216,7 +216,7 @@ func NewChosen(rng *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Hex",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					// Through ApplyBuff, not AddPower, so an Artifact charge can
 					// absorb it like any other debuff the Chosen lands.
@@ -529,7 +529,7 @@ func NewSnakePlant(rng *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Enfeebling Spores",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffFrail, 2)
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 2)
@@ -579,7 +579,7 @@ func NewSnecko(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Perplexing Glare",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					// Through ApplyBuff so an Artifact charge can absorb it.
 					if !e.ApplyBuff(&target.Combatant, core.BuffConfused, 1) {

@@ -155,7 +155,7 @@ func NewBronzeOrb(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Stasis",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					stasisUsed = true
 					if e.StolenCard != nil {
@@ -491,7 +491,7 @@ func NewCollector(rng *core.Rng) *Enemy {
 			{
 				// index 3
 				Name:   "Mega Debuff",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 3)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 3)

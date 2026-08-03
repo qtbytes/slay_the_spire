@@ -12,9 +12,20 @@ import (
 type IntentType string
 
 const (
-	IntentAttack       IntentType = "Attack"
-	IntentBuff         IntentType = "Buff"
-	IntentDebuff       IntentType = "Debuff"
+	IntentAttack IntentType = "Attack"
+	IntentBuff   IntentType = "Buff"
+	IntentDebuff IntentType = "Debuff"
+	// IntentStrongDebuff is the game's second debuff intent, for the handful of
+	// moves that do not merely stack Weak on you: the Collector's Mega Debuff,
+	// the Writhing Mass's Implant, a Snecko's Perplexing Glare, Lagavulin's
+	// Siphon Soul. The game draws them with their own icon because they are the
+	// ones worth spending a turn or a potion to avoid, and the line has to make
+	// the same distinction.
+	IntentStrongDebuff IntentType = "Strong Debuff"
+	// IntentDefend is Block and nothing else — a Shield Gremlin's Protect, a
+	// Looter's Smoke Bomb. Distinct from IntentBuffDefend, which also hands the
+	// enemy something that outlasts the Block.
+	IntentDefend       IntentType = "Defend"
 	IntentAttackDefend IntentType = "Attack/Defend"
 	// IntentAttackDebuff is damage plus something that sticks to you — Weak,
 	// Frail, Vulnerable, or a status card shoved into a pile. Distinct from
@@ -34,7 +45,21 @@ const (
 	// IntentStun is a turn the enemy loses outright — Lagavulin woken early by
 	// damage. It is its own intent so the player can see the free turn coming.
 	IntentStun IntentType = "Stunned"
+	// IntentSleep is a turn spent asleep: the same free turn as a stun, but one
+	// the enemy is taking rather than one it was dealt. Lagavulin's, until
+	// something wakes it.
+	IntentSleep IntentType = "Asleep"
+	// IntentEscape is the turn a thief spends leaving with your gold — the
+	// Looter's and the Mugger's last one.
+	IntentEscape IntentType = "Escape"
 )
+
+// silentIntents are the intents whose action name already says everything: a
+// "Stunned (Stunned)" or an "Asleep (Asleep)" says it twice.
+var silentIntents = map[IntentType]bool{
+	IntentStun:  true,
+	IntentSleep: true,
+}
 
 // EnemyAction is a single action an enemy can execute.
 // If Damage is non-nil it is called during Intent() to preview the
@@ -228,6 +253,11 @@ var intentColors = map[string]core.Color{
 	"Defend": core.BlockColor,
 	"Buff":   core.BuffColor,
 	"Debuff": core.ColorBrightMagenta,
+	// A strong debuff wears the same magenta: the word is what tells the two
+	// apart, so the distinction survives a terminal with no colour in it.
+	"Strong Debuff": core.ColorBrightMagenta,
+	// Leaving is something the enemy does for itself, like a buff.
+	"Escape": core.BuffColor,
 }
 
 // paintIntent renders the intent tag with each half of a composite in its own
@@ -257,7 +287,7 @@ func (e *Enemy) Intent(target *core.Role) string {
 
 	a := e.actions[e.currentIdx]
 	// A stun says everything on its own; "Stunned (Stunned)" says it twice.
-	if a.Intent == IntentStun {
+	if silentIntents[a.Intent] {
 		return a.Name
 	}
 	base := fmt.Sprintf("%v (%s)", a.Name, paintIntent(a.Intent))

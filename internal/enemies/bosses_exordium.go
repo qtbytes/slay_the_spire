@@ -47,7 +47,7 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 		actions: []EnemyAction{
 			{
 				Name:   "Goop Spray",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					target.DiscardPile = append(target.DiscardPile,
 						core.MakeSlimed(), core.MakeSlimed(), core.MakeSlimed())
@@ -279,7 +279,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 			},
 			{
 				Name:   "Vent Steam",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 2)
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, 2)

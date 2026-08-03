@@ -252,7 +252,7 @@ func TestLagavulin_WakingOnItsOwnAttacksImmediately(t *testing.T) {
 		t.Fatalf("expected a second Attack, got %q", got)
 	}
 	captureStdout(t, func() { lagavulin.TakeTurn(g.player, g.rng) })
-	if got := lagavulin.Intent(g.player); got != "Siphon Soul (Debuff)" {
+	if got := lagavulin.Intent(g.player); got != "Siphon Soul (Strong Debuff)" {
 		t.Fatalf("expected Siphon Soul to close the cycle, got %q", got)
 	}
 }

@@ -469,7 +469,7 @@ func NewMaw(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Roar",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, 3)
 					e.ApplyBuff(&target.Combatant, core.BuffFrail, 3)
@@ -591,7 +591,7 @@ func NewSpireGrowth(rng *core.Rng) *Enemy {
 			{
 				// index 2
 				Name:   "Constrict",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					// A grip an Artifact tore off never landed: announcing it
 					// anyway read as "(Constricted 0)".
@@ -740,7 +740,7 @@ func NewWrithingMass(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Implant",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					megaUsed = true
 					target.Deck = append(target.Deck, core.MakeParasite())

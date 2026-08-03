@@ -86,7 +86,7 @@ func NewCorruptHeart(rng *core.Rng) *Enemy {
 			{
 				// index 2
 				Name:   "Debilitate",
-				Intent: IntentDebuff,
+				Intent: IntentStrongDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.ApplyBuff(&target.Combatant, core.BuffVulnerable, debilitateStacks)
 					e.ApplyBuff(&target.Combatant, core.BuffWeak, debilitateStacks)
