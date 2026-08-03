@@ -308,14 +308,15 @@ func (e *Enemy) TakeTurn(target *core.Role, rng *core.Rng) {
 // reaches HP), so a hit a Buffer ate leaves no Wound either, and a life-saving
 // relic healing the player back up does not disguise the hit that felled them.
 //
-// It reports whether a Wound was added, which is what the stabbers count for
-// their own line.
-func painfulStab(e *Enemy, target *core.Role, damage int) bool {
+// The Wound is announced by the hit that caused it, under the HP it cost, so a
+// flurry reads as the run of stabs it was rather than as a total handed down
+// afterwards.
+func painfulStab(e *Enemy, target *core.Role, damage int) {
 	lossesBefore := target.HPLossesThisCombat
 	e.DealDamage(&target.Combatant, uint(damage))
 	if !e.HasPower(core.PowerPainfulStabs) || target.HPLossesThisCombat == lossesBefore {
-		return false
+		return
 	}
 	target.DiscardPile = append(target.DiscardPile, core.MakeWound())
-	return true
+	fmt.Println("  Painful Stabs adds a Wound to your discard.")
 }

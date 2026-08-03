@@ -678,6 +678,26 @@ func TestChamp_NeverRepeatsAMove(t *testing.T) {
 	})
 }
 
+// woundLine is what Painful Stabs says when it leaves one.
+const woundLine = "  Painful Stabs adds a Wound to your discard.\n"
+
+// assertWoundsFollowTheHPTheyCost checks that every Wound is announced by the
+// hit that caused it: the line before it is the HP that stab took off. A Wound
+// reported anywhere else — a total at the end of the flurry — cannot be read
+// back to the stab it came from.
+func assertWoundsFollowTheHPTheyCost(t *testing.T, out string) {
+	t.Helper()
+	lines := strings.Split(out, "\n")
+	for i, line := range lines {
+		if line+"\n" != woundLine {
+			continue
+		}
+		if i == 0 || !strings.Contains(lines[i-1], "loses") || !strings.Contains(lines[i-1], "HP") {
+			t.Fatalf("expected the Wound on line %d to follow the HP it cost, got:\n%s", i+1, out)
+		}
+	}
+}
+
 // Painful Stabs answers unblocked damage, so a flurry the player stands behind
 // enough Block for costs them nothing: no Wounds, and no line claiming any.
 func TestBookOfStabbing_ABlockedFlurryLeavesNoWounds(t *testing.T) {
@@ -693,7 +713,7 @@ func TestBookOfStabbing_ABlockedFlurryLeavesNoWounds(t *testing.T) {
 	if got := countCardsNamed(g.player.DiscardPile, "Wound"); got != 0 {
 		t.Fatalf("expected a fully blocked flurry to leave no Wounds, got %d", got)
 	}
-	if strings.Contains(out, "Wound(s) into your discard") {
+	if strings.Contains(out, woundLine) {
 		t.Fatalf("expected no Wound line for a blocked flurry, got:\n%s", out)
 	}
 	if g.player.HP != 200 {
@@ -716,9 +736,10 @@ func TestBookOfStabbing_OnlyTheStabsThatGetThroughLeaveWounds(t *testing.T) {
 	if got := countCardsNamed(g.player.DiscardPile, "Wound"); got != 1 {
 		t.Fatalf("expected one Wound for the one stab that landed, got %d", got)
 	}
-	if !strings.Contains(out, "stabs 2 times: 1 Wound(s) into your discard.") {
-		t.Fatalf("expected the line to count the Wounds it left, not the stabs, got:\n%s", out)
+	if got := strings.Count(out, woundLine); got != 1 {
+		t.Fatalf("expected one Wound line for the one stab that landed, got %d:\n%s", got, out)
 	}
+	assertWoundsFollowTheHPTheyCost(t, out)
 }
 
 // advanceToBigStab drives enemy turns until the Book's next move is Big Stab,
@@ -750,7 +771,7 @@ func TestBookOfStabbing_ABlockedBigStabLeavesNoWound(t *testing.T) {
 	if got := countCardsNamed(g.player.DiscardPile, "Wound"); got != 0 {
 		t.Fatalf("expected a blocked Big Stab to leave no Wound, got %d", got)
 	}
-	if strings.Contains(out, "drives the blade home") {
+	if strings.Contains(out, woundLine) {
 		t.Fatalf("expected no Wound line for a blocked Big Stab, got:\n%s", out)
 	}
 }
@@ -769,7 +790,8 @@ func TestBookOfStabbing_AnUnblockedBigStabLeavesItsWound(t *testing.T) {
 	if got := countCardsNamed(g.player.DiscardPile, "Wound"); got != 1 {
 		t.Fatalf("expected one Wound from the stab that landed, got %d", got)
 	}
-	if !strings.Contains(out, "drives the blade home") {
-		t.Fatalf("expected the Big Stab to announce its Wound, got:\n%s", out)
+	if got := strings.Count(out, woundLine); got != 1 {
+		t.Fatalf("expected the Big Stab to announce its one Wound, got %d:\n%s", got, out)
 	}
+	assertWoundsFollowTheHPTheyCost(t, out)
 }

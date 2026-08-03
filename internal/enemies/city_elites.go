@@ -230,18 +230,13 @@ func NewBookOfStabbing(rng *core.Rng) *Enemy {
 				hits := multiStabUses + 2
 				multiStabUses++
 				e.BeginAttackSequence()
-				// Painful Stabs pays out per stab that draws blood, so a flurry
-				// the player stood behind Block for costs them no Wounds at all.
-				wounds := 0
+				// Painful Stabs pays out per stab that draws blood, and says so
+				// as each one lands: a flurry the player stood behind Block for
+				// costs them no Wounds at all.
 				for range hits {
-					if painfulStab(e, target, 6) {
-						wounds++
-					}
+					painfulStab(e, target, 6)
 				}
 				e.EndAttackSequence()
-				if wounds > 0 {
-					fmt.Printf("  %v stabs %d times: %d Wound(s) into your discard.\n", e.Name, hits, wounds)
-				}
 			},
 			Damage: func(e *Enemy, target *core.Role) int {
 				return e.CalcDamage(&target.Combatant, 6)
@@ -252,9 +247,7 @@ func NewBookOfStabbing(rng *core.Rng) *Enemy {
 			Name:   "Big Stab",
 			Intent: IntentAttack,
 			Effect: func(e *Enemy, target *core.Role) {
-				if painfulStab(e, target, 21) {
-					fmt.Printf("  %v drives the blade home: 1 Wound into your discard.\n", e.Name)
-				}
+				painfulStab(e, target, 21)
 			},
 			Damage: func(e *Enemy, target *core.Role) int {
 				return e.CalcDamage(&target.Combatant, 21)
