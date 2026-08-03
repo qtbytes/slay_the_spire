@@ -75,8 +75,14 @@ func (g *Game) printCombatState() {
 		// pool holds — including nothing, which buys an X of 0. This mirrors the
 		// play-time check, so a card marked playable always is.
 		unaffordable := cost > g.player.Energy
+		// The mark says one thing: this row cannot be played this turn. A Curse
+		// is not marked for being a Curse — under a Blue Candle it is an option,
+		// an unpleasant one, and the row already prints the price and the
+		// Exhaust it will cost. Without the Candle it is unplayable and the mark
+		// comes back through `blocked`, as it does for a Status with no Medical
+		// Kit.
 		affordable := " "
-		if blocked || c.Type == core.TypeCurse || unaffordable {
+		if blocked || unaffordable {
 			affordable = "!"
 		}
 		// The card itself is left plain. What is worth picking out of a hand is

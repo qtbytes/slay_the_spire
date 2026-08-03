@@ -133,6 +133,45 @@ func TestCurseDoubt_ShowsUnplayableDescriptionInCombatUI(t *testing.T) {
 	}
 }
 
+// The mark on a hand row means one thing: this cannot be played this turn. A
+// Blue Candle makes a Curse playable, so the mark comes off it — while a Status
+// with no Medical Kit keeps it, and so does a card the energy will not cover.
+func TestHandMark_ACurseTheBlueCandleUnlocksIsNotMarkedUnplayable(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	deal := func() {
+		g.player.Hand = []*core.Card{
+			mustCurseCard(t, catalog, "Regret"),
+			core.MakeWound(),
+			mustIroncladCard(t, catalog, "Bash"),
+		}
+		g.player.Energy = 1
+	}
+
+	deal()
+	out := captureStdout(t, func() { g.printCombatState() })
+	if !strings.Contains(out, "! 1. [U] Regret") {
+		t.Fatalf("expected an unplayable Curse to be marked, got:\n%s", out)
+	}
+
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Blue Candle",
+		Desc: "Unplayable Curse cards can now be played. Whenever you play a Curse, lose 1 HP and Exhaust it.",
+	})
+	deal()
+	out = captureStdout(t, func() { g.printCombatState() })
+
+	if !strings.Contains(out, "  1. [0] Regret") || strings.Contains(out, "! 1. [0] Regret") {
+		t.Fatalf("expected the Candle to unmark the Curse, got:\n%s", out)
+	}
+	if !strings.Contains(out, "! 2. [U] Wound") {
+		t.Fatalf("expected a Status with no Medical Kit to stay marked, got:\n%s", out)
+	}
+	if !strings.Contains(out, "! 3. [2] Bash") {
+		t.Fatalf("expected the unaffordable Attack to stay marked, got:\n%s", out)
+	}
+}
+
 func TestCurseDecay_LosesTwoHPAtEndOfTurn(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.HP = 20
