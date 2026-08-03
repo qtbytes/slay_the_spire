@@ -2239,3 +2239,31 @@ func TestSecondWind_JuggernautAnswersEachCardExhausted(t *testing.T) {
 		t.Fatalf("expected Juggernaut to fire 3 times for 5 (50 → 35), got HP %d", got)
 	}
 }
+
+// A card is named as it burns, before whatever answers the exhaust speaks: the
+// Dark Embrace draw reads as the reply to the card printed above it.
+func TestExhaust_NamesTheCardBeforeWhatAnswersIt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+	g.player.Energy = 3
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Second Wind"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	named := strings.Index(out, "(Defend exhausted.)")
+	answered := strings.Index(out, "Dark Embrace draws")
+	if named < 0 || answered < 0 {
+		t.Fatalf("expected the exhaust and the draw it caused, got:\n%s", out)
+	}
+	if named > answered {
+		t.Fatalf("expected the exhausted card named before its Dark Embrace draw, got:\n%s", out)
+	}
+}

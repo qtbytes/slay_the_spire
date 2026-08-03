@@ -705,8 +705,10 @@ func (g *Game) recordExhaust(card *core.Card) {
 		return
 	}
 	g.player.ExhaustPile = append(g.player.ExhaustPile, card)
-	g.RecordCardExhausted(card)
+	// Announced before anything answers it, so what Dark Embrace or Feel No Pain
+	// prints reads as the reply to the card named just above it.
 	fmt.Printf("  (%v exhausted.)\n", cardMenuName(card))
+	g.RecordCardExhausted(card)
 	// A few cards answer back on the way out (Necronomicurse conjures a fresh
 	// copy into hand). Fired last, so the card is already in the exhaust pile.
 	if effect := core.ResolveCardExhaustEffect(card.Name); effect != nil {
