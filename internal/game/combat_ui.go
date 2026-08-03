@@ -88,7 +88,7 @@ func (g *Game) printCombatState() {
 		// The card itself is left plain. What is worth picking out of a hand is
 		// the figure at the end of the row — what this will hit for, what it
 		// will hold — and a row of coloured names competes with it.
-		fmt.Printf("  %s%2s. [%s] %-20s %s%s%s\n", affordable, handSlotLabel(i), costLabel, name, desc, g.attackDamageTag(c), g.blockGainTag(c))
+		fmt.Printf("  %s%2s. [%s] %-20s %s%s\n", affordable, handSlotLabel(i), costLabel, name, desc, g.cardFigureTag(c))
 	}
 
 	fmt.Printf("\n  %s play card   [E] end turn   [V] potion   [M] show map   [D] deck   [L] relics   [P] draw   [I] discard   [X] exhaust\n", handKeyHint(len(g.player.Hand)))
@@ -166,10 +166,21 @@ func (g *Game) printEnemyRoster() {
 	}
 }
 
-// attackDamageTag renders an attack card's live damage, after the player's
-// Strength and Weak, for the hand display. Non-attacks render nothing.
-// Examples: "  → 9 dmg", "  → 5×2 dmg", "  → 8 dmg to all".
+// attackDamageTag renders an attack card's live damage on its own, arrow and
+// all. It is what the hand row used to end with, and what the tests read.
 func (g *Game) attackDamageTag(c *core.Card) string {
+	figure := g.attackDamageFigure(c)
+	if figure == "" {
+		return ""
+	}
+	return "  " + core.Paint(core.DamageColor, "→ "+figure)
+}
+
+// attackDamageFigure is an attack card's live damage, after the player's
+// Strength and Weak and after the target has had its say — the reading without
+// the arrow, so a card that also holds Block can put both under one.
+// Non-attacks have none. Examples: "9 dmg", "5×2 dmg", "8 dmg to all".
+func (g *Game) attackDamageFigure(c *core.Card) string {
 	info, ok := core.AttackPreview(g.player, c)
 	if !ok {
 		return ""
@@ -182,21 +193,17 @@ func (g *Game) attackDamageTag(c *core.Card) string {
 		// for one of them.
 		figure = fmt.Sprintf("%d–%d", low, high)
 	}
-	tag := "→ " + figure
 	// Any count but one is worth spelling out, ×0 above all: a Whirlwind with no
 	// energy behind it is playable, and the hand has to say that it will land
 	// nothing rather than imply the single hit the bare figure reads as.
 	if info.Hits != 1 {
-		tag += fmt.Sprintf("×%d", info.Hits)
+		figure += fmt.Sprintf("×%d", info.Hits)
 	}
-	tag += " dmg"
+	figure += " dmg"
 	if info.AOE {
-		tag += " to all"
+		figure += " to all"
 	}
-	// The figure is the reading the row exists for, in the colour damage wears
-	// everywhere else. The two spaces before it stay outside the paint, so the
-	// row still lines up when there is no colour at all.
-	return "  " + core.Paint(core.DamageColor, tag)
+	return figure
 }
 
 // previewDamage prices one hit of a card against the enemies actually standing
@@ -258,15 +265,44 @@ func (g *Game) penNibPrimed(c *core.Card) bool {
 	return ok && threshold > 0 && cur+1 >= threshold
 }
 
-// blockGainTag renders a block card's live Block, after the player's Dexterity
-// and Frail, for the hand display. Non-block cards render nothing. It mirrors
-// attackDamageTag. Example: "  → 7 block".
+// blockGainTag renders a block card's live Block on its own, arrow and all —
+// blockGainFigure's half of a row that has nothing else to say.
 func (g *Game) blockGainTag(c *core.Card) string {
+	figure := g.blockGainFigure(c)
+	if figure == "" {
+		return ""
+	}
+	return "  " + core.Paint(core.BlockColor, "→ "+figure)
+}
+
+// blockGainFigure is a block card's live Block, after the player's Dexterity and
+// Frail. Non-block cards have none. Example: "7 block".
+func (g *Game) blockGainFigure(c *core.Card) string {
 	info, ok := core.BlockPreview(g.player, c)
 	if !ok {
 		return ""
 	}
-	return "  " + core.Paint(core.BlockColor, fmt.Sprintf("→ %d block", g.player.CalcBlock(info.Amount)))
+	return fmt.Sprintf("%d block", g.player.CalcBlock(info.Amount))
+}
+
+// cardFigureTag is what a hand row ends with: everything the card promises,
+// under one arrow. An Iron Wave both hits and holds, and two arrows fighting for
+// the end of the line read as two cards — "→ 5 dmg, 5 block" is one card saying
+// what it does. Each figure keeps its own colour; the arrow belongs to neither,
+// and the two spaces stay outside the paint so the row lines up with no colour
+// at all.
+func (g *Game) cardFigureTag(c *core.Card) string {
+	figures := make([]string, 0, 2)
+	if dmg := g.attackDamageFigure(c); dmg != "" {
+		figures = append(figures, core.Paint(core.DamageColor, dmg))
+	}
+	if block := g.blockGainFigure(c); block != "" {
+		figures = append(figures, core.Paint(core.BlockColor, block))
+	}
+	if len(figures) == 0 {
+		return ""
+	}
+	return "  → " + strings.Join(figures, ", ")
 }
 
 // activeBuffSummary is what is working for the player and activeDebuffSummary

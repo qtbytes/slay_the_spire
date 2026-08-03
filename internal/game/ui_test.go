@@ -196,11 +196,12 @@ func TestPrintCombatState_PaintsThePreviewsAndNotTheCards(t *testing.T) {
 		t.Fatalf("colour changed the hand's layout:\n--- plain ---\n%s\n--- painted, stripped ---\n%s", plain, got)
 	}
 
-	// The previews carry their colour: damage the red damage wears everywhere,
-	// Block the cyan Block wears everywhere.
+	// The figures carry their colour: damage the red damage wears everywhere,
+	// Block the cyan Block wears everywhere. The arrow belongs to neither and is
+	// left plain, which is what lets a card that does both put them under one.
 	for _, want := range []string{
-		"\x1b[" + string(core.DamageColor) + "m→ 6 dmg",
-		"\x1b[" + string(core.BlockColor) + "m→ 5 block",
+		"→ \x1b[" + string(core.DamageColor) + "m6 dmg",
+		"→ \x1b[" + string(core.BlockColor) + "m5 block",
 	} {
 		if !strings.Contains(painted, want) {
 			t.Fatalf("expected the preview %q, got:\n%s", want, painted)
@@ -213,8 +214,45 @@ func TestPrintCombatState_PaintsThePreviewsAndNotTheCards(t *testing.T) {
 		if !strings.Contains(line, ". [") || !strings.Contains(line, "\x1b[") {
 			continue
 		}
-		if arrow := strings.Index(line, "→"); arrow < 0 || strings.Index(line, "\x1b[") > arrow {
+		if arrow := strings.Index(line, "→"); arrow < 0 || strings.Index(line, "\x1b[") < arrow {
 			t.Fatalf("expected a hand row to be painted only at its preview, got %q", line)
+		}
+	}
+}
+
+// A card that both hits and holds says so once: two arrows at the end of a row
+// read as two cards, where "→ 5 dmg, 5 block" is one card saying what it does.
+func TestHandRow_ACardThatHitsAndHoldsPutsBothUnderOneArrow(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Iron Wave"),
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Inflame"),
+	}
+
+	out := captureStdout(t, func() { g.printCombatState() })
+
+	for _, want := range []string{
+		"Iron Wave            Gain 5 Block. Deal 5 damage.  → 5 dmg, 5 block",
+		"Strike               Deal 6 damage.  → 6 dmg",
+		"Defend               Gain 5 Block.  → 5 block",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected a row reading %q, got:\n%s", want, out)
+		}
+	}
+	// One arrow per row, and none at all on a card that promises no figure.
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, ". [") {
+			continue
+		}
+		if got := strings.Count(line, "→"); got > 1 {
+			t.Fatalf("expected at most one arrow on a row, got %d: %q", got, line)
+		}
+		if strings.Contains(line, "Inflame") && strings.Contains(line, "→") {
+			t.Fatalf("expected no figure on a card that promises none, got %q", line)
 		}
 	}
 }
