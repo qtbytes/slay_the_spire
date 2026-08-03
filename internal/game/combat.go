@@ -2041,7 +2041,7 @@ func (g *Game) HandleUserTurn() {
 			if g.usePotion(choice-1, true) && (len(g.foes) == 0 || g.player.HP == 0 || g.escapedCombat) {
 				return
 			}
-		case key >= '1' && key <= '9':
+		case key >= '0' && key <= '9':
 			idx, ok := g.readHandSelection(key)
 			if !ok {
 				continue

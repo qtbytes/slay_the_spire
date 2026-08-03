@@ -980,24 +980,38 @@ func TestRead_QueuedInputsSupportsMultiDigitChoices(t *testing.T) {
 	}
 }
 
-// With a full 10-card hand, pressing '1' must wait: Enter confirms card 1,
-// '0' extends to card 10. It must not instantly play card 1.
-func TestReadHandSelection_TenCardHandWaitsForSecondDigit(t *testing.T) {
+// A full hand is ten cards and ten keys: '1'–'9' and then '0'. Every one of them
+// resolves on the keypress — no card needs two, and none waits to find out
+// whether a second digit is coming.
+func TestReadHandSelection_TenthCardIsTheZeroKey(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.player.Hand = nil
 	for i := 0; i < 10; i++ {
 		g.player.Hand = append(g.player.Hand, mustIroncladCard(t, catalog, "Strike"))
 	}
 
-	g.queuedKeys = []byte{'\r'} // '1' then Enter → card 1
+	// No queued keys anywhere: a second one would be read if any of these waited.
 	if idx, ok := g.readHandSelection('1'); !ok || idx != 0 {
-		t.Fatalf("'1' + Enter: got idx=%d ok=%v, want idx=0 ok=true", idx, ok)
+		t.Fatalf("'1': got idx=%d ok=%v, want idx=0 ok=true", idx, ok)
 	}
+	if idx, ok := g.readHandSelection('9'); !ok || idx != 8 {
+		t.Fatalf("'9': got idx=%d ok=%v, want idx=8 ok=true", idx, ok)
+	}
+	if idx, ok := g.readHandSelection('0'); !ok || idx != 9 {
+		t.Fatalf("'0': got idx=%d ok=%v, want idx=9 ok=true", idx, ok)
+	}
+}
 
-	g.queuedKeys = []byte{'0'} // '1' then '0' → card 10
-	if idx, ok := g.readHandSelection('1'); !ok || idx != 9 {
-		t.Fatalf("'1' + '0': got idx=%d ok=%v, want idx=9 ok=true", idx, ok)
-	}
+// The tenth key is nothing when there is no tenth card.
+func TestReadHandSelection_ZeroIsRefusedByAShortHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+
+	captureStdout(t, func() {
+		if idx, ok := g.readHandSelection('0'); ok {
+			t.Fatalf("'0' on a 1-card hand: expected rejection, got idx=%d", idx)
+		}
+	})
 }
 
 // A leading digit that cannot begin a two-digit option resolves immediately

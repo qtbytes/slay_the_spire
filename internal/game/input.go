@@ -356,25 +356,20 @@ func (g *Game) resolveMultiDigit(choice uint, limit uint8) (uint, bool) {
 	}
 }
 
-// readHandSelection resolves which hand card a digit key selects. With a full
-// 10-card hand a leading '1' may begin "10", so it waits for a second digit or
-// Enter before committing — pressing '1' no longer instantly plays card 1 when a
-// card 10 exists. Returns the 0-based hand index, or ok=false to re-prompt.
-func (g *Game) readHandSelection(firstDigit byte) (int, bool) {
-	count := len(g.player.Hand)
-	choice := uint(firstDigit - '0')
-	maxTens := uint(count) / 10
-	canExtend := choice >= 1 && choice <= maxTens
-	if count < 10 || !canExtend {
-		if choice < 1 || int(choice) > count {
-			fmt.Println("  No card at that position.")
-			return 0, false
-		}
-		return int(choice) - 1, true
+// readHandSelection resolves which hand card a digit key selects: '1'–'9' are
+// the first nine and '0' is the tenth, the way the digits sit on the keyboard.
+// The hand cannot hold more than maxHandSize, which is what lets one key reach
+// every card — a full hand used to need '1' then '0' for its last one, with the
+// wait that a leading '1' might still become "10". Returns the 0-based hand
+// index, or ok=false to re-prompt.
+func (g *Game) readHandSelection(digit byte) (int, bool) {
+	slot := int(digit - '0')
+	if slot == 0 {
+		slot = maxHandSize
 	}
-	v, ok := g.resolveMultiDigit(choice, uint8(count))
-	if !ok {
+	if slot < 1 || slot > len(g.player.Hand) {
+		fmt.Println("  No card at that position.")
 		return 0, false
 	}
-	return int(v) - 1, true
+	return slot - 1, true
 }

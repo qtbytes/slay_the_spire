@@ -88,10 +88,34 @@ func (g *Game) printCombatState() {
 		// The card itself is left plain. What is worth picking out of a hand is
 		// the figure at the end of the row — what this will hit for, what it
 		// will hold — and a row of coloured names competes with it.
-		fmt.Printf("  %s%2d. [%s] %-20s %s%s%s\n", affordable, i+1, costLabel, name, desc, g.attackDamageTag(c), g.blockGainTag(c))
+		fmt.Printf("  %s%2s. [%s] %-20s %s%s%s\n", affordable, handSlotLabel(i), costLabel, name, desc, g.attackDamageTag(c), g.blockGainTag(c))
 	}
 
-	fmt.Printf("\n  [1-%d] play card   [E] end turn   [V] potion   [M] show map   [D] deck   [L] relics   [P] draw   [I] discard   [X] exhaust\n", len(g.player.Hand))
+	fmt.Printf("\n  %s play card   [E] end turn   [V] potion   [M] show map   [D] deck   [L] relics   [P] draw   [I] discard   [X] exhaust\n", handKeyHint(len(g.player.Hand)))
+}
+
+// handSlotLabel numbers a hand row the way the keyboard reads: 1–9, then 0 for
+// the tenth. A hand never holds more than maxHandSize, so every card in it is
+// one keypress — the tenth used to be "10", two keys with a wait on the first.
+func handSlotLabel(i int) string {
+	if i == maxHandSize-1 {
+		return "0"
+	}
+	return strconv.Itoa(i + 1)
+}
+
+// handKeyHint is the same numbering said once, for the prompt under the hand.
+func handKeyHint(cards int) string {
+	switch {
+	case cards <= 0:
+		return "[—]"
+	case cards == 1:
+		return "[1]"
+	case cards < maxHandSize:
+		return fmt.Sprintf("[1-%d]", cards)
+	default:
+		return "[1-9,0]"
+	}
 }
 
 // printEnemyRoster renders one line per living enemy: name, HP, Block, statuses,
