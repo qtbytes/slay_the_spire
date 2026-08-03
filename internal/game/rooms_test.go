@@ -389,6 +389,30 @@ func TestChooseBossRoom_PromptsWithTheBossName(t *testing.T) {
 	}
 }
 
+// The Secret Portal is the one way to the boss that asks nothing: it has
+// already said the boss is waiting, so the map and the one-option prompt would
+// be a keypress between the player and a door they have gone through.
+func TestApproachBoss_ThePortalGoesStraightIn(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.actMap = actmap.GenerateAct1(core.NewRng(1))
+
+	out := captureStdout(t, func() { g.approachBoss(true) })
+
+	if out != "" {
+		t.Fatalf("expected the portal to walk straight in, got:\n%s", out)
+	}
+
+	// Walking the act up to it is still asked.
+	g.queuedInputs = []uint{1}
+	out = captureStdout(t, func() { g.approachBoss(false) })
+	if !strings.Contains(out, "Choose your path to the Boss:") {
+		t.Fatalf("expected the ordinary approach to prompt, got:\n%s", out)
+	}
+	if len(g.queuedInputs) != 0 {
+		t.Fatal("expected the prompt to consume an input")
+	}
+}
+
 func TestBossIcon(t *testing.T) {
 	cases := map[string]string{
 		"Slime Boss":   "S",

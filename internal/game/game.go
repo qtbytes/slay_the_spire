@@ -1585,9 +1585,9 @@ func (g *Game) runActLoop(current *actmap.MapNode) {
 		// room just played (the pre-boss rest site) is still the restore point: a
 		// quick restart here goes back to it instead of into the boss fight.
 		if g.skipToBoss || current.Floor+1 >= g.actMap.Floors {
+			viaPortal := g.skipToBoss
 			g.skipToBoss = false
-			g.printMapView()
-			g.chooseBossRoom()
+			g.approachBoss(viaPortal)
 			g.autosave(phaseBoss, nil)
 			g.runBoss()
 			if g.player.HP <= 0 {
@@ -1704,6 +1704,21 @@ func (g *Game) nodesOnFloor(floor int) []*actmap.MapNode {
 // option the player must confirm. It exists so the step into the boss is a
 // deliberate one — it is the last point where a quick restart still rewinds to
 // the rest site below, and the last chance to drink an out-of-combat potion.
+// approachBoss is the last step of an act: the map one more time and the prompt
+// that guards the boss's door, which is what stops the fight being walked into
+// and is the last point a quick restart still rewinds to the room before it.
+//
+// The portal is the one way in that asks nothing. It said the boss was waiting,
+// and this is that — the map and a one-option prompt would only be a keypress
+// between the player and a door they have already gone through.
+func (g *Game) approachBoss(viaPortal bool) {
+	if viaPortal {
+		return
+	}
+	g.printMapView()
+	g.chooseBossRoom()
+}
+
 func (g *Game) chooseBossRoom() {
 	fmt.Println("\n  Choose your path to the Boss:")
 	if g.actMap != nil && g.actMap.Boss != "" {
