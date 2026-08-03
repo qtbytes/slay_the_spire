@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -579,12 +580,17 @@ func (t TransformChosenDeckCard) Apply(g *Game) {
 	if g == nil {
 		return
 	}
-	for range t.times() {
-		idx := g.chooseDeckCard("  Choose a card to transform:", "", transformableDeckCards)
-		if idx < 0 {
-			return
+	// All of them at one prompt, off the deck as it stands now — the same shape
+	// as the Astrolabe's three. See pickDeckCardsToTransform for why they are
+	// held as cards.
+	prompt := "  Choose a card to transform:"
+	if n := t.times(); n > 1 {
+		prompt = fmt.Sprintf("  Choose %d cards to transform:", n)
+	}
+	for _, card := range g.pickDeckCardsToTransform(prompt, t.times()) {
+		if idx := slices.Index(g.player.Deck, card); idx >= 0 {
+			g.transformDeckCard(idx)
 		}
-		g.transformDeckCard(idx)
 	}
 }
 

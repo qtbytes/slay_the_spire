@@ -678,6 +678,29 @@ func (g *Game) isColorlessCard(name string) bool {
 	return ok
 }
 
+// pickDeckCardsToTransform asks for count cards at a single prompt and returns
+// what was chosen, as cards rather than as the indices they were picked at:
+// every transform takes its card out of the deck and puts the replacement on
+// the end, which moves the indices after it.
+//
+// One prompt rather than one per card is the whole point. Asked one at a time,
+// the second prompt listed the card the first transform had just made, so a
+// deck could be re-transformed through the effect's own output — and the rows
+// moved under the player between picks.
+func (g *Game) pickDeckCardsToTransform(prompt string, count int) []*core.Card {
+	if g == nil || g.player == nil || count <= 0 {
+		return nil
+	}
+	picks := g.chooseDeckCards(prompt, count, transformableDeckCards)
+	chosen := make([]*core.Card, 0, len(picks))
+	for _, idx := range picks {
+		if idx >= 0 && idx < len(g.player.Deck) && g.player.Deck[idx] != nil {
+			chosen = append(chosen, g.player.Deck[idx])
+		}
+	}
+	return chosen
+}
+
 func (g *Game) transformDeckCard(idx int) bool {
 	if idx < 0 || idx >= len(g.player.Deck) {
 		return false

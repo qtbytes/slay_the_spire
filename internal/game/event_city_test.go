@@ -180,7 +180,7 @@ func TestAugmenter_BecomeTestSubjectTransformsTwoCards(t *testing.T) {
 		mustIroncladCard(t, catalog, "Anger"),
 		mustIroncladCard(t, catalog, "Clash"),
 	}
-	g.queuedInputs = []uint{1, 1} // the first card left standing, twice
+	g.queuedInputs = []uint{1, 2} // both picks off one list, rows that never move
 
 	choice := findChoice(t, NewAugmenterEvent(), "Become Test Subject")
 	if got := len(choice.Actions); got != 1 {
@@ -206,6 +206,36 @@ func TestAugmenter_BecomeTestSubjectTransformsTwoCards(t *testing.T) {
 	}
 	if countDeckCards(g, "Clash") != 1 {
 		t.Fatalf("expected the untouched Clash to remain, deck: %v", g.player.Deck)
+	}
+}
+
+// Both cards are chosen off one list, like the Astrolabe's three: the rows never
+// move under the player, and the card the first transform makes is not offered
+// back as the second pick.
+func TestAugmenter_BothCardsAreChosenFromOneList(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Deck = []*core.Card{
+		mustIroncladCard(t, catalog, "Bash"),
+		mustIroncladCard(t, catalog, "Anger"),
+		mustIroncladCard(t, catalog, "Clash"),
+	}
+	g.queuedInputs = []uint{1, 2}
+
+	out := captureStdout(t, func() {
+		for _, a := range findChoice(t, NewAugmenterEvent(), "Become Test Subject").Actions {
+			a.Apply(g)
+		}
+	})
+
+	if got := strings.Count(out, "Choose 2 cards to transform:"); got != 1 {
+		t.Fatalf("expected one selection prompt, got %d:\n%s", got, out)
+	}
+	if got := strings.Count(out, "Transformed "); got != 2 {
+		t.Fatalf("expected 2 transforms, got %d:\n%s", got, out)
+	}
+	listEnd := strings.Index(out, "Transformed ")
+	if strings.Count(out[:listEnd], "\n    ") != 3 {
+		t.Fatalf("expected the 3-card deck listed once before anything changed, got:\n%s", out)
 	}
 }
 

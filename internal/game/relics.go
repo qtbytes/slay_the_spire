@@ -457,21 +457,7 @@ func (g *Game) applyRelicPickupEffects(relic core.Relic) {
 // be re-transformed through the relic's own output, which is not what the three
 // picks of a single screen do.
 func (g *Game) resolveAstrolabe() {
-	picks := g.chooseDeckCards("  Astrolabe: choose 3 cards to Transform, then Upgrade:", 3, transformableDeckCards)
-	if len(picks) == 0 {
-		return
-	}
-
-	// Held as cards rather than as the indices they were picked at: each
-	// transform takes a card out of the deck and puts the replacement on the end,
-	// which moves every index after it.
-	chosen := make([]*core.Card, 0, len(picks))
-	for _, idx := range picks {
-		if idx >= 0 && idx < len(g.player.Deck) && g.player.Deck[idx] != nil {
-			chosen = append(chosen, g.player.Deck[idx])
-		}
-	}
-	for _, card := range chosen {
+	for _, card := range g.pickDeckCardsToTransform("  Astrolabe: choose 3 cards to Transform, then Upgrade:", 3) {
 		idx := slices.Index(g.player.Deck, card)
 		if idx < 0 || !g.transformDeckCard(idx) {
 			continue
