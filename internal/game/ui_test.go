@@ -1116,3 +1116,45 @@ func TestCombatLog_MarksEveryTurnBoundary(t *testing.T) {
 		at += i + len(marker)
 	}
 }
+
+// Block is announced before it lands, so whatever answers the gain — Juggernaut
+// throwing the Block straight back — reads under the line that caused it rather
+// than above it.
+func TestBlockIsAnnouncedBeforeWhatAnswersIt(t *testing.T) {
+	t.Run("from a card", func(t *testing.T) {
+		g, catalog := newTestGame(t)
+		g.foes = []*en.Enemy{newDummyEnemy(50)}
+		g.player.AddPower(core.PowerJuggernaut, 5)
+		g.player.Hand = []*core.Card{mustBlockCard(t, catalog, "Defend")}
+		g.player.Energy = 3
+
+		out := captureStdout(t, func() { g.playCard(0) })
+
+		gain := strings.Index(out, "gains 5 Block. (5)")
+		answer := strings.Index(out, "Juggernaut deals 5 damage.")
+		if gain < 0 || answer < 0 {
+			t.Fatalf("expected the Block and Juggernaut's answer, got:\n%s", out)
+		}
+		if gain > answer {
+			t.Fatalf("expected the Block line before Juggernaut's, got:\n%s", out)
+		}
+	})
+
+	t.Run("from a power", func(t *testing.T) {
+		g, _ := newTestGame(t)
+		g.foes = []*en.Enemy{newDummyEnemy(50)}
+		g.player.AddPower(core.PowerJuggernaut, 5)
+		g.player.AddPower(core.PowerMetallicize, 4)
+
+		out := captureStdout(t, func() { g.player.TickPowersEndOfTurn(g) })
+
+		grant := strings.Index(out, "Metallicize grants 4 Block.")
+		answer := strings.Index(out, "Juggernaut deals 5 damage.")
+		if grant < 0 || answer < 0 {
+			t.Fatalf("expected the Metallicize grant and Juggernaut's answer, got:\n%s", out)
+		}
+		if grant > answer {
+			t.Fatalf("expected Metallicize's line before Juggernaut's, got:\n%s", out)
+		}
+	})
+}

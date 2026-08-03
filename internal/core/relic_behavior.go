@@ -358,8 +358,8 @@ type theAbacusBehavior struct{ BaseRelicBehavior }
 func (theAbacusBehavior) OnDrawPileShuffled(ctx RelicContext) {
 	// Raw, like the Ornamental Fan's: a relic's Block is not a card's, so no
 	// Dexterity is paid on it.
-	ctx.Player().GainRawBlock(6)
 	fmt.Println("  The Abacus grants 6 Block.")
+	ctx.Player().GainRawBlock(6)
 }
 
 // sundialBehavior grants 2 Energy on every 3rd shuffle.
@@ -535,8 +535,8 @@ func (b *ornamentalFanBehavior) OnCardResolved(ctx RelicContext, cardType CardTy
 	b.count++
 	if b.count >= 3 {
 		b.count = 0
-		ctx.Player().GainRawBlock(4)
 		fmt.Println("  Ornamental Fan grants 4 Block.")
+		ctx.Player().GainRawBlock(4)
 	}
 }
 
@@ -790,8 +790,8 @@ type hornCleatBehavior struct{ BaseRelicBehavior }
 
 func (hornCleatBehavior) OnPlayerTurnStart(ctx RelicContext) {
 	if ctx.Player().CombatTurnCount == 2 {
-		ctx.Player().GainRawBlock(14)
 		fmt.Println("  Horn Cleat grants 14 Block.")
+		ctx.Player().GainRawBlock(14)
 	}
 }
 
@@ -800,8 +800,8 @@ type captainsWheelBehavior struct{ BaseRelicBehavior }
 
 func (captainsWheelBehavior) OnPlayerTurnStart(ctx RelicContext) {
 	if ctx.Player().CombatTurnCount == 3 {
-		ctx.Player().GainRawBlock(18)
 		fmt.Println("  Captain's Wheel grants 18 Block.")
+		ctx.Player().GainRawBlock(18)
 	}
 }
 
@@ -823,8 +823,8 @@ type orichalcumBehavior struct{ BaseRelicBehavior }
 
 func (orichalcumBehavior) OnPlayerTurnEnd(ctx RelicContext) {
 	if ctx.Player().Block == 0 {
-		ctx.Player().GainRawBlock(6)
 		fmt.Println("  Orichalcum grants 6 Block.")
+		ctx.Player().GainRawBlock(6)
 	}
 }
 

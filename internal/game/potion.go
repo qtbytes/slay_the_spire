@@ -520,8 +520,8 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 
 	case "Block Potion":
 		block := 12 * potency
-		g.player.GainRawBlock(uint(block))
 		fmt.Printf("  Block Potion grants %d Block.\n", block)
+		g.player.GainRawBlock(uint(block))
 		used = true
 
 	case "Blood Potion":

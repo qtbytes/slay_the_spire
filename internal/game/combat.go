@@ -245,8 +245,8 @@ func (g *Game) installCombatHooks() {
 	// figure. Everything else that hands the player Block — Metallicize, Feel No
 	// Pain, a relic, a potion — announces itself under its own name and does not
 	// come through here.
-	g.player.OnCardBlockGained = func(amount int) {
-		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, amount, g.player.Block)
+	g.player.OnCardBlockGained = func(amount, total int) {
+		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, amount, total)
 	}
 
 	// Hand Drill: when the player's attack breaks an enemy's Block, apply 2
@@ -1864,8 +1864,8 @@ func (g *Game) HandleUserTurn() {
 	if g.player.NextTurnBlock > 0 {
 		promised := g.player.NextTurnBlock
 		g.player.NextTurnBlock = 0
-		g.player.GainRawBlock(uint(promised))
 		fmt.Printf("  Self-Forming Clay hardens into %d Block.\n", promised)
+		g.player.GainRawBlock(uint(promised))
 	}
 	if g.player.NoBlockFromCardsTurns > 0 {
 		g.player.NoBlockFromCardsTurns--

@@ -321,8 +321,8 @@ func (p *ritualPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 type metallicizePower struct{ BasePower }
 
 func (p *metallicizePower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
-	owner.GainRawBlock(uint(p.Stacks))
 	fmt.Printf("  Metallicize grants %d Block.\n", p.Stacks)
+	owner.GainRawBlock(uint(p.Stacks))
 }
 
 // Berserk: at the start of each turn, gain Energy equal to the stack count.
@@ -368,8 +368,8 @@ func (p *darkEmbracePower) OnCardExhausted(_ *Combatant, ctx PowerContext) {
 type feelNoPainPower struct{ BasePower }
 
 func (p *feelNoPainPower) OnCardExhausted(owner *Combatant, _ PowerContext) {
-	owner.GainRawBlock(uint(p.Stacks))
 	fmt.Printf("  Feel No Pain grants %d Block.\n", p.Stacks)
+	owner.GainRawBlock(uint(p.Stacks))
 }
 
 // Fire Breathing: whenever a Status or Curse is drawn, deal Stacks damage to all enemies.
@@ -601,8 +601,8 @@ func (p *platedArmorPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 	if p.Stacks <= 0 {
 		return
 	}
-	owner.GainRawBlock(uint(p.Stacks))
 	fmt.Printf("  Plated Armor grants %s %d Block.\n", owner.Name, p.Stacks)
+	owner.GainRawBlock(uint(p.Stacks))
 }
 
 // panacheCardsPerBlast is how many cards a turn Panache waits for.
@@ -684,8 +684,8 @@ func (p *malleablePower) OnAttackResolved(owner *Combatant, _ PowerContext, _ *C
 	if p.Stacks <= 0 {
 		return
 	}
-	owner.GainRawBlock(uint(p.Stacks))
 	fmt.Printf("  Malleable grants %s %d Block.\n", owner.Name, p.Stacks)
+	owner.GainRawBlock(uint(p.Stacks))
 	p.Stacks++
 }
 

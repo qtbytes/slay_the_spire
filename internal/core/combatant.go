@@ -65,9 +65,11 @@ type Combatant struct {
 	OnGainBlock  func(amount uint)
 	OnLoseHP     func(amount int)
 	// OnCardBlockGained fires for Block a card granted, once per gain and with
-	// the Dexterity already in it — the driver announces the player's on it. Only
-	// the player has one: an enemy's Block speaks through the move that raised it.
-	OnCardBlockGained func(amount int)
+	// the Dexterity already in it — the driver announces the player's on it. It
+	// fires just before the Block lands, so total is what the owner is about to
+	// stand behind rather than what they hold now. Only the player has one: an
+	// enemy's Block speaks through the move that raised it.
+	OnCardBlockGained func(amount, total int)
 	// OnLoseHPFromAttack fires only when an attack is what took the HP off, so
 	// triggers that react to being *attacked* (Mad Gremlin's Angry) ignore
 	// potion, power, and reflected damage, which reach OnLoseHP alone. Unlike
@@ -853,13 +855,16 @@ func (r *Combatant) GainBlock(block uint) {
 	if b <= 0 {
 		return
 	}
-	r.GainRawBlock(uint(b))
 	// Announced per gain rather than totalled once the card has finished, so a
 	// card that grants Block in instalments (Second Wind, one per card it burns)
-	// reads as the instalments it paid.
+	// reads as the instalments it paid — and announced before the Block lands,
+	// so whatever answers the gain (Juggernaut) reads under the line that caused
+	// it rather than above it. The total is passed in for that reason: the Block
+	// it names has not been added yet.
 	if r.OnCardBlockGained != nil {
-		r.OnCardBlockGained(b)
+		r.OnCardBlockGained(b, int(r.Block)+b)
 	}
+	r.GainRawBlock(uint(b))
 }
 
 func (r *Combatant) BeginAttackSequence() {
