@@ -1735,6 +1735,11 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 // Burn goes off, so that the Block they just gave is what the Burn lands on and
 // the Plated Armor is not dented by damage its own Block absorbed.
 func (g *Game) endPlayerTurn() {
+	// The other side of the "── Your turn ──" marker: everything below is the
+	// turn being put away — Orichalcum, Metallicize, the Burn still in hand —
+	// and without the line it reads as a tail on the last card played.
+	fmt.Println("\n  ── You end your turn ──")
+
 	// End-of-turn effects are no longer "during your turn": a Weak that Doubt
 	// inflicts here is meant for the turn to come, so it must not start armed.
 	g.player.TurnActive = false
@@ -2171,6 +2176,10 @@ func (g *Game) combatWon() bool {
 // following player turn. Debuff durations tick at the end (the asymmetric enemy
 // tick). Sleeping Lagavulin keeps its Metallicize shield.
 func (g *Game) runEnemyTurns() {
+	// The third marker, and the one the player reads fastest: what follows is
+	// being done to them rather than by them.
+	fmt.Println("\n  ── Enemy turn ──")
+
 	// One pass before anyone acts. Shedding inside the action loop instead threw
 	// away Block an ally had just granted: the Centurion protects the Mystic,
 	// and the Mystic's own turn, moments later in the same phase, wiped it.

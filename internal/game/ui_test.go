@@ -1090,3 +1090,29 @@ func TestEventChoiceText_PrefersDescriptionThenActions(t *testing.T) {
 		t.Fatalf("expected an empty choice to read as nothing happening, got %q", got)
 	}
 }
+
+// The markers are the spine of the combat log: whose turn it is, and where it
+// changed hands. Without the last two, everything the turn's end sets off —
+// Orichalcum, Metallicize, a Burn — reads as a tail on the last card played.
+func TestCombatLog_MarksEveryTurnBoundary(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+	g.player.HP, g.player.MAX_HP = 400, 400
+	g.queuedKeys = []byte{keyEndTurn, keyEndTurn}
+
+	out := captureStdout(t, func() { g.runCombat() })
+
+	at := 0
+	for _, marker := range []string{
+		"── Your turn ──",
+		"── You end your turn ──",
+		"── Enemy turn ──",
+		"── Your turn ──",
+	} {
+		i := strings.Index(out[at:], marker)
+		if i < 0 {
+			t.Fatalf("expected %q after position %d, got:\n%s", marker, at, out)
+		}
+		at += i + len(marker)
+	}
+}
