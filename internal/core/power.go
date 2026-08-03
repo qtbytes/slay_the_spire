@@ -314,10 +314,14 @@ func (p *ritualPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 }
 
 // Metallicize: at the end of each turn, gain Block equal to the stack count.
+//
+// Raw, like every other Block a power hands out: Dexterity and Frail are the
+// card's business (see GainBlock), and Metallicize is not a card being played —
+// its 4 is 4 whatever the player's Dexterity is.
 type metallicizePower struct{ BasePower }
 
 func (p *metallicizePower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
-	owner.GainBlock(uint(p.Stacks))
+	owner.GainRawBlock(uint(p.Stacks))
 	fmt.Printf("  Metallicize grants %d Block.\n", p.Stacks)
 }
 
@@ -364,7 +368,7 @@ func (p *darkEmbracePower) OnCardExhausted(_ *Combatant, ctx PowerContext) {
 type feelNoPainPower struct{ BasePower }
 
 func (p *feelNoPainPower) OnCardExhausted(owner *Combatant, _ PowerContext) {
-	owner.GainBlock(uint(p.Stacks))
+	owner.GainRawBlock(uint(p.Stacks))
 	fmt.Printf("  Feel No Pain grants %d Block.\n", p.Stacks)
 }
 
@@ -416,7 +420,7 @@ type ragePower struct{ BasePower }
 
 func (p *ragePower) OnCardPlayed(owner *Combatant, _ PowerContext, cardType CardType) {
 	if cardType == TypeAttack {
-		owner.GainBlock(uint(p.Stacks))
+		owner.GainRawBlock(uint(p.Stacks))
 	}
 }
 func (p *ragePower) OnEndOfTurn(_ *Combatant, _ PowerContext) { p.Stacks = 0 }

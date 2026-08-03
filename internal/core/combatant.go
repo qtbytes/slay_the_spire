@@ -840,6 +840,10 @@ func (r *Combatant) CalcBlock(base int) int {
 	return b
 }
 
+// GainBlock is Block a card grants, and only a card: Dexterity, Frail and the
+// no-block-from-cards lock all apply to it. Everything else that hands out Block
+// — a power (Metallicize, Feel No Pain, Rage), a relic, a potion, an enemy's own
+// move — calls GainRawBlock and gets exactly the number it names.
 func (r *Combatant) GainBlock(block uint) {
 	b := r.CalcBlock(int(block))
 	if b <= 0 {

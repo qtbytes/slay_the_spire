@@ -1779,3 +1779,66 @@ func TestSneckoEye_DrawsTwoExtraCardsEachTurn(t *testing.T) {
 		t.Fatalf("expected Snecko Eye to draw 2 more (7 cards), got %d", eye)
 	}
 }
+
+// Dexterity and Frail are the card's business. A power that hands out Block
+// hands out the number it names, whatever the player's Dexterity — the
+// Metallicize on the status bar and the Block on it must agree.
+func TestPowerBlockIgnoresDexterityAndFrail(t *testing.T) {
+	t.Run("Metallicize", func(t *testing.T) {
+		g, _ := newTestGame(t)
+		g.player.Dexterity = 2
+		g.player.AddPower(core.PowerMetallicize, 4)
+		g.player.Block = 0
+
+		captureStdout(t, func() { g.player.TickPowersEndOfTurn(g) })
+
+		if got := g.player.Block; got != 4 {
+			t.Fatalf("expected Metallicize 4 to grant exactly 4 Block at Dex 2, got %d", got)
+		}
+	})
+
+	t.Run("Feel No Pain", func(t *testing.T) {
+		g, catalog := newTestGame(t)
+		g.player.Dexterity = 2
+		g.player.AddPower(core.PowerFeelNoPain, 3)
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Defend")}
+		g.player.Block = 0
+
+		captureStdout(t, func() { g.ExhaustHandCard(0) })
+
+		if got := g.player.Block; got != 3 {
+			t.Fatalf("expected Feel No Pain 3 to grant exactly 3 Block at Dex 2, got %d", got)
+		}
+	})
+
+	t.Run("Rage", func(t *testing.T) {
+		g, catalog := newTestGame(t)
+		g.player.Dexterity = 2
+		g.player.AddPower(core.PowerRage, 3)
+		g.foes = []*en.Enemy{newDummyEnemy(50)}
+		g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+		g.player.Energy = 3
+		g.player.Block = 0
+
+		captureStdout(t, func() { g.playCard(0) })
+
+		if got := g.player.Block; got != 3 {
+			t.Fatalf("expected Rage 3 to grant exactly 3 Block at Dex 2, got %d", got)
+		}
+	})
+
+	// Frail is the same rule from the other side: it cuts a card's Block, not a
+	// power's.
+	t.Run("Frail", func(t *testing.T) {
+		g, _ := newTestGame(t)
+		g.player.AddPower(core.PowerFrail, 2)
+		g.player.AddPower(core.PowerMetallicize, 4)
+		g.player.Block = 0
+
+		captureStdout(t, func() { g.player.TickPowersEndOfTurn(g) })
+
+		if got := g.player.Block; got != 4 {
+			t.Fatalf("expected Frail to leave Metallicize's 4 Block alone, got %d", got)
+		}
+	})
+}

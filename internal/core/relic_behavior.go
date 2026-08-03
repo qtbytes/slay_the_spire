@@ -356,7 +356,9 @@ func (b *nunchakuBehavior) OnCardResolved(ctx RelicContext, cardType CardType) {
 type theAbacusBehavior struct{ BaseRelicBehavior }
 
 func (theAbacusBehavior) OnDrawPileShuffled(ctx RelicContext) {
-	ctx.Player().GainBlock(6)
+	// Raw, like the Ornamental Fan's: a relic's Block is not a card's, so no
+	// Dexterity is paid on it.
+	ctx.Player().GainRawBlock(6)
 	fmt.Println("  The Abacus grants 6 Block.")
 }
 
