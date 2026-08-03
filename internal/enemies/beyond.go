@@ -137,7 +137,7 @@ func NewDarkling(rng *core.Rng, canChomp bool) *Enemy {
 			{
 				// index 2
 				Name:   "Harden",
-				Intent: IntentBuffDefend,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.GainBlock(12)
 					fmt.Printf("  %v hardens. (Block %d)\n", e.Name, e.Block)
@@ -146,7 +146,7 @@ func NewDarkling(rng *core.Rng, canChomp bool) *Enemy {
 			{
 				// index 3
 				Name:   "Half-Dead",
-				Intent: IntentStun,
+				Intent: IntentUnknown,
 				Effect: func(e *Enemy, _ *core.Role) {
 					fmt.Printf("  %v lies broken, held together by the Life Link.\n", e.Name)
 				},

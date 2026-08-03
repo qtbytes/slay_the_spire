@@ -237,7 +237,7 @@ func TestLagavulin_WakingOnItsOwnAttacksImmediately(t *testing.T) {
 
 	// Three undisturbed sleep turns; the third ends with the enemy awake.
 	for turn := 1; turn <= 3; turn++ {
-		if got := lagavulin.Intent(g.player); got != "Sleep (Buff)" {
+		if got := lagavulin.Intent(g.player); got != "Sleep" {
 			t.Fatalf("turn %d: expected Lagavulin asleep, got %q", turn, got)
 		}
 		captureStdout(t, func() { lagavulin.TakeTurn(g.player, g.rng) })
@@ -330,7 +330,7 @@ func TestHexaghostDividerUsesCurrentPlayerHP(t *testing.T) {
 	before := g.player.HP
 
 	divider := boss.Intent(g.player)
-	if divider != "Activate (Buff)" {
+	if divider != "Activate (Unknown)" {
 		t.Fatalf("expected opening intent Activate, got %q", divider)
 	}
 
@@ -434,7 +434,7 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 		g.player.DiscardPile = nil
 	}
 
-	if got := boss.Intent(g.player); got != "Inferno (Attack) — 4 * 6" {
+	if got := boss.Intent(g.player); got != "Inferno (Attack/Debuff) — 4 * 6" {
 		t.Fatalf("expected Inferno intent, got %q", got)
 	}
 
@@ -453,7 +453,7 @@ func TestHexaghostInfernoAddsBurnsAndEmpowersFutureSearBurns(t *testing.T) {
 	}
 	g.player.DiscardPile = nil
 
-	if got := boss.Intent(g.player); got != "Sear (Attack) — 8 dmg" {
+	if got := boss.Intent(g.player); got != "Sear (Attack/Debuff) — 8 dmg" {
 		t.Fatalf("expected next intent Sear with Strength scaling, got %q", got)
 	}
 
@@ -510,7 +510,7 @@ func TestGuardianShiftsFromAttackSequence(t *testing.T) {
 	player.DealDamage(&boss.Combatant, 30) // 30 unblocked damage == shift threshold
 	boss.EndAttackSequence()
 
-	if got := boss.Intent(&core.Role{}); got != "Defensive Mode (Buff/Defend)" {
+	if got := boss.Intent(&core.Role{}); got != "Defensive Mode (Buff)" {
 		t.Fatalf("expected Guardian queued into Defensive Mode after attack-sequence damage, got %q", got)
 	}
 }
@@ -525,7 +525,7 @@ func TestGuardianShiftsToDefensiveModeAtThreshold(t *testing.T) {
 	boss := en.NewGuardian(core.NewRng(1))
 	player := guardianAttacker()
 
-	if got := boss.Intent(&core.Role{}); got != "Charging Up (Buff/Defend)" {
+	if got := boss.Intent(&core.Role{}); got != "Charging Up (Defend)" {
 		t.Fatalf("expected opening intent Charging Up, got %q", got)
 	}
 	if got := boss.PowerAmount(core.PowerModeShift); got != 30 {
@@ -544,7 +544,7 @@ func TestGuardianShiftsToDefensiveModeAtThreshold(t *testing.T) {
 	player.DealDamage(&boss.Combatant, 18)
 
 	// Hitting 0 only redirects the intent. The Guardian is not curled up yet.
-	if got := boss.Intent(&core.Role{}); got != "Defensive Mode (Buff/Defend)" {
+	if got := boss.Intent(&core.Role{}); got != "Defensive Mode (Buff)" {
 		t.Fatalf("expected the shift to interrupt Fierce Bash with Defensive Mode, got %q", got)
 	}
 	if boss.HasPower(core.PowerModeShift) {
@@ -640,7 +640,7 @@ func TestGuardianTwinSlamReturnsToOffensiveMode(t *testing.T) {
 	// Force defensive mode.
 	guardianAttacker().DealDamage(&boss.Combatant, 30)
 
-	if got := boss.Intent(g.player); got != "Defensive Mode (Buff/Defend)" {
+	if got := boss.Intent(g.player); got != "Defensive Mode (Buff)" {
 		t.Fatalf("expected Defensive Mode after defensive shift, got %q", got)
 	}
 

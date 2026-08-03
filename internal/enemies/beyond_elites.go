@@ -255,7 +255,7 @@ func NewReptomancer(rng *core.Rng) *Enemy {
 			{
 				// index 2
 				Name:   "Summon",
-				Intent: IntentBuff,
+				Intent: IntentUnknown,
 				Effect: func(e *Enemy, _ *core.Role) {
 					if livingDaggers(e) >= reptomancerMaxDaggers {
 						fmt.Printf("  %v has no room for another Dagger.\n", e.Name)

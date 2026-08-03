@@ -173,7 +173,7 @@ func NewBronzeOrb(rng *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Support Beam",
-				Intent: IntentBuffDefend,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					ward := livingAlly(e, "Bronze Automaton")
 					if ward == nil {

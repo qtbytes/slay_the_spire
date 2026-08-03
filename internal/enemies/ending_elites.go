@@ -81,7 +81,7 @@ func NewSpireShield(rng *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Fortify",
-				Intent: IntentBuffDefend,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					forEachTeamMember(e, func(member *Enemy) {
 						member.GainBlock(fortifyBlock)

@@ -923,7 +923,7 @@ func NewShieldGremlin(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Protect",
-				Intent: IntentBuff,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					var targets []*Enemy
 					if e.Allies != nil {
@@ -1228,7 +1228,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 			{
 				// index 2
 				Name:   "Smoke Bomb",
-				Intent: IntentBuff,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.GainBlock(6)
 					fmt.Printf("  %v prepares to flee!\n", e.Name)
@@ -1237,7 +1237,7 @@ func NewLooter(rng *core.Rng) *Enemy {
 			{
 				// index 3
 				Name:   "Escape",
-				Intent: IntentBuff,
+				Intent: IntentEscape,
 				Effect: func(e *Enemy, _ *core.Role) {
 					fmt.Printf("  %v escapes into the darkness!\n", e.Name)
 					e.GoldStolen = 0

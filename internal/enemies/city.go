@@ -421,7 +421,7 @@ func NewSphericGuardian(_ *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Activate",
-				Intent: IntentBuffDefend,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.GainBlock(25)
 					fmt.Printf("  %v hardens its shell. (Block %d)\n", e.Name, e.Block)
@@ -650,7 +650,7 @@ func NewCenturion(rng *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Protect",
-				Intent: IntentBuffDefend,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					ward := livingAlly(e, "Mystic")
 					if ward == nil {
@@ -863,7 +863,7 @@ func NewMugger(rng *core.Rng) *Enemy {
 			{
 				// index 2
 				Name:   "Smoke Bomb",
-				Intent: IntentBuff,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.GainBlock(11)
 					fmt.Printf("  %v prepares to flee!\n", e.Name)
@@ -872,7 +872,7 @@ func NewMugger(rng *core.Rng) *Enemy {
 			{
 				// index 3
 				Name:   "Escape",
-				Intent: IntentBuff,
+				Intent: IntentEscape,
 				Effect: func(e *Enemy, _ *core.Role) {
 					fmt.Printf("  %v escapes into the darkness!\n", e.Name)
 					e.GoldStolen = 0
@@ -985,7 +985,7 @@ func NewRomeo(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Mock",
-				Intent: IntentBuff,
+				Intent: IntentUnknown,
 				Effect: func(e *Enemy, target *core.Role) {
 					// Pure taunt: it costs the player nothing but the turn.
 				},

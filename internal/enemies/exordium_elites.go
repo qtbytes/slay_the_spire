@@ -139,7 +139,7 @@ func newLagavulin(rng *core.Rng, asleep bool) *Enemy {
 			{
 				// index 0: Sleep
 				Name:   "Sleep",
-				Intent: IntentBuff,
+				Intent: IntentSleep,
 				Effect: func(e *Enemy, _ *core.Role) {
 					fmt.Printf("  %v sleeps...\n", e.Name)
 				},

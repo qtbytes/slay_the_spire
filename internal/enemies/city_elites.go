@@ -75,7 +75,7 @@ func NewGremlinLeader(rng *core.Rng) *Enemy {
 			{
 				// index 0
 				Name:   "Encourage",
-				Intent: IntentBuff,
+				Intent: IntentBuffDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					for _, ally := range livingAllies(e) {
 						ally.ApplyBuff(&ally.Combatant, core.BuffStrength, 3)

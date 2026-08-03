@@ -56,7 +56,7 @@ func NewSlimeBoss(rng *core.Rng) *Enemy {
 			},
 			{
 				Name:   "Preparing",
-				Intent: IntentBuff,
+				Intent: IntentUnknown,
 				Effect: func(e *Enemy, _ *core.Role) {
 					fmt.Printf("  %v is preparing a massive slam!\n", e.Name)
 				},
@@ -137,7 +137,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 		actions: []EnemyAction{
 			{
 				Name:   "Activate",
-				Intent: IntentBuff,
+				Intent: IntentUnknown,
 				Effect: func(e *Enemy, _ *core.Role) {
 					fmt.Printf("  %v ignites its ghostly flames.\n", e.Name)
 				},
@@ -168,7 +168,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 			},
 			{
 				Name:   "Sear",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					e.DealDamage(&target.Combatant, 6)
 					target.DiscardPile = append(target.DiscardPile, makeBurn(infernoUsed))
@@ -196,7 +196,7 @@ func NewHexaghost(rng *core.Rng) *Enemy {
 			},
 			{
 				Name:   "Inferno",
-				Intent: IntentAttack,
+				Intent: IntentAttackDebuff,
 				Effect: func(e *Enemy, target *core.Role) {
 					for range 6 {
 						e.DealDamage(&target.Combatant, 2)
@@ -261,7 +261,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 		actions: []EnemyAction{
 			{
 				Name:   "Charging Up",
-				Intent: IntentBuffDefend,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.GainBlock(9)
 					fmt.Printf("  %v charges up and gains 9 Block.\n", e.Name)
@@ -301,7 +301,7 @@ func NewGuardian(rng *core.Rng) *Enemy {
 			},
 			{
 				Name:   "Defensive Mode",
-				Intent: IntentBuffDefend,
+				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
 					e.GainBlock(20)
 					e.AddPower(core.PowerSharpHide, sharpHideDamage)

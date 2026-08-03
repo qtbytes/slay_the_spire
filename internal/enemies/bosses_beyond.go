@@ -71,7 +71,7 @@ func NewAwakenedOne(rng *core.Rng) *Enemy {
 			{
 				// index 2
 				Name:   "Rebirth",
-				Intent: IntentBuff,
+				Intent: IntentUnknown,
 				Effect: func(e *Enemy, _ *core.Role) {
 					stage = 2
 					prevIdx, streak = -1, 0
@@ -290,7 +290,7 @@ func NewDeca(_ *core.Rng) *Enemy {
 			{
 				// index 1
 				Name:   "Square of Protection",
-				Intent: IntentBuffDefend,
+				Intent: IntentDefend,
 				Effect: func(e *Enemy, _ *core.Role) {
 					forEachTeamMember(e, func(member *Enemy) {
 						member.GainBlock(16)
