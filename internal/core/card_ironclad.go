@@ -250,7 +250,17 @@ func init() {
 			}
 		},
 		"Entrench": func(g GameState, r *Role, _ *Combatant, card *Card) {
-			r.Block *= 2
+			if r.Block == 0 {
+				return
+			}
+			// Raw, and deliberately so: Entrench doubles the Block already
+			// standing rather than granting Block of its own, which is why
+			// Dexterity, Frail and a Panic Button's lock all pass it by. Written
+			// as a gain rather than as `r.Block *= 2` so it is a Block gain like
+			// any other — Juggernaut answers it, and it is announced. Said before
+			// the Block lands, so what answers it reads underneath.
+			fmt.Printf("  Entrench doubles your Block to %d.\n", r.Block*2)
+			r.GainRawBlock(r.Block)
 		},
 		"Evolve": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			r.AddPower(PowerEvolve, upgradedValue(card, 1, 2))

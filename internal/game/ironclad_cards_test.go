@@ -2334,3 +2334,69 @@ func TestSecondWind_FeelNoPainsBlockIsItsOwn(t *testing.T) {
 		t.Fatalf("expected 2×3 Feel No Pain + 2×5 Second Wind = 16 Block, got %d", got)
 	}
 }
+
+// Entrench doubles the Block already standing rather than granting Block of its
+// own, so it is a Block gain like any other — Juggernaut answers it, and it says
+// what it did before the answer comes.
+func TestEntrench_DoublesBlockAndTriggersJuggernaut(t *testing.T) {
+	g, catalog := newTestGame(t)
+	foe := newDummyEnemy(50)
+	g.foes = []*en.Enemy{foe}
+	g.player.AddPower(core.PowerJuggernaut, 7)
+	g.player.Block = 20
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Entrench")}
+	g.player.Energy = 3
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.Block; got != 40 {
+		t.Fatalf("expected 20 Block doubled to 40, got %d", got)
+	}
+	if foe.HP != 43 {
+		t.Fatalf("expected Juggernaut to answer the gain for 7 (50 → 43), got HP %d", foe.HP)
+	}
+	said := strings.Index(out, "Entrench doubles your Block to 40.")
+	answered := strings.Index(out, "Juggernaut deals 7 damage.")
+	if said < 0 || answered < 0 {
+		t.Fatalf("expected Entrench's line and Juggernaut's, got:\n%s", out)
+	}
+	if said > answered {
+		t.Fatalf("expected Entrench to speak before Juggernaut answers, got:\n%s", out)
+	}
+}
+
+// The Block it doubles is Block already gained, so nothing that prices a card's
+// Block touches it: not Dexterity, not Frail, and not the lock a Panic Button
+// leaves behind.
+func TestEntrench_IgnoresWhatPricesACardsBlock(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Dexterity = 3
+	g.player.AddPower(core.PowerFrail, 2)
+	g.player.NoBlockFromCardsTurns = 2 // a Panic Button played last turn
+	g.player.Block = 30
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Entrench")}
+	g.player.Energy = 3
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.Block; got != 60 {
+		t.Fatalf("expected a plain doubling to 60, got %d", got)
+	}
+}
+
+// With nothing to double it does nothing, and does not say it did.
+func TestEntrench_SaysNothingWithNoBlockToDouble(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Block = 0
+	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Entrench")}
+	g.player.Energy = 3
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if g.player.Block != 0 {
+		t.Fatalf("expected no Block, got %d", g.player.Block)
+	}
+	if strings.Contains(out, "Entrench doubles") {
+		t.Fatalf("expected no doubling line, got:\n%s", out)
+	}
+}
