@@ -623,19 +623,39 @@ func (g *Game) removeDeckCardAt(idx int) bool {
 	return true
 }
 
-func (g *Game) randomTransformTarget(excludeName string) (*core.Card, bool) {
-	if g.catalog == nil || g.player == nil || g.player.Pool == nil {
+func (g *Game) randomTransformTarget(card *core.Card) (*core.Card, bool) {
+	if g.catalog == nil || g.player == nil || card == nil {
 		return nil, false
 	}
 
-	pool := make([]core.CardData, 0, len(g.player.Pool.Common)+len(g.player.Pool.Uncommon)+len(g.player.Pool.Rare))
-	pool = append(pool, g.player.Pool.Common...)
-	pool = append(pool, g.player.Pool.Uncommon...)
-	pool = append(pool, g.player.Pool.Rare...)
+	// Which pool answers is the card's own: a Curse becomes another Curse and a
+	// Colorless card another Colorless, so neither is a way of trading rubbish
+	// for a class card. Everything else draws from the class pool, where the
+	// three rarities are pooled together rather than rolled between — a Rare is
+	// as likely as a Common, which is the whole appeal of transforming.
+	//
+	// Basic cards are in none of these pools, so a Strike never comes back as a
+	// Strike, and the card being transformed is never a candidate for what it
+	// turns into.
+	var pool []core.CardData
+	switch {
+	case card.Type == core.TypeCurse:
+		pool = g.randomCursePool()
+	case g.isColorlessCard(card.Name):
+		pool = g.catalog.ColorlessRewards()
+	default:
+		if g.player.Pool == nil {
+			return nil, false
+		}
+		pool = make([]core.CardData, 0, len(g.player.Pool.Common)+len(g.player.Pool.Uncommon)+len(g.player.Pool.Rare))
+		pool = append(pool, g.player.Pool.Common...)
+		pool = append(pool, g.player.Pool.Uncommon...)
+		pool = append(pool, g.player.Pool.Rare...)
+	}
 
 	candidates := make([]core.CardData, 0, len(pool))
 	for _, data := range pool {
-		if data.Name != excludeName {
+		if data.Name != card.Name {
 			candidates = append(candidates, data)
 		}
 	}
@@ -647,24 +667,40 @@ func (g *Game) randomTransformTarget(excludeName string) (*core.Card, bool) {
 	return core.NewCard(data, core.ResolveCardEffect(data.Name)), true
 }
 
+// isColorlessCard reports whether a name belongs to the Colorless set, which is
+// what decides a Transform's pool for it — and cannot be read off the card,
+// since a Colorless card wears the same rarities as a class card.
+func (g *Game) isColorlessCard(name string) bool {
+	if g == nil || g.catalog == nil {
+		return false
+	}
+	_, ok := core.FindCard(g.catalog.Colorless, name)
+	return ok
+}
+
 func (g *Game) transformDeckCard(idx int) bool {
 	if idx < 0 || idx >= len(g.player.Deck) {
 		return false
 	}
 	oldCard := g.player.Deck[idx]
-	newCard, ok := g.randomTransformTarget(oldCard.Name)
+	newCard, ok := g.randomTransformTarget(oldCard)
 	if !ok {
 		return false
 	}
 	// Remove the original card and append the transformed card at the end of
 	// the deck, rather than replacing it in place.
 	g.player.Deck = append(g.player.Deck[:idx], g.player.Deck[idx+1:]...)
-	g.player.Deck = append(g.player.Deck, newCard)
 	fmt.Printf("  Transformed %s into %s.\n", oldCard.Name, newCard.Name)
-	// What comes out of a Transform is a card added to the deck, and the relics
-	// that answer that answer this: an egg hatches over it, and the Ceramic Fish
-	// pays for it. A Pandora's Box under a Toxic Egg is six upgraded Skills.
-	g.cardEnteredDeck(newCard)
+	// What comes out of a Transform is a card obtained, and it comes through the
+	// same door as any other: an Omamori may swallow the Curse a Curse turned
+	// into, an egg hatches over it, the Ceramic Fish pays for it, and Darkstone
+	// Periapt takes its Max HP off a Curse. A Pandora's Box under a Toxic Egg is
+	// six upgraded Skills.
+	//
+	// Announced first, so what answers the new card reads under the line that
+	// made it. The old card is gone either way — a swallowed Curse is not handed
+	// back.
+	g.addCardToDeck(newCard, "")
 	return true
 }
 

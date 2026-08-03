@@ -1043,6 +1043,91 @@ func TestTransformDeckCard_RemovesOriginalAndAppendsAtEnd(t *testing.T) {
 	}
 }
 
+// What a Transform hands back comes from the pool of the card it consumed
+// (wiki, Transform#Rules): a Curse becomes another Curse and a Colorless card
+// another Colorless, so neither is a way of trading rubbish for a class card.
+func TestTransform_DrawsFromThePoolOfTheCardItConsumed(t *testing.T) {
+	t.Run("a Curse becomes a Curse", func(t *testing.T) {
+		g, catalog := newTestGame(t)
+		for range 40 {
+			g.player.Deck = []*core.Card{mustCurseCard(t, catalog, "Regret")}
+			captureStdout(t, func() { g.transformDeckCard(0) })
+			if len(g.player.Deck) != 1 {
+				t.Fatalf("expected one card back, got %v", g.player.Deck)
+			}
+			got := g.player.Deck[0]
+			if got.Type != core.TypeCurse {
+				t.Fatalf("expected another Curse, got %s (%s)", got.Name, got.Type)
+			}
+			if got.Name == "Regret" {
+				t.Fatal("expected a different Curse than the one transformed")
+			}
+			if got.Rarity == core.RaritySpecial {
+				t.Fatalf("expected no Special Curse from a Transform, got %s", got.Name)
+			}
+		}
+	})
+
+	t.Run("a Colorless card becomes Colorless", func(t *testing.T) {
+		g, catalog := newTestGame(t)
+		for range 40 {
+			g.player.Deck = []*core.Card{mustColorlessCard(t, catalog, "Bandage Up")}
+			captureStdout(t, func() { g.transformDeckCard(0) })
+			if len(g.player.Deck) != 1 {
+				t.Fatalf("expected one card back, got %v", g.player.Deck)
+			}
+			got := g.player.Deck[0]
+			if !g.isColorlessCard(got.Name) {
+				t.Fatalf("expected another Colorless card, got %s", got.Name)
+			}
+			if got.Name == "Bandage Up" {
+				t.Fatal("expected a different card than the one transformed")
+			}
+		}
+	})
+
+	t.Run("a class card stays in the class", func(t *testing.T) {
+		g, catalog := newTestGame(t)
+		for range 40 {
+			g.player.Deck = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+			captureStdout(t, func() { g.transformDeckCard(0) })
+			got := g.player.Deck[0]
+			if _, ok := core.FindCard(catalog.Ironclad, got.Name); !ok {
+				t.Fatalf("expected an Ironclad card, got %s", got.Name)
+			}
+			if got.Rarity == core.RarityBasic {
+				t.Fatalf("expected no Basic card from a Transform, got %s", got.Name)
+			}
+			if got.Upgraded {
+				t.Fatalf("expected an unupgraded card without an egg, got %s", got.Name)
+			}
+		}
+	})
+}
+
+// The Curse a Transform makes is a Curse obtained, so it arrives through the
+// same door as any other: an Omamori swallows it, and the card it replaced is
+// gone all the same.
+func TestTransform_OmamoriSwallowsTheCurseATransformMakes(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Omamori", Desc: "Negate the next 2 Curses you obtain.",
+	})
+	g.player.Deck = []*core.Card{mustCurseCard(t, catalog, "Regret")}
+
+	out := captureStdout(t, func() { g.transformDeckCard(0) })
+
+	if len(g.player.Deck) != 0 {
+		t.Fatalf("expected the swallowed Curse to leave an empty deck, got %v", g.player.Deck)
+	}
+	if !strings.Contains(out, "Omamori negates") {
+		t.Fatalf("expected the Omamori to speak, got:\n%s", out)
+	}
+	if left, _, _ := g.player.RelicCounter("Omamori"); left != 1 {
+		t.Fatalf("expected one charge spent, %d left", left)
+	}
+}
+
 func TestAttackDamageTag_StrengthWeakHitsAndSpecials(t *testing.T) {
 	catalog := loadTestCatalog(t)
 
