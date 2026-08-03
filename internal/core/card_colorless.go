@@ -269,7 +269,7 @@ func init() {
 		},
 		"Finesse": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if r != nil {
-				r.GainBlock(2)
+				r.GainBlock(uint(upgradedValue(card, 2, 4)))
 			}
 			if g != nil {
 				g.DrawCards(1)

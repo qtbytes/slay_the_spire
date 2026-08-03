@@ -1368,3 +1368,26 @@ func TestMindBlast_IsNotAHeavyAttack(t *testing.T) {
 		t.Fatalf("expected Mind Blast not to count as a 10-damage Attack, got %v", labels)
 	}
 }
+
+// Finesse+ is 4 Block, not the 2 it was printed with: the upgrade was written
+// into the card's description and nowhere else (data/Slay the Spire
+// Reference.xlsx, "Gain 2 (4) Block").
+func TestFinesseUpgradeGainsFourBlock(t *testing.T) {
+	g, catalog := newTestGame(t)
+	finesse := mustColorlessCard(t, catalog, "Finesse")
+	finesse.Upgrade()
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+	g.player.Hand = []*core.Card{finesse}
+	g.player.Energy = 3
+	g.player.Block = 0
+
+	captureStdout(t, func() { g.playCard(0) })
+
+	if got := g.player.Block; got != 4 {
+		t.Fatalf("expected Finesse+ to grant 4 Block, got %d", got)
+	}
+	info, ok := core.BlockPreview(g.player, finesse)
+	if !ok || info.Amount != 4 {
+		t.Fatalf("expected the hand tag to promise 4 Block, got %d (ok=%v)", info.Amount, ok)
+	}
+}

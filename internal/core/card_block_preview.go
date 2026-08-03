@@ -55,7 +55,7 @@ func init() {
 		"True Grit":      blk(7, 9),
 		"Flame Barrier":  blk(12, 16),
 		"Power Through":  blk(15, 20),
-		"Finesse":        blk(2, 2),
+		"Finesse":        blk(2, 4),
 		"Good Instincts": blk(6, 9),
 		"Panic Button":   blk(30, 40),
 	})
