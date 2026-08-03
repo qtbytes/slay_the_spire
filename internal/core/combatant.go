@@ -209,6 +209,37 @@ func (r *Combatant) ApplyRitual(stacks int, skipFirst bool) {
 	}
 }
 
+// ResetStatuses strips everything that has been done to a combatant — every
+// power but the ones named, the Block it was holding, and the Strength,
+// Dexterity and Focus it had been lent or docked. What is left is the body and
+// the traits it was born with.
+//
+// It is what a revival is: a Darkling's Reincarnate brings back the Darkling,
+// not the Vulnerable that felled it. The keep list is for the traits that raised
+// it — the Life Link itself.
+//
+// It reports whether anything was actually cleared, so the effect can say so
+// only when there was something to say.
+func (r *Combatant) ResetStatuses(keep ...PowerID) bool {
+	kept := r.Powers[:0]
+	for _, p := range r.Powers {
+		for _, id := range keep {
+			if p.ID() == id {
+				kept = append(kept, p)
+				break
+			}
+		}
+	}
+	cleared := len(kept) != len(r.Powers) ||
+		r.Block != 0 || r.Strength != 0 || r.Dexterity != 0 || r.Focus != 0
+	r.Powers = kept
+	r.Block = 0
+	r.Strength = 0
+	r.Dexterity = 0
+	r.Focus = 0
+	return cleared
+}
+
 // ClearDebuffs removes every debuff: the four that count down, and the two that
 // last the fight (Hex, Confusion). Used by Orange Pellets and the Champ's
 // Anger, both of which are stated as removing all debuffs rather than only the

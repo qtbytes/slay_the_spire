@@ -243,6 +243,47 @@ func TestDarklingsLifeLinkKeepsAFallenOneOnTheField(t *testing.T) {
 	}
 }
 
+// What was done to the body that fell does not come back with it: the
+// Vulnerable that felled the Darkling, the Weak on it, the Strength a Disarm
+// took off. The Life Link is the one thing it keeps — the Link is what raised
+// it.
+func TestDarkling_ReincarnateComesBackClean(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.foes = []*en.Enemy{
+		en.NewDarkling(g.rng, true),
+		en.NewDarkling(g.rng, false),
+		en.NewDarkling(g.rng, true),
+	}
+	for _, foe := range g.foes {
+		foe.Allies = &g.foes
+	}
+	g.initCombat()
+
+	fallen := g.foes[0]
+	g.player.ApplyBuff(&fallen.Combatant, core.BuffVulnerable, 3)
+	g.player.ApplyBuff(&fallen.Combatant, core.BuffWeak, 2)
+	g.player.ApplyBuff(&fallen.Combatant, core.BuffStrength, -4)
+	fallen.HP = 0
+	captureStdout(t, func() { g.removeDead() })
+
+	// A turn spent half-dead, then Reincarnate.
+	runEnemyPhase(t, g)
+	out := captureStdout(t, func() { g.runEnemyTurns() })
+
+	if fallen.HasPower(core.PowerVulnerable) || fallen.HasPower(core.PowerWeak) {
+		t.Fatalf("expected the debuffs to die with the body, powers: %v", fallen.PowerSummaries())
+	}
+	if fallen.Strength != 0 {
+		t.Fatalf("expected the docked Strength back at 0, got %d", fallen.Strength)
+	}
+	if !fallen.HasPower(core.PowerLifeLink) {
+		t.Fatal("expected the Life Link to survive the revival that used it")
+	}
+	if !strings.Contains(out, "shedding everything it carried") {
+		t.Fatalf("expected the revival to say what it shed, got:\n%s", out)
+	}
+}
+
 // TestDarklingsDieTogether proves the Life Link is not immortality: with no kin
 // standing, the trio stays down.
 func TestDarklingsDieTogether(t *testing.T) {

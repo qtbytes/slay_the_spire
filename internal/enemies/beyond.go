@@ -157,7 +157,16 @@ func NewDarkling(rng *core.Rng, canChomp bool) *Enemy {
 				Intent: IntentBuff,
 				Effect: func(e *Enemy, _ *core.Role) {
 					halfDead = false
+					// It comes back as it was: what was stacked on the body that
+					// fell — the Vulnerable that felled it, a Weak, the Strength
+					// a Disarm took off — does not come back with it. The Life
+					// Link is kept, because the Link is what raised it.
+					cleared := e.ResetStatuses(core.PowerLifeLink)
 					e.HP = max(1, e.MAX_HP/2)
+					if cleared {
+						fmt.Printf("  %v reincarnates, shedding everything it carried. (%d/%d)\n", e.Name, e.HP, e.MAX_HP)
+						return
+					}
 					fmt.Printf("  %v reincarnates. (%d/%d)\n", e.Name, e.HP, e.MAX_HP)
 				},
 			},
