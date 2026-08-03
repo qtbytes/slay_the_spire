@@ -184,10 +184,12 @@ func NewAwakenedOne(rng *core.Rng) *Enemy {
 	return a
 }
 
-// NewAwakenedOneEncounter builds the boss as it is fought: the Awakened One
-// flanked by the two Cultists whose ritual raised it.
+// NewAwakenedOneEncounter builds the boss as it is fought: the two Cultists
+// whose ritual raised it, and the Awakened One behind them. The order is the
+// order the room is fought in — the Cultists stand in front, so they are the
+// first two the player is offered and the first two an AOE reaches.
 func NewAwakenedOneEncounter(rng *core.Rng) []*Enemy {
-	return []*Enemy{NewCultist(rng), NewAwakenedOne(rng), NewCultist(rng)}
+	return []*Enemy{NewCultist(rng), NewCultist(rng), NewAwakenedOne(rng)}
 }
 
 // ── Donu and Deca ─────────────────────────────────────────────────────────────

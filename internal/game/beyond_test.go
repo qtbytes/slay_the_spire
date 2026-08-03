@@ -1085,3 +1085,24 @@ func TestTimeEaterRippleReadsAsDebuffDefend(t *testing.T) {
 		t.Fatalf("expected Ripple to read as Debuff/Defend, got %q", intent)
 	}
 }
+
+// The Awakened One is fought from behind the two Cultists whose ritual raised
+// it: they stand in front, so they are the first the player is offered and the
+// first an AOE reaches.
+func TestAwakenedOneStandsBehindItsCultists(t *testing.T) {
+	foes := en.NewAwakenedOneEncounter(core.NewRng(1))
+
+	var order []string
+	for _, foe := range foes {
+		order = append(order, foe.Name)
+	}
+	want := []string{"Cultist", "Cultist", "Awakened One"}
+	if len(order) != len(want) {
+		t.Fatalf("expected %v, got %v", want, order)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Fatalf("expected %v, got %v", want, order)
+		}
+	}
+}
