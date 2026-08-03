@@ -361,23 +361,20 @@ func init() {
 			if g == nil {
 				return
 			}
-			exhausted := 0
-			for i := len(g.CurrentHand()) - 1; i >= 0; i-- {
-				if g.CurrentHand()[i].Type != TypeAttack {
-					if g.ExhaustHandCard(i) != nil {
-						exhausted++
-					}
-				}
-			}
 			per := 5
 			if card != nil && card.IsUpgraded() {
 				per = 7
 			}
-			// One gain per card burned, not one gain of their total: Dexterity is
-			// paid on each, and each is a Block gain of its own for Juggernaut to
-			// answer.
-			for range exhausted {
-				r.GainBlock(uint(per))
+			// One gain per card burned, taken as that card burns rather than as a
+			// lump at the end: Dexterity is paid on each, each is a Block gain of
+			// its own for Juggernaut to answer, and each is announced under the
+			// card it was paid for.
+			for i := len(g.CurrentHand()) - 1; i >= 0; i-- {
+				if g.CurrentHand()[i].Type != TypeAttack {
+					if g.ExhaustHandCard(i) != nil {
+						r.GainBlock(uint(per))
+					}
+				}
 			}
 		},
 		"Seeing Red": func(g GameState, r *Role, _ *Combatant, card *Card) {

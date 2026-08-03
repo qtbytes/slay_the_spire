@@ -117,6 +117,7 @@ func (g *Game) initCombat() {
 	g.player.OnCardExhausted = nil
 	g.player.OnCardDrawn = nil
 	g.player.OnGainBlock = nil
+	g.player.OnCardBlockGained = nil
 	g.player.OnLoseHP = nil
 	g.player.OnAttackSequenceLoseHP = nil
 	g.player.OnAttacked = nil
@@ -239,6 +240,14 @@ func (g *Game) installCombatHooks() {
 	// The Fairy in a Bottle empties itself instead of letting the player die.
 	// Installed here because the belt is the driver's: core asks through the hook.
 	g.player.SurviveLethal = g.fairyInABottleRevive
+
+	// Block a card grants says so as it lands, with the Dexterity already in the
+	// figure. Everything else that hands the player Block — Metallicize, Feel No
+	// Pain, a relic, a potion — announces itself under its own name and does not
+	// come through here.
+	g.player.OnCardBlockGained = func(amount int) {
+		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, amount, g.player.Block)
+	}
 
 	// Hand Drill: when the player's attack breaks an enemy's Block, apply 2
 	// Vulnerable. Lives here as a relic hook rather than in core.DealDamage.
@@ -1582,12 +1591,10 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 		}
 	}
 
-	// blockFromCard totals the Block the card itself grants (after Dexterity and
-	// Frail), across every play of it, so a doubled Defend reads as one line.
-	// Measured only around resolve() so it excludes relic/power OnCardPlayed
-	// block (Ornamental Fan, Rage) and exhaust-triggered block (Feel No Pain),
-	// each of which announces itself.
-	blockFromCard := 0
+	// The Block the card grants announces itself as it is gained, through the
+	// player's OnCardBlockGained hook (installCombatHooks): one line per gain, so
+	// a card that pays in instalments reads as the instalments it paid and a
+	// replayed card as the two plays it was. Nothing is totalled here.
 
 	// playOnce is one play of the card: everything a play sets off, then the
 	// card's own effect, then what the play pays out. A replay runs it a second
@@ -1630,11 +1637,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 			g.player.PlayedPowerThisTurn = false
 		}
 
-		blockBefore := g.player.Block
 		resolve(target)
-		if gained := int(g.player.Block) - int(blockBefore); gained > 0 {
-			blockFromCard += gained
-		}
 
 		// What the play earns the player: Shuriken's Strength, Kunai's Dexterity,
 		// the Fan's Block, Nunchaku's energy. Paid after the card has swung so
@@ -1686,10 +1689,6 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 	}
 	g.player.CardInFlight = nil
 	g.player.CardDamageDoubled = false
-
-	if blockFromCard > 0 {
-		fmt.Printf("  %s gains %d Block. (%d)\n", g.player.Name, blockFromCard, g.player.Block)
-	}
 
 	shouldExhaust := g.willExhaustOnPlay(card)
 

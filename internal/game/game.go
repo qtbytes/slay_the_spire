@@ -1228,6 +1228,7 @@ func (g *Game) resetPlayerPostCombatState() {
 	g.player.OnCardExhausted = nil
 	g.player.OnCardDrawn = nil
 	g.player.OnGainBlock = nil
+	g.player.OnCardBlockGained = nil
 	g.player.OnLoseHP = nil
 	g.player.OnAttackSequenceLoseHP = nil
 	g.player.OnAttacked = nil

@@ -64,6 +64,10 @@ type Combatant struct {
 	OnGoldStolen func(amount int) // Called when an enemy steals gold from this combatant
 	OnGainBlock  func(amount uint)
 	OnLoseHP     func(amount int)
+	// OnCardBlockGained fires for Block a card granted, once per gain and with
+	// the Dexterity already in it — the driver announces the player's on it. Only
+	// the player has one: an enemy's Block speaks through the move that raised it.
+	OnCardBlockGained func(amount int)
 	// OnLoseHPFromAttack fires only when an attack is what took the HP off, so
 	// triggers that react to being *attacked* (Mad Gremlin's Angry) ignore
 	// potion, power, and reflected damage, which reach OnLoseHP alone. Unlike
@@ -850,6 +854,12 @@ func (r *Combatant) GainBlock(block uint) {
 		return
 	}
 	r.GainRawBlock(uint(b))
+	// Announced per gain rather than totalled once the card has finished, so a
+	// card that grants Block in instalments (Second Wind, one per card it burns)
+	// reads as the instalments it paid.
+	if r.OnCardBlockGained != nil {
+		r.OnCardBlockGained(b)
+	}
 }
 
 func (r *Combatant) BeginAttackSequence() {

@@ -2267,3 +2267,70 @@ func TestExhaust_NamesTheCardBeforeWhatAnswersIt(t *testing.T) {
 		t.Fatalf("expected the exhausted card named before its Dark Embrace draw, got:\n%s", out)
 	}
 }
+
+// The Block is announced as it is gained, so each instalment reads as the answer
+// to the card burned just above it — not as one total once the sweep is over.
+func TestSecondWind_AnnouncesTheBlockForEachCardAsItBurns(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Dexterity = 2
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Strike"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+	second := mustIroncladCard(t, catalog, "Second Wind")
+	second.Upgrade()
+	g.player.Hand = []*core.Card{
+		second,
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.Energy = 3
+	g.player.Block = 0
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if got := strings.Count(out, "gains 9 Block."); got != 2 {
+		t.Fatalf("expected one 9 Block line per card burned (2), got %d:\n%s", got, out)
+	}
+	if strings.Contains(out, "gains 18 Block.") {
+		t.Fatalf("expected no total line, got:\n%s", out)
+	}
+	// Each gain lands between the exhaust that earned it and the next one.
+	firstGain := strings.Index(out, "gains 9 Block. (9)")
+	lastGain := strings.Index(out, "gains 9 Block. (18)")
+	firstExhaust := strings.Index(out, "(Defend exhausted.)")
+	lastExhaust := strings.LastIndex(out, "(Defend exhausted.)")
+	if firstGain < 0 || lastGain < 0 || firstExhaust == lastExhaust {
+		t.Fatalf("expected two exhausts and two Block lines, got:\n%s", out)
+	}
+	if !(firstExhaust < firstGain && firstGain < lastExhaust && lastExhaust < lastGain) {
+		t.Fatalf("expected each Block line under the card it was paid for, got:\n%s", out)
+	}
+}
+
+// Feel No Pain answers the same exhausts, and says so itself. Its Block is no
+// longer folded into the card's line, which used to report both as the card's.
+func TestSecondWind_FeelNoPainsBlockIsItsOwn(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.AddPower(core.PowerFeelNoPain, 3)
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Second Wind"),
+		mustIroncladCard(t, catalog, "Defend"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	g.player.Energy = 3
+	g.player.Block = 0
+
+	out := captureStdout(t, func() { g.playCard(0) })
+
+	if got := strings.Count(out, "Feel No Pain grants 3 Block."); got != 2 {
+		t.Fatalf("expected Feel No Pain to speak for each exhaust (2), got %d:\n%s", got, out)
+	}
+	if got := strings.Count(out, "gains 5 Block."); got != 2 {
+		t.Fatalf("expected the card to claim only its own 5 per card burned, got %d:\n%s", got, out)
+	}
+	if got := g.player.Block; got != 16 {
+		t.Fatalf("expected 2×3 Feel No Pain + 2×5 Second Wind = 16 Block, got %d", got)
+	}
+}
