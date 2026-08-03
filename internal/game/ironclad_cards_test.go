@@ -1952,7 +1952,7 @@ func TestDoubleTap_StacksWithTheDuplicationPotion(t *testing.T) {
 	captureStdout(t, func() { g.initCombat() })
 
 	g.player.AddPower(core.PowerDoubleTap, 1)
-	g.player.DuplicationCharges = 1
+	g.player.AddPower(core.PowerDuplication, 1)
 	g.player.Energy = 10
 	g.player.Hand = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
 
@@ -1968,8 +1968,8 @@ func TestDoubleTap_StacksWithTheDuplicationPotion(t *testing.T) {
 	if g.player.HasPower(core.PowerDoubleTap) {
 		t.Fatalf("expected the Double Tap charge spent, got %d left", g.player.PowerAmount(core.PowerDoubleTap))
 	}
-	if g.player.DuplicationCharges != 0 {
-		t.Fatalf("expected the potion's charge spent, got %d left", g.player.DuplicationCharges)
+	if g.player.HasPower(core.PowerDuplication) {
+		t.Fatalf("expected the potion's charge spent, got %d left", g.player.PowerAmount(core.PowerDuplication))
 	}
 }
 

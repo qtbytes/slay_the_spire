@@ -844,8 +844,31 @@ func TestDuplicationPotion_PlaysTheNextCardTwice(t *testing.T) {
 	if got := g.player.Block; got != 10 {
 		t.Fatalf("expected a doubled Defend to give 10 Block, got %d", got)
 	}
-	if g.player.DuplicationCharges != 0 {
+	if g.player.HasPower(core.PowerDuplication) {
 		t.Fatal("expected the charge spent")
+	}
+}
+
+// The charge is a buff and reads as one: it sat in a Role field before, so the
+// only sign of it was the line the potion printed as it was drunk.
+func TestDuplicationPotion_ShowsInTheBuffList(t *testing.T) {
+	g, _ := newTestGame(t)
+	// A real enemy: the combat screen prints the roster, and a roster line asks
+	// its enemy what it intends.
+	g.foes = []*en.Enemy{en.NewJawWorm(core.NewRng(1))}
+
+	drinkPotion(t, g, "Duplication Potion")
+
+	out := captureStdout(t, func() { g.printCombatState() })
+	if !strings.Contains(out, "Duplication (this turn, your next card is played twice)") {
+		t.Fatalf("expected the charge on the buff line, got:\n%s", out)
+	}
+
+	// A second charge counts up like any other stack.
+	g.player.AddPower(core.PowerDuplication, 1)
+	out = captureStdout(t, func() { g.printCombatState() })
+	if !strings.Contains(out, "Duplication 2 (this turn, your next 2 cards are played twice)") {
+		t.Fatalf("expected two charges to read as two, got:\n%s", out)
 	}
 }
 
@@ -857,8 +880,8 @@ func TestDuplicationPotion_ChargeExpiresWithTheTurn(t *testing.T) {
 	drinkPotion(t, g, "Duplication Potion")
 	captureStdout(t, func() { g.endPlayerTurn() })
 
-	if g.player.DuplicationCharges != 0 {
-		t.Fatalf("expected the charge to expire, %d left", g.player.DuplicationCharges)
+	if g.player.HasPower(core.PowerDuplication) {
+		t.Fatalf("expected the charge to expire, %d left", g.player.PowerAmount(core.PowerDuplication))
 	}
 }
 

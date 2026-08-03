@@ -1667,8 +1667,7 @@ func (g *Game) playResolvedCard(card *core.Card, randomSingleTarget, free bool) 
 		g.player.NecronomiconReady = false
 		replaySources = append(replaySources, "Necronomicon")
 	}
-	if g.player.DuplicationCharges > 0 {
-		g.player.DuplicationCharges--
+	if g.player.SpendPowerCharge(core.PowerDuplication) {
 		replaySources = append(replaySources, "Duplication Potion")
 	}
 	for _, source := range replaySources {
@@ -1749,9 +1748,6 @@ func (g *Game) endPlayerTurn() {
 	g.player.TurnActive = false
 
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) })
-
-	// "This turn" is over: an unspent Duplication charge is lost.
-	g.player.DuplicationCharges = 0
 
 	g.player.TickPowersEndOfTurn(g)
 	if g.player.TheBombTurns > 0 {

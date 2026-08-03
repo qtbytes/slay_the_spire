@@ -68,11 +68,6 @@ type Role struct {
 
 	CombatTurnCount int  // Current player turn number within this combat
 	ArtOfWarReady   bool // Gain 1 extra Energy next turn if no Attacks were played this turn
-	// DuplicationCharges is how many of the next cards played this turn are played
-	// twice — the Duplication Potion. Unlike Double Tap it takes any card type,
-	// and like it the charge dies with the turn.
-	DuplicationCharges int
-
 	// Boss-relic combat state. Confusion is PowerConfused, not a field here.
 	CardsPlayedThisTurn int // Velvet Choker counts against its 6-card ceiling
 

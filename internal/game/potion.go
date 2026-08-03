@@ -611,7 +611,7 @@ func (g *Game) usePotion(idx int, inCombat bool) bool {
 		used = true
 
 	case "Duplication Potion":
-		g.player.DuplicationCharges += potency
+		g.player.AddPower(core.PowerDuplication, potency)
 		if potency > 1 {
 			fmt.Printf("  Duplication Potion: your next %d cards are played twice this turn.\n", potency)
 		} else {

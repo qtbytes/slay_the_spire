@@ -22,6 +22,7 @@ const (
 	PowerFlameBarrier  PowerID = "Flame Barrier"
 	PowerBuffer        PowerID = "Buffer"
 	PowerDoubleTap     PowerID = "Double Tap"
+	PowerDuplication   PowerID = "Duplication"
 	PowerGainStrength  PowerID = "Gain Strength"
 	PowerLoseStrength  PowerID = "Lose Strength"
 	PowerLoseDexterity PowerID = "Lose Dexterity"
@@ -476,6 +477,20 @@ func (p *doubleTapPower) Describe() string {
 
 func (p *doubleTapPower) OnEndOfTurn(_ *Combatant, _ PowerContext) { p.Stacks = 0 }
 
+// Duplication: the Duplication Potion's Double Tap. The same charge on the same
+// terms — spent by the driver that replays the card, lost when the turn ends —
+// but it takes any card, not only an Attack.
+type duplicationPower struct{ BasePower }
+
+func (p *duplicationPower) Describe() string {
+	if p.Stacks == 1 {
+		return "Duplication (this turn, your next card is played twice)"
+	}
+	return fmt.Sprintf("Duplication %d (this turn, your next %d cards are played twice)", p.Stacks, p.Stacks)
+}
+
+func (p *duplicationPower) OnEndOfTurn(_ *Combatant, _ PowerContext) { p.Stacks = 0 }
+
 // Gain Strength: at the end of the owner's turn it takes Stacks Strength back
 // and leaves. It is the second half of a Strength loss that was only ever meant
 // to cover one turn (Dark Shackles): the loss lands when the card is played, and
@@ -770,6 +785,8 @@ func newPower(id PowerID, amount int) Power {
 		return &bufferPower{base}
 	case PowerDoubleTap:
 		return &doubleTapPower{base}
+	case PowerDuplication:
+		return &duplicationPower{base}
 	case PowerGainStrength:
 		return &gainStrengthPower{base}
 	case PowerLoseStrength:
