@@ -530,7 +530,7 @@ func (g *Game) restoreHP(amount int) uint {
 	// combat" reaches from the opening bell to the victory line, so the healing
 	// Blood Vial and the Pantograph do at the start of a fight counts, and so
 	// does Burning Blood's at the end of one — initCombat is where inCombat is
-	// raised, and grantCombatRewards runs before it is lowered.
+	// raised, and finishCombat lowers it only after those heals have landed.
 	if g.inCombat {
 		amount = g.player.ScaleCombatHealing(amount)
 	}
@@ -2407,6 +2407,19 @@ func (g *Game) finishCombat() {
 	}
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnCombatEnd(g) })
 	g.resetPlayerPostCombatState()
+
+	// The fight ends here, not when runCombat finally returns. Everything above
+	// has had its say with the flag still raised — the end-of-combat heals a
+	// Magic Flower is owed a share of, the OnCombatEnd relics — and what is left
+	// after it is the reward screen, which is no more a fight than the map is.
+	//
+	// Lowering it here is what lets a potion be drunk on that screen: 'v' goes to
+	// the map's potion menu (see handleGlobalKey), which is the one that belongs
+	// there — the belt is listed, a combat-only potion is refused by name, and a
+	// slot can be freed for the potion the screen is offering. A quick restart
+	// into the reward phase already worked this way, being reached with no combat
+	// around it at all; the live screen now agrees with it.
+	g.inCombat = false
 }
 
 // presentCombatRewards rolls and offers the post-combat rewards. For combat

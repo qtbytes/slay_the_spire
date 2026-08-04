@@ -164,8 +164,9 @@ func (g *Game) handleGlobalKey(key byte) bool {
 		g.showOverlay("Relics", g.printRelicView)
 		return true
 	case key == keyPotion && !g.inCombat:
-		// In combat the turn loop handles potions itself (full menu); this
-		// path serves the map, where only out-of-combat potions apply.
+		// In combat the turn loop handles potions itself (full menu); this path
+		// serves every prompt outside a fight — the map, the shop, the reward
+		// screen — where only out-of-combat potions apply.
 		g.useOutOfCombatPotion()
 		return true
 	default:

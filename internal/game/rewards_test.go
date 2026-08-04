@@ -476,6 +476,53 @@ func TestGrantCombatRewards_MeatOnTheBoneDoesNotHealAboveHalfHP(t *testing.T) {
 	}
 }
 
+// The reward screen is not a fight, so 'v' opens the belt there as it does on
+// the map — which is how a full belt makes room for the potion the screen is
+// holding out. It used to be refused: the screen is presented from inside
+// runCombat, and the combat flag was still raised over it.
+func TestGrantCombatRewards_APotionCanBeDrunkAtTheRewardScreen(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "White Beast Statue",
+		Desc: "Potions always appear in combat rewards.",
+	})
+	g.player.HP = 20
+	g.player.Potions = []core.Potion{
+		{Name: "Blood Potion", Desc: "Heal 20% of your Max HP."},
+		{Name: "Fire Potion"},
+		{Name: "Explosive Potion"},
+	}
+
+	// 'v' opens the belt and 1 drinks the Blood Potion; 2 then claims the potion
+	// reward into the slot that freed, and 5 leaves the rest behind.
+	g.testNoInput = false
+	g.queuedKeys = []byte{keyPotion, '1', '2', '5'}
+
+	out := captureStdout(t, func() { g.grantCombatRewards() })
+
+	if !strings.Contains(out, "Use a potion:") {
+		t.Fatalf("expected 'v' to open the belt at the reward screen, got:\n%s", out)
+	}
+	if len(g.queuedKeys) != 0 {
+		t.Fatalf("expected every key to be answered, %q left", g.queuedKeys)
+	}
+	if g.inCombat {
+		t.Fatal("expected the fight to be over by the reward screen")
+	}
+	if got := len(g.player.Potions); got != 3 {
+		t.Fatalf("expected the freed slot to be filled by the reward, holding %v", g.player.Potions)
+	}
+	for _, p := range g.player.Potions {
+		if p.Name == "Blood Potion" {
+			t.Fatalf("expected the Blood Potion to have been drunk, holding %v", g.player.Potions)
+		}
+	}
+	// 20, Burning Blood's 6, then a fifth of Max HP from the potion.
+	if got := g.player.HP; got != 26+g.player.MAX_HP/5 {
+		t.Fatalf("expected the potion to heal on top of Burning Blood, got %d", got)
+	}
+}
+
 func TestGrantCombatRewards_WhiteBeastStatueAddsPotionReward(t *testing.T) {
 	g, _ := newTestGame(t)
 	g.player.Relics = append(g.player.Relics, core.Relic{
