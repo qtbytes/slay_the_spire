@@ -504,7 +504,7 @@ func TestNilrysCodex_NeverOffersHealingOrPermanentCards(t *testing.T) {
 	g.rng = core.NewRng(11)
 
 	for range 500 {
-		for _, cd := range core.PickRandomCards(g.rng, g.conjurableCards(), 3) {
+		for _, cd := range core.PickRandomCards(g.rng, g.conjurableClassCards(), 3) {
 			switch cd.Name {
 			case "Reaper", "Feed", "Bandage Up":
 				t.Fatalf("%s must never be conjured at random", cd.Name)
@@ -529,9 +529,11 @@ func TestCardRewards_StillOfferHealingCards(t *testing.T) {
 	}
 }
 
-// Colorless cards are fair game — a shop sells them, so the Codex may offer
-// them alongside the class's own cards.
-func TestNilrysCodex_CanOfferColorlessCards(t *testing.T) {
+// The Codex conjures out of the class being played and nothing else. Colorless
+// is not the player's colour, however freely a shop sells it — and it carries no
+// commons at all, so offering it made better than a quarter of every three cards
+// Rare.
+func TestNilrysCodex_NeverOffersColorlessCards(t *testing.T) {
 	g, catalog := newTestGame(t)
 	g.rng = core.NewRng(5)
 
@@ -540,21 +542,50 @@ func TestNilrysCodex_CanOfferColorlessCards(t *testing.T) {
 		colorless[cd.Name] = true
 	}
 
-	sawColorless, sawClass := false, false
+	sawClass := false
 	for range 300 {
-		for _, cd := range core.PickRandomCards(g.rng, g.conjurableCards(), 3) {
+		for _, cd := range core.PickRandomCards(g.rng, g.conjurableClassCards(), 3) {
 			if colorless[cd.Name] {
-				sawColorless = true
-			} else {
-				sawClass = true
+				t.Fatalf("%s is colorless — the Codex conjures the class's own cards", cd.Name)
+			}
+			sawClass = true
+		}
+	}
+	if !sawClass {
+		t.Error("precondition: expected the Codex to offer the class's own cards")
+	}
+}
+
+// Rarity is not weighted: the pick is even across the class's pool, so a Rare is
+// exactly as likely as a Common — the Codex conjures, it does not reward. With
+// 14 Rares in a pool of 70 that is a fifth of each offer, and three Rares at once
+// is a 1-in-125 turn rather than an impossible one.
+func TestNilrysCodex_PicksEvenlyAcrossRarities(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.rng = core.NewRng(17)
+
+	pool := g.conjurableClassCards()
+	rareInPool := 0
+	for _, cd := range pool {
+		if cd.Rarity == core.RarityRare {
+			rareInPool++
+		}
+	}
+	want := float64(rareInPool) / float64(len(pool))
+
+	const draws = 3000
+	rares := 0
+	for range draws {
+		for _, cd := range core.PickRandomCards(g.rng, pool, 3) {
+			if cd.Rarity == core.RarityRare {
+				rares++
 			}
 		}
 	}
-	if !sawColorless {
-		t.Error("expected the Codex to be able to offer colorless cards")
-	}
-	if !sawClass {
-		t.Error("expected the Codex to still offer the class's own cards")
+
+	got := float64(rares) / float64(draws*3)
+	if got < want-0.03 || got > want+0.03 {
+		t.Fatalf("expected Rares at the share they hold in the pool (%.3f), offered at %.3f", want, got)
 	}
 }
 
@@ -566,7 +597,7 @@ func TestNilrysCodex_OffersOnlyShopAndRewardObtainableCards(t *testing.T) {
 	g.rng = core.NewRng(13)
 
 	for range 500 {
-		for _, cd := range core.PickRandomCards(g.rng, g.conjurableCards(), 3) {
+		for _, cd := range core.PickRandomCards(g.rng, g.conjurableClassCards(), 3) {
 			switch cd.Rarity {
 			case core.RarityCommon, core.RarityUncommon, core.RarityRare:
 			default:
@@ -582,7 +613,7 @@ func TestNilrysCodex_OffersThreeDistinctCards(t *testing.T) {
 	g.rng = core.NewRng(9)
 
 	for range 200 {
-		offers := core.PickRandomCards(g.rng, g.conjurableCards(), 3)
+		offers := core.PickRandomCards(g.rng, g.conjurableClassCards(), 3)
 		if len(offers) != 3 {
 			t.Fatalf("expected 3 offers, got %d", len(offers))
 		}
@@ -607,7 +638,7 @@ func TestNilrysCodex_IsNotSkewedByNlothsGift(t *testing.T) {
 		}
 		rares := 0
 		for range 600 {
-			for _, cd := range core.PickRandomCards(g.rng, g.conjurableCards(), 3) {
+			for _, cd := range core.PickRandomCards(g.rng, g.conjurableClassCards(), 3) {
 				if cd.Rarity == core.RarityRare {
 					rares++
 				}

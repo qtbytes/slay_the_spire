@@ -128,8 +128,9 @@ func CanBeRandomlyGenerated(cd CardData) bool {
 // Apparition, Bite, Ritual Dagger and the rest). And nothing that heals or
 // permanently changes the run may be conjured.
 //
-// Colorless cards are candidates like any other — a shop sells them, so the
-// Codex may offer them.
+// Which list is handed in is the caller's business, and every conjuring effect
+// in the game hands in one colour: the player's own. Being sold in a shop does
+// not make a Colorless card conjurable.
 func ConjurableCards(cards []CardData) []CardData {
 	out := make([]CardData, 0, len(cards))
 	for _, cd := range cards {

@@ -659,16 +659,6 @@ func (g *Game) conjurableClassCards() []core.CardData {
 	return core.ConjurableCards(all)
 }
 
-// conjurableCards is every card a random-card effect may produce: the player's
-// class cards plus the colorless ones, since a shop sells those too.
-func (g *Game) conjurableCards() []core.CardData {
-	class := g.conjurableClassCards()
-	if g.catalog == nil {
-		return class
-	}
-	return append(class, core.ConjurableCards(g.catalog.Colorless)...)
-}
-
 // AddRandomPowerCardToHand satisfies core.RelicContext for Enchiridion. The
 // card comes in at zero cost for the turn, which RandomPowerCard already sets.
 func (g *Game) AddRandomPowerCardToHand() {
@@ -687,9 +677,16 @@ func (g *Game) OfferCardToShuffleIntoDraw(prompt string, count int) {
 	if g.player == nil || g.rng == nil || count <= 0 {
 		return
 	}
-	// Conjured, not rewarded: unweighted by rarity and untouched by the relics
-	// that shape reward rolls.
-	offers := core.PickRandomCards(g.rng, g.conjurableCards(), count)
+	// Conjured, not rewarded: an even pick across the player's own colour,
+	// unweighted by rarity and untouched by the relics that shape reward rolls.
+	//
+	// The colour is the whole of the pool — the Codex conjures out of the class
+	// the player is playing, not out of everything a shop could sell them, which
+	// is the same bar Dead Branch and the Enchiridion conjure behind. Colorless
+	// mattered more than it looked: it carries no commons at all, so folding it
+	// in lifted the share of the offers that were Rare from a fifth to well over
+	// a quarter.
+	offers := core.PickRandomCards(g.rng, g.conjurableClassCards(), count)
 	if len(offers) == 0 {
 		return
 	}
