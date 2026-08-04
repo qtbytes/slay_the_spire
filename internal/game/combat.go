@@ -268,12 +268,9 @@ func (g *Game) installCombatHooks() {
 		if source != &g.player.Combatant || target == nil || g.player.SadisticNature <= 0 {
 			return
 		}
-		for _, foe := range g.foes {
-			g.dealRawDamageToEnemy(&foe.Combatant, g.player.SadisticNature)
-		}
+		// Named before it lands, for the same reason the Hourglass is.
 		fmt.Printf("  Sadistic Nature deals %d damage to all enemies.\n", g.player.SadisticNature)
-		g.queueSplits()
-		g.removeDead()
+		g.DealRawDamageToAllEnemies(g.player.SadisticNature)
 	}
 
 	// Every relic that answers HP loss, on one hook. OnLoseHP covers single hits,
@@ -1905,14 +1902,10 @@ func (g *Game) HandleUserTurn() {
 		g.resolveGamblingChip()
 	}
 	if core.HasRelic(g.player.Relics, "Mercury Hourglass") {
-		for _, foe := range g.foes {
-			if foe != nil && foe.HP > 0 {
-				g.dealRawDamageToEnemy(&foe.Combatant, 3)
-			}
-		}
+		// Announced before it lands, so the relic's line reads above the HP it
+		// takes off, like every other source of damage in the log.
 		fmt.Println("  Mercury Hourglass deals 3 damage to all enemies.")
-		g.queueSplits()
-		g.removeDead()
+		g.DealRawDamageToAllEnemies(3)
 		if len(g.foes) == 0 || g.player.HP == 0 || len(g.player.Hand) == 0 {
 			return
 		}

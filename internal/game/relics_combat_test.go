@@ -706,6 +706,33 @@ func TestHandleUserTurn_MercuryHourglassDealsThreeDamageToAllEnemies(t *testing.
 	}
 }
 
+// The relic says what it does above the HP it takes off, like every other
+// source of damage in the log. It used to announce itself underneath, so the
+// turn opened with two enemies losing HP for no stated reason.
+func TestHandleUserTurn_MercuryHourglassIsAnnouncedBeforeItsDamage(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Mercury Hourglass",
+		Desc: "At the start of your turn, deal 3 damage to ALL enemies.",
+	})
+	g.foes = []*en.Enemy{newDummyEnemy(10)}
+	g.player.DrawPile = nil
+	g.player.DiscardPile = nil
+	g.player.Hand = nil
+	g.queuedInputs = []uint{6}
+
+	out := captureStdout(t, func() { g.HandleUserTurn() })
+
+	says := strings.Index(out, "Mercury Hourglass deals 3 damage to all enemies.")
+	loses := strings.Index(out, "Dummy loses 3 HP.")
+	if says < 0 || loses < 0 {
+		t.Fatalf("expected both the relic's line and the HP it took, got:\n%s", out)
+	}
+	if says > loses {
+		t.Fatalf("expected the relic announced before its damage, got:\n%s", out)
+	}
+}
+
 func withFossilizedHelix(g *Game) {
 	g.player.Relics = append(g.player.Relics, core.Relic{
 		Name: "Fossilized Helix",
