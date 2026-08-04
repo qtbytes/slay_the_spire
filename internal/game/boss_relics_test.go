@@ -345,6 +345,52 @@ func TestRunicPyramid_StillExhaustsEtherealCards(t *testing.T) {
 	}
 }
 
+// A card that goes off at the end of the turn spends itself doing so, and the
+// Pyramid does not hold on to it. A Burn it kept would burn again every turn for
+// the rest of the fight; the same goes for the four curses that fire here.
+func TestRunicPyramid_DoesNotKeepTheCardsThatGoOffAtEndOfTurn(t *testing.T) {
+	for _, name := range []string{"Burn", "Decay", "Doubt", "Shame", "Regret"} {
+		t.Run(name, func(t *testing.T) {
+			g, catalog := newTestGame(t)
+			captureStdout(t, func() { giveRelic(g, "Runic Pyramid") })
+			strike := mustIroncladCard(t, catalog, "Strike")
+			card := core.MakeBurn()
+			if name != "Burn" {
+				card = mustCurseCard(t, catalog, name)
+			}
+			g.player.Hand = []*core.Card{strike, card}
+
+			captureStdout(t, func() { g.endPlayerTurn() })
+
+			if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Strike" {
+				t.Fatalf("expected only the Strike kept, got %v", g.player.Hand)
+			}
+			if len(g.player.DiscardPile) != 1 || g.player.DiscardPile[0].Name != name {
+				t.Fatalf("expected the %s discarded, got %v", name, g.player.DiscardPile)
+			}
+		})
+	}
+}
+
+// It goes off once on its way out, not once per turn for the rest of the fight.
+func TestRunicPyramid_ABurnBurnsOnceAndLeaves(t *testing.T) {
+	g, _ := newTestGame(t)
+	captureStdout(t, func() { giveRelic(g, "Runic Pyramid") })
+	g.player.HP = 50
+	g.player.Hand = []*core.Card{core.MakeBurn()}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.HP; got != 48 {
+		t.Fatalf("expected the Burn to take its 2 HP, got %d", got)
+	}
+
+	// A second turn with the Burn gone from hand costs nothing.
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.HP; got != 48 {
+		t.Fatalf("expected the spent Burn not to burn again, got %d", got)
+	}
+}
+
 func TestRunicCube_DrawsOnHPLoss(t *testing.T) {
 	g, _ := newTestGame(t)
 	captureStdout(t, func() { giveRelic(g, "Runic Cube") })

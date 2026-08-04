@@ -449,8 +449,9 @@ func (g *Game) LoseHP(amount int) {
 	if amount <= 0 {
 		return
 	}
-	// Block never applies to direct HP loss (Burn, Brutality, Offering), but
-	// Buffer does — it prevents the loss outright.
+	// Block never applies to direct HP loss (Regret, Brutality, Offering), but
+	// Buffer does — it prevents the loss outright. A Burn is not one of these:
+	// it deals damage, which Block answers — see takeCardDamage.
 	if g.player.ConsumeBuffer(amount) {
 		return
 	}
@@ -1753,7 +1754,8 @@ func (g *Game) endPlayerTurn() {
 // endOfTurnHandEffects is the last of the three steps: what the cards left in
 // hand do as the turn ends — a Burn's damage, the curses that go off here — and
 // then the hand being put away, Ethereal cards exhausted and the rest discarded
-// unless a Runic Pyramid is holding them.
+// unless a Runic Pyramid is holding them. The cards that went off are discarded
+// either way: see spent below.
 func (g *Game) endOfTurnHandEffects() {
 	keepHand := core.HasRelic(g.player.Relics, "Runic Pyramid")
 	var kept []*core.Card
@@ -1763,23 +1765,37 @@ func (g *Game) endOfTurnHandEffects() {
 	swept := make(map[*core.Card]bool, len(g.player.Hand))
 	for _, c := range g.player.Hand {
 		swept[c] = true
+		// spent marks a card that goes off here and is done with: the five
+		// unplayable ones that have nothing to do but wait for the end of the
+		// turn. They spend themselves rather than being swept up with the hand,
+		// so a Runic Pyramid does not hold on to them — a held Burn would go off
+		// again every turn for the rest of the fight.
+		//
+		// Pride is not one of them: it is a card you play, and the copy it leaves
+		// is a thing it does on its way past rather than the card being spent.
+		spent := false
 		if c.Name == "Burn" {
 			burnDmg := 2
 			if c.IsUpgraded() {
 				burnDmg = 4
 			}
 			g.takeCardDamage(c.Name, burnDmg)
+			spent = true
 		}
 		if c.Type == core.TypeCurse {
 			switch c.Name {
 			case "Decay":
 				g.takeCardDamage(c.Name, 2)
+				spent = true
 			case "Doubt":
 				g.player.ApplyBuff(&g.player.Combatant, core.BuffWeak, 1)
+				spent = true
 			case "Shame":
 				g.player.ApplyBuff(&g.player.Combatant, core.BuffFrail, 1)
+				spent = true
 			case "Regret":
 				g.loseHPFromCard(len(g.player.Hand))
+				spent = true
 			case "Pride":
 				cpy := c.Clone()
 				cpy.ClearTempCost()
@@ -1790,7 +1806,7 @@ func (g *Game) endOfTurnHandEffects() {
 			g.recordExhaust(c)
 			continue
 		}
-		if keepHand {
+		if keepHand && !spent {
 			// Runic Pyramid: the card stays in hand, but its "this turn only"
 			// price expires with the turn like everyone else's.
 			c.ClearTempCost()
