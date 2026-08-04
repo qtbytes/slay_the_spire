@@ -74,6 +74,34 @@ func TestNilrysCodex_ShufflesTheChosenCardIntoTheDrawPile(t *testing.T) {
 	}
 }
 
+// The offer rows are painted by rarity, like every other row that offers a
+// card — and the colour adds nothing but colour: strip it and the screen is the
+// plain one, character for character.
+func TestNilrysCodex_OffersArePaintedByRarity(t *testing.T) {
+	offer := func(t *testing.T) string {
+		t.Helper()
+		g, _ := newTestGame(t)
+		g.rng = core.NewRng(5)
+		g.player.Relics = append(g.player.Relics, tomeRelic(t, "Nilry's Codex"))
+		captureStdout(t, func() { g.initCombat() })
+		g.queuedInputs = []uint{4} // take none
+		return captureStdout(t, func() { g.endPlayerTurn() })
+	}
+
+	plain := offer(t)
+
+	core.EnableColor(true)
+	defer core.EnableColor(false)
+	painted := offer(t)
+
+	if painted == plain {
+		t.Fatalf("expected the Codex's offers to be painted once colour is on, got:\n%s", painted)
+	}
+	if got := stripANSI(painted); got != plain {
+		t.Fatalf("expected the painted offers to read as the plain ones, got:\n%s\nwant:\n%s", got, plain)
+	}
+}
+
 // "You may" — declining is allowed and costs nothing.
 func TestNilrysCodex_TakingNoneLeavesTheDrawPileAlone(t *testing.T) {
 	g, _ := newTestGame(t)

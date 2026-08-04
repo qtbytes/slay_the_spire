@@ -696,7 +696,10 @@ func (g *Game) OfferCardToShuffleIntoDraw(prompt string, count int) {
 
 	fmt.Println(prompt)
 	for i, cd := range offers {
-		fmt.Printf("    %d. %s [%s] %s\n", i+1, cd.Name, core.FormatCost(cd.Cost), cd.Desc)
+		// Painted by rarity, like every other row that offers a card. Nothing
+		// measures these rows, so the name is painted where it is built.
+		fmt.Printf("    %d. %s [%s] %s\n",
+			i+1, paintedOfferName(cd), core.FormatCost(cardOfferCost(cd)), cardOfferDesc(cd))
 	}
 	fmt.Printf("    %d. Take none.\n", len(offers)+1)
 
