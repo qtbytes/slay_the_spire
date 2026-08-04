@@ -1334,3 +1334,82 @@ func TestBlockIsAnnouncedBeforeWhatAnswersIt(t *testing.T) {
 		}
 	})
 }
+
+// ─── The two-space indent ────────────────────────────────────────────────────
+
+// Everything the run says is indented two spaces. The exceptions are the
+// banners that head a whole screen — the act, the boss, the turn, the defeat —
+// and they are never printed by a card, a power, a potion or an event.
+//
+// unindentedLines is what a stretch of run output should have none of.
+func unindentedLines(out string) []string {
+	var stray []string
+	for _, line := range strings.Split(out, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if !strings.HasPrefix(line, "  ") {
+			stray = append(stray, line)
+		}
+	}
+	return stray
+}
+
+// The event actions that answer with the player's own status line: it used to
+// go out at column 0, so reading the Cursed Tome printed "Ironclad HP: 83/84"
+// hard against the margin between two indented lines.
+func TestEventActions_PrintTheStatusLineIndented(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		action EventAction
+	}{
+		{"lose HP", LoseHP{amount: 3}},
+		{"heal", Heal{amount: 3}},
+		{"gain Max HP", AddMaxHP{amount: 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, _ := newTestGame(t)
+			g.player.HP = 40
+
+			out := captureStdout(t, func() { tc.action.Apply(g) })
+
+			if !strings.Contains(out, "Ironclad HP:") {
+				t.Fatalf("precondition: expected the status line, got:\n%s", out)
+			}
+			if stray := unindentedLines(out); len(stray) > 0 {
+				t.Fatalf("expected every line indented, got %q in:\n%s", stray, out)
+			}
+		})
+	}
+}
+
+// The same for the fight: the reshuffle note sits in the middle of a turn's log
+// and was the one line in it starting at the margin.
+func TestCombatLog_ReshuffleNoteIsIndented(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.DrawPile = nil
+	g.player.DiscardPile = []*core.Card{mustIroncladCard(t, catalog, "Strike")}
+
+	out := captureStdout(t, func() { g.DrawCards(1) })
+
+	if !strings.Contains(out, "Reshuffled discard pile into draw pile.") {
+		t.Fatalf("precondition: expected the reshuffle note, got:\n%s", out)
+	}
+	if stray := unindentedLines(out); len(stray) > 0 {
+		t.Fatalf("expected every line indented, got %q in:\n%s", stray, out)
+	}
+}
+
+// And the event that reported it: the whole reading, top to bottom, with
+// nothing left at the margin.
+func TestCursedTome_ReadsWithEveryLineIndented(t *testing.T) {
+	g, _ := newTestGame(t)
+	g.player.HP = 80
+	g.queuedInputs = []uint{1} // Stop
+
+	out := captureStdout(t, func() { cursedTomeReading{}.Apply(g) })
+
+	if stray := unindentedLines(out); len(stray) > 0 {
+		t.Fatalf("expected every line of the reading indented, got %q in:\n%s", stray, out)
+	}
+}

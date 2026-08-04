@@ -68,7 +68,7 @@ func (a AddMaxHP) Apply(g *Game) {
 		return
 	}
 	g.raiseMaxHP(int(a.value(g.player)))
-	fmt.Println(g.player)
+	fmt.Printf("  %v\n", g.player)
 }
 
 // grantRelic hands over a relic the player has already agreed to and says what
@@ -210,7 +210,7 @@ func (h Heal) Apply(g *Game) {
 		return
 	}
 	g.restoreHP(int(h.value(g.player)))
-	fmt.Println(g.player)
+	fmt.Printf("  %v\n", g.player)
 }
 
 type GainGold struct {
@@ -328,7 +328,7 @@ func (l LoseHP) Apply(g *Game) {
 	}
 	amount := l.value(g.player)
 	g.player.HP = uint(max(0, int(g.player.HP)-int(amount)))
-	fmt.Println(g.player)
+	fmt.Printf("  %v\n", g.player)
 }
 
 func (l LoseMaxHP) Apply(g *Game) {

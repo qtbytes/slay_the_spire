@@ -763,7 +763,7 @@ func (g *Game) MoveDiscardToDraw() {
 func (g *Game) ShuffleDraw() {
 	core.Shuffle(g.rng, g.player.DrawPile)
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnDrawPileShuffled(g) })
-	fmt.Println("(Reshuffled discard pile into draw pile.)")
+	fmt.Println("  (Reshuffled discard pile into draw pile.)")
 }
 
 // MakeRandomCardInHandFree prices one random card in hand at 0 for the rest of
