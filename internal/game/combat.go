@@ -1757,7 +1757,12 @@ func (g *Game) endPlayerTurn() {
 func (g *Game) endOfTurnHandEffects() {
 	keepHand := core.HasRelic(g.player.Relics, "Runic Pyramid")
 	var kept []*core.Card
+	// The hand as it stands when the turn ends. The range captures it, so a card
+	// that arrives while the loop is running is not swept up by it, and swept
+	// records which cards this pass has already dealt with.
+	swept := make(map[*core.Card]bool, len(g.player.Hand))
 	for _, c := range g.player.Hand {
+		swept[c] = true
 		if c.Name == "Burn" {
 			burnDmg := 2
 			if c.IsUpgraded() {
@@ -1794,6 +1799,20 @@ func (g *Game) endOfTurnHandEffects() {
 		}
 		c.ClearTempCost()
 		g.player.DiscardPile = append(g.player.DiscardPile, c)
+	}
+	// Whatever is left in hand arrived after the hand had been put away: the card
+	// Dark Embrace draws off an Ethereal exhaust, the one Runic Cube draws off a
+	// Burn, the Necronomicurse that conjures itself back. The sweep has already
+	// passed it, so it stays where it is and is there next turn, on top of the
+	// five drawn — which is the whole of Dark Embrace's trick with an Ethereal
+	// card.
+	//
+	// It was not being discarded either: the hand was overwritten with the cards
+	// the loop had gathered, so a card drawn here left the combat altogether.
+	for _, c := range g.player.Hand {
+		if !swept[c] {
+			kept = append(kept, c)
+		}
 	}
 	g.player.Hand = kept
 }

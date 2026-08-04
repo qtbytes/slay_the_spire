@@ -550,3 +550,74 @@ func TestAddCurse_CarriesTheCatalogCard(t *testing.T) {
 		t.Fatal("expected Clumsy to arrive Ethereal, the flag its text carries")
 	}
 }
+
+// ─── What arrives after the hand has been put away ───────────────────────────
+
+// An Ethereal card exhausts as the turn ends, and the card Dark Embrace draws
+// for it arrives after the hand has been swept. It has missed the discard, so it
+// stays in hand and is there next turn on top of the five drawn — the whole of
+// Dark Embrace's trick with an Ethereal card.
+func TestDarkEmbrace_CardDrawnOffAnEtherealExhaustStaysInHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Ghostly Armor"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Bash" {
+		t.Fatalf("expected the drawn Bash to stay in hand, got %v", g.player.Hand)
+	}
+	if len(g.player.ExhaustPile) != 1 || g.player.ExhaustPile[0].Name != "Ghostly Armor" {
+		t.Fatalf("expected the Ethereal card exhausted, got %v", g.player.ExhaustPile)
+	}
+	// The rest of the hand went where it always goes.
+	if len(g.player.DiscardPile) != 1 || g.player.DiscardPile[0].Name != "Defend" {
+		t.Fatalf("expected only the Defend discarded, got %v", g.player.DiscardPile)
+	}
+}
+
+// The same for a card that arrives on a Burn's damage rather than an exhaust:
+// nothing drawn during the sweep is swept.
+func TestRunicCube_CardDrawnOffAnEndOfTurnBurnStaysInHand(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.Relics = append(g.player.Relics, core.Relic{
+		Name: "Runic Cube",
+		Desc: "Whenever you lose HP, draw 1 card.",
+	})
+	g.player.DrawPile = []*core.Card{mustIroncladCard(t, catalog, "Bash")}
+	g.player.Hand = []*core.Card{core.MakeBurn()}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	if len(g.player.Hand) != 1 || g.player.Hand[0].Name != "Bash" {
+		t.Fatalf("expected the Cube's card to stay in hand, got %v", g.player.Hand)
+	}
+}
+
+// And the accounting behind both: the hand used to be overwritten with what the
+// sweep had gathered, so a card drawn during it left the combat altogether —
+// not in hand, not in the discard, not in the draw pile.
+func TestEndOfTurn_ACardDrawnWhileTheHandIsSweptIsNotLost(t *testing.T) {
+	g, catalog := newTestGame(t)
+	g.player.AddPower(core.PowerDarkEmbrace, 1)
+	g.player.DrawPile = []*core.Card{
+		mustIroncladCard(t, catalog, "Bash"),
+		mustIroncladCard(t, catalog, "Strike"),
+	}
+	g.player.Hand = []*core.Card{
+		mustIroncladCard(t, catalog, "Ghostly Armor"),
+		mustIroncladCard(t, catalog, "Defend"),
+	}
+	before := len(g.player.Hand) + len(g.player.DrawPile) + len(g.player.DiscardPile) + len(g.player.ExhaustPile)
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+
+	after := len(g.player.Hand) + len(g.player.DrawPile) + len(g.player.DiscardPile) + len(g.player.ExhaustPile)
+	if after != before {
+		t.Fatalf("expected the %d cards still to be somewhere, found %d", before, after)
+	}
+}
