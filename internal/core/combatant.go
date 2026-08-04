@@ -212,16 +212,18 @@ func (r *Combatant) ApplyRitual(stacks int, skipFirst bool) {
 // ArmTheBomb lights one of The Bomb's fuses: damage to every enemy, turns from
 // now, counted down at the end of each of the owner's turns.
 //
-// Every copy played is a fuse of its own rather than a stack on the one already
-// ticking (see theBombPower), which is why arming a Bomb goes through here and
-// not through AddPower.
+// A copy played while another Bomb is already burning is a fuse of its own
+// rather than a stack on that one, unless the two were lit on the same turn (see
+// theBombPower). That is why arming a Bomb goes through here and not AddPower:
+// the stack count follows the fuses, not the other way round.
 func (r *Combatant) ArmTheBomb(turns, damage int) {
 	if turns <= 0 || damage <= 0 {
 		return
 	}
 	r.AddPower(PowerTheBomb, 1)
 	if p, ok := r.GetPower(PowerTheBomb).(*theBombPower); ok {
-		p.fuses = append(p.fuses, theBombFuse{turns: turns, damage: damage})
+		p.arm(turns, damage)
+		p.Stacks = len(p.fuses)
 	}
 }
 

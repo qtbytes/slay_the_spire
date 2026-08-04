@@ -506,17 +506,35 @@ type theBombFuse struct {
 // starts the turn the card is played, so the third end of turn is the one that
 // goes off.
 //
-// Each copy played is its own fuse — a second Bomb neither resets the first nor
-// swells it — which is why the power carries a list of them rather than a stack
-// count, and why it is armed through Combatant.ArmTheBomb rather than AddPower.
-// Stacks is how many fuses are still lit, so the power prunes itself once the
-// last one has gone off.
+// A Bomb lit while another is already burning is a second fuse, not a stack on
+// the first: it neither resets that one nor swells it. The exception is two lit
+// on the same turn, which have the same three turns to burn and so go off
+// together as one blast (see arm). That is the game's own rule — a fuse is
+// identified by the turns it has left — and it keeps the buff line to one entry
+// where the two would otherwise repeat each other.
+//
+// Hence a list of fuses rather than a stack count, and hence arming through
+// Combatant.ArmTheBomb rather than AddPower. Stacks is how many fuses are still
+// lit, so the power prunes itself once the last one has gone off.
 //
 // The damage is raw: Strength, Weak and Vulnerable have no say in it, and the
 // only thing standing between it and an enemy's HP is that enemy's Block.
 type theBombPower struct {
 	BasePower
 	fuses []theBombFuse
+}
+
+// arm lights a fuse, or adds to the one already burning on the same countdown —
+// two Bombs played on the same turn are one blast for the sum of their damage,
+// which is one blast an enemy's Block gets to answer rather than two.
+func (p *theBombPower) arm(turns, damage int) {
+	for i := range p.fuses {
+		if p.fuses[i].turns == turns {
+			p.fuses[i].damage += damage
+			return
+		}
+	}
+	p.fuses = append(p.fuses, theBombFuse{turns: turns, damage: damage})
 }
 
 func (p *theBombPower) Describe() string {

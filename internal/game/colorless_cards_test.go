@@ -931,6 +931,47 @@ func TestTheBomb_SecondCopyIsItsOwnFuse(t *testing.T) {
 	}
 }
 
+// Two lit on the same turn have the same three turns to burn, so they burn
+// together: one entry on the buff line, and one blast for the sum rather than
+// the same sentence twice.
+func TestTheBomb_SameTurnCopiesBurnTogether(t *testing.T) {
+	g, _ := newTestGame(t)
+	first := mustColorlessCard(t, g.catalog, "The Bomb")
+	second := mustColorlessCard(t, g.catalog, "The Bomb")
+	second.Upgrade()
+	target := newDummyEnemy(200)
+	g.foes = []*en.Enemy{target}
+
+	first.Effect(g, g.player, nil, first)
+	second.Effect(g, g.player, nil, second)
+
+	if got := g.player.PowerAmount(core.PowerTheBomb); got != 1 {
+		t.Fatalf("expected the two to share one fuse, got %d", got)
+	}
+	if buffs := g.activeBuffSummary(); !strings.Contains(buffs, "The Bomb (90 to all in 3 turns)") {
+		t.Fatalf("expected one buff-line entry for the 40 and the 50 together, got %q", buffs)
+	}
+
+	var out string
+	for range 3 {
+		out = captureStdout(t, func() { g.endPlayerTurn() })
+	}
+
+	if got := strings.Count(out, "The Bomb deals"); got != 1 {
+		t.Fatalf("expected one blast announced, got %d in:\n%s", got, out)
+	}
+	if !strings.Contains(out, "The Bomb deals 90 damage to all enemies.") {
+		t.Fatalf("expected the blast to be worth both, got:\n%s", out)
+	}
+	// One instance of damage, not two: an Intangible enemy would take 1, not 2.
+	if got := strings.Count(out, "Dummy loses"); got != 1 {
+		t.Fatalf("expected one hit on the enemy, got %d in:\n%s", got, out)
+	}
+	if got := target.HP; got != 110 {
+		t.Fatalf("expected 90 off the enemy, got HP %d", got)
+	}
+}
+
 // The blast is raw damage: Strength and Vulnerable have no say in it, and only
 // Block stands between it and an enemy's HP.
 func TestTheBomb_DamageIsRawButBlocked(t *testing.T) {
