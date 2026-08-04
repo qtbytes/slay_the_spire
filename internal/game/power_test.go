@@ -1842,3 +1842,54 @@ func TestPowerBlockIgnoresDexterityAndFrail(t *testing.T) {
 		}
 	})
 }
+
+// A stat lent for the turn is a debt, and a debt reads as a debuff: it belongs
+// on the line that says what is working against you, not among the Thorns and
+// the Demon Forms. It used to sit under Buffs, which read as though 5 Dexterity
+// were being handed over rather than taken back.
+func TestLentStat_ReadsAsADebuff(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		buff core.BuffType
+		want string
+	}{
+		{"Strength", core.BuffStrength, "Lose Strength 5"},
+		{"Dexterity", core.BuffDexterity, "Lose Dexterity 5"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, _ := newTestGame(t)
+			g.player.ApplyBuff(&g.player.Combatant, tc.buff, 5)
+			g.player.OweStatLoss(tc.buff, 5)
+
+			if debuffs := g.activeDebuffSummary(); !strings.Contains(debuffs, tc.want) {
+				t.Fatalf("expected the debt on the debuff line, got %q", debuffs)
+			}
+			if buffs := g.activeBuffSummary(); strings.Contains(buffs, tc.want) {
+				t.Fatalf("expected the debt off the buff line, got %q", buffs)
+			}
+		})
+	}
+}
+
+// Being a debuff, a cleanse tears the debt up — and the stat that was only lent
+// stays. It is the Artifact interaction one step later: the charge answers the
+// debt as it is run up, Orange Pellets answer it after.
+func TestLentStat_ACleanseTearsUpTheDebt(t *testing.T) {
+	g, catalog := newTestGame(t)
+	flex := mustIroncladCard(t, catalog, "Flex")
+
+	captureStdout(t, func() { flex.Effect(g, g.player, nil, flex) })
+	if got := g.player.PowerAmount(core.PowerLoseStrength); got != 2 {
+		t.Fatalf("precondition: expected 2 Strength owed, got %d", got)
+	}
+
+	g.player.ClearDebuffs()
+
+	if g.player.HasPower(core.PowerLoseStrength) {
+		t.Fatal("expected the cleanse to take the debt with the rest of the debuffs")
+	}
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if got := g.player.Strength; got != 2 {
+		t.Fatalf("expected the lent Strength to stay once the debt was cleansed, got %d", got)
+	}
+}

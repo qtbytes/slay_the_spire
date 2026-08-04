@@ -86,9 +86,11 @@ const (
 	PowerBack        PowerID = "Back"
 )
 
-// debuffPowerIDs are the statuses a cleanse strips. It is the four that count
-// down plus the two that simply sit there until the fight ends. Ritual and
-// Artifact are not debuffs, and neither is anything an owner does to itself.
+// debuffPowerIDs are the statuses a cleanse strips: everything working against
+// the combatant carrying it. Who brought it on does not come into it — a Snecko
+// Eye's Confusion and a Flex's debt are the owner's own doing and are debuffs
+// all the same. Ritual and Artifact are not debuffs, and nor is a power the
+// owner runs for its own benefit.
 var debuffPowerIDs = map[PowerID]bool{
 	PowerWeak:       true,
 	PowerVulnerable: true,
@@ -102,6 +104,14 @@ var debuffPowerIDs = map[PowerID]bool{
 	PowerConstricted:   true,
 	PowerSlow:          true,
 	PowerDrawReduction: true,
+	// The stat lent for a turn and owed back at the end of it — Flex, the Flex
+	// Potion, the Speed Potion. The debt was always a debuff where it lands (an
+	// Artifact charge answers it, see OweStatLoss); listing it here is the rest of
+	// that: it reads on the debuff line rather than among the buffs, and a cleanse
+	// tears the debt up, which leaves the stat lent for good. A third joins these
+	// when the Defect brings a Focus to lend — see statLossPowerID.
+	PowerLoseStrength:  true,
+	PowerLoseDexterity: true,
 }
 
 // IsDebuffPower reports whether a status counts as a debuff, which is what a
@@ -586,7 +596,9 @@ func (p *gainStrengthPower) OnEndOfTurn(owner *Combatant, _ PowerContext) {
 }
 
 // statLossPowerID maps a stat to the power that owes it back at end of turn.
-// Only Strength and Dexterity are lent this way.
+// Only Strength and Dexterity are lent this way; a Focus lent by the Defect
+// would be the third. Whatever is added here belongs in debuffPowerIDs too — a
+// debt is a debuff, whichever stat it is owed in.
 func statLossPowerID(buff BuffType) (PowerID, bool) {
 	switch buff {
 	case BuffStrength:
