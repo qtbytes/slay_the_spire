@@ -65,8 +65,6 @@ func (g *Game) initCombat() {
 	g.player.MagnetismCount = 0
 	g.player.SadisticNature = 0
 	g.player.MayhemActive = false
-	g.player.TheBombTurns = 0
-	g.player.TheBombDamage = 0
 	g.player.CombatTurnCount = 0
 	g.player.ArtOfWarReady = false
 	g.player.CombatStartBlock = 0
@@ -1750,17 +1748,6 @@ func (g *Game) endPlayerTurn() {
 	g.fireRelicHook(func(b core.RelicBehavior) { b.OnPlayerTurnEnd(g) })
 
 	g.player.TickPowersEndOfTurn(g)
-	if g.player.TheBombTurns > 0 {
-		g.player.TheBombTurns--
-		if g.player.TheBombTurns == 0 && g.player.TheBombDamage > 0 {
-			for _, foe := range g.foes {
-				g.dealRawDamageToEnemy(&foe.Combatant, g.player.TheBombDamage)
-			}
-			fmt.Printf("  The Bomb deals %d damage to all enemies.\n", g.player.TheBombDamage)
-			g.queueSplits()
-			g.removeDead()
-		}
-	}
 
 	g.endOfTurnHandEffects()
 	g.player.CannotDrawThisTurn = false

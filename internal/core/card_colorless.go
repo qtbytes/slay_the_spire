@@ -421,11 +421,7 @@ func init() {
 			shuffleRandomCardsIntoDraw(g, g.RandomCardsByType(TypeAttack, count), &zero)
 		},
 		"The Bomb": func(g GameState, r *Role, _ *Combatant, card *Card) {
-			r.TheBombTurns = 3
-			r.TheBombDamage = 40
-			if card != nil && card.IsUpgraded() {
-				r.TheBombDamage = 50
-			}
+			r.ArmTheBomb(3, upgradedValue(card, 40, 50))
 		},
 		"Thinking Ahead": func(g GameState, r *Role, _ *Combatant, card *Card) {
 			if g == nil {

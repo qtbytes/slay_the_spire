@@ -834,25 +834,16 @@ func TestTheBomb_DealsDamageAfterThreeEndTurns(t *testing.T) {
 
 	card.Effect(g, g.player, nil, card)
 
-	if got := g.player.TheBombTurns; got != 3 {
-		t.Fatalf("expected The Bomb to start at 3 turns, got %d", got)
-	}
-	if got := g.player.TheBombDamage; got != 40 {
-		t.Fatalf("expected The Bomb to set damage to 40, got %d", got)
+	if got := g.player.PowerAmount(core.PowerTheBomb); got != 1 {
+		t.Fatalf("expected The Bomb to light one fuse, got %d", got)
 	}
 
-	g.endPlayerTurn()
-	if got := g.player.TheBombTurns; got != 2 {
-		t.Fatalf("expected The Bomb to tick to 2 turns, got %d", got)
-	}
+	captureStdout(t, func() { g.endPlayerTurn() })
 	if got := target.HP; got != 60 {
 		t.Fatalf("expected The Bomb not to trigger on first end turn, got target HP %d", got)
 	}
 
-	g.endPlayerTurn()
-	if got := g.player.TheBombTurns; got != 1 {
-		t.Fatalf("expected The Bomb to tick to 1 turn, got %d", got)
-	}
+	captureStdout(t, func() { g.endPlayerTurn() })
 	if got := target.HP; got != 60 {
 		t.Fatalf("expected The Bomb not to trigger on second end turn, got target HP %d", got)
 	}
@@ -861,14 +852,107 @@ func TestTheBomb_DealsDamageAfterThreeEndTurns(t *testing.T) {
 		g.endPlayerTurn()
 	})
 
-	if !strings.Contains(out, "The Bomb deals 40 damage to all enemies.") {
+	// What The Bomb does is announced above the HP it takes off, not below it.
+	blast := strings.Index(out, "The Bomb deals 40 damage to all enemies.")
+	if blast < 0 {
 		t.Fatalf("expected The Bomb trigger log, got %q", out)
 	}
-	if got := g.player.TheBombTurns; got != 0 {
-		t.Fatalf("expected The Bomb to expire after triggering, got %d", got)
+	if loss := strings.Index(out, "Dummy loses 40 HP."); loss < blast {
+		t.Fatalf("expected the blast to be announced before the HP it takes off, got:\n%s", out)
+	}
+	if g.player.HasPower(core.PowerTheBomb) {
+		t.Fatalf("expected The Bomb to be spent after going off, got %q", g.activeBuffSummary())
 	}
 	if got := target.HP; got != 20 {
 		t.Fatalf("expected The Bomb to leave target at 20 HP, got %d", got)
+	}
+}
+
+// A ticking Bomb says so on the buff line, and says how long is left.
+func TestTheBomb_ShowsAmongTheBuffs(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "The Bomb")
+	g.foes = []*en.Enemy{newDummyEnemy(200)}
+
+	card.Effect(g, g.player, nil, card)
+
+	if buffs := g.activeBuffSummary(); !strings.Contains(buffs, "The Bomb (40 to all in 3 turns)") {
+		t.Fatalf("expected The Bomb on the buff line, got %q", buffs)
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if buffs := g.activeBuffSummary(); !strings.Contains(buffs, "40 to all in 2 turns") {
+		t.Fatalf("expected the fuse to have burned down a turn, got %q", buffs)
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+	if buffs := g.activeBuffSummary(); !strings.Contains(buffs, "40 to all at the end of this turn") {
+		t.Fatalf("expected the last turn to read as the last turn, got %q", buffs)
+	}
+}
+
+// Two copies are two fuses, each on its own three turns: the second neither
+// resets the first nor folds its damage into it.
+func TestTheBomb_SecondCopyIsItsOwnFuse(t *testing.T) {
+	g, _ := newTestGame(t)
+	first := mustColorlessCard(t, g.catalog, "The Bomb")
+	second := mustColorlessCard(t, g.catalog, "The Bomb")
+	second.Upgrade()
+	target := newDummyEnemy(200)
+	g.foes = []*en.Enemy{target}
+
+	first.Effect(g, g.player, nil, first)
+	captureStdout(t, func() { g.endPlayerTurn() })
+	second.Effect(g, g.player, nil, second)
+
+	if got := g.player.PowerAmount(core.PowerTheBomb); got != 2 {
+		t.Fatalf("expected two fuses lit, got %d", got)
+	}
+
+	captureStdout(t, func() { g.endPlayerTurn() })
+	out := captureStdout(t, func() { g.endPlayerTurn() })
+
+	if !strings.Contains(out, "The Bomb deals 40 damage to all enemies.") {
+		t.Fatalf("expected the first Bomb to go off on its own third turn, got:\n%s", out)
+	}
+	if got := target.HP; got != 160 {
+		t.Fatalf("expected only the first Bomb to have gone off, got target HP %d", got)
+	}
+	if got := g.player.PowerAmount(core.PowerTheBomb); got != 1 {
+		t.Fatalf("expected the second fuse to still be lit, got %d", got)
+	}
+
+	out = captureStdout(t, func() { g.endPlayerTurn() })
+	if !strings.Contains(out, "The Bomb deals 50 damage to all enemies.") {
+		t.Fatalf("expected the upgraded Bomb to go off a turn later for 50, got:\n%s", out)
+	}
+	if got := target.HP; got != 110 {
+		t.Fatalf("expected the second Bomb to take off its own 50, got target HP %d", got)
+	}
+}
+
+// The blast is raw damage: Strength and Vulnerable have no say in it, and only
+// Block stands between it and an enemy's HP.
+func TestTheBomb_DamageIsRawButBlocked(t *testing.T) {
+	g, _ := newTestGame(t)
+	card := mustColorlessCard(t, g.catalog, "The Bomb")
+	weakened := newDummyEnemy(200)
+	shielded := newDummyEnemy(200)
+	shielded.Block = 10
+	g.foes = []*en.Enemy{weakened, shielded}
+	g.player.Strength = 5
+	weakened.AddPower(core.PowerVulnerable, 3)
+
+	card.Effect(g, g.player, nil, card)
+	for range 3 {
+		captureStdout(t, func() { g.endPlayerTurn() })
+	}
+
+	if got := weakened.HP; got != 160 {
+		t.Fatalf("expected Strength and Vulnerable to leave the 40 alone, got HP %d", got)
+	}
+	if got := shielded.HP; got != 170 {
+		t.Fatalf("expected Block to absorb 10 of the 40, got HP %d", got)
 	}
 }
 

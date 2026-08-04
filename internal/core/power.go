@@ -1,6 +1,9 @@
 package core
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // PowerID identifies a stackable power/status effect on a Role.
 type PowerID string
@@ -23,6 +26,7 @@ const (
 	PowerBuffer        PowerID = "Buffer"
 	PowerDoubleTap     PowerID = "Double Tap"
 	PowerDuplication   PowerID = "Duplication"
+	PowerTheBomb       PowerID = "The Bomb"
 	PowerGainStrength  PowerID = "Gain Strength"
 	PowerLoseStrength  PowerID = "Lose Strength"
 	PowerLoseDexterity PowerID = "Lose Dexterity"
@@ -491,6 +495,59 @@ func (p *duplicationPower) Describe() string {
 
 func (p *duplicationPower) OnEndOfTurn(_ *Combatant, _ PowerContext) { p.Stacks = 0 }
 
+// theBombFuse is one lit copy of The Bomb: the damage waiting at the end of it,
+// and the turns still to go.
+type theBombFuse struct {
+	turns  int
+	damage int
+}
+
+// The Bomb: at the end of three turns, damage to every enemy. The countdown
+// starts the turn the card is played, so the third end of turn is the one that
+// goes off.
+//
+// Each copy played is its own fuse — a second Bomb neither resets the first nor
+// swells it — which is why the power carries a list of them rather than a stack
+// count, and why it is armed through Combatant.ArmTheBomb rather than AddPower.
+// Stacks is how many fuses are still lit, so the power prunes itself once the
+// last one has gone off.
+//
+// The damage is raw: Strength, Weak and Vulnerable have no say in it, and the
+// only thing standing between it and an enemy's HP is that enemy's Block.
+type theBombPower struct {
+	BasePower
+	fuses []theBombFuse
+}
+
+func (p *theBombPower) Describe() string {
+	parts := make([]string, 0, len(p.fuses))
+	for _, f := range p.fuses {
+		when := fmt.Sprintf("in %d turns", f.turns)
+		if f.turns <= 1 {
+			when = "at the end of this turn"
+		}
+		parts = append(parts, fmt.Sprintf("%d to all %s", f.damage, when))
+	}
+	return fmt.Sprintf("The Bomb (%s)", strings.Join(parts, ", "))
+}
+
+func (p *theBombPower) OnEndOfTurn(_ *Combatant, ctx PowerContext) {
+	lit := p.fuses[:0]
+	for _, f := range p.fuses {
+		f.turns--
+		if f.turns > 0 {
+			lit = append(lit, f)
+			continue
+		}
+		// Announced before it lands, so the line that says what The Bomb does
+		// reads above the HP it takes off, like every other attack in the log.
+		fmt.Printf("  The Bomb deals %d damage to all enemies.\n", f.damage)
+		ctx.DealRawDamageToAllEnemies(f.damage)
+	}
+	p.fuses = lit
+	p.Stacks = len(p.fuses)
+}
+
 // Gain Strength: at the end of the owner's turn it takes Stacks Strength back
 // and leaves. It is the second half of a Strength loss that was only ever meant
 // to cover one turn (Dark Shackles): the loss lands when the card is played, and
@@ -787,6 +844,8 @@ func newPower(id PowerID, amount int) Power {
 		return &doubleTapPower{base}
 	case PowerDuplication:
 		return &duplicationPower{base}
+	case PowerTheBomb:
+		return &theBombPower{BasePower: base}
 	case PowerGainStrength:
 		return &gainStrengthPower{base}
 	case PowerLoseStrength:

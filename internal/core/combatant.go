@@ -209,6 +209,22 @@ func (r *Combatant) ApplyRitual(stacks int, skipFirst bool) {
 	}
 }
 
+// ArmTheBomb lights one of The Bomb's fuses: damage to every enemy, turns from
+// now, counted down at the end of each of the owner's turns.
+//
+// Every copy played is a fuse of its own rather than a stack on the one already
+// ticking (see theBombPower), which is why arming a Bomb goes through here and
+// not through AddPower.
+func (r *Combatant) ArmTheBomb(turns, damage int) {
+	if turns <= 0 || damage <= 0 {
+		return
+	}
+	r.AddPower(PowerTheBomb, 1)
+	if p, ok := r.GetPower(PowerTheBomb).(*theBombPower); ok {
+		p.fuses = append(p.fuses, theBombFuse{turns: turns, damage: damage})
+	}
+}
+
 // ResetStatuses strips everything that has been done to a combatant — every
 // power but the ones named, the Block it was holding, and the Strength,
 // Dexterity and Focus it had been lent or docked. What is left is the body and
