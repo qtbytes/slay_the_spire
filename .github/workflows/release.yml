@@ -1,0 +1,72 @@
+# Cuts a GitHub Release from a version tag: `git tag v1.0.0 && git push origin v1.0.0`.
+#
+# The game is pure Go — no cgo, and the card catalog is embedded in the binary —
+# so every platform cross-compiles from one Linux runner and every archive holds
+# a single file the player can run from anywhere.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  # Lets a release be re-cut by hand from an existing tag, or a dry run be taken
+  # on a branch (the build runs; nothing is published without a tag).
+  workflow_dispatch:
+
+permissions:
+  contents: write # required to create the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # The same cadence a commit goes through locally. A release that fails it
+      # is never built.
+      - name: Verify
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "unformatted files"; exit 1; }
+          go vet ./...
+          go test ./...
+
+      - name: Build
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            GOOS=${target%/*}
+            GOARCH=${target#*/}
+            name="slay_the_spire_${VERSION}_${GOOS}_${GOARCH}"
+            stage="dist/$name"
+            mkdir -p "$stage"
+            bin=slay_the_spire
+            if [ "$GOOS" = windows ]; then bin=slay_the_spire.exe; fi
+            GOOS=$GOOS GOARCH=$GOARCH CGO_ENABLED=0 \
+              go build -trimpath -ldflags="-s -w" -o "$stage/$bin" .
+            cp readme.md "$stage/"
+            if [ "$GOOS" = windows ]; then
+              (cd dist && zip -qr "$name.zip" "$name")
+            else
+              (cd dist && tar czf "$name.tar.gz" "$name")
+            fi
+            rm -rf "$stage"
+          done
+          (cd dist && sha256sum ./*.tar.gz ./*.zip > checksums.txt)
+          ls -lh dist
+
+      # Kept for a workflow_dispatch dry run, where nothing is published.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/*
+
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --title "$GITHUB_REF_NAME"

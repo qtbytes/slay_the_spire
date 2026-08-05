@@ -4,11 +4,60 @@ A playable reimplementation of Slay the Spire as a Go TUI. The climb is whole:
 Neow's blessing, four acts, the map and every room type, the combat engine, and
 the Ironclad from the first Strike to the Corrupt Heart.
 
+## Play it
+
+Download the archive for your platform from the
+[latest release](https://github.com/qtbytes/slay_the_spire/releases/latest).
+Inside is one file: the game. There is nothing to install, and no runtime to
+have first — the card catalog is compiled into the binary.
+
+| Platform | File |
+| --- | --- |
+| Windows (Intel/AMD, Arm) | `slay_the_spire_<version>_windows_amd64.zip`, `…_windows_arm64.zip` |
+| macOS (Apple silicon, Intel) | `slay_the_spire_<version>_darwin_arm64.tar.gz`, `…_darwin_amd64.tar.gz` |
+| Linux (Intel/AMD, Arm) | `slay_the_spire_<version>_linux_amd64.tar.gz`, `…_linux_arm64.tar.gz` |
+
+**Windows** — unzip, then run `slay_the_spire.exe` from Windows Terminal or
+PowerShell. (Double-clicking works, but the window closes when the run ends.)
+
+**macOS** — the binary is unsigned, so Gatekeeper quarantines anything
+downloaded from a browser. Strip the quarantine flag once, then play:
+
+```bash
+tar xzf slay_the_spire_*_darwin_arm64.tar.gz
+cd slay_the_spire_*_darwin_arm64
+xattr -d com.apple.quarantine slay_the_spire
+./slay_the_spire
+```
+
+**Linux** — `tar xzf slay_the_spire_*_linux_amd64.tar.gz`, then `./slay_the_spire`.
+
+The run's autosave is written to a `saves/` folder beside wherever you *ran* the
+game from, so start it from the same place each time to resume a climb.
+
+Verify a download against `checksums.txt` from the same release if you like:
+`sha256sum -c checksums.txt` (`shasum -a 256 -c` on macOS).
+
+## Build it
+
+With a Go toolchain (see `go.mod` for the version):
+
+```bash
+go install github.com/qtbytes/slay_the_spire@latest   # into $GOPATH/bin
+```
+
+or from a clone:
+
 ```bash
 go run .          # play — asks for a seed, Enter rolls one and prints it
 go test ./...     # the suite
 gofmt -l . && go vet ./... && go build ./... && go test ./...   # what runs before a commit
 ```
+
+Releases are cut by pushing a version tag — `git tag v1.0.0 && git push origin
+v1.0.0`. `.github/workflows/release.yml` runs the pre-commit cadence, cross-
+compiles the six targets above from one runner, and publishes the archives with
+their checksums.
 
 Numbers come from `data/Slay the Spire Reference.xlsx`, extracted into
 `internal/cards/data/*.json` by `data/extract.py`; the notes in `data/*.md`

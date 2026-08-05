@@ -3,5 +3,8 @@
 # Compiled binary
 /slay_the_spire
 
+# Release archives, built by .github/workflows/release.yml
+/dist/
+
 # Run autosave slot
 /saves/
